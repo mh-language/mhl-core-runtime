@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 2.1.0 — 2026-11-28
+
 ### Added
 
 - **Assigning a field: `x.field = value`.** An assignment target can now be a field or an
