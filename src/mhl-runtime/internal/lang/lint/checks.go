@@ -1154,14 +1154,15 @@ func checkWaitOpts(file string, statement *ast.Statement) []Finding {
 }
 
 // checkAssignTarget mirrors internal/engine/interpreter.execAssign's two static rules:
-// the target must be a bare variable or an array-index chain (not a nested
-// field), and its base name must have been `var`-declared somewhere in the
-// step (see collectVarNames).
+// the target must have an assignable shape (ast.AssignTarget: a variable,
+// `self.name` or `base.name`, each with any `.field`/`[i]` chain), and its
+// base name must have been `var`-declared somewhere in the step (see
+// collectVarNames).
 func checkAssignTarget(file string, statement *ast.Statement, declared map[string]types.Type, selfTool *ast.Tool) []Finding {
-	name, self, ok := assignTargetBase(statement.Assign.Target)
+	name, self, _, ok := assignTarget(statement.Assign.Target, func(n string) bool { _, ok := declared[n]; return ok })
 	if !ok {
 		return []Finding{{File: fileAt(file, statement.Pos), Line: statement.Pos.Line, Column: statement.Pos.Column,
-			Message: "assignment target must be a plain variable or an array index, not a nested field"}}
+			Message: ast.NotAssignable}}
 	}
 	if self {
 		if selfTool != nil {
@@ -1181,34 +1182,16 @@ func checkAssignTarget(file string, statement *ast.Statement, declared map[strin
 	return nil
 }
 
-// assignTargetBase mirrors internal/engine/interpreter.execAssign's own
-// assignTargetBase: a bare identifier (or one followed only by array-index
-// trailers — `arr[i]`, `matrix[i][j]`), or `self.name` and only that
-// (exactly one Member trailer, nothing else — a trailing index chain on
-// top of `self.name` isn't supported yet, same restriction the interpreter
-// enforces). Any other Member or Call trailer in the chain makes it not an
-// assignable target.
-func assignTargetBase(p *ast.Postfix) (name string, self bool, ok bool) {
-	if p == nil || p.Primary == nil || p.Primary.Ident == "" {
-		return "", false, false
+// assignTarget is ast.AssignTarget resolved against a scope, as
+// interpreter.assignTarget resolves it: where a variable named `base` is in
+// scope (inScope("base")), `base.x` is a field of that variable, not the
+// pipeline's own x.
+func assignTarget(p *ast.Postfix, inScope func(string) bool) (name string, self bool, path []*ast.Trailer, ok bool) {
+	name, self, path, ok = ast.AssignTarget(p)
+	if ok && self && p.Primary.Ident == "base" && inScope("base") {
+		return "base", false, p.Ops, true
 	}
-	// `base.name` is a target like `self.name`; a bare `base` (a variable
-	// or const of that name) is an ordinary one, handled below.
-	if p.Primary.Ident == "base" && len(p.Ops) == 1 && p.Ops[0].Member != "" && !p.Ops[0].Optional && p.Ops[0].Call == nil {
-		return p.Ops[0].Member, true, true
-	}
-	if p.Primary.Ident == "self" {
-		if len(p.Ops) != 1 || p.Ops[0].Member == "" || p.Ops[0].Optional || p.Ops[0].Call != nil {
-			return "", false, false
-		}
-		return p.Ops[0].Member, true, true
-	}
-	for _, op := range p.Ops {
-		if op.Index == nil {
-			return "", false, false
-		}
-	}
-	return p.Primary.Ident, false, true
+	return name, self, path, ok
 }
 
 // checkExprCall applies the narrow "is this a bare Agent.run(...) or

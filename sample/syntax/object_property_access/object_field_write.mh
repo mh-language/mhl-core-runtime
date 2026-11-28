@@ -1,0 +1,48 @@
+// `x.field = value` writes one field of a variable, at any depth and mixed with
+// indexes. The path before the last field must exist; the last field is added when
+// the object lacks it. The write changes only that variable: values never alias.
+test object_field_write {
+    describe writes_a_field {
+        var spec = {text: "", attempts: 0}
+        spec.text = "draft"
+        spec.attempts += 1
+        are_equal(spec, {text: "draft", attempts: 1})
+    }
+
+    describe adds_an_absent_field {
+        var result = {}
+        result.status = "done"
+        are_equal(result, {status: "done"})
+    }
+
+    describe writes_through_fields_and_indexes {
+        var cfg = {models: [{name: "a"}, {name: "b"}]}
+        cfg.models[1].name = "c"
+        are_equal(cfg.models, [{name: "a"}, {name: "c"}])
+    }
+
+    describe appends_to_a_field {
+        var gen = {valid: [1]}
+        gen.valid.append(2)
+        are_equal(gen.valid, [1, 2])
+    }
+
+    describe changes_only_that_variable {
+        var a = {x: {y: 1}}
+        var b = a
+        b.x.y = 2
+        are_equal(a.x.y, 1)
+        are_equal(b.x.y, 2)
+    }
+
+    describe a_missing_path_is_an_error {
+        var obj = {}
+        var caught = ""
+        try {
+            obj.a.b = 1
+        } catch (e) {
+            caught = "${e}"
+        }
+        is_true(caught.contains("field \"a\" not found"))
+    }
+}

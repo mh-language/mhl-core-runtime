@@ -636,7 +636,7 @@ func evalPostfixOps(ctx *evalCtx, p *ast.Postfix, depth int) (any, error) {
 	// trailer), and only look ahead one more trailer to diverge. See
 	// evalSelfPipelineRef's doc comment for the full rationale (the
 	// `partial` discoverability problem this exists for) and
-	// execAssign/assignTargetBase for the write side. A trailer *after* the
+	// execAssign/ast.AssignTarget for the write side. A trailer *after* the
 	// member that isn't a call (`self.pending_data.field`,
 	// `self.items[0]`) still works — applyTrailers below applies whatever's
 	// left in p.Ops[1:] on top of the resolved value.

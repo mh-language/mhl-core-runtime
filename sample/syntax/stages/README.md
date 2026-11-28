@@ -30,7 +30,9 @@ same order, same checkpoints. A stage adds two things:
 
 A stage fragment reads and writes the base's state (the fragment with the `entry step`) as
 `base.name` — `base.builds = base.builds + 1` — so its reader sees where each name lives;
-`mhl lint` warns about a base name used bare there. A phase's own `var`s stay bare.
+`mhl lint` warns about a base name used bare there. A phase's own `var`s stay bare and
+are declared in its own fragment; every fragment declares into one set of names, so each
+`input`/`const`/`var`/`mem` name is declared once (see `stage_state_in_its_own_fragment.mh`).
 
 A stage can also declare its own inputs: the run asks for them on entering it, not at the
 start (see `stage_inputs_pause_at_entry.mh` below).
@@ -65,3 +67,10 @@ after the other. A fragment without a stage is fine: its steps are outside any.
   Ship fragments handing over by stage name (`goto Build`, `goto Ship`), Ship sending the run
   back to Build in another file. `mhl graph stages_across_fragments.mh --merged` lists both
   stages with the file each came from; `mhl run ... --dry-run` lists them in the plan.
+- [stage_state_in_its_own_fragment.mh](stage_state_in_its_own_fragment.mh) +
+  [solve/specify.mh](solve/specify.mh) + [solve/generate.mh](solve/generate.mh) — each phase
+  declares its own state: the entry fragment keeps only what every phase shares (`problem`,
+  `result`), Specification declares `spec` and Generation `gen`, each one object whose fields
+  change one at a time (`self.spec.attempts += 1`, `self.gen.pool.append(x)`,
+  `base.result.program = ...`). A name is declared once across all fragments: a second
+  `var spec` anywhere is a lint error and `mhl run` refuses to start.

@@ -55,7 +55,7 @@ func checkConstReassign(file string, prog *ast.Program) []Finding {
 					if s.Assign != nil {
 						target = s.Assign.Target
 					}
-					if name, _, ok := assignTargetBase(target); ok && consts[name] {
+					if name, _, _, ok := assignTarget(target, func(n string) bool { return consts[n] }); ok && consts[name] {
 						msg := fmt.Sprintf("cannot assign to constant %q", name)
 						if name == param {
 							msg = fmt.Sprintf("cannot assign to %q: the typed parameter is read-only (copy it into a var to change it)", name)

@@ -143,7 +143,8 @@ tool Documents {
 | `var x = e` | step, tool method, lambda | that block only |
 
 Write pipeline state with a bare `x = value` or, better, `self.x = value`, which always
-means the pipeline's binding. `var x` inside a step declares a new local that hides the
+means the pipeline's binding. The target may also be a field or an element of it:
+`self.spec.attempts += 1`, `cfg.models[0].name = "b"`. A field write changes only that variable, since values never alias. `var x` inside a step declares a new local that hides the
 pipeline's `x`, so the pipeline value stays unchanged *(lint silent)*. Reserve `var` in a
 step for values that die with the step.
 
@@ -153,7 +154,6 @@ To change an input, copy it into a pipeline `var` first.
 
 | Habit from other languages | What mhl needs |
 |---|---|
-| `obj.field = v` | `obj["field"] = v`, including nested `o["a"]["b"] = v`, or `obj = obj with { field: v }`. `.field` is read-only outside `self.name` |
 | `list.append(x)` mutates | Only as a statement of its own, where `list.append(x)` means `list = list.append(x)`. As a value, `.append` and every other array method return a new array and leave the receiver alone: `name.trim()` on its own line does nothing *(lint flags it)* |
 | `b = a` aliases an object | Objects and arrays copy on every read. Use `ref { ... }` when sharing is the point |
 | `break` leaves a loop | `break` ends the **whole run**, even inside `for`/`while` *(lint silent)*. To stop early, use `.find()`/`.filter()`, or a `while` with a flag |

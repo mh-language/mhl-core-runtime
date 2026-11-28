@@ -1,7 +1,9 @@
 package lint
 
 import (
+	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/alecthomas/participle/v2/lexer"
 )
@@ -17,6 +19,16 @@ func fileAt(file string, pos lexer.Position) string {
 		return pos.Filename
 	}
 	return file
+}
+
+// shortPos is pos as `file.mh:line`, the file's base name only — how a
+// finding names another declaration it refers to.
+func shortPos(file string, pos lexer.Position) string {
+	f := fileAt(file, pos)
+	if i := strings.LastIndexAny(f, `/\`); i >= 0 {
+		f = f[i+1:]
+	}
+	return fmt.Sprintf("%s:%d", f, pos.Line)
 }
 
 var positionType = reflect.TypeOf(lexer.Position{})

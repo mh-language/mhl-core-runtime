@@ -23,6 +23,9 @@ func pipelineFromAlias(a *ast.PipelineAlias, aliases map[string]types.Type, prog
 			return Pipeline{}, fmt.Errorf("%s %q: its target, partial %s %q, has %d entries (`entry step` / `entry route`) across its fragments, want exactly one", a.Kind, a.Name, target.Kind, target.Name, n)
 		}
 	}
+	if err := checkRebindings(target); err != nil {
+		return Pipeline{}, err
+	}
 	p := PipelineFromAST(target, aliases, prog)
 	p.Name = a.Name
 	if d := a.Description(); d != "" {

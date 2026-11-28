@@ -654,7 +654,10 @@ In a stage fragment, write the base's state as `base.name`: `base.attempts`,
 runs like `self.x` and says where the name lives, and `mhl lint` checks it: `base.x`
 the base does not declare is an error, and a base name used bare in another fragment is a
 warning. Keep a phase's own state in its own fragment (`var consolidated = {}`), where a
-bare name is fine.
+bare name is fine, and gather related state into one object whose fields change one at a
+time: `var spec = {text: "", attempts: 0}`, then `self.spec.attempts += 1`. All fragments
+share one set of names: declare each `input`/`const`/`var`/`mem` once, since `mhl lint`
+and `mhl run` refuse a second declaration.
 
 A stage can ask for its own inputs. An `input` in the stage's fragment belongs to that
 stage. The run starts with the workflow's inputs only, and pauses on entering the stage until

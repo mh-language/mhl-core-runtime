@@ -1,0 +1,35 @@
+// A large workflow's state lives where it is used. The entry fragment declares only
+// what every phase shares; each stage fragment declares its own vars, and related
+// state is one object whose fields change one at a time (`self.spec.attempts += 1`).
+//
+// Every fragment declares into one set of names: a name declared twice, in one
+// fragment or in two, is a `mhl lint` error, and `mhl run` refuses to start.
+//
+//   mhl run sample/syntax/stages/stage_state_in_its_own_fragment.mh --format json
+import "solve/specify.mh"
+import "solve/generate.mh"
+
+partial workflow Solve {
+    input statement: string = "add two numbers"
+
+    var problem = {statement: "", examples: []}
+    var result = {}
+
+    output: result
+
+    entry step Load {
+        self.problem.statement = statement
+        self.problem.examples.append("1 2 -> 3")
+
+        goto Specification
+    }
+}
+
+test stage_state_in_its_own_fragment {
+    describe each_phase_keeps_its_own_state {
+        var r = Solve.run()
+        are_equal(r.state, "completed")
+        are_equal(r.executed, ["Load", "Specify", "Specify", "Generate"])
+        are_equal(r.output, {spec: "add two numbers (1 example): C1: output is the sum", program: "candidate 1", attempts: 2})
+    }
+}

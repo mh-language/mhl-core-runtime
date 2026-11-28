@@ -258,12 +258,7 @@ func (w *baseWalker) fromBase(name string) bool {
 }
 
 func (w *baseWalker) where(name string) string {
-	pos := w.declared[name]
-	file := fileAt(w.file, pos)
-	if i := strings.LastIndexAny(file, `/\`); i >= 0 {
-		file = file[i+1:]
-	}
-	return fmt.Sprintf("%s:%d", file, pos.Line)
+	return shortPos(w.file, w.declared[name])
 }
 
 // interpolation checks the expressions of a string's `${...}` spans.

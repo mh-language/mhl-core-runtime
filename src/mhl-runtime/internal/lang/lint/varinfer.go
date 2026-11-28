@@ -6,8 +6,8 @@ import (
 )
 
 // bareAssignName reports name, true only when target is a bare identifier
-// with NO trailers at all (unlike assignTargetBase, which also accepts
-// arr[i]/matrix[i][j] index chains as valid assignment targets). Used
+// with NO trailers at all (unlike ast.AssignTarget, which also accepts
+// `.field`/`[i]` chains as valid assignment targets). Used
 // specifically to gate type-merging: assigning to arr[0] mutates an
 // element, not arr's own type, and must never touch known["arr"].
 func bareAssignName(p *ast.Postfix) (string, bool) {

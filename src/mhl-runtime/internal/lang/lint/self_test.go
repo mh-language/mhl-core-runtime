@@ -75,28 +75,22 @@ tool Helper {
 	}
 }
 
-// TestLintSelfNestedFieldFails: self.data.nested (two member trailers) and
-// self.data[0] (a trailing index) aren't supported target shapes yet —
-// only exactly `self.name`, matching the interpreter's own restriction.
-func TestLintSelfNestedFieldFails(t *testing.T) {
+// TestLintSelfNestedFieldIsValid: a `.field`/`[i]` chain on top of
+// `self.name` is an assignable target, as the interpreter accepts it.
+func TestLintSelfNestedFieldIsValid(t *testing.T) {
 	dir := t.TempDir()
 	main := filepath.Join(dir, "main.mh")
 	write(t, main, `
 workflow Demo {
-    var data = {}
+    var data = {items: [0]}
     step Build {
-        self.data.nested = "boom"
+        self.data.nested = "ok"
+        self.data.items[0] = 1
+        self.data.items.append(2)
     }
 }
 `)
-	findings := lint.File(main)
-	found := false
-	for _, f := range findings {
-		if strings.Contains(f.Message, "assignment target must be a plain variable or an array index") {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("expected a nested-field rejection, got %+v", findings)
+	if findings := lint.File(main); len(findings) != 0 {
+		t.Fatalf("expected no findings, got %+v", findings)
 	}
 }

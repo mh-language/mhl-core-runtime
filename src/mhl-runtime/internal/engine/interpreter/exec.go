@@ -555,10 +555,11 @@ func execExprStatement(ctx *evalCtx, expr *ast.Expr) error {
 // recv.append(x)`. Values never alias, so append returns a new array and the
 // statement on its own would change nothing; written as a statement, the
 // intent can only be to grow recv. It applies when recv is an assignable
-// target (execAssign's shapes: `name`, `name[i]...`, `self.name`) naming a
-// variable — a step var, a pipeline input/var/mem — so a declaration with
-// its own append (a `memory` log) is still called as before. nil otherwise.
-// Writing to a const or an input this way fails like any assignment.
+// target (ast.AssignTarget: `name`, `self.name`, `base.name`, each with any
+// `.field`/`[i]` chain — `self.gen.valid`) naming a variable — a step var, a
+// pipeline input/var/mem — so a declaration with its own append (a `memory`
+// log) is still called as before. nil otherwise. Writing to a const or an
+// input this way fails like any assignment.
 func appendSugar(ctx *evalCtx, expr *ast.Expr) *ast.AssignStmt {
 	pf := ast.BarePostfix(expr)
 	if pf == nil || pf.Primary == nil || len(pf.WithTail) > 0 || len(pf.Ops) < 2 {
@@ -569,7 +570,7 @@ func appendSugar(ctx *evalCtx, expr *ast.Expr) *ast.AssignStmt {
 		return nil
 	}
 	recv := &ast.Postfix{Primary: pf.Primary, Ops: pf.Ops[:len(pf.Ops)-2]}
-	name, self, ok := assignTargetBase(recv)
+	name, self, _, ok := assignTarget(ctx, recv)
 	if !ok {
 		return nil
 	}
@@ -586,28 +587,36 @@ func appendSugar(ctx *evalCtx, expr *ast.Expr) *ast.AssignStmt {
 	return &ast.AssignStmt{Target: recv, Op: "=", Value: expr}
 }
 
-// execAssign handles `x = expr` and `x[i] = expr` (chained: `matrix[i][j] =
-// expr`, `config[section][key] = expr`) — a bare variable, or a variable
-// followed by one or more bracket-index trailers, each an integer index
-// into an array or a dynamic (runtime-computed) string key into an object.
-// Any Member or Call trailer anywhere in the target — e.g. `obj.field =
-// expr` — fails closed with a clear error rather than silently no-oping,
-// since this interpreter has no mutable-structure semantics beyond
-// bracket-index writes (a Member trailer only ever reads a literal,
-// parse-time-known field name; dynamic writes go through `obj[key] = v`
-// instead). Assigning to a name never declared with `var` is also an
-// error: it never implicitly declares, consistent with the rest of the
-// interpreter's fail-closed philosophy.
+// assignTarget is ast.AssignTarget resolved against ctx's scope: where a
+// variable named `base` is bound, `base.x` is a field of that variable, as
+// on the read side (isBaseRef), not the pipeline's own x.
+func assignTarget(ctx *evalCtx, p *ast.Postfix) (name string, self bool, path []*ast.Trailer, ok bool) {
+	name, self, path, ok = ast.AssignTarget(p)
+	if ok && self && p.Primary.Ident == "base" && !isBaseRef(ctx, "base") {
+		return "base", false, p.Ops, true
+	}
+	return name, self, path, ok
+}
+
+// execAssign handles `target = expr` and `target += expr`. The target
+// (ast.AssignTarget) names a variable — a step var, or a pipeline
+// input/var/mem written bare or as `self.name`/`base.name` — optionally
+// followed by a chain of `.field` and `[index]` trailers: `x`,
+// `self.spec.attempts`, `matrix[i][j]`, `cfg.models[0].name`. An index is
+// an integer into an array or a runtime-computed string key into an
+// object; a `.field` is a key spelled in the source. A call, slice or
+// optional (`?.`) trailer in the target fails closed with a clear error
+// rather than silently no-oping. Assigning to a name never declared with
+// `var` is also an error: it never implicitly declares, consistent with
+// the rest of the interpreter's fail-closed philosophy.
 //
-// An index write mutates the target array/object in place (indexWrite,
-// eval.go) rather than rebuilding and reassigning ctx.env — since a Go
-// slice or map already shares its backing storage with every alias of the
-// same value (`var b = a` copies the slice/map header, not its contents,
-// the same as reading `a` back after `b[0] = ...` or `b["k"] = ...`
-// already reflects it today), this is what makes `matrix[i][j] = v` or
-// `config[section][key] = v` mutate the outer array/object/env entry it
-// was read from at all, with no reassignment step needed at each level of
-// the chain.
+// A write through a chain changes the stored array/object in place
+// (writePath) rather than rebuilding it: what ctx.env / ctx.pipelineEnv
+// holds is the variable's own structure — every read hands out a copy
+// (evalPostfix's value.DeepCopy), so no other name can observe it — and
+// changing it in place is what makes `self.spec.attempts = n` or
+// `matrix[i][j] = v` reach the variable, with no reassignment at each
+// level of the chain.
 //
 // A name declared with the step's own `var` always wins over a
 // same-named pipeline variable (env is checked before pipelineEnv,
@@ -615,9 +624,9 @@ func appendSugar(ctx *evalCtx, expr *ast.Expr) *ast.AssignStmt {
 // `var` shadowing a pipeline var would mean, though in practice a step
 // author has no reason to pick the same name on purpose.
 func execAssign(ctx *evalCtx, assign *ast.AssignStmt) error {
-	name, self, ok := assignTargetBase(assign.Target)
+	name, self, path, ok := assignTarget(ctx, assign.Target)
 	if !ok {
-		return fmt.Errorf("assignment target must be a plain variable or an array index, not a nested field")
+		return errors.New(ast.NotAssignable)
 	}
 	if ctx.constNames[name] {
 		switch readOnlyInputKind(ctx, name) {
@@ -629,21 +638,16 @@ func execAssign(ctx *evalCtx, assign *ast.AssignStmt) error {
 		return fmt.Errorf("cannot assign to constant %q", name)
 	}
 	var target Env
-	ops := assign.Target.Ops
 	if self {
 		// `self.name = value` — see evalSelfPipelineRef's doc comment for
-		// why this bypasses step-local shadowing on purpose. Restricted to
-		// a whole-value target for now (assignTargetBase only accepts
-		// exactly one `.name` trailer on `self`), so ops is always empty
-		// here regardless of assign.Target.Ops.
-		ops = nil
+		// why this bypasses step-local shadowing on purpose.
 		if ctx.pipelineName == "" {
 			return fmt.Errorf("self.%s: self.<name> is only valid inside a pipeline/workflow step, assigning a declared input, var, or mem", name)
 		}
 		if _, declared := ctx.pipelineEnv[name]; declared {
 			target = ctx.pipelineEnv
 		} else if isMemVar(ctx, name) {
-			return execMemAssign(ctx, name, nil, assign)
+			return execMemAssign(ctx, name, path, assign)
 		} else if isContextRef(ctx, name) {
 			return fmt.Errorf("cannot assign to %q: the pipeline's context is read-only", name)
 		} else {
@@ -654,7 +658,7 @@ func execAssign(ctx *evalCtx, assign *ast.AssignStmt) error {
 		if _, declared := target[name]; !declared {
 			if _, declared = ctx.pipelineEnv[name]; !declared {
 				if isMemVar(ctx, name) {
-					return execMemAssign(ctx, name, ops, assign)
+					return execMemAssign(ctx, name, path, assign)
 				}
 				if isContextRef(ctx, name) {
 					return fmt.Errorf("cannot assign to %q: the pipeline's context is read-only", name)
@@ -668,7 +672,7 @@ func execAssign(ctx *evalCtx, assign *ast.AssignStmt) error {
 	if err != nil {
 		return err
 	}
-	if len(ops) == 0 {
+	if len(path) == 0 {
 		if assign.Op == "+=" {
 			if v, err = addValues(target[name], v); err != nil {
 				return err
@@ -678,7 +682,7 @@ func execAssign(ctx *evalCtx, assign *ast.AssignStmt) error {
 		return nil
 	}
 	if assign.Op == "+=" {
-		cur, err := applyTrailers(ctx, target[name], ops, 0)
+		cur, err := applyTrailers(ctx, target[name], path, 0)
 		if err != nil {
 			return err
 		}
@@ -686,49 +690,49 @@ func execAssign(ctx *evalCtx, assign *ast.AssignStmt) error {
 			return err
 		}
 	}
-	container, err := applyTrailers(ctx, target[name], ops[:len(ops)-1], 0)
-	if err != nil {
-		return err
-	}
-	return indexWrite(ctx, container, ops[len(ops)-1].Index, v, 0)
+	return writePath(ctx, target[name], path, v)
 }
 
-// assignTargetBase returns the target's base variable name when it has one
-// of the two shapes execAssign accepts:
-//   - a bare identifier, optionally followed only by bracket-index trailers
-//     (`arr[i]`, `matrix[i][j]`, `config[key]`) — any Member or Call trailer
-//     in the chain makes it not an assignable target;
-//   - `self.name`, and *only* that — exactly one Member trailer, nothing
-//     else. self always names a pipeline-scoped input/var/mem (see
-//     evalSelfPipelineRef); a trailing index chain on top of it
-//     (`self.data[0] = ...`) isn't supported yet and falls through to the
-//     same rejection as any other unsupported shape.
-//
-// Mirrored by lint.assignTargetBase (checks.go), which must stay in step
-// with this.
-func assignTargetBase(p *ast.Postfix) (name string, self bool, ok bool) {
-	if p == nil || p.Primary == nil || p.Primary.Ident == "" {
-		return "", false, false
-	}
-	// `base.name` writes like `self.name` (see isBaseRef): a field of a
-	// variable named `base` was never an assignable target anyway.
-	// `base.name` is a target like `self.name`; a bare `base` (a variable
-	// or const of that name) is an ordinary one, handled below.
-	if p.Primary.Ident == "base" && len(p.Ops) == 1 && p.Ops[0].Member != "" && !p.Ops[0].Optional && p.Ops[0].Call == nil {
-		return p.Ops[0].Member, true, true
-	}
-	if p.Primary.Ident == "self" {
-		if len(p.Ops) != 1 || p.Ops[0].Member == "" || p.Ops[0].Optional || p.Ops[0].Call != nil {
-			return "", false, false
+// writePath stores v at the place path (a non-empty chain of `.field` and
+// `[index]` trailers, see ast.AssignTarget) names inside root — the
+// variable's own stored structure (execAssign) or a mem container read for
+// the write (execMemAssign). Every trailer but the last is walked as a read
+// would walk it: a `.field` must exist, an `[index]` must be in range. The
+// last one is set: `[index]` through indexWrite, `.field` as that key of an
+// object — added when the object has no such key, the same as `obj["key"] =
+// v`. A reference object on the way is written through, so every name
+// holding it sees the change.
+func writePath(ctx *evalCtx, root any, path []*ast.Trailer, v any) error {
+	cur := root
+	for _, op := range path[:len(path)-1] {
+		if op.Index != nil {
+			next, err := indexRead(ctx, cur, op.Index, 0)
+			if err != nil {
+				return err
+			}
+			cur = next
+			continue
 		}
-		return p.Ops[0].Member, true, true
-	}
-	for _, op := range p.Ops {
-		if op.Index == nil {
-			return "", false, false
+		obj, ok := unref(cur).(map[string]any)
+		if !ok {
+			return fmt.Errorf("cannot access field %q on a %s value", op.Member, typeName(unref(cur)))
 		}
+		next, ok := obj[op.Member]
+		if !ok {
+			return fmt.Errorf("field %q not found", op.Member)
+		}
+		cur = next
 	}
-	return p.Primary.Ident, false, true
+	last := path[len(path)-1]
+	if last.Index != nil {
+		return indexWrite(ctx, cur, last.Index, v, 0)
+	}
+	obj, ok := unref(cur).(map[string]any)
+	if !ok {
+		return fmt.Errorf("cannot set field %q on a %s value", last.Member, typeName(unref(cur)))
+	}
+	obj[last.Member] = v
+	return nil
 }
 
 func execIf(ctx *evalCtx, stmt *ast.IfStmt) error {

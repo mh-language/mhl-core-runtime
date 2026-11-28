@@ -601,6 +601,9 @@ func FindPipeline(prog *ast.Program, name string) (Pipeline, error) {
 					return Pipeline{}, fmt.Errorf("partial %s %q: expected exactly one `entry step` or `entry route` across its fragments, found %d%s", d.Pipeline.Kind, d.Pipeline.Name, n, hint)
 				}
 			}
+			if err := checkRebindings(d.Pipeline); err != nil {
+				return Pipeline{}, err
+			}
 			return PipelineFromAST(d.Pipeline, aliases, prog), nil
 		}
 	}
@@ -613,6 +616,24 @@ func FindPipeline(prog *ast.Program, name string) (Pipeline, error) {
 		return Pipeline{}, fmt.Errorf("runtime: no pipeline declared in program")
 	}
 	return Pipeline{}, fmt.Errorf("runtime: pipeline %q not found", name)
+}
+
+// checkRebindings refuses a pipeline whose body (every fragment of a
+// partial one) declares one input/const/var/mem name twice
+// (ast.Pipeline.Rebindings): one declaration would silently replace the
+// other. lint.checkRebindings reports the same, with both positions — the
+// positions here carry no file name for an imported fragment, so the error
+// names none.
+func checkRebindings(p *ast.Pipeline) error {
+	rb := p.Rebindings()
+	if len(rb) == 0 {
+		return nil
+	}
+	r := rb[0]
+	if r.First.Kind == r.Again.Kind {
+		return fmt.Errorf("%s %q: %s %q is declared twice — one would silently replace the other; declare it once (`mhl lint` shows where)", p.Kind, p.Name, r.Again.Kind, r.Again.Name)
+	}
+	return fmt.Errorf("%s %q: %s %q has the name of %s %q — one would silently replace the other; rename one (`mhl lint` shows where)", p.Kind, p.Name, r.Again.Kind, r.Again.Name, r.First.Kind, r.First.Name)
 }
 
 // repeatConfigFromExpr reads a `repeat { stop_when, max_iterations }`

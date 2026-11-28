@@ -126,12 +126,9 @@ func resetMemVar(ctx *evalCtx, name string) error {
 // backing storage with every alias), then writes the whole mutated
 // container back (readMemVar hands out a copy, so the mutation alone would
 // not reach the stored value).
-// ops is the index-chain to apply on top of name — assign.Target.Ops for an
-// ordinary `pending["key"] = value` target, or nil for a `self.name = value`
-// target (assignTargetBase restricts self to a whole-value assignment, so
-// execAssign always passes nil there regardless of assign.Target.Ops, which
-// for that shape is the unrelated `.name` member trailer, not an index
-// chain).
+// ops is the `.field`/`[index]` chain written through on top of name
+// (ast.AssignTarget's path): `pending["key"] = value` and `self.pending.key
+// = value` both pass the one trailer after the mem's own name.
 func execMemAssign(ctx *evalCtx, name string, ops []*ast.Trailer, assign *ast.AssignStmt) error {
 	v, err := evalExpr(ctx, assign.Value)
 	if err != nil {
@@ -162,11 +159,7 @@ func execMemAssign(ctx *evalCtx, name string, ops []*ast.Trailer, assign *ast.As
 			return err
 		}
 	}
-	container, err := applyTrailers(ctx, root, ops[:len(ops)-1], 0)
-	if err != nil {
-		return err
-	}
-	if err := indexWrite(ctx, container, ops[len(ops)-1].Index, v, 0); err != nil {
+	if err := writePath(ctx, root, ops, v); err != nil {
 		return err
 	}
 	return writeMemVar(ctx, name, root)

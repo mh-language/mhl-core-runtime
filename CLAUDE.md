@@ -332,7 +332,13 @@ Key packages:
   fork, and deletes them when it ends; lint puts them in scope via `groupScope`. The merge
   param is optional (`merge { ... }`, `Stage.MergeParam ""`).
   A bare `recv.append(x)` statement is sugar for `recv = recv.append(x)`
-  (`interpreter.appendSugar`, mirrored by `lint.appendSugarTarget` for const/input checks). A `loop pipeline`/`loop
+  (`interpreter.appendSugar`, mirrored by `lint.appendSugarTarget` for const/input checks).
+  What is assignable (`x`, `self.x`, `base.x`, each with any `.field`/`[i]` chain) is one
+  shared definition, `ast.AssignTarget`: the interpreter (`execAssign` → `writePath`, in
+  place) and lint (`checkAssignTarget`) both call it, each resolving `base` against its own
+  scope. A pipeline-level `input`/`const`/`var`/`mem` name declared twice, across fragments
+  included, is `ast.Pipeline.Rebindings`: `lint/rebind.go` reports it, `runtime.FindPipeline`
+  refuses to run it. A `loop pipeline`/`loop
   workflow` declaration may also carry a `max <N>` header clause (`ast.Pipeline.Max`,
   `loop workflow Refine max 3 { ... }`) — pure sugar for `repeat { max_iterations: N }`,
   projected onto `runtime.Pipeline.MaxIterations` in `PipelineFromAST` (an explicit

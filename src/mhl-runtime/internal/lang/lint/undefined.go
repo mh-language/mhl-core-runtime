@@ -209,7 +209,16 @@ func (u *undefWalker) stmt(s *ast.Statement, scope map[string]types.Type) {
 	case s.Break != nil:
 		u.expr(s.Break.Reason, scope)
 	case s.Assign != nil:
-		u.postfix(s.Assign.Target, scope, lexer.Position{})
+		// An assignable target's own name is checkAssignTarget's to report
+		// ("undefined variable"), whether it is written `x`, `x[i]` or
+		// `x.field`; only the index expressions inside it are reads.
+		if _, _, _, ok := ast.AssignTarget(s.Assign.Target); ok && !u.strict {
+			for _, op := range s.Assign.Target.Ops {
+				u.expr(op.Index, scope)
+			}
+		} else {
+			u.postfix(s.Assign.Target, scope, s.Pos)
+		}
 		u.expr(s.Assign.Value, scope)
 	case s.Expr != nil:
 		u.expr(s.Expr.Expr, scope)

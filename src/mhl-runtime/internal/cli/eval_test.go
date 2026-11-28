@@ -238,16 +238,6 @@ func TestEvalCompoundAddAssignTypeMismatchErrors(t *testing.T) {
 	}
 }
 
-func TestEvalAssignToMemberTargetErrors(t *testing.T) {
-	_, err := run(t, wrapStep(`
-        var obj = {a: 1}
-        obj.a = 2
-    `))
-	if err == nil || !strings.Contains(err.Error(), "assignment target must be a plain variable") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
 func TestEvalUndefinedVariableErrors(t *testing.T) {
 	_, err := run(t, wrapStep(`log(ghost)`))
 	if err == nil || !strings.Contains(err.Error(), `undefined variable "ghost"`) {
@@ -1513,19 +1503,6 @@ func TestEvalBracketIndexAssignOnObjectWritesDynamicField(t *testing.T) {
 	}
 	if !strings.Contains(out, `{"a":99,"b":2}`) {
 		t.Errorf("unexpected output: %s", out)
-	}
-}
-
-func TestEvalMemberThenIndexAssignErrors(t *testing.T) {
-	// obj.field = expr was never supported, and mixing a Member trailer into
-	// an index-assignment chain isn't either — only a pure identifier[i]...
-	// chain is an assignable target.
-	_, err := run(t, wrapStep(`
-        var obj = {list: [1, 2, 3]}
-        obj.list[0] = 42
-    `))
-	if err == nil || !strings.Contains(err.Error(), "assignment target must be a plain variable or an array index") {
-		t.Fatalf("unexpected error: %v", err)
 	}
 }
 

@@ -37,3 +37,6 @@ raises when a key is missing or of the wrong type.
   — `obj[key] = value` overwrites an existing field
 - [object_dynamic_key_write_with_nested_objects.mh](object_dynamic_key_write_with_nested_objects.mh)
   — writing through a dynamic key into a nested object
+- [object_field_write.mh](object_field_write.mh) — `obj.field = value` at any depth, mixed
+  with indexes (`cfg.models[1].name = "c"`), with `+=` and `obj.list.append(x)`; an absent
+  last field is added, a missing path raises, and only that variable changes

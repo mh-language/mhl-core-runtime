@@ -1253,7 +1253,7 @@ pipeline P {
 	}
 }
 
-func TestCheckAssignToMemberTargetIsInvalid(t *testing.T) {
+func TestCheckAssignToMemberTargetIsValid(t *testing.T) {
 	dir := t.TempDir()
 	main := filepath.Join(dir, "main.mh")
 	write(t, main, `
@@ -1264,12 +1264,8 @@ pipeline P {
     }
 }
 `)
-	findings := lint.File(main)
-	if len(findings) != 1 {
-		t.Fatalf("expected 1 finding, got %d: %+v", len(findings), findings)
-	}
-	if !strings.Contains(findings[0].Message, "assignment target must be a plain variable") {
-		t.Errorf("unexpected message: %q", findings[0].Message)
+	if findings := lint.File(main); len(findings) != 0 {
+		t.Fatalf("expected no findings, got %+v", findings)
 	}
 }
 
@@ -1326,7 +1322,7 @@ pipeline P {
 	}
 }
 
-func TestCheckAssignToMemberThenIndexTargetIsInvalid(t *testing.T) {
+func TestCheckAssignToMemberThenIndexTargetIsValid(t *testing.T) {
 	dir := t.TempDir()
 	main := filepath.Join(dir, "main.mh")
 	write(t, main, `
@@ -1337,12 +1333,8 @@ pipeline P {
     }
 }
 `)
-	findings := lint.File(main)
-	if len(findings) != 1 {
-		t.Fatalf("expected 1 finding, got %d: %+v", len(findings), findings)
-	}
-	if !strings.Contains(findings[0].Message, "assignment target must be a plain variable or an array index") {
-		t.Errorf("unexpected message: %q", findings[0].Message)
+	if findings := lint.File(main); len(findings) != 0 {
+		t.Fatalf("expected no findings, got %+v", findings)
 	}
 }
 

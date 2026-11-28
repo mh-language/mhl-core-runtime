@@ -293,7 +293,7 @@ func appendSugarTarget(s *ast.Statement) *ast.Postfix {
 		return nil
 	}
 	recv := &ast.Postfix{Primary: pf.Primary, Ops: pf.Ops[:len(pf.Ops)-2]}
-	if _, _, ok := assignTargetBase(recv); !ok {
+	if _, _, _, ok := ast.AssignTarget(recv); !ok {
 		return nil
 	}
 	return recv

@@ -8,6 +8,6 @@ test array_slice_assignment_is_rejected {
         } catch (e) {
             result = "Caught exception: ${e}"
         }
-        are_equal(result, "Caught exception: assignment target must be a plain variable or an array index, not a nested field")
+        are_equal(result, "Caught exception: assignment target must be a variable or a field or index of one (x, x.field, x[i]), not a call, a slice or an optional access")
     }
 }

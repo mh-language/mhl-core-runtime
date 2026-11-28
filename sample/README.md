@@ -45,6 +45,10 @@ este índice cobre apenas o que tem exemplo executável aqui.
   → [syntax/array_statements/](syntax/array_statements/README.md)
 - **Asserções** (`are_equal`, `are_not_equal`, `is_true`, `is_false`, `is_null`, `not_null`,
   `includes`) — usadas dentro de `test`/`describe`. → ver [`test`](#t)
+- **Atribuição a campo** `x.campo = v` — em qualquer profundidade, misturada com índices
+  (`self.spec.attempts += 1`, `cfg.models[0].name = "b"`).
+  → [object_field_write.mh](syntax/object_property_access/object_field_write.mh) ·
+  [stage_state_in_its_own_fragment.mh](syntax/stages/stage_state_in_its_own_fragment.mh)
 - **Atribuição composta `+=`** — números, strings e arrays; também em índices.
   → [syntax/compound_assignment/](syntax/compound_assignment/README.md)
 
@@ -398,9 +402,12 @@ este índice cobre apenas o que tem exemplo executável aqui.
 - **Valor vs. referência** — objetos e arrays são copiados; `ref` é compartilhado.
   → [syntax/value_vs_ref/](syntax/value_vs_ref/README.md)
 - **`.values()`** — valores de um objeto. → [object_get_keys_and_values.mh](syntax/object_property_access/object_get_keys_and_values.mh)
-- **`var`** — variável mutável (local, de pipeline, de `tool`, de grupo `parallel`).
+- **`var`** — variável mutável (local, de pipeline, de `tool`, de grupo `parallel`). Cada nome
+  de pipeline (`input`/`const`/`var`/`mem`) é declarado uma única vez, mesmo num workflow
+  dividido em fragmentos.
   → [var_initializes_in_order_and_resets_per_call.mh](syntax/tool_scope/var_initializes_in_order_and_resets_per_call.mh) ·
-  [parallel_group_vars_workflow_example.mh](features/pipelines/parallel_group_vars_workflow_example.mh)
+  [parallel_group_vars_workflow_example.mh](features/pipelines/parallel_group_vars_workflow_example.mh) ·
+  [stage_state_in_its_own_fragment.mh](syntax/stages/stage_state_in_its_own_fragment.mh)
 
 ## W
 

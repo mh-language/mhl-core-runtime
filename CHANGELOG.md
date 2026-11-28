@@ -10,6 +10,35 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **Assigning a field: `x.field = value`.** An assignment target can now be a field or an
+  element of a variable, at any depth and mixed with indexes: `spec.attempts += 1`,
+  `self.spec.attempts += 1`, `base.result.status = "done"`, `cfg.models[0].name = "b"`.
+  Before, only `x`, `x[i]` and `self.x` were accepted, so a group of related values had to
+  be written back whole (`self.spec = self.spec with { attempts: ... }`) or kept as separate
+  variables. Every part of the path but the last must exist, as on a read. A last field the
+  object doesn't have is added, like `x["key"] = value`. The write changes only that
+  variable, because values never alias. A call, a slice or `?.` in the target is still
+  refused, now with the message "assignment target must be a variable or a field or index
+  of one". A constant, an input or the typed parameter stays read-only through its fields.
+  The `append` statement follows: `self.gen.valid.append(x)` on its own line now means
+  `self.gen.valid = self.gen.valid.append(x)`. Before, it did nothing and no error was
+  reported. No syntax changed, so existing checkpoints still resume.
+
+### Changed
+
+- **A pipeline name can be declared only once.** An `input`, `const`, `var` or `mem` name
+  declared a second time in the same workflow, including in another `partial` fragment, is
+  now a `mhl lint` error, and `mhl run` refuses to start the workflow. Before, both
+  declarations were accepted and one silently replaced the other: two `var status` in two
+  fragments ended with whichever fragment came last in import order, and a `var n` next to
+  an `input n` overwrote the input's default. The finding points at the second declaration
+  and names the first: `var "status" is declared twice (first at main.mh:7)`. Rename one of
+  the two, or delete the extra declaration.
+- `mhl lint` no longer reports an undefined name twice, once on line 0, in an assignment
+  like `ghost.x = 1`.
+
 ## 2.0.0 — 2026-11-27
 
 ### Added

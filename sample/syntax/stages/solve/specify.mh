@@ -1,0 +1,19 @@
+// The Specification phase of Solve (see ../stage_state_in_its_own_fragment.mh).
+// Its state is one object, declared here, where the phase uses it.
+partial workflow Solve stage Specification {
+    var spec = {text: "", clauses: [], attempts: 0}
+
+    step Specify {
+        self.spec.attempts += 1
+
+        if (self.spec.attempts < 2) {
+            // the first draft had no clause: ask again
+            goto Specify
+        }
+
+        self.spec.clauses.append("C1: output is the sum")
+        self.spec.text = "${base.problem.statement} (${base.problem.examples.size()} example): ${self.spec.clauses.join("; ")}"
+
+        goto Generation
+    }
+}

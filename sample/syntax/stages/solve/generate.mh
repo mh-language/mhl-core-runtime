@@ -1,0 +1,20 @@
+// The Generation phase of Solve (see ../stage_state_in_its_own_fragment.mh). It
+// reads the Specification phase's state as `self.spec` and fills the base's
+// `result` one field at a time.
+partial workflow Solve stage Generation {
+    var gen = {pool: [], valid: []}
+
+    step Generate {
+        for (var i in [1, 2, 3]) {
+            self.gen.pool.append("candidate ${i}")
+        }
+
+        self.gen.valid.append(self.gen.pool[0])
+
+        base.result.spec = self.spec.text
+        base.result.program = self.gen.valid[0]
+        base.result.attempts = self.spec.attempts
+
+        complete()
+    }
+}
