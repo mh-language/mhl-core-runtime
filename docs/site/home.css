@@ -167,6 +167,8 @@ summary:hover { color: #f79a7d; }
 .start-example-link { color: #f79a7d; font-size: 12px; }
 .start-example-link:hover { text-decoration: underline; }
 .run-result { font-size: 10px; color: #b9d7a5; margin: 10px 0 0 34px; }
+.init-files { list-style: none; margin: 10px 0 0 34px; padding: 0; color: #b9c5b9; font-size: 11px; line-height: 1.9; }
+.init-files code { color: #e8c0a6; font-size: 10px; }
 .docs-section { padding-bottom: 65px; }
 .docs-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-block: 1px solid var(--line); }
 .docs-grid > a { padding: 23px; border-right: 1px solid var(--line); transition: background .15s; }

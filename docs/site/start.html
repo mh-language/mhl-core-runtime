@@ -49,13 +49,13 @@
   <main id="main">
     <section class="container page-intro">
       <h1 data-pt="Seu primeiro workflow">Your first workflow</h1>
-      <p class="hero-description" data-pt="Crie um arquivo .mh, valide o código e veja o resultado no terminal.">Create a .mh file, check the code, and see the result in your terminal.</p>
+      <p class="hero-description" data-pt="Crie um projeto, escreva um arquivo .mh, valide o código e veja o resultado no terminal.">Create a project, write a .mh file, check the code, and see the result in your terminal.</p>
     </section>
     <section id="install" class="start-section">
       <div class="container start-layout">
         <div class="start-copy">
           <h2 data-pt="Do arquivo ao terminal">From file to terminal</h2>
-          <p data-pt="Você só precisa da CLI do MHL. Salve o arquivo em uma pasta e rode os comandos no terminal a partir dela.">You only need the MHL CLI. Save the file in a folder and run the commands from that folder in your terminal.</p>
+          <p data-pt="Você só precisa da CLI do MHL. O mhl init cria a pasta do projeto; rode os outros comandos de dentro dela.">You only need the MHL CLI. mhl init creates the project folder; run the other commands from inside it.</p>
         </div>
         <div class="start-steps">
           <div class="install-step"><h3><span>1</span><span data-pt="Instale o MHL">Install MHL</span></h3>
@@ -65,12 +65,20 @@
             </div>
             <a class="release-link" href="download.html#cli" data-pt="Instalação manual e verificação da CLI →">Manual installation and CLI verification →</a>
           </div>
-          <div class="install-step"><h3><span>2</span><span data-pt="Salve como hello.mh">Save as hello.mh</span></h3><div class="install-command"><button class="copy-button" data-copy="hello-code" type="button" data-pt="Copiar">Copy</button><pre><code id="hello-code" class="language-mhl">workflow Hello {
+          <div class="install-step"><h3><span>2</span><span data-pt="Crie o projeto">Create a project</span></h3><div class="install-command"><button class="copy-button" data-copy="init-command" type="button" data-pt="Copiar">Copy</button><pre><code id="init-command">mhl init hello
+cd hello</code></pre></div>
+            <ul class="init-files">
+              <li><code>main.mh</code> <span data-pt="um exemplo pronto para rodar e testar">a sample, ready to run and test</span></li>
+              <li><code>mhlproj.json</code> <span data-pt="a versão do mhl que criou o projeto">the mhl version that created the project</span></li>
+              <li><code>.mhl/skills/</code>, <code>AGENTS.md</code> <span data-pt="ensinam seu agente de IA a escrever .mh">teach your AI agent to write .mh</span></li>
+            </ul>
+          </div>
+          <div class="install-step"><h3><span>3</span><span data-pt="Salve como hello.mh">Save as hello.mh</span></h3><div class="install-command"><button class="copy-button" data-copy="hello-code" type="button" data-pt="Copiar">Copy</button><pre><code id="hello-code" class="language-mhl">workflow Hello {
     step Greet {
         log("Hello, Ana!")
     }
 }</code></pre></div></div>
-          <div class="install-step"><h3><span>3</span><span data-pt="Valide e execute">Check and run</span></h3><div class="install-command"><button class="copy-button" data-copy="run-command" type="button" data-pt="Copiar">Copy</button><pre><code id="run-command">mhl lint hello.mh
+          <div class="install-step"><h3><span>4</span><span data-pt="Valide e execute">Check and run</span></h3><div class="install-command"><button class="copy-button" data-copy="run-command" type="button" data-pt="Copiar">Copy</button><pre><code id="run-command">mhl lint .
 mhl run hello.mh</code></pre></div><p class="run-result"><span aria-hidden="true">↳</span> <samp>Hello, Ana!</samp></p></div>
         </div>
       </div>
