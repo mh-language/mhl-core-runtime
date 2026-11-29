@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
+
+### Changed
+
+- Bundles the mhl runtime v2.2.0.
 
 ## 0.14.0
 
