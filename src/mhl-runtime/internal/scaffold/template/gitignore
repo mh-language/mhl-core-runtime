@@ -1,0 +1,5 @@
+# run state written by `mhl run` (checkpoints, sessions); .mhl/skills is meant to be committed
+.mhl/state/
+
+# secrets loaded by `mhl run` / `mhl test`
+.env

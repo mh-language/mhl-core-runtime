@@ -7,7 +7,7 @@ SAMPLE := ../../sample
 VERSION := $(shell git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X $(MODULE)/internal/cli.Version=$(VERSION)
 
-.PHONY: build test functional-test release clean verify-release redhat mac-apple-silicon linux-arm64
+.PHONY: build test functional-test release clean verify-release redhat mac-apple-silicon linux-arm64 sync-skills
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/mhl $(CMD)
@@ -22,6 +22,16 @@ functional-test: build
 	$(SAMPLE)/mhl lint $(SAMPLE)
 	$(SAMPLE)/mhl test $(SAMPLE)/syntax
 	$(SAMPLE)/mhl test $(SAMPLE)/features --env-file $(SAMPLE)/features/env/sample.env
+
+# refreshes the copy of the repo's skills/mhl-* that `mhl init` embeds into a
+# new project's .mhl/skills (go:embed cannot reach outside the module);
+# internal/scaffold's TestEmbeddedSkillsMatchRepo fails until this is run
+SCAFFOLD_SKILLS := internal/scaffold/skills
+sync-skills:
+	rm -rf $(SCAFFOLD_SKILLS)
+	mkdir -p $(SCAFFOLD_SKILLS)
+	cp -R ../../skills/mhl-* $(SCAFFOLD_SKILLS)/
+	find $(SCAFFOLD_SKILLS) -name .DS_Store -delete
 
 # Red Hat runs the standard Linux binaries; build both supported CPU architectures.
 redhat: $(DIST)/linux-amd64/mhl $(DIST)/linux-arm64/mhl

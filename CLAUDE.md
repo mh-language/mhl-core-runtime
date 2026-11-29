@@ -33,6 +33,9 @@ prompts, and the pipelines that wire them together. It has five tracked parts:
 - **`skills/`** — agent skills teaching models to write `.mh`. Every ` ```mh ` block is a
   complete program checked by `MHL=src/mhl-runtime/dist/mhl skills/check.sh`, not by CI; run
   it and update the matching skill when a language change invalidates what they teach.
+  `mhl init` embeds a copy in `src/mhl-runtime/internal/scaffold/skills` (go:embed can't reach
+  outside the module): after editing a skill run `make sync-skills` there, or `make test`
+  fails (`TestEmbeddedSkillsMatchRepo`).
 
 A `dotnet/` directory may be present locally but is `.gitignore`d in its entirety — it is not
 part of this repository and unrelated to `mhl`.
@@ -75,7 +78,7 @@ exist in this checkout) — a pre-existing gap, not something a normal change wi
 The built CLI itself:
 
 ```sh
-mhl init [dir]  # scaffolds an immediately-runnable main.mh; never overwrites
+mhl init [dir]  # scaffolds a project (internal/scaffold): runnable main.mh (+ a test block), mhlproj.json ({mhl, skills} = this binary's version, a record nothing reads yet), .mhl/skills (embedded copy of skills/mhl-*), AGENTS.md pointing at them, .gitignore (.mhl/state/, .env); never overwrites: an existing main.mh/mhlproj.json aborts before any write, any other existing file is skipped
 mhl run <pipeline.mh> [--workflow <name>] [--input key=value ...] [--resume [--force] [--decision <json> | --from <stage>]] [--format text|json|jsonl] [--dry-run] [--no-cache] [--state-dir <path>] [--env-file <path> ...]  # --state-dir: the root of the run's .mhl/state (execsvc.Request.BaseDir; default "."); --no-cache: no agent reply from `cache:` (interpreter.WithoutAgentCache via execsvc.Request.NoCache; fresh replies still written); --workflow picks the declared pipeline/workflow (default: first entry point; execsvc.Request.Workflow); --format jsonl streams events (cli/run_events.go: run_start, step_start/step_end ← execsvc.Request.OnStart/OnStep/OnStepEnd, log, result); SIGINT/SIGTERM cancel at the step boundary (checkpoint saved), a second one kills; --resume refuses a checkpoint whose pipeline definition changed shape (digest), --force downgrades to warning; --format json emits one typed result/error object (runtime.StepError / InvalidInputsError feed its kind/step/hint), run output → its `log` field; --dry-run = validate (parse/imports/lint/input contract — presence *and* declared value types, via the shared `execsvc.coerceInputs`) + print static plan via execsvc.Inspect, executes nothing
 mhl test <file.mh|dir> [--env-file <path> ...]  # run and test first load ./.env, or each --env-file instead (internal/features/dotenv via cli/envfile.go, before extensions load); an already-set variable always wins
 mhl lint [dir]

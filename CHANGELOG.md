@@ -10,6 +10,18 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **`mhl init` scaffolds a whole project.** Besides `main.mh`, which now also carries a
+  `test` block so `mhl test main.mh` passes right away, it writes `mhlproj.json` with the mhl
+  version that created the project (`{"mhl": "X.Y.Z", "skills": "X.Y.Z"}`; a record for now,
+  nothing reads it), the mhl agent skills under `.mhl/skills/` (the same `mhl-*` skills this
+  repository ships, at the binary's version), an `AGENTS.md` telling an AI agent to read
+  them before writing `.mh`, and a `.gitignore` for `.mhl/state/` and `.env`. It still never
+  overwrites a file: an existing `main.mh` or `mhlproj.json` stops it before anything is
+  written, and any other file that already exists (a `.gitignore`, an `AGENTS.md`) is left
+  as it is and reported as skipped, so `mhl init` also works inside an existing repository.
+
 ## 2.1.0 — 2026-11-28
 
 ### Added

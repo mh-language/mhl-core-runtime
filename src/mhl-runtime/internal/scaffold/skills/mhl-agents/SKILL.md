@@ -1,0 +1,445 @@
+---
+name: mhl-agents
+description: Declare and call LLM backends in mhl. Use for agent, router, prompt, skill and schema declarations, before and after hooks, structured output, and retry, cache, rate_limit or fallback configuration.
+---
+
+# mhl agents
+
+Assumes the `mhl-language` skill. An `agent` is a **one-shot call**: a CLI subprocess
+(`cli/*`) or an Ollama request (`ollama/*`) that takes a prompt and returns a string. It
+cannot call a tool mid-generation on mhl's behalf. So the program does the deterministic
+work around the model: it fetches the data, builds the prompt, and validates the answer.
+
+## Declaring an agent
+
+The runtime reads exactly: `engine`, `command`, `args`, `stdin`, `cwd`, `endpoint`,
+`temperature`, `log`, `log_mode`, `trace`, `retry`, `cache`, `rate_limit`, `fallback`,
+`timeout`, `kill_grace`, `skills`, `system_prompt`, `before`, `after`, `description`.
+Anything else fails both `mhl lint` and the call itself, including `api_key` (let the CLI
+read its own environment). `Name.run(...)` takes only `prompt`, `schema`, `skills`,
+`timeout` and the agent's own declared `input`s. Any other argument is an error, not an
+ignored extra.
+
+```mh
+agent Claude {
+    engine: "cli/claude-code"
+    command: env("MODEL_CMD", "claude")     // swappable per environment
+    args: ["-p", "${prompt}", "--output-format", "text"]
+
+    retry: {
+        max_attempts: 3
+        delay: 2s
+        retry_on: [500, 503, "timeout", "rate_limit"]
+    }
+
+    timeout: 10m                            // per attempt
+    cache: { ttl: 10m, storage: "disk" }
+    rate_limit: { requests_per_minute: 20, concurrency: 2 }
+}
+
+agent Local {
+    engine: "ollama/qwen2.5-coder"
+    endpoint: "http://localhost:11434"
+    temperature: 0.1
+    fallback: [Claude]
+}
+```
+
+**Placeholders.** `"${prompt}"` and `"${schema}"` are recognized only as a **whole**
+`args:` element. `"pre ${prompt}"` is a lint error. Without either placeholder, the prompt
+is appended as the last argument. An `args:` element may also be an expression
+(`env("FLAG", "x")`). A `"${name}"` naming a declared `input` is substituted anywhere in a
+literal `args:` element or in `stdin:`.
+
+**Large prompts** go through `stdin:` instead of `args:`, where placeholders are
+substituted anywhere in the string. Whole documents in argv hit the ~32 KB command-line
+limit on Windows. Some CLIs treat piped text that reads like an instruction as prompt
+injection, so keep stdin content phrased as data and the instruction in `args:`.
+
+```mh
+agent Summarizer {
+    command: "sh"
+    args: ["-c", "cat"]              // stands in for: claude -p "Summarize stdin"
+    stdin: "${prompt}"
+}
+
+test summarizer {
+    describe prompt_arrives_on_stdin {
+        are_equal(Summarizer.run(prompt: "a long document"), "a long document")
+    }
+}
+```
+
+**Give every network-bound agent a `timeout:`.** Without one, a CLI that hangs on a dead
+connection hangs the step forever. The deadline applies per attempt. When it elapses, the
+agent's whole process group gets SIGTERM, then SIGKILL after `kill_grace:` (default
+`10s`). The call then fails with `agent "Name" timeout after 10m: <stderr tail>`. A
+timeout is retried only when `retry_on` lists `"timeout"` (or `retry_on` is absent), so
+leave `"timeout"` out for agents that edit files. `Name.run(..., timeout: 45m)` overrides
+the deadline for one call. The value may also be an expression that yields a duration
+string, such as `"30m"`.
+
+```mh
+agent Hung {
+    command: "sh"
+    args: ["-c", "sleep 5"]                 // stands in for a CLI stuck on the network
+    timeout: 200ms
+}
+
+test hung_agent {
+    describe times_out_and_finally_runs {
+        var message = ""
+        var cleaned = false
+
+        try {
+            Hung.run(prompt: "x")
+        } catch (e) {
+            message = e
+        } finally {
+            cleaned = true
+        }
+
+        is_true(message.contains("timeout after 200ms"))
+        is_true(cleaned)
+    }
+}
+```
+
+**Run the CLI directly, not through a wrapper script.** Declare what changes per call as
+inputs: `input repo: string`, `input model: string = "auto"`. A call fills them by name,
+`Coder.run(prompt: task, repo: "/abs")`. An input without a default is required, and a
+name the agent doesn't declare is an error. `args`, `cwd`, `stdin`, `log`, `timeout` and
+the hooks read inputs by name. The `prompt:` argument doesn't see them. A fallback gets the
+same inputs, so it must declare them all.
+
+- `cwd:` sets the directory the process starts in. It must exist, or the call fails before
+  anything starts. A relative `command:` such as `"./bin/x"` still resolves against mhl's
+  directory.
+- `...expr` inside `args:` splices in a string array. `[]` inserts nothing, so
+  `...(if (e.is_empty()) [] else ["--effort", e])` drops a flag pair, and
+  `...dirs.flat_map((d) -> ["--add-dir", d])` repeats one. A `null` spread is an error.
+- `log:` streams stdout live into a file. `""` turns it off for that call. Add
+  `log_mode: "truncate"` so each retry starts the file empty.
+- When the process exits non-zero, the error ends with `partial stdout:` and the tail of
+  its stdout. `retry_on` never matches that part.
+
+```mh
+agent Coder {
+    input repo: string
+    input effort: string = ""
+    input dirs: string[] = []
+    input live: string = ""
+
+    command: "sh"
+
+    // stands in for a coding CLI: prints its directory and argv
+    args: [
+        "-c", "echo \"$(pwd -P) $*\"", "sh",
+        ...(if (effort.is_empty()) [] else ["--effort", effort]),
+        ...dirs.flat_map((d) -> ["--add-dir", d])
+    ]
+    stdin: "${prompt}"
+    cwd: repo                               // per call: no `cd` wrapper
+    log: live
+    log_mode: "truncate"
+}
+
+test coder_in_repo {
+    describe inputs_shape_each_call {
+        are_equal(Coder.run(prompt: "fix", repo: "/"), "/")
+        are_equal(
+
+            Coder.run(prompt: "fix", repo: "/", effort: "high", dirs: ["/a"], live: "/tmp/mhl-skill-live/coder.log"),
+            "/ --effort high --add-dir /a"
+        )
+
+        is_true(fs.read("/tmp/mhl-skill-live/coder.log").contains("--add-dir /a"))
+    }
+}
+```
+
+A failed call retries, then tries each `fallback` in order, then raises a catchable error.
+`retry.backoff`, `cache.strategy` and `rate_limit.on_exceeded` accept one value each
+(`"exponential"`, `"exact"`, `"queue"`), so leave them out.
+
+Give any agent call that a resume may repeat a `cache`.
+
+## Feeding context: before and after
+
+Fetch data in a `before` hook rather than asking the model to go get it. The hook runs
+real calls through mhl, and its returned fields become `${...}` bindings in the prompt.
+
+```mh
+tool Repo {
+    diff(): string -> "- old\n+ new"
+}
+
+agent Reviewer {
+    command: "echo"
+    args: ["${prompt}"]
+
+    before: () -> {
+        return { diff: Repo.diff() }
+    }
+
+    // Runs once on the final response, bound as `result`.
+    // Return a string to replace it, or nothing to pass it through.
+    after: () -> {
+        return result.trim()
+    }
+}
+
+test reviewer {
+    describe before_fields_reach_the_prompt {
+        is_true(Reviewer.run(prompt: "Review: ${diff}").contains("+ new"))
+    }
+}
+```
+
+Both hooks take zero parameters. Assignments inside them never reach the caller, so the
+return value (or a tool, extension or `mem` effect) is the only way out. `after` must
+return a string or nothing.
+
+## Prompts
+
+Declare a `prompt` for any text you reuse or test. It is a typed template, so a missing
+or unknown argument fails instead of rendering a broken prompt.
+
+```mh
+prompt Role() {
+    "You are a security reviewer."
+}
+
+prompt Review(role: prompt, file: string, lang: string = "en") {
+    """
+    ${role}
+    Review ${file}. Answer in ${lang}.
+    """
+}
+
+test prompts {
+    describe composition {
+        var text = Review(role: Role(), file: "auth.go")
+
+        is_true(text.starts_with("You are a security reviewer."))
+        is_true(text.contains("Answer in en."))
+    }
+}
+```
+
+- Call with named arguments. Parameter defaults must be strings; an omitted parameter takes
+  its default.
+- Move long prompts to Markdown: `prompt Review(file: string) from "review.prompt.md"`,
+  resolved relative to the declaring file. Write `\${NAME}` for a literal placeholder.
+- Keep caller-supplied text clearly delimited as data inside the prompt, separate from the
+  instruction.
+
+### Variants per harness or model
+
+When a harness or model wants a different prompting style, give the prompt one `default` arm
+and `for "<pattern>"` arms. The agent picks the arm in its own declaration, so call sites stay
+the same:
+
+```mh
+prompt Review(file: string) {
+    default            { "Review ${file} and list the problems." }
+    for "claude/*"     { "<task>Review ${file}</task>" }
+    for "codex/gpt-5*" { "codex: review ${file}" }
+}
+
+agent Claude {
+    input model: string = "sonnet"
+    command: "sh"
+    args: ["-c", "cat"]
+    stdin: prompt.target("claude/" + model)
+}
+
+agent Codex {
+    input model: string = "codex/gpt-5.6"
+    command: "sh"
+    args: ["-c", "cat"]
+    stdin: "${prompt.target(model)}"
+}
+
+test variants {
+    describe each_agent_picks_its_arm {
+        var p = Review(file: "auth.go")
+        are_equal(Claude.run(prompt: p), "<task>Review auth.go</task>")
+        are_equal(Codex.run(prompt: p), "codex: review auth.go")
+        are_equal(Codex.run(prompt: p, model: "ollama/qwen"), "Review auth.go and list the problems.")
+    }
+}
+```
+
+- In an agent's `command`/`args`/`stdin`/`cwd`/`log`/`timeout` expressions, `prompt` is the
+  call's prompt. The literal form `"${prompt.target(X)}"` takes an input name or a string
+  literal; `"${prompt}"` is always the default.
+- Selection: an exact pattern, then the longest prefix ending in `*`, then `default`.
+- A rendered prompt is a string carrying its variants through vars and tool parameters.
+  Concatenating or otherwise transforming it gives a plain string (the default text). If a
+  harness needs a wrapper, build it inside the agent:
+  `stdin: Wrap.line(prompt.target(...))`.
+- Keep every parameter in the default arm. Two renderings that share a default text but differ
+  in an arm make `.target` fail.
+
+## Structured output
+
+`Agent.run` always returns a string. Pair a schema with `json.parse`, then check the
+result before trusting it.
+
+```mh
+agent Extractor {
+    engine: "cli/claude-code"
+    command: "claude"
+    args: ["-p", "${prompt}", "--output-format", "json", "--json-schema", "${schema}"]
+}
+
+tool Parse {
+    // Each CLI wraps its answer differently; test this against a captured sample.
+    finding(raw: string): any {
+        var envelope = {}
+
+        try {
+            envelope = json.parse(raw)
+        } catch (e) {
+            fail("model returned invalid JSON: ${e}")
+        }
+
+        var finding = envelope?.structured_output
+
+        if (finding == null) {
+            fail("no structured_output in: ${raw}")
+        }
+
+        return finding
+    }
+}
+
+pipeline Extract {
+    input text: string
+
+    var finding = null
+
+    step Ask timeout 2m {
+        var shape = json.stringify({type: "object", properties: {severity: {type: "string"}}})
+
+        var raw = Extractor.run(prompt: "Extract the finding: ${text}", schema: shape)
+
+        self.finding = Parse.finding(raw)
+    }
+}
+
+test parse {
+    describe unwraps_the_envelope {
+        var raw = "{\"structured_output\":{\"severity\":\"high\"}}"
+
+        are_equal(Parse.finding(raw).severity, "high")
+    }
+
+    describe rejects_prose {
+        var message = ""
+
+        try {
+            Parse.finding("Sure! Here is the JSON")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("invalid JSON"))
+    }
+}
+```
+
+For a schema that lives in a file, `schema Finding from "finding.schema.json"` gives
+`{content, path}`: pass `Finding.content` to CLIs that take inline JSON
+(`claude --json-schema`) and `Finding.path` to those that take a file
+(`codex --output-schema`). Lint validates the file, and editing it invalidates checkpoints.
+
+## Routers
+
+A router picks one of several agents. Make the deterministic path do as much as it can,
+and add an LLM `decider` only for what is left.
+
+```mh
+agent Billing {
+    command: "echo"
+    args: ["billing:", "${prompt}"]
+    description: "Invoices, charges and refunds"
+}
+
+agent Support {
+    command: "echo"
+    args: ["support:", "${prompt}"]
+    description: "Account access and technical issues"
+}
+
+agent Judge {
+    command: "sh"
+    args: ["-c", "printf Support"]       // a real LLM in production
+}
+
+router Frontdesk {
+    agents: [Billing, Support]
+    select: (prompt) -> {
+        if (prompt.contains("invoice")) {
+            return nameof(Billing)
+        }
+
+        return null          // null cascades to the decider
+    }
+
+    decider: Judge
+}
+
+test frontdesk {
+    describe keyword_skips_the_llm {
+        are_equal(Frontdesk.select(prompt: "my invoice"), "Billing")
+        are_equal(Frontdesk.delegate(prompt: "my invoice"), "billing: my invoice")
+    }
+
+    describe unknown_prompt_reaches_the_decider {
+        are_equal(Frontdesk.delegate(prompt: "cannot log in"), "support: cannot log in")
+    }
+}
+```
+
+Return `nameof(Billing)`, not `"Billing"`, so lint catches a typo. `.select()` runs only
+the hook and never the agent. An agent's `description` feeds the decider, so write it for
+that reader. A router without `decider` needs an exhaustive `select`. Use `spawn` on agents
+only; a router call cannot be spawned.
+
+## Skills
+
+A `skill` is a Markdown instruction package with `name` and `description` frontmatter
+(flat keys only). It is never executed.
+
+```mh-fragment
+skill CodeReview from "./skills/code-review/SKILL.md"
+
+agent Reviewer {
+    command: "claude"
+    args: ["-p", "${prompt}"]
+    skills: [CodeReview]                 // allow-list
+    system_prompt: (skills, prompt) -> {
+        var text = ""
+
+        for (var s in skills) {
+            text += "## ${s.frontmatter.name}\n${s.content}\n\n"
+        }
+
+        return text + prompt
+    }
+}
+
+// In a step:
+Reviewer.run(skills: [CodeReview], prompt: "Review this diff.")
+```
+
+`system_prompt` is the only path from a selected skill to the request, and it runs only
+when the call passes `skills:`. There is no `${skills}` placeholder.
+
+## Security
+
+Keep secrets out of `args`, `stdin` and prompts; let the agent CLI read its own
+environment. `env("KEY")` inside `command`/`args` fails closed when unset and is redacted;
+`env("KEY", "default")` opts out of both, so reserve it for non-secrets.

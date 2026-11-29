@@ -22,7 +22,10 @@ of these skills.
 
 ## Install
 
-Copy the folders you want into your agent's skills directory. For Claude Code:
+`mhl init` already writes them into a new project's `.mhl/skills/`, at the version of the
+`mhl` binary that ran it, with an `AGENTS.md` that tells an agent to read them. To install
+them anywhere else, copy the folders you want into your agent's skills directory. For
+Claude Code:
 
 ```sh
 cp -R skills/mhl-* ~/.claude/skills/            # every project

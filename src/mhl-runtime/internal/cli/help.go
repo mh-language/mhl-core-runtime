@@ -28,7 +28,7 @@ func helpText() string {
 usage: mhl <command> [arguments]
 
 Commands:
-  init [dir]                 Scaffold an immediately-runnable main.mh (never overwrites)
+  init [dir]                 Scaffold a project: main.mh, mhlproj.json, .mhl/skills
   run <file.mh> [flags]      Execute a pipeline or workflow
   test <file.mh|dir>         Run every test { ... } block in a file or directory
   lint [dir]                 Statically check .mh files (default ".")
@@ -105,11 +105,19 @@ func helpPath(args []string) string {
 var commandHelp = map[string]string{
 	"init": `mhl init [dir]
 
-Scaffold an immediately-runnable main.mh in dir (default "."). Never
-overwrites an existing file.
+Scaffold a new project in dir (default "."):
 
-  mhl init            # scaffold ./main.mh
-  mhl init myproject  # scaffold ./myproject/main.mh
+  main.mh        an immediately-runnable sample with a test block
+  mhlproj.json   the mhl version that created the project
+  .mhl/skills/   the mhl skills that teach an AI agent to write .mh
+  AGENTS.md      points an AI agent at .mhl/skills
+  .gitignore     keeps run state (.mhl/state/) and .env out of git
+
+Never overwrites a file: an existing main.mh or mhlproj.json aborts before
+anything is written; any other existing file is skipped and reported.
+
+  mhl init            # scaffold the current directory
+  mhl init myproject  # scaffold ./myproject
 `,
 	"run": `mhl run <file.mh> [flags]
 

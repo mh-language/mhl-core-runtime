@@ -1396,7 +1396,7 @@ test guarded_retry_test {
           <div class="feature-head"><h2><span class="feature-num">16</span>CLI, diagnostics, and security</h2><span class="status status-full">Executable</span></div>
           <p class="feature-lede">The <code>mhl</code> binary handles execution, tests, static analysis, and editor integration.</p>
           <div class="cli-grid">
-            <div class="cli-command"><code>mhl init</code><span>scaffold an immediately-runnable main.mh (never overwrites)</span></div>
+            <div class="cli-command"><code>mhl init [dir]</code><span>scaffold a project: an immediately-runnable <code>main.mh</code> with a test, <code>mhlproj.json</code> (the mhl version that created it), the mhl agent skills in <code>.mhl/skills/</code>, an <code>AGENTS.md</code> pointing at them and a <code>.gitignore</code> for run state. Never overwrites: an existing <code>main.mh</code> or <code>mhlproj.json</code> stops it before anything is written; any other existing file is skipped</span></div>
             <div class="cli-command"><code>mhl run flow.mh</code><span>run the declared pipeline</span></div>
             <div class="cli-command"><code>mhl run flow.mh --input key=value</code><span>supply typed inputs</span></div>
             <div class="cli-command"><code>mhl run flow.mh --workflow Name</code><span>run a specific declared pipeline/workflow when the file has several (default: the first entry point); also applies to <code>--dry-run</code></span></div>
