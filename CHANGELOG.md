@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 2.2.0 — 2026-11-29
+
 ### Added
 
 - **`mhl init` scaffolds a whole project.** Besides `main.mh`, which now also carries a
