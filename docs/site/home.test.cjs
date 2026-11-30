@@ -81,6 +81,13 @@ test('previous homepage fragments still open the corresponding content', () => {
   }
 });
 
+test('the start page shows the sample `mhl init` writes', () => {
+  const template = read('../../src/mhl-runtime/internal/scaffold/template/main.mh').split('\n');
+  while (template.length && (template[0].startsWith('//') || !template[0].trim())) template.shift();
+  assert.equal(examples.get('hello-code'), template.join('\n').trimEnd(),
+    'start.html#hello-code must match internal/scaffold/template/main.mh without its header comment');
+});
+
 // Integration validates the actual source visitors copy, with all state isolated in temp files.
 test('site programs lint and demonstrate routing, max, fan-out, parallel, resume and contracts',
   { skip: !process.env.MHL_BIN }, () => {
@@ -102,11 +109,12 @@ test('site programs lint and demonstrate routing, max, fan-out, parallel, resume
       for (const [id, source] of examples) {
         fs.writeFileSync(file(id), source + '\n');
         assert.match(success(['lint', file(id)]), /No problems found/, id);
-        const inputs = id === 'contracts-code' ? ['--input', 'name=Ana'] : [];
+        const inputs = { 'contracts-code': ['--input', 'name=Ana'], 'hello-code': ['--input', 'name=World'] }[id] ?? [];
         assert.match(success(['run', file(id), '--dry-run', ...inputs]), /No step ran/, id);
       }
 
-      assert.match(success(['run', file('hello-code')]), /Hello, Ana!/);
+      assert.match(success(['run', file('hello-code'), '--input', 'name=World']), /Hello, World!/);
+      assert.match(success(['test', file('hello-code')]), /1 passed, 0 failed/);
       const brief = success(['run', file('workflow-code'), '--input', 'artifact=Brief']);
       assert.match(brief, /brief ready/);
       assert.doesNotMatch(brief, /adr ready/);

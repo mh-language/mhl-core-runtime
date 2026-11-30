@@ -49,7 +49,7 @@
   <main id="main">
     <section class="container page-intro">
       <h1 data-pt="Seu primeiro workflow">Your first workflow</h1>
-      <p class="hero-description" data-pt="Crie um projeto, escreva um arquivo .mh, valide o código e veja o resultado no terminal.">Create a project, write a .mh file, check the code, and see the result in your terminal.</p>
+      <p class="hero-description" data-pt="Crie um projeto, leia o exemplo que vem com ele e veja o resultado no terminal.">Create a project, read the sample it comes with, and see the result in your terminal.</p>
     </section>
     <section id="install" class="start-section">
       <div class="container start-layout">
@@ -68,18 +68,35 @@
           <div class="install-step"><h3><span>2</span><span data-pt="Crie o projeto">Create a project</span></h3><div class="install-command"><button class="copy-button" data-copy="init-command" type="button" data-pt="Copiar">Copy</button><pre><code id="init-command">mhl init hello
 cd hello</code></pre></div>
             <ul class="init-files">
-              <li><code>main.mh</code> <span data-pt="um exemplo pronto para rodar e testar">a sample, ready to run and test</span></li>
+              <li><code>main.mh</code> <span data-pt="o exemplo abaixo, pronto para rodar e testar">the sample below, ready to run and test</span></li>
               <li><code>mhlproj.json</code> <span data-pt="a versão do mhl que criou o projeto">the mhl version that created the project</span></li>
               <li><code>.mhl/skills/</code>, <code>AGENTS.md</code> <span data-pt="ensinam seu agente de IA a escrever .mh">teach your AI agent to write .mh</span></li>
             </ul>
           </div>
-          <div class="install-step"><h3><span>3</span><span data-pt="Salve como hello.mh">Save as hello.mh</span></h3><div class="install-command"><button class="copy-button" data-copy="hello-code" type="button" data-pt="Copiar">Copy</button><pre><code id="hello-code" class="language-mhl">workflow Hello {
+          <div class="install-step"><h3><span>3</span><span data-pt="Abra o main.mh">Open main.mh</span></h3><div class="install-command"><button class="copy-button" data-copy="hello-code" type="button" data-pt="Copiar">Copy</button><pre><code id="hello-code" class="language-mhl">agent Greeter {
+    command: "echo"
+    args: ["${prompt}"]
+}
+
+pipeline Main {
+    input name: string
+
     step Greet {
-        log("Hello, Ana!")
+        var response = Greeter.run(prompt: "Hello, ${name}!")
+        log(response)
     }
-}</code></pre></div></div>
+}
+
+test greeter {
+    describe says_hello {
+        is_true(Greeter.run(prompt: "Hello, World!").contains("World"))
+    }
+}</code></pre></div>
+            <p class="step-note" data-pt="O agente roda echo, então funciona sem chave de API. Troque echo por claude ou codex quando quiser um modelo de verdade.">The agent runs echo, so it works without an API key. Swap echo for claude or codex when you want a real model.</p>
+          </div>
           <div class="install-step"><h3><span>4</span><span data-pt="Valide e execute">Check and run</span></h3><div class="install-command"><button class="copy-button" data-copy="run-command" type="button" data-pt="Copiar">Copy</button><pre><code id="run-command">mhl lint .
-mhl run hello.mh</code></pre></div><p class="run-result"><span aria-hidden="true">↳</span> <samp>Hello, Ana!</samp></p></div>
+mhl run main.mh --input name=World
+mhl test main.mh</code></pre></div><p class="run-result"><span aria-hidden="true">↳</span> <samp>Hello, World!</samp></p></div>
         </div>
       </div>
     </section>
