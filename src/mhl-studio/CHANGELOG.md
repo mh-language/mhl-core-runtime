@@ -6,6 +6,17 @@ section here, and the release workflow uses that section as the release notes.
 
 ## Unreleased
 
+## 0.10.0
+
+### Changed
+
+- **Bundles the mhl runtime v2.3.0.** 0.9.0 shipped a build from between v2.0.0 and v2.1.0.
+  The diagram, the editor's diagnostics and completion, and runs started from the studio
+  now follow the language as of v2.3.0. For example, an agent's `retry`, `cache` and
+  `rate_limit` limits and a `wait`'s `timeout` may be computed (`env("RETRIES", "3")`),
+  and a duration too large to hold is an error. See the language's changelog for the
+  full list.
+
 ## 0.9.0
 
 ### Fixed
