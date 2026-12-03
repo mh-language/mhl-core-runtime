@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 2.3.0 — 2026-12-03
+
 ### Added
 
 - **Agent limits and a wait's timeout can come from configuration.** Besides a literal,
