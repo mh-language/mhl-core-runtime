@@ -77,6 +77,12 @@ func TestNativeTimeoutRejectsNonDuration(t *testing.T) {
 		{`cmd.exec(["true"], timeout: -1)`, `cmd.exec: timeout must not be negative`},
 		{`cmd.exec_all([["true"]], timeout: true)`, `cmd.exec_all: timeout must be a duration`},
 		{`http.get(url: "http://127.0.0.1:1", timeout: "soon")`, `http: timeout must be a duration`},
+		// Past what a duration holds: no longer converted to a CPU-dependent
+		// value (about 292 years on arm64 — no limit — negative on amd64).
+		{`cmd.exec(["true"], timeout: "Infs")`, `cmd.exec: timeout must be a duration (e.g. "30m"), got "Infs"`},
+		{`cmd.exec(["true"], timeout: "99999999999d")`, `cmd.exec: timeout must be a duration (e.g. "30m"), got "99999999999d"`},
+		{`cmd.exec(["true"], timeout: json.parse("1e300"))`, `cmd.exec: timeout must be a duration, got 1e+300 seconds, which no duration can hold`},
+		{`time.sleep("1e2s")`, `time.sleep requires a duration`},
 	}
 	for _, c := range cases {
 		t.Run(c.call, func(t *testing.T) {

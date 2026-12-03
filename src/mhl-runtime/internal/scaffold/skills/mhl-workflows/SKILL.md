@@ -129,8 +129,11 @@ A step is the unit of progress, resume and timeout. Cut steps along these lines:
 - Share state through pipeline `var`s written with `self.x`. They must be JSON-shaped: a
   closure or spawn handle in one fails the run at the next checkpoint. Extract
   `handle.result` into a `var` before the step ends.
-- Add `timeout <duration>` to any step that blocks on an agent or the network. An agent
-  has no `timeout` property; the step clause is what aborts it.
+- Add `timeout <duration>` to any step that blocks on an agent or the network. It caps
+  the whole step, every call and retry included, and aborts the call in flight when it
+  elapses. The agent's own `timeout:` caps one attempt, which a `retry` may repeat (see
+  the `mhl-agents` skill). Give network-bound agents both, with the step's longer than
+  the attempts and delays it has to cover.
 
 ## Branching
 

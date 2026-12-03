@@ -2168,7 +2168,8 @@ func literalDuration(e *ast.Expr) (d time.Duration, literal, ok bool) {
 		return d, true, ok
 	}
 	if n, isNum := ast.NumberValue(e); isNum {
-		return time.Duration(n * float64(time.Second)), true, true
+		d, ok := ast.DurationFromSeconds(n)
+		return d, true, ok
 	}
 	if _, isLit := ast.LiteralValue(e); isLit {
 		return 0, true, false

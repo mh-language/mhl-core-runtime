@@ -87,3 +87,23 @@ pipeline P {
 		t.Errorf("prompt param 1 should carry a default")
 	}
 }
+
+// A duration literal no time.Duration can hold fails at parse time, at its
+// position, wherever it appears — not as a different error, or none, at
+// each place that reads it.
+func TestOutOfRangeDurationIsAParseError(t *testing.T) {
+	for _, src := range []string{
+		`pipeline P { step S timeout 106752d { log(1) } }`,
+		`pipeline P { step S { cmd.exec(["true"], timeout: 99999999999d) } }`,
+		`agent A { command: "sh"
+ retry: { delay: 9999999999999999999ms } }`,
+	} {
+		_, err := Parse(src)
+		if err == nil || !strings.Contains(err.Error(), "is out of range: a duration holds at most about 292 years") {
+			t.Errorf("Parse(%q) = %v, want an out-of-range duration error", src, err)
+		}
+	}
+	if _, err := Parse(`pipeline P { step S timeout 106751d { log(1) } }`); err != nil {
+		t.Errorf("the largest whole-day duration must still parse: %v", err)
+	}
+}

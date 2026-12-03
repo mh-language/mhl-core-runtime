@@ -32,6 +32,18 @@ Per-tag release notes are also generated automatically on the
 
 ### Fixed
 
+- **A duration too large to hold is an error, not a CPU-dependent value.** A duration
+  string or number of seconds past about 292 years (`"99999999999d"`, `"Infs"`,
+  `json.parse("1e300")`) was converted anyway. The result depended on the CPU: on arm64 it
+  became the maximum duration, so the limit was effectively off, and on amd64 it became a
+  negative value. A computed value now fails the call like any other invalid duration.
+  This covers an agent's `timeout:`, `retry.delay`, `cache.ttl`, `wait … timeout` and
+  the duration arguments of `cmd.*`, `http.*` and `time.*`. A duration literal past the
+  range (`timeout 99999999999d`) is now a parse error at its position. Before, the result
+  depended on where it was used: a step's `timeout` was dropped, and a `retry.delay`
+  passed lint and failed only when the run reached it. Duration strings also accept only the literal's notation with an
+  optional sign and decimal fraction (`"-1h"`, `"1.5m"`). Forms such as `"1e3s"`,
+  `"0x10s"` or `"1_000s"` are no longer read as durations.
 - **A computed `timeout:` on `cmd.exec`, `cmd.exec_all` or `http.*` is applied, no longer
   dropped.** Any `timeout:` value but a duration literal was silently ignored, and nothing
   reported it. `cmd.exec(argv, timeout: env("T", "200ms"))` ran with no limit, and an

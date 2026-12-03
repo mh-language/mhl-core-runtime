@@ -23,6 +23,20 @@ func rejectBadNumber(t lexer.Token) (lexer.Token, error) {
 			"(durations are integers with a unit: 30s, 5m, 2h, 7d)", t.Value)
 }
 
+// rejectOutOfRangeDuration turns a Duration token no time.Duration can hold
+// (past about 292 years, e.g. `99999999999d`) into a positioned parse error.
+// Every reader of a duration literal goes through ast.ParseDuration, which
+// refuses such a value; left to each reader, it surfaced as a different
+// error at each use — or none: a step's `timeout` was dropped, a
+// `retry.delay` failed only at run time as "not a duration".
+func rejectOutOfRangeDuration(t lexer.Token) (lexer.Token, error) {
+	if _, ok := ast.ParseDuration(t.Value); !ok {
+		return t, participle.Errorf(t.Pos,
+			"duration %s is out of range: a duration holds at most about 292 years (106751d)", t.Value)
+	}
+	return t, nil
+}
+
 // mhlParser is the compiled Participle parser for the MHL grammar. It is built
 // once at package initialization; a build failure indicates a malformed
 // grammar definition and is a programmer error, so we panic via MustBuild.
@@ -37,6 +51,7 @@ var mhlParser = participle.MustBuild[ast.Program](
 	participle.Map(trimMultiline, "MLString"),
 	// A BadNumber token can never be valid — fail with a clear message.
 	participle.Map(rejectBadNumber, "BadNumber"),
+	participle.Map(rejectOutOfRangeDuration, "Duration"),
 	// The grammar relies on multi-token lookahead to disambiguate, e.g.
 	// named vs positional call arguments and assignment vs expression
 	// statements.
@@ -52,6 +67,7 @@ var mhlExprParser = participle.MustBuild[ast.Expr](
 	participle.Elide("Comment", "Whitespace"),
 	participle.Map(unquoteMHLString, "String"),
 	participle.Map(trimMultiline, "MLString"),
+	participle.Map(rejectOutOfRangeDuration, "Duration"),
 	participle.UseLookahead(participle.MaxLookahead),
 )
 

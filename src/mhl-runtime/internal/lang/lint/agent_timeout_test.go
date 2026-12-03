@@ -23,6 +23,12 @@ func TestAgentTimeoutValues(t *testing.T) {
 		{"zero timeout", `timeout: 0s`, `timeout must be a positive duration`},
 		{"bad string", `timeout: "soon"`, `timeout must be a duration`},
 		{"bool", `timeout: true`, `timeout must be a duration`},
+		{"fractional string", `timeout: "1.5h"`, ""},
+		// Past what a duration holds (about 292 years): these used to pass,
+		// then convert to a CPU-dependent value at run time.
+		{"string past range", `timeout: "99999999999d"`, `timeout must be a duration`},
+		{"seconds past range", `timeout: 99999999999999`, `timeout must be a duration`},
+		{"exponent string", `timeout: "1e3s"`, `timeout must be a duration`},
 		{"grace without timeout", `kill_grace: 5s`, `kill_grace has no effect without timeout`},
 	}
 	for _, tc := range cases {

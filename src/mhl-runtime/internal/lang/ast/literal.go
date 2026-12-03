@@ -1,8 +1,9 @@
 package ast
 
 import (
+	"math"
+	"regexp"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -269,37 +270,57 @@ func LiteralValue(e *Expr) (any, bool) {
 	}
 }
 
+// durationNotation is the notation ParseDuration reads: the duration
+// literal's own (`[0-9]+(ms|s|m|h|d)`, the lexer's Duration token), plus an
+// optional sign and decimal fraction, which a duration string may carry
+// ("-1h" for time.add, "1.5s" as tools.FormatDuration writes it). Anything
+// else strconv.ParseFloat would take — "Inf", "NaN", "1e3", "0x1p4" — is
+// not a duration.
+var durationNotation = regexp.MustCompile(`^[+-]?[0-9]+(?:\.[0-9]+)?(ms|s|m|h|d)$`)
+
+var durationUnits = map[string]time.Duration{
+	"ms": time.Millisecond,
+	"s":  time.Second,
+	"m":  time.Minute,
+	"h":  time.Hour,
+	"d":  24 * time.Hour,
+}
+
 // ParseDuration parses a MHL duration literal (e.g. "2s", "45s", "24h",
-// "7d"). Go's time.ParseDuration has no day unit, so days are handled
-// explicitly.
+// "7d"), or a duration string in the same notation with an optional sign
+// and fraction ("-1h", "1.5m"). Go's time.ParseDuration has no day unit, so
+// days are handled explicitly. ok is false for any other text, and for a
+// value time.Duration cannot hold (about 292 years either way) — such a
+// value used to come back as whatever the float conversion produced, which
+// depends on the CPU: huge on arm64, negative on amd64.
 func ParseDuration(s string) (time.Duration, bool) {
-	if len(s) < 2 {
+	m := durationNotation.FindStringSubmatch(s)
+	if m == nil {
 		return 0, false
 	}
-	// "ms" is the one two-character unit the lexer's Duration pattern
-	// accepts; every other unit is a single trailing letter.
-	if strings.HasSuffix(s, "ms") {
-		n, err := strconv.ParseFloat(s[:len(s)-2], 64)
-		if err != nil {
-			return 0, false
-		}
-		return time.Duration(n * float64(time.Millisecond)), true
-	}
-	unit := s[len(s)-1]
-	numStr := s[:len(s)-1]
-	n, err := strconv.ParseFloat(numStr, 64)
+	n, err := strconv.ParseFloat(s[:len(s)-len(m[1])], 64)
 	if err != nil {
 		return 0, false
 	}
-	switch unit {
-	case 's':
-		return time.Duration(n * float64(time.Second)), true
-	case 'm':
-		return time.Duration(n * float64(time.Minute)), true
-	case 'h':
-		return time.Duration(n * float64(time.Hour)), true
-	case 'd':
-		return time.Duration(n * float64(24*time.Hour)), true
+	return scaleDuration(n, durationUnits[m[1]])
+}
+
+// DurationFromSeconds converts a number of seconds — how a computed
+// duration may also be given — to a duration. ok is false for NaN, an
+// infinity, or a value time.Duration cannot hold.
+func DurationFromSeconds(n float64) (time.Duration, bool) {
+	return scaleDuration(n, time.Second)
+}
+
+// scaleDuration is n units as a time.Duration, refusing what an int64 of
+// nanoseconds cannot hold instead of converting it: Go leaves an
+// out-of-range float-to-int conversion's result to the implementation.
+func scaleDuration(n float64, unit time.Duration) (time.Duration, bool) {
+	ns := n * float64(unit)
+	// float64(math.MaxInt64) rounds up to 2^63, one past the largest
+	// int64, hence >=; -2^63 itself is representable, hence <.
+	if math.IsNaN(ns) || ns >= float64(math.MaxInt64) || ns < float64(math.MinInt64) {
+		return 0, false
 	}
-	return 0, false
+	return time.Duration(ns), true
 }

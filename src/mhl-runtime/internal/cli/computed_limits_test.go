@@ -162,6 +162,8 @@ func TestComputedLimitsRejectInvalidValues(t *testing.T) {
 			`agent "A": cache.ttl must be a duration (e.g. "30m"), got "forever"`},
 		{"rate limit not a number", `rate_limit: { requests_per_minute: env("MHL_TEST_UNSET", "many") }`, `A.run(prompt: "x")`,
 			`agent "A": rate_limit.requests_per_minute must be a positive integer, got "many"`},
+		{"agent timeout past what a duration holds", `timeout: env("MHL_TEST_UNSET", "99999999999d")`, `A.run(prompt: "x")`,
+			`agent "A": timeout must be a duration (e.g. "30m"), got "99999999999d"`},
 		{"wait timeout zero", ``, `spawn r = A.run(prompt: "x")
         wait r timeout env("MHL_TEST_UNSET", "0s")`,
 			`wait: timeout must be a positive duration, got 0s`},

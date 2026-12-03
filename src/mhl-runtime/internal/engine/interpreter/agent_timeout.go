@@ -96,7 +96,10 @@ func durationFromValue(v any) (time.Duration, error) {
 		}
 		return 0, fmt.Errorf("must be a duration (e.g. \"30m\"), got %q", t)
 	case float64:
-		return time.Duration(t * float64(time.Second)), nil
+		if d, ok := ast.DurationFromSeconds(t); ok {
+			return d, nil
+		}
+		return 0, fmt.Errorf("must be a duration, got %v seconds, which no duration can hold", t)
 	}
 	return 0, fmt.Errorf("must be a duration, a duration string or a number of seconds, got %s", typeName(v))
 }
