@@ -378,7 +378,7 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 		}
 	}
 
-	cache, ttl, hasCache, err := agentCache(agent)
+	cache, ttl, hasCache, err := agentCache(ctx, agentName, agent, depth)
 	if err != nil {
 		return "", err
 	}
@@ -416,12 +416,12 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 		}
 	}
 
-	retrier, err := agentRetry(agent)
+	retrier, err := agentRetry(ctx, agentName, agent, depth)
 	if err != nil {
 		return "", err
 	}
 
-	limiter, err := agentLimiter(agent)
+	limiter, err := agentLimiter(ctx, agentName, agent, depth)
 	if err != nil {
 		return "", err
 	}
@@ -777,13 +777,25 @@ func agentOllamaConfig(agent *ast.Agent, engine string) (endpoint, model string,
 
 // agentRetry reads an agent's `retry: { max_attempts, delay, retry_on }`
 // property into a traffic.Retrier. Absent `retry` yields a Retrier that
-// runs the call exactly once, so callers can use it unconditionally.
-func agentRetry(agent *ast.Agent) (traffic.Retrier, error) {
-	maxAttempts, delay, retryOn, err := ast.AgentRetryConfig(agent)
+// runs the call exactly once, so callers can use it unconditionally. A
+// `max_attempts`/`delay` written as an expression is evaluated against ctx
+// on every call (agent_limits.go).
+func agentRetry(ctx *evalCtx, agentName string, agent *ast.Agent, depth int) (traffic.Retrier, error) {
+	cfg, err := ast.AgentRetryConfig(agent)
 	if err != nil {
 		return traffic.Retrier{}, err
 	}
-	return traffic.Retrier{MaxAttempts: maxAttempts, Delay: delay, RetryOn: retryOn}, nil
+	if cfg.MaxAttemptsExpr != nil {
+		if cfg.MaxAttempts, err = agentCountProp(ctx, agentName, "retry.max_attempts", cfg.MaxAttemptsExpr, depth); err != nil {
+			return traffic.Retrier{}, err
+		}
+	}
+	if cfg.DelayExpr != nil {
+		if cfg.Delay, err = agentComputedDuration(ctx, agentName, "retry.delay", cfg.DelayExpr, depth, true); err != nil {
+			return traffic.Retrier{}, err
+		}
+	}
+	return traffic.Retrier{MaxAttempts: cfg.MaxAttempts, Delay: cfg.Delay, RetryOn: cfg.RetryOn}, nil
 }
 
 // agentCaches holds one long-lived *traffic.Cache per declared agent (keyed
@@ -810,14 +822,22 @@ var (
 // invocations too.
 //
 // `strategy` other than exact-match (SHA-256 of engine+prompt+parameters)
-// is rejected by ast.AgentCacheConfig before this ever runs.
-func agentCache(agent *ast.Agent) (cache *traffic.Cache, ttl time.Duration, hasCache bool, err error) {
-	ttl, diskStorage, hasCache, err := ast.AgentCacheConfig(agent)
+// is rejected by ast.AgentCacheConfig before this ever runs. A `ttl`
+// written as an expression is evaluated against ctx on every call, before
+// the agent runs, so a bad value fails the call up front.
+func agentCache(ctx *evalCtx, agentName string, agent *ast.Agent, depth int) (cache *traffic.Cache, ttl time.Duration, hasCache bool, err error) {
+	cfg, hasCache, err := ast.AgentCacheConfig(agent)
 	if err != nil || !hasCache {
 		return nil, 0, false, err
 	}
+	ttl = cfg.TTL
+	if cfg.TTLExpr != nil {
+		if ttl, err = agentComputedDuration(ctx, agentName, "cache.ttl", cfg.TTLExpr, depth, false); err != nil {
+			return nil, 0, false, err
+		}
+	}
 	dir := ""
-	if diskStorage {
+	if cfg.DiskStorage {
 		dir = ".mhl-cache"
 	}
 	agentCachesMu.Lock()
@@ -851,23 +871,46 @@ var (
 //
 // `on_exceeded` other than "queue" (Limiter.Acquire only implements block-
 // and-wait) is rejected by ast.AgentLimiterConfig before this ever runs.
-func agentLimiter(agent *ast.Agent) (*traffic.Limiter, error) {
-	requestsPerMinute, concurrency, onExceeded, hasLimit, err := ast.AgentLimiterConfig(agent)
+//
+// A `requests_per_minute`/`concurrency` written as an expression is
+// evaluated once, against the ctx of the call that builds the limiter — the
+// agent's first call in this process — since every later call shares that
+// limiter (and, under `mhl serve`, so does every later run). It is
+// evaluated outside agentLimitersMu: the expression may call a tool or an
+// agent, whose own limiter takes the lock. Two first calls racing may both
+// evaluate it; the first limiter stored wins.
+func agentLimiter(ctx *evalCtx, agentName string, agent *ast.Agent, depth int) (*traffic.Limiter, error) {
+	cfg, hasLimit, err := ast.AgentLimiterConfig(agent)
 	if err != nil {
 		return nil, err
 	}
 	if !hasLimit {
 		return &traffic.Limiter{}, nil
 	}
-	limiter := &traffic.Limiter{RequestsPerMinute: requestsPerMinute, Concurrency: concurrency, OnExceeded: onExceeded}
 	agentLimitersMu.Lock()
 	shared, ok := agentLimiters[agent]
-	if !ok {
-		shared = limiter
-		agentLimiters[agent] = shared
-	}
 	agentLimitersMu.Unlock()
-	return shared, nil
+	if ok {
+		return shared, nil
+	}
+	if cfg.RequestsPerMinuteExpr != nil {
+		if cfg.RequestsPerMinute, err = agentCountProp(ctx, agentName, "rate_limit.requests_per_minute", cfg.RequestsPerMinuteExpr, depth); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.ConcurrencyExpr != nil {
+		if cfg.Concurrency, err = agentCountProp(ctx, agentName, "rate_limit.concurrency", cfg.ConcurrencyExpr, depth); err != nil {
+			return nil, err
+		}
+	}
+	limiter := &traffic.Limiter{RequestsPerMinute: cfg.RequestsPerMinute, Concurrency: cfg.Concurrency, OnExceeded: cfg.OnExceeded}
+	agentLimitersMu.Lock()
+	defer agentLimitersMu.Unlock()
+	if shared, ok := agentLimiters[agent]; ok {
+		return shared, nil
+	}
+	agentLimiters[agent] = limiter
+	return limiter, nil
 }
 
 // agentFallback reads an agent's `fallback: [...]` property. Each item is

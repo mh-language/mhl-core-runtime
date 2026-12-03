@@ -2413,6 +2413,31 @@ pipeline P {
 	}
 }
 
+// A limit field may be an expression — the runtime evaluates and checks it
+// (interpreter/agent_limits.go) — while a literal of the wrong kind above is
+// still a lint error.
+func TestCheckAgentComputedLimitsAreAccepted(t *testing.T) {
+	dir := t.TempDir()
+	main := filepath.Join(dir, "main.mh")
+	write(t, main, `
+agent Reviewer {
+    command: "bash"
+    retry: { max_attempts: env("RETRIES", "3"), delay: env("RETRY_DELAY", "2s") }
+    cache: { ttl: env("CACHE_TTL", "1h") }
+    rate_limit: { requests_per_minute: json.parse(env("RPM", "20")), concurrency: env("CONCURRENCY", "2") }
+}
+
+pipeline P {
+    step S {
+        var response = Reviewer.run(prompt: "hi")
+    }
+}
+`)
+	if findings := lint.File(main); len(findings) != 0 {
+		t.Fatalf("expected no findings, got %+v", findings)
+	}
+}
+
 func TestCheckAgentFallbackUndeclaredAgent(t *testing.T) {
 	dir := t.TempDir()
 	main := filepath.Join(dir, "main.mh")

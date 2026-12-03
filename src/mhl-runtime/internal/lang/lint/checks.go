@@ -1118,7 +1118,8 @@ func checkWaitStmt(file string, statement *ast.Statement, declared map[string]ty
 }
 
 // checkWaitOpts mirrors interpreter.execWait's option rules — a duration
-// literal for `timeout`, `collect` only on a plain wait-all — and warns on
+// literal or a computed expression for `timeout`, `collect` only on a plain
+// wait-all — and warns on
 // the deprecated `key: value` spellings (`timeout: 30s`, `on_error:
 // "collect"`) in favour of the clause forms (`timeout 30s`, `collect`).
 func checkWaitOpts(file string, statement *ast.Statement) []Finding {
@@ -1133,8 +1134,11 @@ func checkWaitOpts(file string, statement *ast.Statement) []Finding {
 		collect := o.Collect
 		switch o.Key {
 		case "timeout":
-			if _, ok := ast.DurationValue(o.Value); !ok {
-				add(SeverityError, "wait: timeout must be a duration literal (e.g. timeout 30s)")
+			// A computed value (`timeout env("T", "30s")`) is checked when it
+			// runs (interpreter.waitTimeout); only a literal of another kind
+			// is wrong here.
+			if _, ok := ast.DurationValue(o.Value); !ok && !ast.Computed(o.Value) {
+				add(SeverityError, "wait: timeout must be a duration (e.g. timeout 30s) or an expression yielding one (e.g. timeout env(\"T\", \"30s\"))")
 			} else if o.Colon {
 				add(SeverityWarning, "wait: `timeout: <duration>` is deprecated — drop the colon (`timeout 30s`)")
 			}
@@ -1304,13 +1308,13 @@ func checkExprCallShape(file string, prog *ast.Program, pos lexer.Position, expr
 		return []Finding{{File: fileAt(file, agent.Pos), Line: agent.Pos.Line, Column: agent.Pos.Column,
 			Message: fmt.Sprintf("agent %q: engine %q is not supported yet", agentName, engine)}}
 	}
-	if _, _, _, err := ast.AgentRetryConfig(agent); err != nil {
+	if _, err := ast.AgentRetryConfig(agent); err != nil {
 		return []Finding{{File: fileAt(file, agent.Pos), Line: agent.Pos.Line, Column: agent.Pos.Column, Message: err.Error()}}
 	}
-	if _, _, _, err := ast.AgentCacheConfig(agent); err != nil {
+	if _, _, err := ast.AgentCacheConfig(agent); err != nil {
 		return []Finding{{File: fileAt(file, agent.Pos), Line: agent.Pos.Line, Column: agent.Pos.Column, Message: err.Error()}}
 	}
-	if _, _, _, _, err := ast.AgentLimiterConfig(agent); err != nil {
+	if _, _, err := ast.AgentLimiterConfig(agent); err != nil {
 		return []Finding{{File: fileAt(file, agent.Pos), Line: agent.Pos.Line, Column: agent.Pos.Column, Message: err.Error()}}
 	}
 	if refs, err := ast.AgentFallbackRefs(agent); err != nil {

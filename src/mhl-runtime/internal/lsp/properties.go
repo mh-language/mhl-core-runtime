@@ -146,8 +146,8 @@ var routerPropertyItems = func() []completionItem {
 // though ast.AgentRetryConfig rejects any value other than "exponential" —
 // it's valid syntax, just constrained to the one implemented value.
 var retryFieldItems = []completionItem{
-	propertyItem("max_attempts", "integer"),
-	propertyItem("delay", "duration between attempts"),
+	propertyItem("max_attempts", "integer, or an expression evaluated per call yielding a positive integer (a number or a numeric string, e.g. env(\"RETRIES\", \"3\"))"),
+	propertyItem("delay", "duration between attempts, or an expression evaluated per call yielding a duration, a duration string or seconds"),
 	propertyItem("retry_on", "array of status codes/strings to retry on"),
 	propertyItem("backoff", `only "exponential" is implemented; any other value is rejected`),
 }
@@ -155,15 +155,15 @@ var retryFieldItems = []completionItem{
 // cacheFieldItems mirrors agentCache's field switch. strategy is listed for
 // the same implemented-value-only reason as retry's backoff above.
 var cacheFieldItems = []completionItem{
-	propertyItem("ttl", "duration, default 24h"),
+	propertyItem("ttl", "duration, default 24h — or an expression evaluated per call yielding a positive duration, a duration string or seconds"),
 	propertyItem("storage", `"disk" persists across separate mhl runs; default is in-memory only`),
 	propertyItem("strategy", `only "exact" is implemented; any other value is rejected`),
 }
 
 // rateLimitFieldItems mirrors agentLimiter's field switch.
 var rateLimitFieldItems = []completionItem{
-	propertyItem("requests_per_minute", "integer"),
-	propertyItem("concurrency", "integer: max simultaneous calls"),
+	propertyItem("requests_per_minute", "integer, or an expression yielding a positive integer — evaluated once, by the agent's first call (the limiter is shared)"),
+	propertyItem("concurrency", "integer: max simultaneous calls — or an expression yielding a positive integer, evaluated once by the agent's first call"),
 	propertyItem("on_exceeded", `only "queue" (block-and-wait) is implemented; any other value is rejected`),
 }
 

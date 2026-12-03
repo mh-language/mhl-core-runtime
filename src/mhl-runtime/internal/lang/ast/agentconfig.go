@@ -143,162 +143,250 @@ func stringOrNumberArray(e *Expr) ([]string, bool) {
 	return values, true
 }
 
+// Computed reports whether e is an expression rather than a literal value —
+// `env("RETRIES", "3")`, `Config.ttl()`. Besides a literal, an agent's limit
+// fields (retry.max_attempts/delay, cache.ttl,
+// rate_limit.requests_per_minute/concurrency) and a wait's `timeout` may be
+// one: only the interpreter can evaluate it, so a reader here hands it back
+// instead of a value. A literal of the wrong kind (`max_attempts: "three"`)
+// is still a static error.
+func Computed(e *Expr) bool {
+	_, literal := LiteralValue(e)
+	return !literal
+}
+
+// countField reads a count-valued limit field: a number literal into n
+// (int(n), as always — a literal keeps its old meaning), an expression into
+// expr for the interpreter. ok is false for a literal of any other kind.
+func countField(v *Expr) (n int, expr *Expr, ok bool) {
+	if f, isNum := NumberValue(v); isNum {
+		return int(f), nil, true
+	}
+	if Computed(v) {
+		return 0, v, true
+	}
+	return 0, nil, false
+}
+
+// durationField is countField for a duration-valued limit field.
+func durationField(v *Expr) (d time.Duration, expr *Expr, ok bool) {
+	if lit, isDur := DurationValue(v); isDur {
+		return lit, nil, true
+	}
+	if Computed(v) {
+		return 0, v, true
+	}
+	return 0, nil, false
+}
+
 // implementedBackoff is the only `retry.backoff` value traffic.Retrier
 // actually implements today.
 const implementedBackoff = "exponential"
 
+// AgentRetry is an agent's `retry:` policy as declared. A limit field
+// written as an expression is left in its *Expr field (MaxAttemptsExpr,
+// DelayExpr) for the interpreter to evaluate on each call, and the plain
+// field then holds the default.
+type AgentRetry struct {
+	MaxAttempts     int
+	MaxAttemptsExpr *Expr
+	Delay           time.Duration
+	DelayExpr       *Expr
+	RetryOn         []string
+}
+
 // AgentRetryConfig reads an agent's `retry: { max_attempts, delay, retry_on
 // }` property. Absent `retry` yields the same defaults a Retrier that runs
-// the call exactly once would use (maxAttempts=1, delay=1s), so callers can
+// the call exactly once would use (MaxAttempts=1, Delay=1s), so callers can
 // apply the result unconditionally.
+//
+// `max_attempts` and `delay` are a literal or an expression (AgentRetry);
+// `retry_on` and `backoff` are literals only — they choose behaviour, they
+// are not limits.
 //
 // `backoff` is validated, not silently accepted: traffic.Retrier only
 // implements exponential backoff today, so declaring any other value (e.g.
 // `backoff: "linear"`) is rejected here rather than quietly running
 // exponential anyway — a caller has no other way to discover the mismatch.
-func AgentRetryConfig(agent *Agent) (maxAttempts int, delay time.Duration, retryOn []string, err error) {
-	maxAttempts, delay = 1, time.Second
+func AgentRetryConfig(agent *Agent) (AgentRetry, error) {
+	cfg := AgentRetry{MaxAttempts: 1, Delay: time.Second}
 	for _, prop := range agent.Props {
 		if prop.Name != "retry" {
 			continue
 		}
 		obj := BareObject(prop.Value)
 		if obj == nil {
-			return 0, 0, nil, fmt.Errorf("agent %q retry must be an object", agent.Name)
+			return AgentRetry{}, fmt.Errorf("agent %q retry must be an object", agent.Name)
 		}
 		if v, ok := objectField(obj, "max_attempts"); ok {
-			n, numOk := NumberValue(v)
-			if !numOk {
-				return 0, 0, nil, fmt.Errorf("agent %q retry.max_attempts must be a number", agent.Name)
+			n, expr, valid := countField(v)
+			if !valid {
+				return AgentRetry{}, fmt.Errorf("agent %q retry.max_attempts must be a number", agent.Name)
 			}
-			maxAttempts = int(n)
+			if expr != nil {
+				cfg.MaxAttemptsExpr = expr
+			} else {
+				cfg.MaxAttempts = n
+			}
 		}
 		if v, ok := objectField(obj, "delay"); ok {
-			d, durOk := DurationValue(v)
-			if !durOk {
-				return 0, 0, nil, fmt.Errorf("agent %q retry.delay must be a duration", agent.Name)
+			d, expr, valid := durationField(v)
+			if !valid {
+				return AgentRetry{}, fmt.Errorf("agent %q retry.delay must be a duration", agent.Name)
 			}
-			delay = d
+			if expr != nil {
+				cfg.DelayExpr = expr
+			} else {
+				cfg.Delay = d
+			}
 		}
 		if v, ok := objectField(obj, "retry_on"); ok {
 			codes, arrOk := stringOrNumberArray(v)
 			if !arrOk {
-				return 0, 0, nil, fmt.Errorf("agent %q retry.retry_on must be an array of strings/numbers", agent.Name)
+				return AgentRetry{}, fmt.Errorf("agent %q retry.retry_on must be an array of strings/numbers", agent.Name)
 			}
-			retryOn = codes
+			cfg.RetryOn = codes
 		}
 		if v, ok := objectField(obj, "backoff"); ok {
 			backoff, strOk := StringValue(v)
 			if !strOk {
-				return 0, 0, nil, fmt.Errorf("agent %q retry.backoff must be a string", agent.Name)
+				return AgentRetry{}, fmt.Errorf("agent %q retry.backoff must be a string", agent.Name)
 			}
 			if backoff != implementedBackoff {
-				return 0, 0, nil, fmt.Errorf("agent %q retry.backoff %q is not implemented — only %q is supported today", agent.Name, backoff, implementedBackoff)
+				return AgentRetry{}, fmt.Errorf("agent %q retry.backoff %q is not implemented — only %q is supported today", agent.Name, backoff, implementedBackoff)
 			}
 		}
 		break
 	}
-	return maxAttempts, delay, retryOn, nil
+	return cfg, nil
 }
 
 // implementedCacheStrategy is the only `cache.strategy` value traffic.Cache
 // actually implements today.
 const implementedCacheStrategy = "exact"
 
+// AgentCache is an agent's `cache:` property as declared. A `ttl` written
+// as an expression is left in TTLExpr for the interpreter to evaluate on
+// each call; TTL then holds the default.
+type AgentCache struct {
+	TTL         time.Duration
+	TTLExpr     *Expr
+	DiskStorage bool
+}
+
 // AgentCacheConfig reads an agent's `cache: { ttl, storage, strategy }`
 // property. hasCache is false when the agent declares no `cache` property
-// at all.
+// at all. `ttl` is a literal or an expression (AgentCache); `storage` and
+// `strategy` are literals only.
 //
 // `strategy` is validated, not silently accepted: traffic.Cache only
 // implements exact-match caching (SHA-256 of engine+prompt+parameters)
 // today, so declaring any other value (e.g. `strategy: "semantic"`) is
 // rejected here rather than quietly falling back to exact-match anyway.
-func AgentCacheConfig(agent *Agent) (ttl time.Duration, diskStorage bool, hasCache bool, err error) {
+func AgentCacheConfig(agent *Agent) (cfg AgentCache, hasCache bool, err error) {
 	for _, prop := range agent.Props {
 		if prop.Name != "cache" {
 			continue
 		}
 		obj := BareObject(prop.Value)
 		if obj == nil {
-			return 0, false, false, fmt.Errorf("agent %q cache must be an object", agent.Name)
+			return AgentCache{}, false, fmt.Errorf("agent %q cache must be an object", agent.Name)
 		}
-		ttl = 24 * time.Hour
+		cfg.TTL = 24 * time.Hour
 		if v, ok := objectField(obj, "ttl"); ok {
-			d, durOk := DurationValue(v)
-			if !durOk {
-				return 0, false, false, fmt.Errorf("agent %q cache.ttl must be a duration", agent.Name)
+			d, expr, valid := durationField(v)
+			if !valid {
+				return AgentCache{}, false, fmt.Errorf("agent %q cache.ttl must be a duration", agent.Name)
 			}
-			ttl = d
+			if expr != nil {
+				cfg.TTLExpr = expr
+			} else {
+				cfg.TTL = d
+			}
 		}
 		if v, ok := objectField(obj, "storage"); ok {
 			storage, strOk := StringValue(v)
 			if !strOk {
-				return 0, false, false, fmt.Errorf("agent %q cache.storage must be a string", agent.Name)
+				return AgentCache{}, false, fmt.Errorf("agent %q cache.storage must be a string", agent.Name)
 			}
-			diskStorage = storage == "disk"
+			cfg.DiskStorage = storage == "disk"
 		}
 		if v, ok := objectField(obj, "strategy"); ok {
 			strategy, strOk := StringValue(v)
 			if !strOk {
-				return 0, false, false, fmt.Errorf("agent %q cache.strategy must be a string", agent.Name)
+				return AgentCache{}, false, fmt.Errorf("agent %q cache.strategy must be a string", agent.Name)
 			}
 			if strategy != implementedCacheStrategy {
-				return 0, false, false, fmt.Errorf("agent %q cache.strategy %q is not implemented — only %q is supported today", agent.Name, strategy, implementedCacheStrategy)
+				return AgentCache{}, false, fmt.Errorf("agent %q cache.strategy %q is not implemented — only %q is supported today", agent.Name, strategy, implementedCacheStrategy)
 			}
 		}
-		return ttl, diskStorage, true, nil
+		return cfg, true, nil
 	}
-	return 0, false, false, nil
+	return AgentCache{}, false, nil
 }
 
 // implementedOnExceeded is the only `rate_limit.on_exceeded` value
 // traffic.Limiter actually implements today.
 const implementedOnExceeded = "queue"
 
+// AgentLimit is an agent's `rate_limit:` property as declared. A limit
+// written as an expression is left in its *Expr field
+// (RequestsPerMinuteExpr, ConcurrencyExpr) for the interpreter, which
+// evaluates it once, when it builds the agent's shared limiter.
+type AgentLimit struct {
+	RequestsPerMinute     int
+	RequestsPerMinuteExpr *Expr
+	Concurrency           int
+	ConcurrencyExpr       *Expr
+	OnExceeded            string
+}
+
 // AgentLimiterConfig reads an agent's `rate_limit: { requests_per_minute,
 // concurrency, on_exceeded }` property. hasLimit is false when the agent
-// declares no `rate_limit` at all.
+// declares no `rate_limit` at all. `requests_per_minute` and `concurrency`
+// are a literal or an expression (AgentLimit); `on_exceeded` is a literal
+// only.
 //
 // `on_exceeded` is validated, not silently accepted: traffic.Limiter.Acquire
 // only implements one behavior (block and wait, i.e. "queue") regardless of
 // this value, so declaring anything else (e.g. `on_exceeded: "reject"`) is
 // rejected here rather than quietly queuing anyway.
-func AgentLimiterConfig(agent *Agent) (requestsPerMinute, concurrency int, onExceeded string, hasLimit bool, err error) {
+func AgentLimiterConfig(agent *Agent) (cfg AgentLimit, hasLimit bool, err error) {
 	for _, prop := range agent.Props {
 		if prop.Name != "rate_limit" {
 			continue
 		}
 		obj := BareObject(prop.Value)
 		if obj == nil {
-			return 0, 0, "", false, fmt.Errorf("agent %q rate_limit must be an object", agent.Name)
+			return AgentLimit{}, false, fmt.Errorf("agent %q rate_limit must be an object", agent.Name)
 		}
 		if v, ok := objectField(obj, "requests_per_minute"); ok {
-			n, numOk := NumberValue(v)
-			if !numOk {
-				return 0, 0, "", false, fmt.Errorf("agent %q rate_limit.requests_per_minute must be a number", agent.Name)
+			n, expr, valid := countField(v)
+			if !valid {
+				return AgentLimit{}, false, fmt.Errorf("agent %q rate_limit.requests_per_minute must be a number", agent.Name)
 			}
-			requestsPerMinute = int(n)
+			cfg.RequestsPerMinute, cfg.RequestsPerMinuteExpr = n, expr
 		}
 		if v, ok := objectField(obj, "concurrency"); ok {
-			n, numOk := NumberValue(v)
-			if !numOk {
-				return 0, 0, "", false, fmt.Errorf("agent %q rate_limit.concurrency must be a number", agent.Name)
+			n, expr, valid := countField(v)
+			if !valid {
+				return AgentLimit{}, false, fmt.Errorf("agent %q rate_limit.concurrency must be a number", agent.Name)
 			}
-			concurrency = int(n)
+			cfg.Concurrency, cfg.ConcurrencyExpr = n, expr
 		}
 		if v, ok := objectField(obj, "on_exceeded"); ok {
 			s, strOk := StringValue(v)
 			if !strOk {
-				return 0, 0, "", false, fmt.Errorf("agent %q rate_limit.on_exceeded must be a string", agent.Name)
+				return AgentLimit{}, false, fmt.Errorf("agent %q rate_limit.on_exceeded must be a string", agent.Name)
 			}
 			if s != implementedOnExceeded {
-				return 0, 0, "", false, fmt.Errorf("agent %q rate_limit.on_exceeded %q is not implemented — only %q is supported today", agent.Name, s, implementedOnExceeded)
+				return AgentLimit{}, false, fmt.Errorf("agent %q rate_limit.on_exceeded %q is not implemented — only %q is supported today", agent.Name, s, implementedOnExceeded)
 			}
-			onExceeded = s
+			cfg.OnExceeded = s
 		}
-		return requestsPerMinute, concurrency, onExceeded, true, nil
+		return cfg, true, nil
 	}
-	return 0, 0, "", false, nil
+	return AgentLimit{}, false, nil
 }
 
 // FallbackRef is one entry of `fallback: [...]`: either an inline agent{...}

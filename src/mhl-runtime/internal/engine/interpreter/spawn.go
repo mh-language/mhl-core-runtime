@@ -405,9 +405,9 @@ func execWait(ctx *evalCtx, stmt *ast.WaitStmt) error {
 			}
 			opts.collect = true
 		case o.Key == "timeout":
-			d, ok := ast.DurationValue(o.Value)
-			if !ok {
-				return fmt.Errorf("wait: timeout must be a duration literal (e.g. timeout 30s)")
+			d, err := waitTimeout(ctx, o.Value)
+			if err != nil {
+				return err
 			}
 			opts.timeout = d
 		case o.Key == "on_error":
@@ -428,6 +428,37 @@ func execWait(ctx *evalCtx, stmt *ast.WaitStmt) error {
 
 	return waitHandles(ctx, handles, opts)
 }
+
+// waitTimeout reads a wait's `timeout` clause: a duration literal, or an
+// expression yielding what an agent's `timeout:` takes (durationFromValue —
+// a duration string or a number of seconds), so the deadline can come from
+// configuration: `wait reviews timeout env("REVIEW_TIMEOUT", "90s")`. A
+// computed value must be positive — 0 would silently mean no deadline. A
+// literal of another kind (`timeout "soon"`) is an error, as lint says.
+func waitTimeout(ctx *evalCtx, e *ast.Expr) (time.Duration, error) {
+	if d, ok := ast.DurationValue(e); ok {
+		return d, nil
+	}
+	if !ast.Computed(e) {
+		return 0, fmt.Errorf("wait: %s", waitTimeoutLiteralMessage)
+	}
+	v, err := evalExpr(ctx, e)
+	if err != nil {
+		return 0, fmt.Errorf("wait: timeout: %w", err)
+	}
+	d, err := durationFromValue(v)
+	if err != nil {
+		return 0, fmt.Errorf("wait: timeout %w", err)
+	}
+	if d <= 0 {
+		return 0, fmt.Errorf("wait: timeout must be a positive duration, got %s", d)
+	}
+	return d, nil
+}
+
+// waitTimeoutLiteralMessage is the error for a `wait ... timeout` literal
+// that is not a duration; lint.checkWaitOpts reports the same text.
+const waitTimeoutLiteralMessage = "timeout must be a duration (e.g. timeout 30s) or an expression yielding one (e.g. timeout env(\"T\", \"30s\"))"
 
 type waitMode int
 

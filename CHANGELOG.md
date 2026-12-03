@@ -10,6 +10,26 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **Agent limits and a wait's timeout can come from configuration.** Besides a literal,
+  these fields take any expression:
+  - `retry.max_attempts` and `retry.delay`;
+  - `cache.ttl`;
+  - `rate_limit.requests_per_minute` and `rate_limit.concurrency`;
+  - a `wait … timeout`.
+
+  For example, `retry: { max_attempts: env("RETRIES", "3") }` or `wait reviews timeout
+  env("REVIEW_TIMEOUT", "90s")`. A count takes a number or a string holding one (what
+  `env(...)` returns) and must be a positive integer. A duration takes what an agent's
+  `timeout:` takes: a duration, a duration string or a number of seconds. A computed value
+  that is not valid fails the call and names the field, instead of turning the limit off.
+  `retry` and `cache` are evaluated on every call, in the agent's own scope. The rate
+  limiter is shared by every call of the agent (across runs under `mhl serve`), so
+  `rate_limit` is evaluated once, by the call that builds it. A literal keeps its old
+  meaning. A literal of the wrong kind (`max_attempts: "three"`, `wait xs timeout "soon"`)
+  is still a `mhl lint` error.
+
 ### Fixed
 
 - **A computed `timeout:` on `cmd.exec`, `cmd.exec_all` or `http.*` is applied, no longer

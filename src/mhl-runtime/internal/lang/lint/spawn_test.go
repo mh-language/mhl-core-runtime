@@ -191,7 +191,9 @@ func TestWaitOptions(t *testing.T) {
 		{"timeout colon", `wait xs timeout: 30s`, "`timeout: <duration>` is deprecated", lint.SeverityWarning},
 		{"on_error", `wait xs on_error: "collect"`, "`on_error: \"collect\"` is deprecated", lint.SeverityWarning},
 		{"on_error value", `wait xs on_error: "ignore"`, `on_error only accepts "collect"`, lint.SeverityError},
-		{"timeout not a duration", `wait xs timeout "soon"`, "timeout must be a duration literal", lint.SeverityError},
+		{"timeout not a duration", `wait xs timeout "soon"`, "timeout must be a duration (e.g. timeout 30s) or an expression", lint.SeverityError},
+		{"computed timeout", `wait xs timeout env("MHL_REVIEW_TIMEOUT", "90s") collect`, "", ""},
+		{"computed timeout colon", `wait xs timeout: env("MHL_REVIEW_TIMEOUT", "90s")`, "`timeout: <duration>` is deprecated", lint.SeverityWarning},
 		{"collect with any", `wait any xs collect`, "collect only applies to a plain `wait`", lint.SeverityError},
 		{"collect with quorum", `wait 1 of xs collect`, "collect only applies to a plain `wait`", lint.SeverityError},
 	}
