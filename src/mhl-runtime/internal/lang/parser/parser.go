@@ -128,6 +128,9 @@ func Parse(source string) (*ast.Program, error) {
 	if err := checkSpreadPlacement(prog); err != nil {
 		return nil, err
 	}
+	if err := checkMalformedSpawn(prog); err != nil {
+		return nil, err
+	}
 	return prog, nil
 }
 
@@ -147,6 +150,9 @@ func ParseExpr(source string) (*ast.Expr, error) {
 		return nil, err
 	}
 	if err := checkSpreadPlacement(expr); err != nil {
+		return nil, err
+	}
+	if err := checkMalformedSpawn(expr); err != nil {
 		return nil, err
 	}
 	return expr, nil

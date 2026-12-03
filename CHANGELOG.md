@@ -10,6 +10,30 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Fixed
+
+- **A computed `timeout:` on `cmd.exec`, `cmd.exec_all` or `http.*` is applied, no longer
+  dropped.** Any `timeout:` value but a duration literal was silently ignored, and nothing
+  reported it. `cmd.exec(argv, timeout: env("T", "200ms"))` ran with no limit, and an
+  `http.*` call fell back to its 30s default. The argument now takes what an agent's
+  `timeout:` takes: a duration literal, a duration string (`"30s"`) or a number of seconds,
+  so it can come from `env(...)`. Any other value (`null`, `"soon"`, a negative number) fails
+  the call. `time.add` and `time.sleep` read their duration argument the same way.
+- **A deprecated `repeat:` / `spawn:` limit that cannot be read is an error, not a missing
+  limit.** These blocks are read before the run starts, so a computed value such as
+  `repeat: { max_iterations: json.parse(env("N", "3")) }` was dropped silently: the loop ran
+  with no ceiling, and `mhl lint` also stopped warning that it had no way to stop. A
+  `max_iterations` / `max_concurrency` that is not a positive integer literal, or a block
+  that is not an object literal, is now a `mhl lint` error. `mhl run`, `mhl test` and
+  `mhl serve` refuse to run the workflow. A literal value works as before.
+- **A malformed `spawn` line is a parse error on that line.** A `spawn` whose header did not
+  match the grammar parsed silently as several other statements, so the error came later,
+  with an unrelated message. Examples are `spawn xs concurrency env("N") = …` (the clause
+  takes an integer literal) and a misspelled `concurency`. The errors were `assignment
+  target must be a variable…` from lint and `undefined variable "spawn"` from run. Such a
+  line now fails to parse with `malformed spawn statement: expected spawn <name>
+  [concurrency <N>] = <Agent>.run(...) …`.
+
 ## 2.2.0 — 2026-11-29
 
 ### Added

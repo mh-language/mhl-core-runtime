@@ -1,6 +1,9 @@
 package parser
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestSpawnStatementParses(t *testing.T) {
 	prog, err := Parse(`
@@ -181,6 +184,42 @@ func TestWaitOptionClausesParse(t *testing.T) {
 		}
 		if tc.nextStmt && len(body) != 2 {
 			t.Errorf("Parse(%q): %d statements, want the wait plus one", tc.src, len(body))
+		}
+	}
+}
+
+// A `spawn` line whose header does not match the grammar used to parse into
+// several unrelated statements (the lexer elides newlines) and fail later
+// with a misleading error. It is now a parse error on that line.
+func TestMalformedSpawnIsAParseError(t *testing.T) {
+	cases := map[string]string{
+		"computed concurrency": `spawn rs concurrency env("N", "2") = A.run(prompt: "x") for i in items`,
+		"misspelled clause":    `spawn rs concurency 2 = A.run(prompt: "x")`,
+	}
+	for name, line := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := Parse("workflow W {\n    step S {\n        var items = []\n        " + line + "\n    }\n}\n")
+			if err == nil {
+				t.Fatalf("Parse(%q) succeeded, want a malformed-spawn error", line)
+			}
+			if !strings.Contains(err.Error(), "malformed spawn statement") || !strings.HasPrefix(err.Error(), "4:") {
+				t.Fatalf("want a malformed-spawn error on line 4, got %v", err)
+			}
+		})
+	}
+}
+
+// Well-formed spawns, and `spawn` used as an ordinary name, still parse.
+func TestSpawnNameStillUsableOutsideAStatementHead(t *testing.T) {
+	for _, body := range []string{
+		`spawn rs concurrency 2 = A.run(prompt: "x") for i in [1, 2]`,
+		`var spawn = 1
+        log(spawn)`,
+		`var spawn = {n: 1}
+        spawn.n = 2`,
+	} {
+		if _, err := Parse("workflow W {\n    step S {\n        " + body + "\n    }\n}\n"); err != nil {
+			t.Fatalf("Parse(%q): %v", body, err)
 		}
 	}
 }

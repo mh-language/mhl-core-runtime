@@ -37,6 +37,15 @@ func TestLoopWithoutExitIsWarned(t *testing.T) {
     repeat: { stop_when: n >= 2 }
     step S { self.n = n + 1 }
 }`, false},
+		{"deprecated literal ceiling still counts", `loop workflow W {
+    repeat: { max_iterations: 3 }
+    step S { log("x") }
+}`, false},
+		// The runtime cannot read a computed ceiling, so it is no way out.
+		{"computed repeat ceiling does not count", `loop workflow W {
+    repeat: { max_iterations: json.parse(env("N", "3")) }
+    step S { log("x") }
+}`, true},
 		{"not a loop", `workflow W {
     step S { log("x") }
 }`, false},
@@ -95,5 +104,49 @@ func TestRepeatBlockIsDeprecated(t *testing.T) {
 				t.Errorf("%s: message %q should not mention %q", tc.block, dep[0].Message, w)
 			}
 		}
+	}
+}
+
+// A deprecated `repeat:` / `spawn:` limit is read before the run starts, so
+// only a positive integer literal is honoured: anything else is an error
+// (it used to be dropped silently — a loop with no ceiling).
+func TestBlockLimitsMustBePositiveIntegerLiterals(t *testing.T) {
+	cases := []struct {
+		name, block, want string
+	}{
+		{"computed ceiling", `repeat: { max_iterations: json.parse(env("N", "3")) }`, "`repeat: { max_iterations }` must be a positive integer literal"},
+		{"zero ceiling", `repeat: { max_iterations: 0 }`, "`repeat: { max_iterations }` must be a positive integer literal"},
+		{"negative ceiling", `repeat: { max_iterations: -2 }`, "`repeat: { max_iterations }` must be a positive integer literal"},
+		{"fractional ceiling", `repeat: { max_iterations: 2.5 }`, "`repeat: { max_iterations }` must be a positive integer literal"},
+		{"computed block", `repeat: cfg`, "`repeat: { ... }` must be an object literal"},
+		{"computed concurrency", `spawn: { max_concurrency: json.parse(env("N", "2")) }`, "`spawn: { max_concurrency }` must be a positive integer literal"},
+		{"computed spawn block", `spawn: cfg`, "`spawn: { ... }` must be an object literal"},
+		{"literal ceiling", `repeat: { max_iterations: 3 }`, ""},
+		{"literal concurrency", `spawn: { max_concurrency: 2 }`, ""},
+		{"stop_when alone", `repeat: { stop_when: true }`, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			main := filepath.Join(t.TempDir(), "main.mh")
+			write(t, main, "loop workflow W {\n    const cfg = {}\n    "+tc.block+"\n    step S { break \"done\" }\n}\n")
+			var got []lint.Finding
+			for _, f := range lint.File(main) {
+				if strings.Contains(f.Message, "must be a positive integer literal") || strings.Contains(f.Message, "must be an object literal") {
+					got = append(got, f)
+				}
+			}
+			if tc.want == "" {
+				if len(got) != 0 {
+					t.Fatalf("want no limit finding, got %+v", got)
+				}
+				return
+			}
+			if len(got) != 1 || got[0].Severity == lint.SeverityWarning || got[0].Line != 3 {
+				t.Fatalf("want one error on line 3, got %+v", lint.File(main))
+			}
+			if !strings.Contains(got[0].Message, tc.want) || !strings.Contains(got[0].Message, `workflow "W"`) {
+				t.Fatalf("message %q lacks %q", got[0].Message, tc.want)
+			}
+		})
 	}
 }

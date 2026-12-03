@@ -43,6 +43,27 @@ func checkLoopMax(file string, prog *ast.Program) []Finding {
 	return findings
 }
 
+// checkBlockLimits reports each limit of a deprecated `repeat:` / `spawn:`
+// block that the runtime cannot honour — anything but a positive integer
+// literal (ast.Pipeline.BlockLimitProblems). These are errors, not
+// warnings: before, `max_iterations: json.parse(env("N"))` left the loop
+// with no ceiling and no diagnostic at all. runtime.FindPipeline refuses the
+// same at `mhl run`.
+func checkBlockLimits(file string, prog *ast.Program) []Finding {
+	var findings []Finding
+	for _, decl := range prog.Decls {
+		p := decl.Pipeline
+		if p == nil {
+			continue
+		}
+		for _, pr := range p.BlockLimitProblems() {
+			findings = append(findings, Finding{File: fileAt(file, pr.Pos), Line: pr.Pos.Line, Column: pr.Pos.Column,
+				Message: fmt.Sprintf("%s %q: %s", pipelineKind(p), p.Name, pr.Message)})
+		}
+	}
+	return findings
+}
+
 // repeatMaxIterationsExpr reads just the max_iterations field out of a
 // `repeat { ... }` object literal — the lint-side twin of the max_iterations
 // half of runtime.repeatConfigFromExpr, kept separate for the same
@@ -310,9 +331,11 @@ func repeatDeprecation(e *ast.Expr) string {
 // stop_when (deprecated, but still honoured), and no `break` in any of its
 // steps. runtime.LoopRunner has no built-in iteration cap, so such a loop
 // runs until it is cancelled or a step fails. (`complete()` does not count:
-// inside a loop it only ends the current iteration.) A `partial` declaration
-// is skipped, since the fragment being linted may not hold the one with the
-// `break`.
+// inside a loop it only ends the current iteration.) A `repeat` ceiling
+// counts only when it is a positive integer literal — the only kind the
+// runtime honours (checkBlockLimits reports any other). A `partial`
+// declaration is skipped, since the fragment being linted may not hold the
+// one with the `break`.
 func checkLoopExit(file string, prog *ast.Program) []Finding {
 	var findings []Finding
 	for _, decl := range prog.Decls {
@@ -322,8 +345,10 @@ func checkLoopExit(file string, prog *ast.Program) []Finding {
 		}
 		exits := false
 		for _, m := range p.Body {
-			if m.Prop != nil && m.Prop.Name == "repeat" &&
-				(repeatMaxIterationsExpr(m.Prop.Value) != nil || repeatStopWhenExpr(m.Prop.Value) != nil) {
+			if m.Prop == nil || m.Prop.Name != "repeat" {
+				continue
+			}
+			if _, ok := ast.PositiveIntValue(repeatMaxIterationsExpr(m.Prop.Value)); ok || repeatStopWhenExpr(m.Prop.Value) != nil {
 				exits = true
 			}
 		}

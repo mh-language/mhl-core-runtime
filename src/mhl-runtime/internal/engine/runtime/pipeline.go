@@ -604,6 +604,9 @@ func FindPipeline(prog *ast.Program, name string) (Pipeline, error) {
 			if err := checkRebindings(d.Pipeline); err != nil {
 				return Pipeline{}, err
 			}
+			if err := checkBlockLimits(d.Pipeline); err != nil {
+				return Pipeline{}, err
+			}
 			return PipelineFromAST(d.Pipeline, aliases, prog), nil
 		}
 	}
@@ -634,6 +637,20 @@ func checkRebindings(p *ast.Pipeline) error {
 		return fmt.Errorf("%s %q: %s %q is declared twice — one would silently replace the other; declare it once (`mhl lint` shows where)", p.Kind, p.Name, r.Again.Kind, r.Again.Name)
 	}
 	return fmt.Errorf("%s %q: %s %q has the name of %s %q — one would silently replace the other; rename one (`mhl lint` shows where)", p.Kind, p.Name, r.Again.Kind, r.Again.Name, r.First.Kind, r.First.Name)
+}
+
+// checkBlockLimits refuses a pipeline whose deprecated `repeat:` / `spawn:`
+// block carries a limit PipelineFromAST cannot read
+// (ast.Pipeline.BlockLimitProblems): `mhl run` does not lint, and running
+// it anyway would silently drop the limit — a computed max_iterations left
+// the loop with no ceiling. lint.checkBlockLimits reports the same, with
+// the position.
+func checkBlockLimits(p *ast.Pipeline) error {
+	problems := p.BlockLimitProblems()
+	if len(problems) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%s %q: %s (`mhl lint` shows where)", p.Kind, p.Name, problems[0].Message)
 }
 
 // repeatConfigFromExpr reads a `repeat { stop_when, max_iterations }`

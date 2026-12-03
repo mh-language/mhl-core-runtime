@@ -175,7 +175,10 @@ func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int)
 	}
 	switch namespace + "." + op {
 	case "cmd.exec":
-		timeout, _ := args.duration("timeout")
+		timeout, err := args.timeout("cmd.exec")
+		if err != nil {
+			return nil, err
+		}
 		enc := args.stringNamed("encoding")
 		if err := nativeops.ValidateEncoding(enc); err != nil {
 			return nil, fmt.Errorf("cmd.exec: %w", err)
@@ -202,7 +205,10 @@ func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int)
 		}
 		return result, nil
 	case "cmd.exec_all":
-		timeout, _ := args.duration("timeout")
+		timeout, err := args.timeout("cmd.exec_all")
+		if err != nil {
+			return nil, err
+		}
 		commands, ok := args.commandListNamedOrAt("commands", 0)
 		if !ok {
 			return nil, fmt.Errorf("cmd.exec_all requires an array of commands (each a string or an array of argv strings) as its first argument")
@@ -641,7 +647,7 @@ func httpCall(gctx context.Context, method string, args callArgs) (any, error) {
 // httpOptions reads every optional named argument an http.<verb> call
 // accepts into a nativeops.Options. `headers`/`query`/`form` are
 // string→string maps; `body` is any value; `text` is a raw string;
-// `timeout` is a duration; `follow_redirects`/`raise_for_status` are bools;
+// `timeout` is a duration (callArgs.timeout); `follow_redirects`/`raise_for_status` are bools;
 // `auth` and `tls` are nested objects.
 func httpOptions(args callArgs) (nativeops.Options, error) {
 	var opts nativeops.Options
@@ -681,9 +687,11 @@ func httpOptions(args callArgs) (nativeops.Options, error) {
 		opts.Text = &s
 	}
 
-	if d, ok := args.duration("timeout"); ok {
-		opts.Timeout = d
+	timeout, err := args.timeout("http")
+	if err != nil {
+		return opts, err
 	}
+	opts.Timeout = timeout
 
 	if v, ok := args.named["follow_redirects"]; ok {
 		b, ok := v.(bool)
@@ -992,29 +1000,42 @@ func (a callArgs) cmdDir(op string) (string, error) {
 	return dir, nil
 }
 
-func (a callArgs) duration(name string) (time.Duration, bool) {
-	v, ok := a.named[name]
+// timeout reads the optional named `timeout:` argument of a cmd/http call.
+// It takes what an agent's `timeout:` takes (durationFromValue): a duration
+// literal, a duration string ("30s") or a number of seconds, so the limit
+// may be computed — `timeout: env("BUILD_TIMEOUT", "10m")`. Absent is 0,
+// which each op reads as its own default; anything else that is not a
+// non-negative duration is an error, never a silently dropped limit.
+func (a callArgs) timeout(op string) (time.Duration, error) {
+	v, ok := a.named["timeout"]
 	if !ok {
-		return 0, false
+		return 0, nil
 	}
-	d, ok := v.(time.Duration)
-	return d, ok
+	d, err := durationFromValue(v)
+	if err != nil {
+		return 0, fmt.Errorf("%s: timeout %w", op, err)
+	}
+	if d < 0 {
+		return 0, fmt.Errorf("%s: timeout must not be negative", op)
+	}
+	return d, nil
 }
 
 // durationNamedOrAt reads a named duration argument, falling back to the
-// positional slot at i — unlike cmd.exec's timeout: (always named),
-// time.add's duration argument is written positionally
-// (time.add(dt, 7d)), so duration(name) alone (named-only) isn't enough.
+// positional slot at i — time.add's duration argument is written
+// positionally (time.add(dt, 7d)). It accepts the same values as timeout
+// (durationFromValue); ok is false when the argument is absent or is not a
+// duration.
 func (a callArgs) durationNamedOrAt(name string, i int) (time.Duration, bool) {
-	if v, ok := a.named[name]; ok {
-		d, ok := v.(time.Duration)
-		return d, ok
+	v, ok := a.named[name]
+	if !ok {
+		if i >= len(a.positional) {
+			return 0, false
+		}
+		v = a.positional[i]
 	}
-	if i >= len(a.positional) {
-		return 0, false
-	}
-	d, ok := a.positional[i].(time.Duration)
-	return d, ok
+	d, err := durationFromValue(v)
+	return d, err == nil
 }
 
 func (a callArgs) stringMap(name string) (map[string]string, error) {

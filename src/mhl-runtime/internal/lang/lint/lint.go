@@ -123,6 +123,7 @@ func source(path, src string, cache *importCache) []Finding {
 	findings = append(findings, checkLoopStopWhen(path, merged)...)
 	findings = append(findings, checkLoopMax(path, merged)...)
 	findings = append(findings, checkLoopExit(path, merged)...)
+	findings = append(findings, checkBlockLimits(path, merged)...)
 	findings = append(findings, checkPipelineStepTimeout(path, merged)...)
 	findings = append(findings, checkPipelineContext(path, merged)...)
 	findings = append(findings, checkContextVarsDeprecated(path, merged)...)
