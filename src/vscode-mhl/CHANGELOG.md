@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Security
+
+- Bundles **minimatch 11.0.10**, pulled in by `vscode-languageclient`. It fixes
+  GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75: quadratic compile time
+  for long wildcard patterns, an `escape()` that matched more or less than its input, and
+  a pattern cache that could exhaust memory. The patterns it matches come from the extension
+  and from `mhl lsp`, not from documents. The `minimatch` override now starts at `^11.0.8`,
+  so a fresh install cannot resolve an affected version.
+
 ## 0.15.0
 
 ### Changed

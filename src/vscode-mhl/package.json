@@ -113,7 +113,7 @@
     "vscode-languageclient": "^9.0.1"
   },
   "overrides": {
-    "minimatch": "^11.0.4"
+    "minimatch": "^11.0.8"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
