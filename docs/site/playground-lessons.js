@@ -68,7 +68,7 @@
     ], "Com --input score=8:\naprovado",
     ["type cria um alias, não um tipo distinto.", "mhl lint verifica a cobertura das variantes de enum no match."],
     "Execute com score=5. Depois remova uma variante do match e rode mhl lint.",
-    "sample/syntax/enum_and_match/match_over_an_enum.mh", { args: "--input score=8" });
+    "sample/syntax/enum_and_match/match_over_an_enum.mh", { args: "--input score=8", inputs: { score: 8 } });
 
   lesson("lacos", "Fundamentos", "for e while",
     "Percorra uma coleção ou repita uma operação com uma condição explícita de parada.",
@@ -130,7 +130,7 @@
     ], 'Com --input diff=password:\nmanual review\nContrato de saída: {risk: "high"}',
     ["Declare var no corpo do pipeline para compartilhar o valor entre passos.", "output projeta apenas os campos que o chamador deve receber."],
     "Adicione uma variável interna e confira que ela não aparece no contrato output.",
-    "sample/syntax/pipeline_vs_workflow/linear_pipeline_and_branching_workflow.mh", { args: "--input diff=password" });
+    "sample/syntax/pipeline_vs_workflow/linear_pipeline_and_branching_workflow.mh", { args: "--input diff=password", inputs: { diff: "password" } });
 
   lesson("agentes", "Orquestração", "Prompts e agentes",
     "Separe a instrução parametrizada da configuração de chamada do agente. Echo permite testar a ligação sem uma API de IA.",
@@ -149,7 +149,7 @@
       '    }',
       '}'
     ], "Review api.go. Focus on security.",
-    ["Echo devolve o prompt; a configuração command/args pode apontar para uma CLI de modelo.", "Uma chamada de agente acontece no runtime local. O navegador não inicia processos."],
+    ["Echo devolve o prompt; a configuração command/args pode apontar para uma CLI de modelo.", "O navegador oferece um adaptador local para echo. Use a CLI para iniciar outros comandos."],
     'Passe focus: "performance" para Review. Os argumentos desse prompt são nomeados.',
     "sample/features/prompts/prompt_renders_declared_template.mh", { requirements: "Runtime MHL e o executável echo no PATH." });
 
@@ -304,26 +304,26 @@
     "sample/features/pipelines/parallel_steps_pipeline_example.mh");
 
   lesson("memoria", "Resiliência e integrações", "Memória e sessão",
-    "Persista dados explicitamente e use o identificador de sessão para separar execuções.",
-    "memory · json · context · set · get", [
+    "Armazene valores entre passos e leia metadados da sessão atual.",
+    "memory · kv · context · set · get", [
       'memory Session {',
-      '    type: "json"',
-      '    path: ".mhl/session.${context.session_id}.json"',
+      '    type: "kv"',
+      '    store: "memory"',
       '}',
       '',
       'pipeline Remember {',
       '    step Save {',
       '        Session.set("status", "reviewed")',
-      '        Session.set("started_at", context.started_at)',
+      '        Session.set("run", {id: context.session_id, began: context.started_at})',
       '    }',
       '    step Read {',
       '        log(Session.get("status"))',
       '    }',
       '}'
-    ], "reviewed\n\nA CLI grava .mhl/session.<session-id>.json.",
-    ["memory é um store explícito; mem é estado que atravessa iterações de um loop.", "context.session_id e context.started_at estão disponíveis sem declarar context:."],
+    ], "reviewed",
+    ["memory permite compartilhar valores entre passos. Use type: \"json\" com path na CLI para gravar em disco.", "context.session_id e context.started_at estão disponíveis sem declarar context:."],
     "Salve e leia um objeto com dois campos na mesma sessão.",
-    "sample/features/pipelines/session_scoped_memory_pipeline_example.mh", { requirements: "Runtime MHL; a execução cria um arquivo JSON em .mhl/." });
+    "sample/features/pipelines/session_scoped_memory_pipeline_example.mh");
 
   lesson("retomada", "Resiliência e integrações", "Workflow e aprovação humana",
     "Ramifique com goto match e suspenda a execução até uma decisão externa. O checkpoint permite retomar o passo.",
@@ -347,7 +347,7 @@
     ["goto match escolhe um step declarado; mhl lint verifica os destinos e os padrões repetidos.", "pause é um sinal de suspensão, não uma exceção capturada por try/catch. Evite efeitos não idempotentes antes da pausa."],
     "Execute com approved=false e artifact=brief; depois retome com approved=true.",
     "sample/syntax/pipeline_vs_workflow/goto_match_artifact_review.mh",
-    { args: "--input approved=false --input artifact=brief", resume: "mhl run retomada.mh --resume --input approved=true" });
+    { args: "--input approved=false --input artifact=brief", inputs: { approved: false, artifact: "brief" }, resume: "mhl run retomada.mh --resume --input approved=true" });
 
   lesson("falhas", "Resiliência e integrações", "Tentativas e tratamento de falhas",
     "Defina o teto de tentativas do agente e trate o erro quando a chamada não produzir um resultado.",

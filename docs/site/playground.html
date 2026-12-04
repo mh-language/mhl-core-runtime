@@ -35,7 +35,7 @@
       <div>
         <p class="eyebrow">PLAYGROUND · APRENDA CONSTRUINDO</p>
         <h1>Explore a linguagem MHL.</h1>
-        <p>Uma trilha da sintaxe aos workflows: edite, experimente e leve o código para o runtime.</p>
+        <p>Edite e execute MHL no navegador, da sintaxe aos workflows.</p>
       </div>
       <div class="progress-card" aria-label="Progresso da trilha">
         <div><span id="progress-label">Etapas concluídas</span><strong id="progress-percent">0%</strong></div>
@@ -86,7 +86,26 @@
 
           <div class="output-card">
             <div class="panel-bar">
-              <div class="file-label"><span class="terminal-mark">›_</span> Guia do exemplo</div>
+              <div class="file-label"><span class="terminal-mark">›_</span> Execução MHL</div>
+            </div>
+            <div class="runner">
+              <div class="run-row">
+                <button class="run-button" id="run-button" type="button">Executar</button>
+                <button class="run-button" id="resume-button" type="button" hidden>Retomar</button>
+              </div>
+              <details id="run-options">
+                <summary>Modo e entradas</summary>
+                <label for="run-mode">Modo</label>
+                <select id="run-mode"><option value="run">Workflow ou pipeline</option><option value="test">Testes</option></select>
+                <label for="run-inputs">Entradas (JSON)</label>
+                <textarea id="run-inputs" rows="3" spellcheck="false" autocapitalize="off"></textarea>
+              </details>
+              <div id="decision-field" hidden>
+                <label for="run-decision" id="decision-label">Decisão (JSON)</label>
+                <input id="run-decision" type="text" spellcheck="false" autocomplete="off">
+              </div>
+              <p id="run-status" role="status"></p>
+              <pre id="run-output" class="output" tabindex="0" aria-label="Saída da execução" hidden></pre>
             </div>
             <div class="guide-content">
               <h3>Experimente</h3>
@@ -98,15 +117,12 @@
               </details>
               <a id="source-link" target="_blank" rel="noreferrer"></a>
             </div>
-            <div class="run-row">
-              <button class="run-button" id="run-button" type="button">Verificar delimitadores</button>
-            </div>
           </div>
         </div>
 
         <div class="editor-help" id="editor-help">
           <label><input id="indent-toggle" type="checkbox"> Tab insere indentação</label>
-          <span>Esc libera Tab · Ctrl/Cmd+Enter verifica · Ctrl/Cmd+Z desfaz</span>
+          <span>Esc libera Tab · Ctrl/Cmd+Enter executa · Ctrl/Cmd+Z desfaz</span>
         </div>
         <div class="diagnostics">
           <p id="diagnostic" role="status"></p>

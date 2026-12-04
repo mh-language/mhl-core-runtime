@@ -28,6 +28,7 @@ logs-*/
 /mhl.exe
 .mhl/
 sample/mhl
+/docs/site/assets/playground/
 *.nosync/
 
 # tests_e2e/*/mhl and per-scenario copies are built locally/by CI from

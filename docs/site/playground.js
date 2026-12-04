@@ -23,6 +23,14 @@
   let historyIndex = 0;
   let restoring = false;
   let previousValue = "";
+  let worker;
+  let pending;
+  let paused;
+  const runStatus = $("#run-status");
+  const runOutput = $("#run-output");
+  const runMode = $("#run-mode");
+  const runInputs = $("#run-inputs");
+  const runDecision = $("#run-decision");
 
   function save() {
     clearTimeout(saveTimer);
@@ -63,10 +71,10 @@
       if (undoEntries.length > 100) undoEntries.shift();
       historyIndex = undoEntries.length - 1;
     }
+    const sourceChanged = previousValue !== editor.value;
     previousValue = editor.value;
     syncEditor(); remember();
-    $("#diagnostic").textContent = t("Alterado; verifique novamente", "Changed; check again");
-    $("#diagnostic-list").replaceChildren();
+    if (sourceChanged) resetExecution(t("Código editado. Execute para ver a saída.", "Code edited. Run it to see the output."));
     reference();
   }
   function undo(direction) {
@@ -79,29 +87,158 @@
   }
   function reference() {
     $("#output").textContent = lessons[current].result;
-    $("#reference-status").textContent = changed()
-      ? t("Referência do exemplo original. Suas edições não são executadas aqui.", "Original example reference. Your edits are not executed here.")
-      : t("Resultado esperado do exemplo original na CLI; não é uma execução no navegador.", "Expected result of the original example in the CLI; not a browser execution.");
+    $("#reference-status").textContent = t("Referência do exemplo original.", "Original example reference.");
   }
-  function analyze() {
-    const errors = core.diagnostics(editor.value, locale);
+  function showFindings(findings) {
     const list = $("#diagnostic-list");
     list.replaceChildren();
-    for (const error of errors) {
+    const lines = editor.value.split("\n");
+    for (const finding of findings) {
+      const category = finding.Severity === "warning" ? t("Aviso", "Warning") : t("Erro", "Error");
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = t("Linha ", "Line ") + error.line + t(", coluna ", ", column ") + error.column + ": " + error.message;
+      button.textContent = `${category} · ${finding.Line}:${finding.Column} · ${finding.Message}`;
       button.addEventListener("click", () => {
+        const before = lines.slice(0, finding.Line - 1).reduce((length, line) => length + line.length + 1, 0);
+        const column = [...(lines[finding.Line - 1] ?? "")].slice(0, Math.max(0, finding.Column - 1)).join("").length;
+        const offset = before + column;
         editor.focus();
-        editor.setSelectionRange(error.offset, error.offset + 1);
-        editor.scrollTop = Math.max(0, (error.line - 3) * parseFloat(getComputedStyle(editor).lineHeight));
+        editor.setSelectionRange(offset, offset + 1);
+        editor.scrollTop = Math.max(0, (finding.Line - 3) * parseFloat(getComputedStyle(editor).lineHeight));
         syncEditor();
       });
       list.append(button);
     }
-    $("#diagnostic").textContent = errors.length
-      ? errors.length + t(" problema(s) de fechamento", " closure issue(s)")
-      : t("Strings e delimitadores fechados. Use mhl lint para validar a linguagem.", "Strings and delimiters are closed. Use mhl lint to validate the language.");
+    $("#diagnostic").textContent = findings.length ? t("Diagnósticos do MHL", "MHL diagnostics") : "";
+  }
+  function updateRunControls() {
+    $("#run-button").disabled = !!pending;
+    $("#resume-button").hidden = !paused;
+    $("#resume-button").disabled = !!pending;
+    runMode.disabled = !!pending;
+    runInputs.disabled = !!pending || runMode.value === "test";
+    runDecision.disabled = !!pending;
+    $("#decision-field").hidden = !paused?.awaiting;
+  }
+  function resetExecution(message) {
+    if (pending || paused) {
+      clearTimeout(pending?.timer);
+      worker?.terminate();
+      worker = pending = paused = undefined;
+    }
+    showFindings([]);
+    runStatus.textContent = message;
+    runOutput.textContent = "";
+    runOutput.hidden = true;
+    updateRunControls();
+  }
+  function stopTimedOutRun() {
+    resetExecution(t("Tempo limite atingido. A execução foi interrompida.", "Time limit reached. Execution stopped."));
+  }
+  function receiveResult(result) {
+    if (!pending) return;
+    if (result.ready) {
+      clearTimeout(pending.timer);
+      pending.timer = setTimeout(stopTimedOutRun, 10000);
+      runStatus.textContent = pending.resume ? t("Retomando…", "Resuming…") : t("Executando…", "Running…");
+      return;
+    }
+    const wasResume = pending.resume;
+    clearTimeout(pending.timer);
+    pending = undefined;
+    if (result.fatal) {
+      worker.terminate();
+      worker = paused = undefined;
+    } else if (result.state === "paused") {
+      paused = result;
+      if (result.awaiting) {
+        runDecision.value = "";
+        $("#decision-label").textContent = (result.awaiting.name || t("Decisão", "Decision")) + " (" + result.awaiting.type + ", JSON)";
+        $("#decision-field").title = result.awaiting.description || "";
+      }
+      if (result.awaitingInputs) $("#run-options").open = true;
+    } else if (!(wasResume && result.state === "error")) {
+      paused = undefined;
+    }
+    updateRunControls();
+    showFindings(result.findings ?? []);
+    const status = {
+      completed: t("Execução concluída", "Execution completed"),
+      failed: t("Testes com falhas", "Tests failed"),
+      invalid: t("Corrija os diagnósticos abaixo do editor", "Review the diagnostics below the editor"),
+      paused: t("Execução pausada", "Execution paused"),
+      broke: t("Execução encerrada por break", "Execution ended by break"),
+      error: result.fatal ? t("Runtime indisponível. Tente executar novamente.", "Runtime unavailable. Try running again.") : t("Erro na execução", "Execution error")
+    };
+    const details = [
+      status[result.state],
+      result.reason == null ? "" : String(result.reason),
+      result.awaitingInputs?.inputs.join(", "),
+      result.iterations ? result.iterations + t(" iteração(ões)", " iteration(s)") : ""
+    ];
+    runStatus.textContent = details.filter(Boolean).join(" · ");
+    const vars = result.vars && Object.keys(result.vars).length
+      ? t("Resultado", "Result") + "\n" + JSON.stringify(result.vars, null, 2)
+      : "";
+    runOutput.textContent = [result.log?.trimEnd(), result.error, vars].filter(Boolean).join("\n\n");
+    runOutput.hidden = !runOutput.textContent;
+  }
+  function execute(resume = false) {
+    if (pending || (resume && !paused)) return;
+    if (!editor.value.trim()) {
+      runStatus.textContent = t("Digite código MHL para executar.", "Enter MHL code to run.");
+      return;
+    }
+    let inputs = {};
+    let decision;
+    if (runMode.value === "run") {
+      try {
+        inputs = JSON.parse(runInputs.value.trim() || "{}");
+        if (!inputs || typeof inputs !== "object" || Array.isArray(inputs)) throw new Error();
+      } catch {
+        runStatus.textContent = t('As entradas precisam ser um objeto JSON, como {"score": 8}.', 'Inputs must be a JSON object, such as {"score": 8}.');
+        $("#run-options").open = true;
+        runInputs.focus();
+        return;
+      }
+    }
+    if (resume && paused.awaiting) {
+      try {
+        decision = JSON.parse(runDecision.value);
+      } catch {
+        runStatus.textContent = t("Informe a decisão em JSON para retomar.", "Enter the decision as JSON to resume.");
+        runDecision.focus();
+        return;
+      }
+    }
+    if (!resume) paused = undefined;
+    try {
+      const loaded = !!worker;
+      if (!worker) {
+        const instance = new Worker("playground-worker.js");
+        worker = instance;
+        instance.onmessage = ({data}) => {
+          if (worker === instance) receiveResult(data);
+        };
+        instance.onerror = event => {
+          if (worker === instance) receiveResult({state: "error", error: event.message, fatal: true});
+        };
+      }
+      const timer = setTimeout(stopTimedOutRun, loaded ? 10000 : 30000);
+      pending = {resume, timer};
+      runStatus.textContent = !loaded ? t("Carregando o runtime MHL…", "Loading the MHL runtime…")
+        : resume ? t("Retomando…", "Resuming…") : t("Executando…", "Running…");
+      runOutput.hidden = true;
+      showFindings([]);
+      updateRunControls();
+      worker.postMessage({source: editor.value, mode: runMode.value, inputs, resume, decision});
+    } catch (error) {
+      worker?.terminate();
+      clearTimeout(pending?.timer);
+      worker = pending = paused = undefined;
+      updateRunControls();
+      runStatus.textContent = t("Falha ao iniciar o runtime. Abra o playground por HTTP.", "Could not start the runtime. Open the playground over HTTP.");
+    }
   }
   function renderNav() {
     const query = $("#lesson-search").value.toLocaleLowerCase(locale).trim();
@@ -166,8 +303,12 @@
     historyIndex = 0;
     editor.setSelectionRange(0, 0);
     editor.scrollTop = 0; editor.scrollLeft = 0;
-    $("#diagnostic").textContent = t("Verificação local: fechamento de strings e delimitadores", "Local check: string and delimiter closure");
-    $("#diagnostic-list").replaceChildren();
+    runMode.value = lesson.mode;
+    runInputs.value = JSON.stringify(lesson.inputs ?? {}, null, 2);
+    $("#run-options").open = !!lesson.inputs || lesson.mode === "test";
+    resetExecution(lesson.external
+      ? t("Conecte os serviços externos pela CLI.", "Connect to external services through the CLI.")
+      : t("Execute o código para ver a saída.", "Run the code to see the output."));
     $("#previous-button").disabled = index === 0;
     $("#next-button").disabled = index === lessons.length - 1;
     $("#reference-details").open = !lesson.external;
@@ -207,7 +348,7 @@
       event.preventDefault();
       undo(event.shiftKey || event.key.toLowerCase() === "y" ? 1 : -1); return;
     }
-    if (command && event.key === "Enter") { event.preventDefault(); analyze(); return; }
+    if (command && event.key === "Enter") { event.preventDefault(); execute(); return; }
     if (event.key === "Enter") {
       event.preventDefault();
       const start = editor.selectionStart;
@@ -235,7 +376,9 @@
     }
   });
   $("#indent-toggle").addEventListener("change", event => { tabInserts = event.target.checked; });
-  $("#run-button").addEventListener("click", analyze);
+  $("#run-button").addEventListener("click", () => execute());
+  $("#resume-button").addEventListener("click", () => execute(true));
+  runMode.addEventListener("change", () => resetExecution(t("Modo alterado. Execute para ver a saída.", "Mode changed. Run it to see the output.")));
   $("#reset-button").addEventListener("click", () => {
     editor.value = lessons[current].code; editor.scrollTop = 0; input();
     $("#diagnostic").textContent = t("Original restaurado. Ctrl/Cmd+Z desfaz.", "Original restored. Ctrl/Cmd+Z to undo.");

@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { Worker } = require("node:worker_threads");
 const core = require("./playground-core.js");
 const lessons = require("./playground-lessons.js");
 const englishLessons = require("./playground-lessons.en.js")(lessons);
@@ -12,7 +13,7 @@ test("English lessons preserve contracts and IDs while translating learning mate
   assert.equal(englishLessons.length, lessons.length);
   for (const [index, english] of englishLessons.entries()) {
     const portuguese = lessons[index];
-    for (const key of ["id", "file", "mode", "args", "source", "resume", "external"]) {
+    for (const key of ["id", "file", "mode", "args", "inputs", "source", "resume", "external"]) {
       assert.equal(english[key], portuguese[key], english.id + ": " + key);
     }
     for (const key of ["title", "description", "group", "challenge", "requirements"]) {
@@ -24,6 +25,80 @@ test("English lessons preserve contracts and IDs while translating learning mate
   assert.match(lessons[0].code, /tentativa/); // Translating does not mutate Portuguese lessons.
   assert.match(englishLessons[0].code, /attempt/);
 });
+
+test("browser worker runs edited MHL, reports failures, and resumes real checkpoints",
+  {skip: !process.env.MHL_WASM, timeout: 20000}, async () => {
+    // Translate the browser worker's asset loading and messages to Node.
+    const worker = new Worker(`
+      const {parentPort, workerData} = require("node:worker_threads");
+      const fs = require("node:fs");
+      const path = require("node:path");
+      global.self = global;
+      global.importScripts = file => require(path.join(workerData, file));
+      global.fetch = async file => new Response(fs.readFileSync(path.join(workerData, file)));
+      self.postMessage = result => parentPort.postMessage(result);
+      require(path.join(workerData, "playground-worker.js"));
+      parentPort.on("message", data => self.onmessage({data}));
+    `, {eval: true, workerData: __dirname});
+    try {
+      const run = request => new Promise((resolve, reject) => {
+        const receive = result => {
+          if (result.ready) return;
+          worker.off("message", receive);
+          worker.off("error", onError);
+          resolve(result);
+        };
+        const onError = error => {
+          worker.off("message", receive);
+          reject(error);
+        };
+        worker.on("message", receive);
+        worker.once("error", onError);
+        worker.postMessage({mode: "run", ...request});
+      });
+      for (const lessons of [require("./playground-lessons.js"), englishLessons]) {
+        for (const lesson of lessons) {
+          if (lesson.external) continue;
+          const request = {source: lesson.code, mode: lesson.mode, inputs: lesson.inputs};
+          const result = await run(request);
+          const state = {retomada: "paused", "loop-condicao": "broke"}[lesson.id] ?? "completed";
+          assert.equal(result.state, state, lesson.id + "\n" + JSON.stringify(result));
+          if (state === "paused") {
+            const resumed = await run({...request, resume: true, inputs: {...request.inputs, approved: true}});
+            assert.equal(resumed.state, "completed");
+            assert.match(resumed.log, /approved/);
+          }
+        }
+      }
+
+      const edited = await run({source: "pipeline Demo { step Compute { log(6 * 7) } }"});
+      assert.equal(edited.state, "completed");
+      assert.match(edited.log, /\n42\n/);
+      const invalid = await run({source: "pipeline Demo { step Compute { log(] } }"});
+      assert.equal(invalid.state, "invalid");
+      assert.equal(invalid.findings[0].Line, 1);
+      const runtimeError = await run({source: "pipeline Demo { step Compute { log(undefinedName) } }"});
+      assert.equal(runtimeError.state, "error");
+      assert.match(runtimeError.error, /undefinedName/);
+      const agent = lessons.find(lesson => lesson.id === "agentes");
+      const command = await run({source: agent.code.replace('command: "echo"', 'command: "true"')});
+      assert.equal(command.state, "error");
+      assert.match(command.error, /local MHL CLI/);
+      const testLesson = lessons.find(lesson => lesson.mode === "test");
+      const failure = await run({mode: "test", source: testLesson.code.replace('"hello_mhl"', '"different"')});
+      assert.equal(failure.state, "failed");
+      assert.match(failure.log, /FAIL/);
+      const source = fs.readFileSync(path.resolve(__dirname,
+        "../../sample/syntax/pipeline_vs_workflow/two_gates_in_one_step.mh"), "utf8");
+      assert.equal((await run({source})).awaiting.type, "Size");
+      assert.equal((await run({source, resume: true, decision: "Large"})).awaiting.type, "bool");
+      const resumed = await run({source, resume: true, decision: true});
+      assert.equal(resumed.state, "completed");
+      assert.deepEqual(resumed.vars, {size: "Large", gift: true});
+    } finally {
+      await worker.terminate();
+    }
+  });
 
 test("diagnostics and draft storage support both languages without overwriting existing state", () => {
   assert.equal(core.diagnostics("", "en")[0].message, "The editor is empty.");

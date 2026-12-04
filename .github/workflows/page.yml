@@ -20,6 +20,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/mhl-runtime/go.mod
+          cache-dependency-path: src/mhl-runtime/go.sum
+
+      - run: make -C src/mhl-runtime playground
+
       - uses: actions/upload-pages-artifact@v4
         with:
           path: docs/site

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/mh-language/mhl-core-runtime/internal/engine/runtime"
@@ -217,7 +216,7 @@ func runWorkflowForTest(ctx *evalCtx, name string, inputs map[string]any, decisi
 		}
 		return EvalGroupVars(goctx, ctx.prog, pipeline.Decl, group, ctx.file, out, ctx.store, ctx.jsonStore, rc.Vars, mem, contextView)
 	}
-	runner := runtime.NewRunner(tmpDir).Session(sessionID).WithStateStore(newMemStateStore()).WithInputs(inputs)
+	runner := runtime.NewRunner(tmpDir).Session(sessionID).WithStateStore(runtime.NewMemoryStateStore()).WithInputs(inputs)
 	runGoctx := WithPromptRegistry(goctxOf(ctx))
 	res, runErr := runner.Run(runGoctx, pipeline, init, exec, false)
 	executed := append([]string{}, res.Executed...)
@@ -334,52 +333,6 @@ func stringsToAny(ss []string) []any {
 		out[i] = s
 	}
 	return out
-}
-
-// memStateStore is an in-memory runtime.StateStore — checkpoints and
-// results live only for the duration of one runWorkflowForTest call and are
-// never written to disk. Safe for concurrent use: a tested pipeline's
-// `parallel` group runs its branch steps concurrently, and each may
-// checkpoint on its own goroutine.
-type memStateStore struct {
-	mu          sync.Mutex
-	checkpoints map[string]*runtime.Checkpoint
-	results     map[string]map[string]any
-}
-
-func newMemStateStore() *memStateStore {
-	return &memStateStore{
-		checkpoints: map[string]*runtime.Checkpoint{},
-		results:     map[string]map[string]any{},
-	}
-}
-
-func (s *memStateStore) Load(pipeline string) (*runtime.Checkpoint, bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	cp, ok := s.checkpoints[pipeline]
-	return cp, ok, nil
-}
-
-func (s *memStateStore) Save(cp *runtime.Checkpoint) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.checkpoints[cp.Pipeline] = cp
-	return nil
-}
-
-func (s *memStateStore) Clear(pipeline string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.checkpoints, pipeline)
-	return nil
-}
-
-func (s *memStateStore) WriteResult(pipeline string, vars map[string]any) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.results[pipeline] = vars
-	return nil
 }
 
 // nilIfEmpty is s, or nil when it is empty — a test's `null` for an absent string.

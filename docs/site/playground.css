@@ -17,7 +17,8 @@ button, input, a { font: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 a { color: var(--accent); text-underline-offset: .2em; }
-button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible, pre:focus-visible {
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible,
+.runner textarea:focus-visible, summary:focus-visible, pre:focus-visible {
   outline: 3px solid var(--teal); outline-offset: 3px;
 }
 .topbar { min-height: 68px; padding: 12px clamp(18px, 3vw, 48px); display: flex; align-items: center; gap: 24px; border-bottom: 1px solid var(--line); }
@@ -102,8 +103,15 @@ main { max-width: 1660px; margin: auto; padding: 0 clamp(18px, 3vw, 48px); }
 summary { cursor: pointer; font-weight: 600; font-size: .875rem; }
 #reference-status { color: var(--code-muted); font-size: .875rem; }
 .output { margin: 0; color: var(--code-ink); font: .875rem/1.7 DM Mono, monospace; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-.run-row { padding: 12px 18px; border-top: 1px solid var(--code-line); background: var(--code-2); }
-.run-button { border: 1px solid #69c9bc; border-radius: 7px; background: transparent; color: #9ee3d9; padding: 9px 12px; font-weight: 700; font-size: .875rem; }
+.runner { display: grid; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--code-line); color: var(--code-ink); background: var(--code-2); }
+.run-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.run-button { border: 1px solid #69c9bc; border-radius: 7px; background: #9ee3d9; color: #172420; padding: 9px 12px; font-weight: 700; font-size: .875rem; }
+#resume-button { background: transparent; color: #9ee3d9; }
+.runner label { display: block; margin: 8px 0 4px; font-size: .875rem; }
+.runner textarea, .runner input, .runner select { width: 100%; padding: 8px; border: 1px solid var(--code-line); border-radius: 6px; background: var(--code); color: var(--code-ink); font: .875rem/1.4 DM Mono, monospace; }
+.runner textarea { display: block; resize: vertical; }
+#run-status { margin: 0; color: var(--code-muted); font-size: .875rem; overflow-wrap: anywhere; }
+#run-output { max-height: 24rem; padding: 12px; border: 1px solid var(--code-line); border-radius: 6px; background: var(--code); }
 .editor-help { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 12px 0; color: var(--muted); font-size: .875rem; }
 .editor-help label { display: flex; align-items: center; gap: 6px; }
 .editor-help input { accent-color: var(--teal); }

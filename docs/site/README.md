@@ -1,8 +1,7 @@
 # MHL documentation site
 
-Public documentation for the Meta-Harness Language, ready for
-static publishing. No build step and no backend — every page is a standalone HTML file
-with its own stylesheet.
+Public documentation for the Meta-Harness Language. The site is static and the
+playground runs the MHL runtime compiled to WebAssembly in a browser worker.
 
 | File | What it is |
 | --- | --- |
@@ -17,8 +16,9 @@ with its own stylesheet.
 | `playground.html`, `playground-en.html` | Portuguese and English playgrounds: 18 lessons in four sections, editable MHL, per-lesson drafts, explicit completion, challenges, source links, downloads, and CLI commands. |
 | `playground-lessons.js` | Complete `.mh` programs and teaching notes, from values to loops, deadlines, concurrency, recovery, routing, and MCP/A2A. |
 | `playground-lessons.en.js` | English lesson text, comments, and program messages; preserves the original lesson IDs, filenames, and execution contracts. |
-| `playground-core.js`, `playground.js`, `playground.css` | Source tokenizer, closure diagnostics, defensive storage loading, editor interactions, and responsive layout. |
-| `playground.test.cjs` | Node regression tests with optional integration against a locally built MHL binary. |
+| `playground-core.js`, `playground.js`, `playground.css` | Editor, syntax highlighting, lesson state, run controls, and responsive layout. |
+| `playground-worker.js` | Loads the compiled Go runtime on the first run and isolates editor execution from the page. |
+| `playground.test.cjs` | Node regression tests with optional integration against the CLI and WebAssembly builds. |
 | `download.html`, `download.css`, `download.js` | The download page: detects the visitor's system, then reads the latest `studio-v*` and `v*` releases from the GitHub API (cached 15 min in `sessionStorage`) to link the right studio installer, CLI archive and `.vsix` directly, beside the CLI one-liners and the VS Code Marketplace/Open VSX links. Without JavaScript, or when the API can't be reached, every button still leads to the matching releases page; while no `studio-v*` release exists it says so and offers build-from-source. |
 | `download.test.cjs` | Download-page link checks, and unit tests of `download.js`'s system detection and release/asset picking (against the real `v1.11.1` asset names and tauri-action's installer names). |
 | `Docs-Reference.dc.html` | The canonical language reference. Copyable examples sit beside execution rules, standard-library signatures, and the formal grammar. |
@@ -41,15 +41,23 @@ MHL program to give its copyable block a filename and include it in lint checks.
 
 The Portuguese playground loads its scripts in order: lessons, core, then UI.
 The English page also loads `playground-lessons.en.js` immediately after the base
-lessons. Publish/copy both pages, all scripts, and `playground.css` together. It requires no
-package installation, bundler, CDN editor, backend, or browser-side MHL interpreter.
+lessons. Serve both pages, their scripts, and the generated runtime assets over HTTP.
+
+```sh
+make -C src/mhl-runtime playground
+python3 -m http.server 8000 --directory docs/site
+```
+
+Open `http://localhost:8000/playground.html` for Portuguese or
+`http://localhost:8000/playground-en.html` for English.
 
 ## Playground maintenance
 
-The browser checks only string/comment closure and paired delimiters. It does not
-validate names, types, runtime configuration, or interpolated expressions. Reference
-results are labeled as belonging to the original example, including after edits;
-they are never presented as the result of executing edited code.
+The playground lints and runs the edited source with the shared Go engine.
+It accepts JSON inputs, shows output and test results, and keeps pause checkpoints
+in the tab until the code changes or a new run replaces them. Reference output
+describes the original lesson. The browser supplies a local `echo` adapter for the
+agent examples. Remote integrations, other commands, and host files require the CLI.
 
 Completion is user-controlled. Drafts, current lesson, and completed lesson IDs are
 stored separately per language: the existing `mhl-playground-v2` key for Portuguese
@@ -78,6 +86,9 @@ cd ../..
 MHL_BIN=/tmp/mhl-playground-check node --test docs/site/*.test.cjs
 ```
 
+To test the browser worker against the compiled engine, build the playground and run
+`MHL_WASM=1 node --test docs/site/playground.test.cjs`.
+
 Integration checks generate files and runtime state in an isolated temporary
 directory and remove them afterward. The MCP/A2A lesson is linted but never
 executed by the tests: its URLs are placeholders and require user configuration.
@@ -97,5 +108,4 @@ report a parse or "not found" error and are fine.)
 
 ## Publishing
 
-Configure GitHub Pages to publish `docs/site`, or use a Pages workflow with this
-directory as its artifact.
+The GitHub Pages workflow builds the runtime assets before uploading `docs/site`.

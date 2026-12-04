@@ -4,14 +4,20 @@ MODULE := github.com/mh-language/mhl-core-runtime
 CMD := ./cmd/mhl
 DIST := dist
 SAMPLE := ../../sample
+PLAYGROUND_DIR ?= ../../docs/site/assets/playground
 VERSION := $(shell git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X $(MODULE)/internal/cli.Version=$(VERSION)
 
-.PHONY: build test functional-test release clean verify-release redhat mac-apple-silicon linux-arm64 sync-skills
+.PHONY: build playground test functional-test release clean verify-release redhat mac-apple-silicon linux-arm64 sync-skills
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/mhl $(CMD)
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(SAMPLE)/mhl $(CMD)
+
+playground:
+	mkdir -p "$(PLAYGROUND_DIR)"
+	GOOS=js GOARCH=wasm go build -trimpath -ldflags "-s -w" -o "$(PLAYGROUND_DIR)/mhl.wasm" ./cmd/mhl-playground
+	install -m 0644 "$$(go env GOROOT)/lib/wasm/wasm_exec.js" "$(PLAYGROUND_DIR)/wasm_exec.js"
 
 test:
 	go test ./...

@@ -69,7 +69,7 @@
       title: "Prompts and agents",
       description: "Separate the parameterized instruction from the agent's call configuration. Echo lets you test the connection without an AI API.",
       result: "Review api.go. Focus on security.",
-      notes: ["Echo returns the prompt; command/args can point to a model CLI.", "Agent calls happen in the local runtime. The browser does not start processes."],
+      notes: ["Echo returns the prompt; command/args can point to a model CLI.", "The browser provides a local echo adapter. Use the CLI to launch other commands."],
       challenge: 'Pass focus: "performance" to Review. This prompt uses named arguments.'
     },
     roteador: {
@@ -126,9 +126,9 @@
     },
     memoria: {
       title: "Memory and sessions",
-      description: "Persist data explicitly and use the session ID to keep runs separate.",
-      result: "reviewed\n\nThe CLI writes .mhl/session.<session-id>.json.",
-      notes: ["memory is an explicit store; mem is state that survives loop iterations.", "context.session_id and context.started_at are available without declaring context:."],
+      description: "Store values across steps and read metadata from the current session.",
+      result: "reviewed",
+      notes: ["memory shares values across steps. Use type: \"json\" with path in the CLI to write to disk.", "context.session_id and context.started_at are available without declaring context:."],
       challenge: "Save and read an object with two fields in the same session."
     },
     retomada: {
