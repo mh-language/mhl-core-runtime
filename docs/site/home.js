@@ -42,6 +42,7 @@
     languageButton.setAttribute('aria-label', lang === 'pt' ? 'Switch to English' : 'Mudar para português');
     if (status) status.textContent = '';
     themeLabel();
+    document.dispatchEvent(new Event('mhl:language'));
   }
 
   function applyTheme() {

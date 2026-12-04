@@ -50,6 +50,7 @@ html { scroll-behavior:smooth; }
     <nav class="site-menu" aria-label="Main navigation" data-pt-aria-label="Navegação principal">
       <a href="start.html" data-pt="Começar">Get started</a>
       <a href="examples.html" data-pt="Exemplos">Examples</a>
+      <a href="playground-en.html" data-playground>Playground</a>
       <a href="docs.html" aria-current="true" data-pt="Documentação">Documentation</a>
       <a href="download.html" data-pt="Download">Download</a>
     </nav>
@@ -72,7 +73,6 @@ html { scroll-behavior:smooth; }
         <a href="Docs-Extensions.dc.html" data-pt="Extensões" style="display:flex;gap:10px;align-items:baseline;color:var(--ink);background:var(--soft);border-left:2px solid var(--accent);border-radius:0 7px 7px 0;padding:8px 12px;font-size:15px;font-weight:700">Extensions</a>
         <a href="Docs-Servers.dc.html" data-pt="Servidores" style="display:flex;gap:10px;align-items:baseline;color:var(--muted);background:transparent;border-left:2px solid transparent;border-radius:0 7px 7px 0;padding:8px 12px;font-size:15px;font-weight:500">Servers</a>
         <a href="Docs-Studio.dc.html" style="display:flex;gap:10px;align-items:baseline;color:var(--muted);background:transparent;border-left:2px solid transparent;border-radius:0 7px 7px 0;padding:8px 12px;font-size:15px;font-weight:500">Studio</a>
-        <a href="Docs-Specification.dc.html" data-pt="Especificação" style="display:flex;gap:10px;align-items:baseline;color:var(--muted);background:transparent;border-left:2px solid transparent;border-radius:0 7px 7px 0;padding:8px 12px;font-size:15px;font-weight:500">Specification</a>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:grid;gap:8px">
         <a href="index.html" data-pt="← Voltar para a home" style="font:500 13.5px 'DM Mono',monospace">← Back to home</a>
         <a href="https://github.com/mh-language/mhl-core-runtime" target="_blank" rel="noreferrer" style="color:var(--muted);font:500 13.5px 'DM Mono',monospace">Source ↗</a>
@@ -411,7 +411,7 @@ mhl extension install https://.../mhl-crm.tar.gz#sha256=&lt;hex from SHA256SUMS&
     <div style="max-width:1460px;margin:0 auto;padding:26px clamp(18px,3vw,40px);display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;color:var(--muted);font-size:14px">
       <span>© 2026 MHL · <span data-pt="Criado por Yan Justino">Created by Yan Justino</span></span>
       <span style="display:flex;flex-wrap:wrap;gap:16px">
-        <a href="Docs-Specification.dc.html" data-pt="Especificação">Specification</a>
+        <a href="Docs-Reference.dc.html" data-pt="Referência">Reference</a>
         <a href="Docs-Extensions.dc.html" data-pt="Extensões">Extensions</a>
         <a href="Docs-Servers.dc.html" data-pt="Servidores">Servers</a>
         <a href="Docs-Studio.dc.html">Studio</a>
@@ -476,6 +476,7 @@ class Component extends DCLogic {
     this.lang=lang;const pt=lang==='pt';
     document.querySelectorAll('[data-pt]').forEach((el)=>{if(el.dataset.en===undefined)el.dataset.en=el.textContent;el.textContent=pt?el.dataset.pt:el.dataset.en;});
     document.querySelectorAll('[data-pt-placeholder]').forEach((el)=>{if(el.dataset.enPlaceholder===undefined)el.dataset.enPlaceholder=el.placeholder;el.placeholder=pt?el.dataset.ptPlaceholder:el.dataset.enPlaceholder;});
+    document.querySelector('[data-playground]').href=pt?'playground.html':'playground-en.html';
     const t=document.querySelector('#lang-toggle');if(t)t.textContent=pt?'EN':'PT';
     localStorage.setItem('mhl-lang',lang);
   }

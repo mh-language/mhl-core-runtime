@@ -41,12 +41,15 @@ test('page links, copy targets and example anchors point to existing content', (
 
 test('all public documentation and learning pages use the same primary navigation', () => {
   const pages = [...newPages, 'download.html', 'playground.html', 'playground-en.html',
-    ...['Reference', 'Specification', 'Extensions', 'Servers', 'Studio'].map(name => 'Docs-' + name + '.dc.html')];
+    ...['Reference', 'Extensions', 'Servers', 'Studio'].map(name => 'Docs-' + name + '.dc.html')];
   for (const page of pages) {
     const menu = read(page).match(/<nav class="site-menu"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
     assert.ok(menu, page + ' is missing the primary navigation');
+    const playground = page === 'playground.html' ? 'playground.html' : 'playground-en.html';
     assert.deepEqual([...menu.matchAll(/href="([^"]+)"/g)].map(([, href]) => href),
-      ['start.html', 'examples.html', 'docs.html', 'download.html'], page);
+      ['start.html', 'examples.html', playground, 'docs.html', 'download.html'], page);
+    if (page.startsWith('playground')) assert.ok(menu.includes(`href="${playground}" aria-current="page"`), page);
+    else assert.match(menu, /href="playground-en\.html" data-playground/, page);
   }
 });
 

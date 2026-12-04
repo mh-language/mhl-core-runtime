@@ -46,7 +46,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-v
 .brand img { object-fit: contain; }
 .brand > span { font-size: 23px; line-height: 1.1; font-weight: 800; letter-spacing: -.05em; }
 .brand small { display: block; margin-top: 5px; font: 9px/1.5 var(--mono); letter-spacing: .015em; color: var(--muted); }
-.site-header nav { display: flex; gap: 29px; font-size: 14px; font-weight: 600; }
+.site-header nav { display: flex; flex-wrap: wrap; gap: 8px clamp(12px, 2vw, 29px); font-size: 14px; font-weight: 600; }
+.site-header nav a { white-space: nowrap; }
 .site-header nav a:hover, .site-header nav a[aria-current], .github-link:hover { color: var(--accent); }
 .header-actions { display: flex; align-items: center; gap: 8px; }
 .icon-button { width: 35px; height: 35px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--ink); font: 11px var(--mono); }

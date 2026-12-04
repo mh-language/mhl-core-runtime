@@ -382,15 +382,14 @@ Key packages:
   adding/changing a native op (`tool.go`'s `nativeOpCall`), a value method (`eval.go`'s
   `callValueMethod`), a memory/mcp method, or a declaration property (`agent.go`,
   `runtime/pipeline.go`), update the matching LSP tables too — including `signatures.go` and
-  `docs/site/stdlib.html`. `signatures_test.go` fails when the method *sets* drift, but not
+  the standard-library and native-operation tables in `docs/site/Docs-Reference.dc.html`. `signatures_test.go` fails when the method *sets* drift, but not
   when a signature's parameter list or prose goes stale.
 
 ### Docs vs. implementation
 
-`docs/site/Docs-Reference.dc.html` (and, for normative language behavior, `Docs-Specification.dc.html`)
-is the single source of truth for the language surface — there is no
-separate wiki; keep it in sync with `agent.go`/`agent_hooks.go`/`pipeline_hooks.go` rather than
-letting a second copy of this explanation drift. For agents specifically,
+`docs/site/Docs-Reference.dc.html` documents the language surface, runnable examples, and
+execution rules. Keep it in sync with `agent.go`, `agent_hooks.go`, and `pipeline_hooks.go`.
+For agents specifically,
 `internal/engine/interpreter/agent.go` reads `engine`, `command`, `args`, `endpoint`,
 `temperature`, `log`, `trace`, `retry`, `cache`, `rate_limit`, `fallback`, `before`, `after`,
 and (`agent_timeout.go`) `timeout`/`kill_grace` — a per-attempt deadline enforced by
