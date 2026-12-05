@@ -7,6 +7,8 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.0.0 — 2026-12-05
+
 ### Added
 
 - **`mhl.a2a` 1.0.0-beta.1** (`mhl-a2a`): the Agent2Agent (A2A) 0.2.x client, moved out of
