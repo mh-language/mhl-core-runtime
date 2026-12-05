@@ -15,6 +15,7 @@ import (
 // normalized result (`.text`, `.state`) landing back as an ordinary MHL
 // object. The fake server stands in for a real A2A agent.
 func TestA2AAgentSendPollsTaskToCompletion(t *testing.T) {
+	requireKind(t, "a2a")
 	var gotAuth string
 	var methods []string
 	var gets int
@@ -84,6 +85,7 @@ extension a2a Translator {
 // `input-required` is surfaced as a clear error, not returned as if it were
 // the answer.
 func TestA2AAgentSendRejectsInputRequired(t *testing.T) {
+	requireKind(t, "a2a")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, `{"jsonrpc":"2.0","id":1,"result":{"kind":"task","id":"t","status":{"state":"input-required"}}}`)
@@ -108,6 +110,7 @@ extension a2a Helper {
 // TestA2AAgentCardFetchesWellKnown proves `.agent_card()` GETs the well-known
 // path and decodes the card as an MHL object.
 func TestA2AAgentCardFetchesWellKnown(t *testing.T) {
+	requireKind(t, "a2a")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/.well-known/agent-card.json" {
 			t.Fatalf("request = %s %s", r.Method, r.URL.Path)
@@ -141,6 +144,7 @@ extension a2a Translator {
 // before the call, from the a2a spec's SensitiveKeys — so it is masked in
 // output however it resurfaces. The header key's case does not matter.
 func TestA2AAgentLiteralAuthorizationHeaderIsRedacted(t *testing.T) {
+	requireKind(t, "a2a")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, `{"name":"card-agent"}`)

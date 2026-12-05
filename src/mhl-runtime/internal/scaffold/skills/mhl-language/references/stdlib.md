@@ -130,8 +130,8 @@ Returns `{status, body, headers, ok, json}`. A non-2xx status is a **value** (ch
 | `router` | `delegate(prompt, schema?)`, `select(prompt)` |
 | `memory` | `set(key, value)`, `set(object)`, `get(key, default?)`, `remove(key)`, `append(value)`, by store type |
 | `mem` variable | `reset()` |
-| `extension mcp` | `call(tool, args)`, `list_tools()`, `discover()` |
-| `extension a2a` | `send(message, context?)`, `agent_card()`, `get_task(id, history_length?)`, `cancel(id)` |
+| `extension mcp` (package `mhl.mcp`) | `call(tool, args)`, `list_tools()`, `discover()` |
+| `extension a2a` (package `mhl.a2a`) | `send(message, context?)`, `agent_card()`, `get_task(id, history_length?)`, `cancel(id)` |
 | `enum` | `parse(text)`, `values()` |
 | `prompt` | `frontmatter` (file-sourced prompts) |
 | `schema` | `.content`, `.path` |

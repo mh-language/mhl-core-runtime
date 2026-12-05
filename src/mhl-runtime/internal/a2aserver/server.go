@@ -14,8 +14,8 @@
 // A message with no skill runs the only workflow when there is exactly one,
 // and is an error otherwise. Text parts are not auto-mapped to inputs.
 //
-// This is the server counterpart to internal/features/a2a (the client); they
-// share no code.
+// This is the server counterpart to the A2A client, the official package
+// mhl.a2a (src/mhl-packages/mhl.a2a); they share no code.
 package a2aserver
 
 import (

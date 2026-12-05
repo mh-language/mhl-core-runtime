@@ -29,8 +29,8 @@
 //     and `server/discover` (always the DiscoverResult shape) replaces
 //     `initialize` for discovery.
 //
-// This is the server counterpart to internal/features/mcp (the client);
-// they share no code.
+// This is the server counterpart to the MCP client, the official package
+// mhl.mcp (src/mhl-packages/mhl.mcp); they share no code.
 package mcpserver
 
 import (
@@ -60,7 +60,8 @@ var ServerVersion = "0"
 const defaultHandshakeVersion = "2025-06-18"
 
 // statelessVersion is the (project-defined) revision the stateless mode and
-// `server/discover` advertise — see internal/features/mcp.SpecVersion.
+// `server/discover` advertise — the client's SpecVersion in mhl.mcp
+// (src/mhl-packages/mhl.mcp/src/protocol.go).
 const statelessVersion = "2026-07-28"
 
 // handshakeVersions are the initialize/initialized-lifecycle revisions this

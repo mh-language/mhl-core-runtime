@@ -171,14 +171,9 @@ func TestCompletionExtensionMembers(t *testing.T) {
 		want []string
 	}{
 		{
-			name: "extension mcp",
-			src:  "extension mcp GitHub {\n url: \"x\"\n}\npipeline P {\n step S {\n  GitHub.§\n }\n}\n",
-			want: []string{"call", "list_tools", "discover"},
-		},
-		{
-			name: "extension a2a",
-			src:  "extension a2a Remote {\n url: \"x\"\n}\npipeline P {\n step S {\n  Remote.§\n }\n}\n",
-			want: []string{"send", "agent_card", "get_task", "cancel"},
+			name: "extension queue",
+			src:  "extension queue Jobs {\n url: \"x\"\n}\npipeline P {\n step S {\n  Jobs.§\n }\n}\n",
+			want: []string{"push", "pop", "peek"},
 		},
 	}
 	for _, c := range cases {
@@ -320,24 +315,14 @@ agent X {
 			want: []string{"engine", "command", "args", "endpoint", "temperature", "log", "trace", "retry", "cache", "rate_limit", "fallback", "before", "after"},
 		},
 		{
-			name: "extension a2a body",
+			name: "extension body",
 			src: `
-extension a2a Translator {
+extension queue Jobs {
     §
 }
 `,
-			want: []string{"url", "headers", "poll_interval", "poll_timeout"},
+			want: []string{"url", "headers", "mode"},
 			skip: []string{"engine", "transport"},
-		},
-		{
-			name: "extension mcp body",
-			src: `
-extension mcp GitHub {
-    §
-}
-`,
-			want: []string{"transport", "command", "args", "url", "headers", "protocol"},
-			skip: []string{"engine", "poll_interval"},
 		},
 		{
 			name: "inside agent retry object",
@@ -598,13 +583,27 @@ func TestDeclarationSnippetsAreLintClean(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				findings := lint.Source(filepath.Join(dir, "snippet.mh"), src)
+				findings := notInstalledAllowed(lint.Source(filepath.Join(dir, "snippet.mh"), src))
 				if len(findings) != 0 {
 					t.Errorf("lint findings for %q:\n%s\n--- resolved source ---\n%s", label, findings, src)
 				}
 			})
 		}
 	}
+}
+
+// notInstalledAllowed drops the warning an `extension mcp` snippet gets while
+// no mhl.mcp is installed where the test runs (lint's missingOfficialPackage):
+// the snippet is right, the project just has not run the install it names.
+func notInstalledAllowed(findings []lint.Finding) []lint.Finding {
+	var out []lint.Finding
+	for _, f := range findings {
+		if f.Severity == lint.SeverityWarning && strings.Contains(f.Message, "no installed extension serves kind") {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
 }
 
 func TestCompletionTypeAnnotationPosition(t *testing.T) {

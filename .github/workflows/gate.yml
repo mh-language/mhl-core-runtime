@@ -30,13 +30,32 @@ jobs:
           cache: true
           cache-dependency-path: src/mhl-runtime/go.sum
 
+      # The runtime has no MCP or A2A client of its own: the tests and samples
+      # that run `extension mcp` / `extension a2a` use the official packages
+      # it lists (internal/extension/official), which `make
+      # official-extensions` downloads into dist/official-extensions. Cached
+      # by the list's hash, so only a new list downloads; an MCP/A2A test
+      # fails, not skips, when MHL_BUNDLED_EXTENSIONS lacks the package.
+      - name: Cache the official packages
+        uses: actions/cache@v4
+        with:
+          path: src/mhl-runtime/dist/official-extensions
+          key: official-extensions-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mhl-runtime/internal/extension/official/extensions.json') }}
+
+      - name: Official packages
+        run: make official-extensions
+
       - name: Vet
         run: go vet ./...
 
       - name: Test
+        env:
+          MHL_BUNDLED_EXTENSIONS: ${{ github.workspace }}/src/mhl-runtime/dist/official-extensions
         run: go test -count=1 ./...
 
       - name: Test (race)
+        env:
+          MHL_BUNDLED_EXTENSIONS: ${{ github.workspace }}/src/mhl-runtime/dist/official-extensions
         run: go test -race -count=1 ./...
 
       - name: govulncheck

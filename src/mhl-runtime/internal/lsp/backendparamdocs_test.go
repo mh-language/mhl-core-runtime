@@ -86,35 +86,35 @@ pipeline P {
 	}
 }
 
-// TestSignatureHelpMcpCallArgumentsParamHasItsOwnDoc is the regression test
-// for the audited gap: ParamSpec had no Documentation field at all, so an
-// mcp/a2a extension's own params never got focused per-parameter help the
-// way http.* has since the first round of this audit.
-func TestSignatureHelpMcpCallArgumentsParamHasItsOwnDoc(t *testing.T) {
+// TestSignatureHelpExtensionParamHasItsOwnDoc is the regression test for the
+// audited gap: ParamSpec had no Documentation field at all, so an extension's
+// own params (mcp's call(arguments:), a2a's ...) never got focused
+// per-parameter help the way http.* has since the first round of this audit.
+func TestSignatureHelpExtensionParamHasItsOwnDoc(t *testing.T) {
 	src, pos := posAtMarker(t, `
-extension mcp Server {
-    command: "my-mcp-server"
+extension queue Jobs {
+    url: "amqp://x"
 }
 pipeline P {
     step S {
-        var r = Server.call(tool: "x", arguments: §)
+        var r = Jobs.push(message: "x", priority: §)
     }
 }
 `)
 	sh := signatureHelpAt("main.mh", src, pos)
 	if sh == nil {
-		t.Fatal("expected signature help inside Server.call(...)")
+		t.Fatal("expected signature help inside Jobs.push(...)")
 	}
-	var args *parameterInformation
+	var priority *parameterInformation
 	for i := range sh.Signatures[0].Parameters {
-		if sh.Signatures[0].Parameters[i].Label == "arguments" {
-			args = &sh.Signatures[0].Parameters[i]
+		if sh.Signatures[0].Parameters[i].Label == "priority" {
+			priority = &sh.Signatures[0].Parameters[i]
 		}
 	}
-	if args == nil {
-		t.Fatal("no \"arguments\" parameter in Server.call's signature")
+	if priority == nil {
+		t.Fatal("no \"priority\" parameter in Jobs.push's signature")
 	}
-	if args.Documentation == nil || !strings.Contains(args.Documentation.Value, "inputSchema") {
-		t.Errorf("arguments.Documentation = %v, missing the per-parameter explanation", args.Documentation)
+	if priority.Documentation == nil || !strings.Contains(priority.Documentation.Value, "Higher pops first") {
+		t.Errorf("priority.Documentation = %v, missing the per-parameter explanation", priority.Documentation)
 	}
 }

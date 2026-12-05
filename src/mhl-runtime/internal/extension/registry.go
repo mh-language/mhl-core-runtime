@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/mh-language/mhl-core-runtime/internal/extension/official"
 )
 
 // Registry holds the extensions available to one mhl execution and caches the
@@ -158,8 +160,11 @@ func (r *Registry) Lookup(kind, provider string) (Extension, error) {
 
 	switch exts := r.servingLocked(kind); len(exts) {
 	case 0:
-		return nil, &LookupError{Code: "unknown-extension-kind",
-			Message: fmt.Sprintf("no extension registered for kind %q", kind)}
+		msg := fmt.Sprintf("no extension registered for kind %q", kind)
+		if hint := official.InstallHint(kind); hint != "" {
+			msg += "; " + hint
+		}
+		return nil, &LookupError{Code: "unknown-extension-kind", Message: msg}
 	case 1:
 		return exts[0], nil
 	default:

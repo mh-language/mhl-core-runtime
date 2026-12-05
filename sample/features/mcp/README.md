@@ -3,7 +3,14 @@
 Declaring an `extension mcp <Name> { ... }` and calling it from `.mh`
 code with `<Server>.call("toolName", { ... })`, `<Server>.list_tools()`, or `<Server>.discover()`
 — the operations it exposes.
-All three dispatch to `internal/features/mcp`'s stateless JSON-RPC client: `stdio` spawns a fresh
+
+The runtime has no MCP client of its own: `extension mcp` is served by the official package
+`mhl.mcp` (`src/mhl-packages/mhl.mcp`), which a project installs once with
+`mhl extension install mhl.mcp`. `make functional-test` runs these samples with it (it bundles the
+runtime's official list into `dist/official-extensions`); without it each call fails with that
+install command, and `mhl lint` warns on the declaration.
+
+All three dispatch to `mhl.mcp`'s stateless JSON-RPC client: `stdio` spawns a fresh
 process per call and speaks newline-delimited JSON-RPC over its stdin/stdout, `http` issues a
 fresh POST per call with the declared headers (commonly a bearer token resolved via `env(...)`).
 Credential resolution is fail-closed — a header referencing an unset env var aborts the call
@@ -11,7 +18,7 @@ rather than sending one with an empty value — and no session or connection is 
 on either transport.
 
 By default (`protocol: "auto"`) the client first tries the stateless `2026-07-28` form —
-`mcp.SpecVersion`, no `initialize` handshake, every request self-describing via `params._meta`'s
+`SpecVersion` in `mhl.mcp`, no `initialize` handshake, every request self-describing via `params._meta`'s
 `io.modelcontextprotocol/protocolVersion`, `clientCapabilities`, and `clientInfo` (`{name: "mhl", version}`),
 and on `http` the three transport headers (`MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`).
 If the server rejects that with a protocol-incompatibility error (JSON-RPC `-32602`/`-32600`, or
@@ -29,7 +36,7 @@ input) is rejected with a clear error, since this client can't gather and resubm
   — the same, for `.list_tools()` (`tools/list`)
 - [extension_keyword_resolves_through_the_adapter.mh](extension_keyword_resolves_through_the_adapter.mh)
   — the generic `extension mcp <Name> { ... }` spelling dispatches `.list_tools()` through the
-  very same in-process MCP adapter
+  very same `mhl.mcp` package
 - [stdio_mock_server_proves_discover_wiring.mh](stdio_mock_server_proves_discover_wiring.mh) —
   the same, for `.discover()` (`server/discover`)
 - [stdio_mock_server_rejects_input_required_result.mh](stdio_mock_server_rejects_input_required_result.mh)

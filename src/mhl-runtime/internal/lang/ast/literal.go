@@ -106,8 +106,7 @@ func StringValue(e *Expr) (string, bool) {
 // StringFromPrimary reads p as a string or multi-line string literal. It's
 // the lower-level building block behind StringValue, exposed for a caller
 // that has already unwrapped down to a *Primary itself (e.g. while walking
-// a Postfix's trailers looking for something else, as
-// internal/features/mcp's env()-aware string evaluator does).
+// a Postfix's trailers looking for something else).
 func StringFromPrimary(p *Primary) (string, bool) {
 	if p == nil {
 		return "", false

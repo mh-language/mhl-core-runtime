@@ -7,10 +7,6 @@ import (
 
 	"github.com/mh-language/mhl-core-runtime/internal/extension"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/lint"
-
-	// The mcp/a2a built-ins, whose specs lint reads by default — as `mhl
-	// lint` does, since internal/cli imports this too.
-	_ "github.com/mh-language/mhl-core-runtime/internal/extbuiltin"
 )
 
 // TestCheckExtensionValuesComeFromTheSpec proves the `in [...]` rule is the

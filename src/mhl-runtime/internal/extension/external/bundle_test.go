@@ -277,3 +277,100 @@ func TestSpecForFollowsTheRuntimePrecedence(t *testing.T) {
 		t.Fatalf("Providers = %v, want %s", ids, want)
 	}
 }
+
+// TestDiscoverBundledPackageHashIgnoresPermissions: a bundle is built on one
+// machine and runs on another — Windows reports every file as 0666, a VSIX or
+// an extraction under another umask can change bits — so the package hash of
+// a bundle lock covers paths and bytes, never permissions. Bytes still count.
+func TestDiscoverBundledPackageHashIgnoresPermissions(t *testing.T) {
+	dir := writeBundle(t, "", "com.test.bundled")
+	pkg := filepath.Join(dir, "com.test.bundled")
+	sum, err := HashPackageContent(pkg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lockPath := filepath.Join(dir, BundleLockName)
+	lock, err := LoadLock(lockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := lock.Extensions["com.test.bundled"]
+	entry.PackageSHA256 = sum
+	lock.Extensions["com.test.bundled"] = entry
+	if err := lock.Save(lockPath); err != nil {
+		t.Fatal(err)
+	}
+
+	manifest := filepath.Join(pkg, "extension.json")
+	if err := os.Chmod(manifest, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	set, err := Discover(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(set.exts) != 1 || len(set.Problems()) != 0 {
+		t.Fatalf("a bundle whose permissions changed was not loaded: problems = %+v", set.Problems())
+	}
+
+	b, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(manifest, append(b, '\n'), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	set, err = Discover(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := set.Problems(); len(set.exts) != 0 || len(p) != 1 || !strings.Contains(p[0].Message, "package sha256 does not match") {
+		t.Fatalf("a bundle whose bytes changed: exts = %d, problems = %+v", len(set.exts), p)
+	}
+}
+
+func TestHashPackageContentIgnoresOnlyPermissions(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	for _, d := range []string{a, b} {
+		if err := os.WriteFile(filepath.Join(d, "x"), []byte("same"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(filepath.Join(b, "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ha, _ := HashPackageContent(a)
+	hb, _ := HashPackageContent(b)
+	if ha != hb {
+		t.Fatalf("permissions changed the content hash: %s vs %s", ha, hb)
+	}
+	if pa, _ := HashPackage(a); pa == ha {
+		t.Fatalf("HashPackage and HashPackageContent should differ (HashPackage covers permissions)")
+	}
+	if err := os.WriteFile(filepath.Join(b, "x"), []byte("diff"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if hb, _ = HashPackageContent(b); ha == hb {
+		t.Fatalf("different bytes, same content hash")
+	}
+}
+
+// TestExecutableMode: Windows reports no execute bits (Go's FileMode there is
+// 0666 or 0444), so only elsewhere does a missing one mean "won't run".
+func TestExecutableMode(t *testing.T) {
+	for _, tt := range []struct {
+		goos string
+		mode os.FileMode
+		want bool
+	}{
+		{"linux", 0o755, true},
+		{"darwin", 0o700, true},
+		{"linux", 0o644, false},
+		{"windows", 0o666, true},
+		{"windows", 0o444, true},
+	} {
+		if got := executableMode(tt.goos, tt.mode); got != tt.want {
+			t.Errorf("executableMode(%s, %v) = %v, want %v", tt.goos, tt.mode, got, tt.want)
+		}
+	}
+}

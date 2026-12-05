@@ -399,10 +399,10 @@
       '    }',
       '}'
     ], "A resposta depende dos serviços configurados.\nSubstitua os endereços example.com e configure MCP_TOKEN antes de executar.",
-    ["MCP chama ferramentas; A2A envia mensagens para agentes remotos.", "Para operações diretas, o runtime também fornece http, fs, cmd, git, json, time e uuid. Consulte a referência para os contratos."],
+    ["MCP chama ferramentas; A2A envia mensagens para agentes remotos. Os dois vêm dos pacotes oficiais mhl.mcp e mhl.a2a: rode mhl extension install mhl.mcp (e mhl.a2a) uma vez no projeto.", "Para operações diretas, o runtime também fornece http, fs, cmd, git, json, time e uuid. Consulte a referência para os contratos."],
     "Adapte uma extensão para um serviço do seu ambiente e valide com mhl lint antes de executar.",
     "sample/features/a2a/a2a_send_calls_the_real_api.mh",
-    { requirements: "Serviços MCP/A2A reais e MCP_TOKEN no ambiente. Os endereços são ilustrativos.", external: true });
+    { requirements: "Os pacotes mhl.mcp e mhl.a2a (mhl extension install mhl.mcp), serviços MCP/A2A reais e MCP_TOKEN no ambiente. Os endereços são ilustrativos.", external: true });
 
   if (typeof module !== "undefined" && module.exports) module.exports = lessons;
   else root.MhlLessons = lessons;

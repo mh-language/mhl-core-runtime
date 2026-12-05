@@ -7,9 +7,9 @@ import (
 )
 
 // builtins is the set of extension implementations compiled into the binary.
-// It is populated by RegisterBuiltin from package init functions — the MCP and
-// A2A adapters register here (via internal/extbuiltin), and tests register
-// fakes the same way. Every consumer that needs the built-in set reads it
+// It is populated by RegisterBuiltin from package init functions. The runtime
+// ships none today — MCP and A2A are the official packages mhl.mcp / mhl.a2a
+// (internal/extension/official) — and tests register fakes here. Every consumer that needs the built-in set reads it
 // from here: the interpreter seeds each per-execution Registry from it, and
 // lint / the LSP read BuiltinSpecs for metadata-driven diagnostics and
 // completion.

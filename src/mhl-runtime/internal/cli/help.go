@@ -278,8 +278,9 @@ Subcommands:
   init <dir>       Scaffold an extension project (manifest + sidecar + README)
   test <dir>       Spawn the extension and smoke-test the protocol
   package <dir>    Refresh the declarations sidecar from the running extension
-  install <src>    Vendor and pin an extension; src is a local dir, a git remote
-                   (<url>[//<subdir>][#<ref>]), or an archive URL
+  install <src>    Vendor and pin an extension; src is a local dir, an official
+                   package id such as mhl.mcp (the version this runtime lists),
+                   a git remote (<url>[//<subdir>][#<ref>]), or an archive URL
                    (….tar.gz / .zip[#sha256=<hex>])
   bundle <pin.json> --out <dir> [--target <goos>/<goarch>]
                    Packaging: build the bundled-extensions directory a runtime

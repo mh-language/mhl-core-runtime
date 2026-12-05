@@ -190,6 +190,16 @@ mhl extension install 'https://github.com/mh-language/mhl-core-runtime/releases/
 mhl extension doctor
 ```
 
+### Listing a release in the runtime
+
+`mhl extension install <id>` installs the packages the runtime lists in `src/mhl-runtime/internal/extension/official/extensions.json` (today `mhl.a2a` and `mhl.mcp`). Nothing ships them: the list only says which version `install` fetches. The runtime has no MCP or A2A client of its own, so its tests and samples also run against these versions. To list a new packages release:
+
+1. Point each entry under `extensions` at the new release's archive, with `#sha256=` from its `SHA256SUMS`. Leave `kinds` alone unless a package serves a new declaration kind.
+2. Run `make test` and `make functional-test` in `src/mhl-runtime`. They download the new archives into `dist/official-extensions`. The gate does the same: its cache key is the list's hash.
+3. Add an entry under the language's `## Unreleased`. Then the next language release lists the new version.
+
+A project that wants a version before that installs it by URL.
+
 ## When something goes wrong
 
 | Refusal | Fix |

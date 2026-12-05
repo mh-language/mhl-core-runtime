@@ -26,8 +26,9 @@ este índice cobre apenas o que tem exemplo executável aqui.
 
 ## A
 
-- **`a2a`** (extension) — cliente de agentes remotos A2A: `.send()`, `.agent_card()`,
-  `.get_task()`, `.cancel()`. → [features/a2a/](features/a2a/README.md)
+- **`a2a`** (extension) — cliente de agentes remotos A2A, do pacote oficial `mhl.a2a`
+  (`mhl extension install mhl.a2a`): `.send()`, `.agent_card()`, `.get_task()`, `.cancel()`.
+  → [features/a2a/](features/a2a/README.md)
 - **`after`** (hook de agent) — roda sobre a resposta final, com ela ligada a `result`.
   → [agent_before_after_hooks_fetch_real_data_for_the_prompt.mh](features/agents/agent_before_after_hooks_fetch_real_data_for_the_prompt.mh)
 - **`agent`** — declaração de um modelo/CLI chamado com `.run(prompt: ...)`.
@@ -244,7 +245,8 @@ este índice cobre apenas o que tem exemplo executável aqui.
 - **`max_concurrency`** (`spawn: { ... }`) — *depreciado*: teto global de chamadas em segundo plano; prefira `spawn xs concurrency N = ...`.
   → [concurrent_agents_pipeline_example.mh](features/pipelines/concurrent_agents_pipeline_example.mh)
 - **`max_iterations`** (`repeat: { ... }`) — *depreciado*: use `max N` no cabeçalho. → [loop_poll_pipeline_example.mh](features/pipelines/loop_poll_pipeline_example.mh)
-- **`mcp`** (extension) — cliente MCP stdio/http: `.call()`, `.list_tools()`, `.discover()`.
+- **`mcp`** (extension) — cliente MCP stdio/http, do pacote oficial `mhl.mcp`
+  (`mhl extension install mhl.mcp`): `.call()`, `.list_tools()`, `.discover()`.
   → [features/mcp/](features/mcp/README.md)
 - **`mem`** — variável do pipeline salva no checkpoint do run junto com as `var`: sobrevive
   às iterações do loop e ao `--resume`, vai para a `extension state` compartilhada pelas

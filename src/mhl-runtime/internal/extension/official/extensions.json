@@ -2,5 +2,9 @@
   "extensions": {
     "mhl.a2a": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.0/mhl-a2a.tar.gz#sha256=7a3deb8456189f06ff24e3f9cd7879efa7b6367cfd5d3657d69c38b96c580dda",
     "mhl.mcp": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.0/mhl-mcp.tar.gz#sha256=80e3c4c518fa4f617e90f2e9bc4f008736c32a3a2df974f7426eccef8aafad61"
+  },
+  "kinds": {
+    "a2a": "mhl.a2a",
+    "mcp": "mhl.mcp"
   }
 }

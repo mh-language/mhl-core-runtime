@@ -14,6 +14,7 @@ import (
 	"github.com/mh-language/mhl-core-runtime/internal/engine/interpreter"
 	"github.com/mh-language/mhl-core-runtime/internal/extension"
 	"github.com/mh-language/mhl-core-runtime/internal/extension/external"
+	"github.com/mh-language/mhl-core-runtime/internal/extension/official"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/lint"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/mhfile"
 )
@@ -31,9 +32,10 @@ func init() { lint.SetExtensionSpecs(external.SpecFor) }
 //	test <dir>     — spawn the extension and smoke-test the protocol
 //	package <dir>  — refresh the declarations sidecar from the running extension
 //	install <src>  — vendor an extension into .mhl/extensions/ and pin it; src
-//	                 is a local directory, a git remote
-//	                 (<url>[//<subdir>][#<ref>]), or a published archive URL
-//	                 (….tar.gz / .zip[#sha256=<hex>])
+//	                 is a local directory, an official package id (the
+//	                 archive internal/extension/official pins for it), a git
+//	                 remote (<url>[//<subdir>][#<ref>]), or a published
+//	                 archive URL (….tar.gz / .zip[#sha256=<hex>])
 //
 // `install` from a remote still only *vendors and pins* — the executable is
 // hashed into .mhl/extensions.lock and never run, so the run-time trust check
@@ -200,18 +202,31 @@ func extensionPackage(args []string, out io.Writer) error {
 	return nil
 }
 
+// officialSource and officialIDs read the runtime's official package list
+// (internal/extension/official); tests swap them (export_test.go).
+var (
+	officialSource = official.Source
+	officialIDs    = official.IDs
+)
+
 func extensionInstall(args []string, out io.Writer) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: mhl extension install <dir | git-url[//subdir][#ref] | archive-url(.tar.gz|.zip)[#sha256=hex]>")
+		return fmt.Errorf("usage: mhl extension install <dir | official id (%s) | git-url[//subdir][#ref] | archive-url(.tar.gz|.zip)[#sha256=hex]>", strings.Join(officialIDs(), ", "))
 	}
 	spec := args[0]
 
-	// A local directory always wins. Otherwise the spec is a remote: an
-	// archive URL (what `make release` publishes) or a git URL. Archive is
-	// checked first — a `.tar.gz` URL also satisfies the git-URL shape.
+	// A local directory always wins. Otherwise the spec is an official
+	// package id (mhl.mcp), which installs the archive this runtime's list
+	// pins for it, or a remote: an archive URL (what `make release`
+	// publishes) or a git URL. Archive is checked first — a `.tar.gz` URL
+	// also satisfies the git-URL shape.
 	src := spec
-	var srcRef, srcCommit string
+	var srcRef, srcCommit, officialID string
 	if fi, err := os.Stat(spec); err != nil || !fi.IsDir() {
+		if source, ok := officialSource(spec); ok {
+			fmt.Fprintf(out, "%s: the official package, from %s\n", spec, source)
+			officialID, spec = spec, source
+		}
 		switch as, ok := parseArchiveSource(spec); {
 		case ok:
 			dir, cleanup, ferr := fetchArchiveSource(context.Background(), as, out)
@@ -223,7 +238,7 @@ func extensionInstall(args []string, out io.Writer) error {
 		default:
 			gs, gok := parseGitSource(spec)
 			if !gok {
-				return fmt.Errorf("%q is not a directory, a git URL (<url>[//subdir][#ref]), or an archive URL (….tar.gz / .zip[#sha256=hex])", spec)
+				return fmt.Errorf("%q is not a directory, a git URL (<url>[//subdir][#ref]), an archive URL (….tar.gz / .zip[#sha256=hex]), or an official package (%s)", spec, strings.Join(officialIDs(), ", "))
 			}
 			dir, commit, cleanup, ferr := fetchGitSource(context.Background(), gs, out)
 			if ferr != nil {
@@ -241,6 +256,9 @@ func extensionInstall(args []string, out io.Writer) error {
 	m, err := external.LoadManifest(srcManifest)
 	if err != nil {
 		return err
+	}
+	if officialID != "" && m.ID != officialID {
+		return fmt.Errorf("the package's id is %q, not the official %q", m.ID, officialID)
 	}
 
 	// Resolve the binary for this host up front: it fails clearly ("no

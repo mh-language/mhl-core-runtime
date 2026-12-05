@@ -1,9 +1,9 @@
 # Nota de design: MCP e A2A como pacotes oficiais
 
-**Status:** fase 1 publicada (v2.4.0); fases 2 e 3 em andamento (`mhl.a2a` e `mhl.mcp` publicados em `packages-v1.0.0` e pinados, falta ligar o pin à distribuição); fase 4 proposta · **Data:** 2026-12-05
+**Status:** fase 1 publicada (v2.4.0); fases 2 e 3 feitas (`mhl.a2a` e `mhl.mcp` publicados e na lista oficial, instalados por id; a distribuição não os leva, ver a decisão na seção 4); fase 4 feita no `## Unreleased` (o runtime não tem mais clientes MCP/A2A; ver a seção 6) · **Data:** 2026-12-05
 
-**Contexto:** os clientes MCP e A2A são extensões embutidas no runtime (`internal/extbuiltin`
-registra `mcp.NewExtension()` e `a2a.NewExtension()`). Os dois protocolos lançam revisões com
+**Contexto:** os clientes MCP e A2A eram extensões embutidas no runtime (`internal/extbuiltin`
+registrava `mcp.NewExtension()` e `a2a.NewExtension()`); desde a fase 4 são só os pacotes. Os dois protocolos lançam revisões com
 frequência. Hoje cada revisão exige um release da linguagem, e o código de compatibilidade se
 acumula no runtime. Esta nota retoma o plano removido `docs/plano-extensoes-mcp-a2a.md`
 (`git show '0b341bd^:docs/plano-extensoes-mcp-a2a.md'`). As fases 1 a 6.2 daquele plano já
@@ -64,6 +64,17 @@ atual reimplementa o loop JSON-RPC em `src/main.go`, com 330 a 500 linhas, e est
 sexta e a sétima cópias. Um SDK compartilhado é uma oportunidade, não um pré-requisito (D6).
 
 ## 4. Arquitetura alvo: extensões embutidas na distribuição
+
+> **Decisão de 2026-12-05: a distribuição não leva os pacotes.** O pin virou uma **lista
+> oficial** (`src/mhl-runtime/internal/extension/official/extensions.json`, embutida no
+> binário), e `mhl extension install mhl.mcp` instala a versão listada. Usar MCP ou A2A pelos
+> pacotes é opcional: só um projeto que instala o pacote o usa, e os outros seguem com o
+> built-in. Os arquivos de release, os instaladores, o studio e o VS Code levam só o runtime.
+> O resto desta seção descreve o desenho anterior, mantido como registro. O mecanismo de
+> bundle (`BundledDir`, `mhl extension bundle`) continua no runtime, para quem distribui o
+> `mhl`, mas nenhuma distribuição deste repositório o usa. Com a fase 4 feita, quem usa
+> `mcp`/`a2a` sem instalar o pacote recebe um aviso do lint e um erro na chamada, os dois com
+> o comando `mhl extension install`.
 
 Sem nenhuma outra mudança, tirar o built-in do runtime obrigaria cada projeto a instalar os
 pacotes e a manter um lock, inclusive em `mhl serve`, no studio e no VS Code. Para evitar
@@ -165,11 +176,14 @@ continua registrado e nada muda para quem usa a linguagem. Implementada; ver a s
 - Para esta fase, P3 e P4 são obrigatórios.
 - Saída: os mesmos critérios da fase 2, mais `command: "npx"` funcionando sem configuração.
 
-**Fase 4: remoção.**
-- Acontece depois de pelo menos um major com os pacotes embutidos, como o plano antigo
-  exigia.
-- Saem `internal/features/{mcp,a2a}`, o `extbuiltin` correspondente e o carimbo de versão.
-- A mensagem "no extension registered for kind" passa a sugerir `mhl extension install`.
+**Fase 4: remoção (feita em 2026-12-05, no `## Unreleased`).**
+- O plano pedia pelo menos um major com os pacotes embutidos antes. Essa espera foi
+  dispensada: a linguagem tem uso baixíssimo, e os pacotes já passavam a suíte do runtime.
+- Saíram `internal/features/{mcp,a2a}`, o `extbuiltin` e o carimbo de versão em `cli.go`.
+- A lista oficial ganhou um mapa `kinds` (`mcp` → `mhl.mcp`, `a2a` → `mhl.a2a`). Com ele, a
+  mensagem "no extension registered for kind" sugere `mhl extension install mhl.mcp`, e o lint
+  (logo, o editor) avisa numa declaração `extension mcp|a2a` que nenhum pacote instalado serve.
+  É aviso, não erro: o lint vê o que está instalado onde ele roda.
 - A partir daí, uma revisão de protocolo nova é só `packages-v*` mais um pin no próximo
   runtime. Um projeto que não quer esperar o pin adota a revisão pelo lock.
 
@@ -201,6 +215,14 @@ dependa do pacote cliente.
 
 O gate da linguagem passa a baixar os pacotes pinados, com o mesmo código do GoReleaser.
 Assim, `make functional-test` roda contra os mesmos binários que vão no release.
+
+Como ficou na fase 4: `make test` e `make functional-test` montam a lista oficial em
+`dist/official-extensions` (uma vez; o gate faz cache pelo hash da lista) e rodam com
+`MHL_BUNDLED_EXTENSIONS` apontando para lá. Os testes `cli/{mcp,a2a,agent_hooks}_test`
+continuam no runtime e rodam contra os pacotes: sob um `go test` puro são pulados com a
+instrução, e falham se `MHL_BUNDLED_EXTENSIONS` estiver definido sem o pacote. Os testes do
+LSP usam uma extensão falsa (`queue`, via `RegisterBuiltin`). Os dois testes de `protocol:` do
+lint viraram o teste do aviso; a regra de `values` já era coberta com um tipo falso.
 
 ## 9. Outros consumidores
 
@@ -403,24 +425,27 @@ O que faltava, para os dois pacotes juntos, está na seção 16.
   vez de sair com 77.
 - **`packages-v1.1.0`** (2026-12-05) traz os oito pacotes em 1.0.0, fora do beta, sem mudança
   de código.
-- **Pin.** `src/mhl-runtime/bundled-extensions.json` aponta para `mhl-a2a.tar.gz` e
-  `mhl-mcp.tar.gz` da `packages-v1.1.0`, cada um com o `#sha256=` do `SHA256SUMS`, conferido
-  também contra o `release.json`. Com ele:
-  - `make bundle` baixa os dois, confere os hashes e monta `dist/extensions`, que o
-    `dist/mhl` ao lado já carrega com origem `bundled`;
-  - a suíte do runtime e `make functional-test` passam com esse bundle
-    (`MHL_BUNDLED_EXTENSIONS=dist/extensions`).
+- **Lista oficial.** `src/mhl-runtime/internal/extension/official/extensions.json` (antes
+  `src/mhl-runtime/bundled-extensions.json`) aponta para `mhl-a2a.tar.gz` e `mhl-mcp.tar.gz` da
+  `packages-v1.1.0`, cada um com o `#sha256=` do `SHA256SUMS`, conferido também contra o
+  `release.json`. Com ela:
+  - `mhl extension install mhl.mcp` (ou `mhl.a2a`) baixa o arquivo listado, confere o hash e
+    trava o pacote no projeto, que passa a usá-lo no lugar do built-in;
+  - `make bundle` baixa os dois e monta `dist/extensions`, que o `dist/mhl` ao lado carrega
+    com origem `bundled`;
+  - `make test` e `make functional-test` rodam com esses pacotes (antes da fase 4 isso era o
+    `make test-bundled`, com um workflow próprio, `official-extensions.yml`; os dois saíram).
 - **Versões.** A versão do bundle é só a tag. `src/mhl-packages/release.sh --bump` mexe apenas
   no `CHANGELOG.md`, e cada pacote mantém a sua versão no `extension.mh` e no `src/main.go`
   (ou `Cargo.toml`). Para sair do beta, as versões subiram à mão para 1.0.0, e a
-  `packages-v1.1.0` foi publicada com elas. O runtime embute então `mhl.a2a`/`mhl.mcp` 1.0.0,
-  que é o que `mhl extension list` mostra.
-
-Falta:
-
-1. Ligar o pin à distribuição, o primeiro item da fase 2: um passo do GoReleaser que roda
-   `mhl extension bundle --target` por plataforma e põe `extensions/` em cada arquivo;
-   `install.sh` e `install.ps1` copiando essa pasta; o sidecar do studio e o
-   `vendor-runtime.mjs` do VS Code fazendo o mesmo; e o `make functional-test` do CI rodando
-   com o bundle.
-2. Até lá, uma release do runtime sai sem os pacotes: o pin só tem efeito em `make bundle`.
+  `packages-v1.1.0` foi publicada com elas. A lista aponta então para `mhl.a2a`/`mhl.mcp`
+  1.0.0, que é o que `mhl extension list` mostra num projeto que os instalou.
+- **Distribuição.** A ligação do pin com GoReleaser, instaladores, studio e VS Code chegou a
+  ser feita e testada, e foi descartada pela decisão da seção 4. Dela ficaram correções que
+  valem para qualquer extensão:
+  - no Windows, a checagem do bit de execução rejeitava toda extensão externa, porque o
+    Windows não reporta esse bit (`executableMode`);
+  - o `package_sha256` do lock de um bundle passou a ser `HashPackageContent`, sem bits de
+    permissão, que mudam entre máquinas. O lock do projeto continua com `HashPackage`;
+  - a pasta gerada por `mhl extension bundle` passou de 0700 para 0755;
+  - um `--out` que já é o bundle do pin para o alvo não é baixado de novo.

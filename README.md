@@ -135,5 +135,9 @@ bundle on this repository's
 independent of the language. Their CI is not part of the language's release gate and runs no
 Docker: the service-backed integration is a local `make integration`. See
 [its README](src/mhl-packages/README.md) for building, releasing and `mhl extension install`
-usage. The bundles once published in `mh-language/mhl-packages` are gone with that
+usage.
+
+`mhl.a2a` and `mhl.mcp` are the A2A and MCP clients. The runtime has no client of its own, so
+a project that declares `extension mcp` or `extension a2a` installs the package once:
+`mhl extension install mhl.mcp` installs the version this runtime lists, checked by sha256. The bundles once published in `mh-language/mhl-packages` are gone with that
 repository: reinstall from a `packages-v*` release.

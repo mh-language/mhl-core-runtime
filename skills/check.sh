@@ -7,13 +7,26 @@
 # Excerpts that cannot stand alone (several files, a shell session) are fenced
 # as ```mh-fragment and are skipped here.
 #
+# A block that runs `extension mcp` / `extension a2a` needs the official
+# packages mhl.mcp / mhl.a2a, which the runtime does not ship: with MHL a
+# src/mhl-runtime/dist binary, the dist/official-extensions that `make test`
+# (or `make official-extensions`) leaves beside it is used, unless
+# MHL_BUNDLED_EXTENSIONS already names a bundle.
+#
 # Usage: skills/check.sh            uses `mhl` on PATH
 #        MHL=path/to/mhl skills/check.sh
 set -eu
 
 MHL=${MHL:-mhl}
 case $MHL in
-*/*) MHL=$(cd "$(dirname "$MHL")" && pwd)/$(basename "$MHL") ;;
+*/*)
+    MHL=$(cd "$(dirname "$MHL")" && pwd)/$(basename "$MHL")
+    official=$(dirname "$MHL")/official-extensions
+    if [ -z "${MHL_BUNDLED_EXTENSIONS+set}" ] && [ -d "$official" ]; then
+        MHL_BUNDLED_EXTENSIONS=$official
+        export MHL_BUNDLED_EXTENSIONS
+    fi
+    ;;
 esac
 
 root=$(cd "$(dirname "$0")" && pwd)

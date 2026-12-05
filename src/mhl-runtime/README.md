@@ -29,7 +29,7 @@ reading the whole tree. The core of `internal/` falls into exactly one of four g
 The dependency direction only ever flows down this table: `features` packages never import
 `engine` or `cli`; `engine` imports `lang` and `features` but never `cli`; `cli` is the only
 package allowed to import all of them. Most `features` packages (`memory`, `tools`, `nativeops`,
-`traffic`, `auth`, `adapters`, `mcp`, `a2a`) don't even import `lang` — they're plain Go APIs
+`traffic`, `auth`, `adapters`) don't even import `lang` — they're plain Go APIs
 with no idea `.mh` exists. Only `prompt` still imports `lang/ast`, because the most natural
 shape for its public function is "take the declaration node directly"
 (`prompt.Render(*ast.Prompt, args)`) rather than having every caller unpack the node into
@@ -38,7 +38,7 @@ not a violation of the split. This is what makes each group independently readab
 understand `internal/features/memory` in isolation, without pulling in how the interpreter or
 the CLI work.
 
-Three packages sit deliberately outside the four groups:
+Two packages sit deliberately outside the four groups:
 
 - **[`internal/extension/`](internal/extension)** — the dependency-free contract between the
   runtime core and a capability provider (an "extension"). Everything an extension exchanges
@@ -48,10 +48,11 @@ Three packages sit deliberately outside the four groups:
   discovered from `.mhl/extensions.lock`. Because this package pulls in nothing else here,
   `lang/lint` and `internal/lsp` import it for metadata-driven diagnostics and completion
   without touching the engine.
-- **[`internal/extbuiltin/`](internal/extbuiltin)** — init-only wiring that registers the
-  built-in extension adapters (`features/mcp`, `features/a2a`) into `extension`'s built-in set.
-  Imported for its side effect by the CLI and the LSP; the interpreter reads the set through
-  `extension.Builtins()` and never needs the import.
+
+  The runtime registers no extension of its own: `extension mcp` and `extension a2a` are served
+  by the official packages `mhl.mcp` / `mhl.a2a` (`src/mhl-packages`), which a project installs
+  with `mhl extension install mhl.mcp`. `internal/extension/official` is the list of those
+  packages this release pins (and, per kind, which one to suggest when nothing serves it).
 - **[`internal/lsp/`](internal/lsp)** — the `mhl lsp` language server (used by `mhl-vscode`):
   completion, diagnostics, symbol discovery and the callable-signature catalogue. It re-states
   the interpreter's knowledge by hand — there is no shared source of truth — so a new native
@@ -67,7 +68,6 @@ internal/
 ├── mcpserver/       `mhl serve mcp` — workflows as MCP tools (stdio + Streamable HTTP)
 ├── a2aserver/       `mhl serve a2a` — workflows as A2A skills (HTTP JSON-RPC)
 ├── extension/       host↔extension contract + the out-of-process (external/) transport
-├── extbuiltin/      registers the built-in MCP / A2A adapters into extension
 ├── lsp/             the `mhl lsp` language server
 └── cli/             command-line argument parsing and dispatch
 test/fixtures/       example .mh programs used by parser tests
@@ -150,13 +150,6 @@ back into the interpreter.
   `${param}` placeholders.
 - **`memory`** — the storage backends a `memory` block can declare: an in-process KV store, a
   disk-persisted JSON store, an append-only text log, and an append-only JSONL log.
-- **`mcp`** — a Model Context Protocol client (stdio and HTTP/SSE transports) backing
-  `extension mcp` declarations. `extension.go` wraps it as a built-in extension adapter,
-  registered through `internal/extbuiltin`.
-- **`a2a`** — a client for the Agent-to-Agent (A2A) protocol (JSON-RPC over HTTP) backing
-  `extension a2a` declarations, wrapped as a built-in adapter the same way `mcp` is. This
-  package is the *client* (calling out); serving this runtime's own workflows as A2A skills is
-  `internal/a2aserver` (and MCP tools are `internal/mcpserver`), both on top of `internal/execsvc`.
 - **`nativeops`** — implements the fixed native operations a `tool` method body (or any
   expression position) can call: `cmd.*`, `git.*`, `fs.*`, `http.*`, `json.*`, `log.*` and
   `time.*`. Deliberately thin and MHL-agnostic (no AST): the interpreter's `tool.go` is what

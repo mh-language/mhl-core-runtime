@@ -100,6 +100,13 @@ func TestExtensionBundleVendorsOnePlatform(t *testing.T) {
 			t.Errorf("bundle should not hold %s", unwanted)
 		}
 	}
+	// Readable by every user: a release archive extracted as root must still
+	// serve the bundle to the others (os.MkdirTemp alone gives 0700).
+	if fi, err := os.Stat(out); err != nil {
+		t.Fatal(err)
+	} else if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o755 {
+		t.Errorf("bundle dir mode %v, want 0755", fi.Mode().Perm())
+	}
 	lock, err := os.ReadFile(filepath.Join(out, "extensions.lock"))
 	if err != nil {
 		t.Fatal(err)
@@ -185,5 +192,55 @@ func TestExtensionBundleEmptyPinRemovesTheBundle(t *testing.T) {
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
 		t.Fatalf("the bundle dir should be gone, stat err = %v", err)
+	}
+}
+
+// TestExtensionBundleSkipsACurrentBundle: rebuilding a distribution (the
+// studio's `npm run sidecar` runs on every `tauri dev`) downloads nothing when
+// --out already is that pin's bundle for that platform, intact. Another
+// platform, a changed pin or a modified file rebuilds it.
+func TestExtensionBundleSkipsACurrentBundle(t *testing.T) {
+	body, sum := multiPlatformArchive(t, "dev.demo.x", "linux/amd64", "linux/arm64")
+	var fetches int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fetches++
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+
+	work := t.TempDir()
+	pin := writePin(t, work, map[string]string{"dev.demo.x": srv.URL + "/x.tar.gz#sha256=" + sum})
+	out := filepath.Join(work, "extensions")
+	bundle := func(target string) string {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := cli.Run([]string{"extension", "bundle", pin, "--out", out, "--target", target}, &buf); err != nil {
+			t.Fatalf("bundle %s: %v\n%s", target, err, buf.String())
+		}
+		return buf.String()
+	}
+
+	bundle("linux/amd64")
+	if got := bundle("linux/amd64"); fetches != 1 || !strings.Contains(got, "up to date") {
+		t.Fatalf("a current bundle was rebuilt (fetches = %d): %q", fetches, got)
+	}
+	bundle("linux/arm64")
+	if fetches != 2 {
+		t.Fatalf("another platform reused the bundle (fetches = %d)", fetches)
+	}
+	if err := os.WriteFile(filepath.Join(out, "dev.demo.x", "README.md"), []byte("edited\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bundle("linux/arm64")
+	if fetches != 3 {
+		t.Fatalf("a modified bundle was kept (fetches = %d)", fetches)
+	}
+	other := writePin(t, work, map[string]string{"dev.demo.x": srv.URL + "/y.tar.gz#sha256=" + sum})
+	var buf bytes.Buffer
+	if err := cli.Run([]string{"extension", "bundle", other, "--out", out, "--target", "linux/arm64"}, &buf); err != nil {
+		t.Fatalf("bundle: %v\n%s", err, buf.String())
+	}
+	if fetches != 4 {
+		t.Fatalf("a changed pin reused the bundle (fetches = %d)", fetches)
 	}
 }

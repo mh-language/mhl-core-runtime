@@ -25,9 +25,8 @@ func SetSessionExtensions(f func() []extension.Extension) { sessionExtensions = 
 // session (external) extensions.
 //
 // The built-in set lives in internal/extension (extension.Builtins) so lint
-// and the LSP can read its metadata without importing the engine; the MCP and
-// A2A adapters register into it via internal/extbuiltin, which the CLI blank
-// imports. Bloc A keeps this cheap-and-fresh per top-level evalCtx, mirroring
+// and the LSP can read its metadata without importing the engine; the runtime
+// registers none itself (tests register fakes). Bloc A keeps this cheap-and-fresh per top-level evalCtx, mirroring
 // aliasTypesFor; the "one Registry per execution" optimisation in the plan's
 // performance section is a later change — the session extensions are the same
 // *External pointers across every per-context registry, so each still owns

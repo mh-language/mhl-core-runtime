@@ -12,7 +12,7 @@ import (
 
 // echoExtension is an in-process test extension serving the "echo" kind. It
 // exists only so the interpreter's generic dispatch path can be exercised
-// without importing internal/features/mcp or internal/features/a2a.
+// without a real extension (the runtime ships none; mcp and a2a are packages).
 type echoExtension struct{}
 
 func (echoExtension) ID() string      { return "test.echo" }

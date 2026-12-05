@@ -14,10 +14,11 @@ import (
 	"github.com/mh-language/mhl-core-runtime/internal/extension/external"
 )
 
-// bundlePin is the file that names the extensions a runtime release ships
-// with (src/mhl-runtime/bundled-extensions.json): id → source. A source is an
-// archive URL with its `#sha256=` (what a release pins), or a local package
-// directory relative to the pin file (a development build).
+// bundlePin is the file that names the extensions to bundle: id → source,
+// the format of the runtime's official list
+// (internal/extension/official/extensions.json, which `make bundle` reads). A
+// source is an archive URL with its `#sha256=` (what a release pins), or a
+// local package directory relative to the pin file (a development build).
 type bundlePin struct {
 	Extensions map[string]string `json:"extensions"`
 }
@@ -33,8 +34,10 @@ const bundleUsage = "usage: mhl extension bundle <pin.json> --out <dir> [--targe
 // needs with `mhl extension install`.
 //
 // The directory is built aside and swapped in whole; an existing --out that
-// isn't a bundle (no extensions.lock) is refused rather than replaced. An
-// empty pin removes the bundle: the runtime then ships none.
+// isn't a bundle (no extensions.lock) is refused rather than replaced, and one
+// that already is this pin's bundle for the target is left as is
+// (bundleCurrent). An empty pin removes the bundle: the runtime then ships
+// none.
 func extensionBundle(args []string, out io.Writer) error {
 	var pinPath, outDir string
 	goos, goarch := runtime.GOOS, runtime.GOARCH
@@ -80,6 +83,10 @@ func extensionBundle(args []string, out io.Writer) error {
 		fmt.Fprintf(out, "%s pins no extensions: no bundle at %s\n", pinPath, outDir)
 		return nil
 	}
+	if bundleCurrent(pin, outDir, goos, goarch) {
+		fmt.Fprintf(out, "%s is up to date for %s/%s\n", outDir, goos, goarch)
+		return nil
+	}
 
 	if err := os.MkdirAll(filepath.Dir(outDir), 0o755); err != nil {
 		return err
@@ -89,6 +96,11 @@ func extensionBundle(args []string, out io.Writer) error {
 		return err
 	}
 	defer os.RemoveAll(stage)
+	// MkdirTemp makes it 0700; renamed into place, that would hide the bundle
+	// from every other user of a release extracted as root.
+	if err := os.Chmod(stage, 0o755); err != nil {
+		return err
+	}
 
 	ids := make([]string, 0, len(pin.Extensions))
 	for id := range pin.Extensions {
@@ -132,6 +144,48 @@ func checkBundleTarget(dir string) error {
 		return fmt.Errorf("%s is not empty and holds no %s: refusing to replace it", dir, external.BundleLockName)
 	}
 	return nil
+}
+
+// bundleCurrent reports whether outDir already is the pin's bundle for
+// goos/goarch, untouched, so rebuilding a distribution (the studio runs this
+// on every `tauri dev`) needn't download it again: the lock names exactly the
+// pinned ids and sources, and each package holds that platform's binary with
+// the locked executable and package hashes. Only archives pinned by sha256
+// qualify; a package directory can change behind the same path.
+func bundleCurrent(pin bundlePin, outDir, goos, goarch string) bool {
+	lock, err := external.LoadLock(filepath.Join(outDir, external.BundleLockName))
+	if err != nil || len(lock.Extensions) != len(pin.Extensions) {
+		return false
+	}
+	for id, source := range pin.Extensions {
+		if as, ok := parseArchiveSource(source); !ok || as.SHA256 == "" {
+			return false
+		}
+		entry, ok := lock.Extensions[id]
+		if !ok || entry.Source != source {
+			return false
+		}
+		dir := filepath.Join(outDir, id)
+		manifestPath, ok := external.FindManifestFile(dir)
+		if !ok {
+			return false
+		}
+		m, err := external.LoadManifest(manifestPath)
+		if err != nil || m.ID != id {
+			return false
+		}
+		exeRel, err := m.ExecutableRelFor(goos, goarch)
+		if err != nil {
+			return false
+		}
+		if sum, err := external.HashFile(filepath.Join(dir, exeRel)); err != nil || sum != entry.SHA256 {
+			return false
+		}
+		if sum, err := external.HashPackageContent(dir); err != nil || sum != entry.PackageSHA256 {
+			return false
+		}
+	}
+	return true
 }
 
 // bundleOne fetches one pinned extension and vendors it, for goos/goarch,
@@ -183,7 +237,9 @@ func bundleOne(id, source, pinDir, stage, goos, goarch string, out io.Writer) (e
 	if err != nil {
 		return external.LockEntry{}, err
 	}
-	packageSum, err := external.HashPackage(dest)
+	// HashPackageContent: the bundle is checked on other machines, where the
+	// same bytes can carry other permission bits (Windows, a VSIX).
+	packageSum, err := external.HashPackageContent(dest)
 	if err != nil {
 		return external.LockEntry{}, err
 	}

@@ -175,8 +175,18 @@ not sanitize `..` on its own.
 
 ## Calling MCP servers and A2A agents
 
-An `extension` declares a use of an external capability. `mcp` and `a2a` are built in;
-other kinds come from installed adapters (`extension data Cache from "mhl.data.redis" {...}`).
+An `extension` declares a use of an external capability, served by an installed package.
+`mcp` and `a2a` are the official packages `mhl.mcp` and `mhl.a2a`; install each once per
+project, from the project's root:
+
+```sh
+mhl extension install mhl.mcp
+mhl extension install mhl.a2a
+```
+
+Without the package, `mhl lint` warns on the declaration and every call fails, naming that
+command. Other kinds come from installed adapters the same way
+(`extension data Cache from "mhl.data.redis" {...}`).
 
 ```mh
 extension mcp Issues {

@@ -29,9 +29,10 @@ prompts, and the pipelines that wire them together. It has six tracked parts:
 - **`src/mhl-packages/`** — the official external extension packages (`mhl.a2a`, `mhl.mcp`, `mhl.state.*`,
   `mhl.data.*`), one Go module or Cargo crate each, consumed by the runtime only
   through `mhl extension install` (or `mhl extension bundle`) of a `<name>.tar.gz`. `mhl.a2a`
-  and `mhl.mcp` keep the built-ins' ids so they replace them (Fases 2–3 of
-  `docs/MHL-EXTENSIONS-MCP-A2A.md`); `MHL_BUNDLED_EXTENSIONS=<mhl extension bundle dir> go test
-  ./...` in `src/mhl-runtime` is their parity check against the built-ins' tests. The root `Makefile` (`EXTENSIONS` is the
+  and `mhl.mcp` are the only MCP/A2A clients — the runtime's built-ins were removed (Fase 4 of
+  `docs/MHL-EXTENSIONS-MCP-A2A.md`) — and install by id (`mhl extension install mhl.mcp`) from
+  the runtime's official list; `make test`/`functional-test` in `src/mhl-runtime` run the
+  runtime's MCP/A2A tests and samples against the listed release of them. The root `Makefile` (`EXTENSIONS` is the
   distribution list) and `scripts/package_release.py` build the six-platform archives,
   `release.json` and `SHA256SUMS`. Checked by `.github/workflows/packages.yml`, outside the
   release gate like the studio, against the latest *released* runtime
@@ -64,8 +65,9 @@ All Go commands run from `src/mhl-runtime`:
 
 ```sh
 make build            # builds dist/mhl and sample/mhl
-make test             # go test ./...
-make functional-test  # runs `mhl test` against sample/syntax and sample/features
+make test             # go test ./... with the official packages (MHL_BUNDLED_EXTENSIONS=dist/official-extensions)
+make functional-test  # runs `mhl test` against sample/syntax and sample/features, same packages
+make official-extensions  # downloads the official list's packages into dist/official-extensions (once; kept while the list is unchanged)
 go vet ./...
 make release          # cross-compiles linux-amd64, darwin-arm64, windows-amd64
 make verify-release   # release + asserts each binary is non-empty
@@ -391,24 +393,33 @@ Key packages:
 - **`internal/extension`** — the extension contract (`Extension`/`Instance`/DTOs, dependency-free so
   lint and the LSP can import it) and the per-execution `Registry`. Providers carry an `Origin`
   (`builtin` < `bundled` < `project`): for a kind only the most explicit origin answers a declaration
-  without `from` (`Registry.servingLocked`), and an extension with a less explicit one's ID replaces it
-  (how a bundled `mhl.mcp` would take over the built-in). `Registry.Resolve` applies the spec's
+  without `from` (`Registry.servingLocked`), and an extension with a less explicit one's ID replaces it.
+  The runtime registers **no** built-in (`extension.RegisterBuiltin` is only used by tests' fakes,
+  e.g. `lsp/fakeext_test.go`'s `queue` kind): `mcp`/`a2a` are the official packages. `Registry.Resolve` applies the spec's
   property rules before `Bind`: `PropertySpec.Values` (`CheckValues`) and `Sensitive`/`SensitiveKeys`
   (registered via a host that is a `SecretRegistrar`). `external/` runs out-of-process extensions:
   `Discover` reads the project lock **and** the bundle next to the binary (`BundledDir`:
   `<exe>/extensions` or `<exe>/../lib/mhl/extensions`, each `<id>/` + `extensions.lock`;
   `MHL_BUNDLED_EXTENSIONS` overrides, empty = off), built by `mhl extension bundle` from
-  `src/mhl-runtime/bundled-extensions.json` (pins `mhl.a2a`/`mhl.mcp` from a `packages-v*`
-  release by sha256; not yet wired into GoReleaser/installers). `make bundle` downloads them into
-  `dist/extensions`, so `dist/mhl` then serves `a2a`/`mcp` from the packages, not the built-ins —
-  remove that dir or set `MHL_BUNDLED_EXTENSIONS=` to compare; `SpecFor`/`Providers` are the read-only,
+  a pin file (a packaging tool: nothing in this repo ships a bundle). The runtime's official list,
+  `internal/extension/official/extensions.json` (id → `packages-v*` archive `#sha256=`, embedded),
+  is what `mhl extension install <id>` installs (`cli.officialSource`; tests swap it with
+  `export_test.go`'s `SetOfficialList`); its `kinds` map (`official.ForKind`/`InstallHint`: `mcp` →
+  `mhl.mcp`) feeds the install hint appended to `Registry.Lookup`'s `unknown-extension-kind` error
+  and lint's warning on an unserved `extension mcp|a2a` declaration (`missingOfficialPackage` in
+  `lint/checks.go`). `make test`/`functional-test` bundle that list into
+  `dist/official-extensions` and set `MHL_BUNDLED_EXTENSIONS` (the gate caches the dir by the
+  list's hash); `internal/cli`'s MCP/A2A tests call `requireKind` (`official_kinds_test.go`):
+  skip under a bare `go test`, **fail** when `MHL_BUNDLED_EXTENSIONS` is set but lacks the
+  package. `make bundle` builds the list into `dist/extensions`, beside `dist/mhl`. A bundle lock's `package_sha256`
+  is `HashPackageContent` (no permission bits), a project lock's `HashPackage`; `executableMode`
+  skips the execute-bit check on Windows; `SpecFor`/`Providers` are the read-only,
   file-relative view with the same precedence, used by the LSP and installed into lint with
-  `lint.SetExtensionSpecs` (lint alone sees only built-ins). The process gets only the variables
-  `permissions.environment` names, and a capability-gated `$/cancel` when a call's ctx ends. MCP and
-  A2A are still built-ins (`internal/extbuiltin`); `docs/MHL-EXTENSIONS-MCP-A2A.md` is the plan to
-  move them to `src/mhl-packages`.
+  `lint.SetExtensionSpecs` (lint alone sees only built-ins, i.e. none outside tests). The process
+  gets only the variables `permissions.environment` names, and a capability-gated `$/cancel` when
+  a call's ctx ends.
 - **`internal/features/*`** — `prompt`, `memory` (kv/json/log/jsonl backends),
-  `mcp`, `nativeops` (the actual `cmd.exec`/`fs.read`/... implementations behind `tool.go`),
+  `nativeops` (the actual `cmd.exec`/`fs.read`/... implementations behind `tool.go`),
   `tools` (low-level subprocess exec), `adapters` (runs an agent's `cli/*` or `ollama/*`
   engine), `traffic` (retry/backoff, response caching), `auth` (credential resolution).
 - **`internal/cli`** — argument parsing/dispatch only; hands off immediately to the packages
@@ -418,7 +429,7 @@ Key packages:
   (`signatures.go`, powering completion `detail`/`documentation` and `textDocument/signatureHelp`)
   **duplicate the interpreter's knowledge by hand** — there is no shared source of truth. When
   adding/changing a native op (`tool.go`'s `nativeOpCall`), a value method (`eval.go`'s
-  `callValueMethod`), a memory/mcp method, or a declaration property (`agent.go`,
+  `callValueMethod`), a memory method, or a declaration property (`agent.go`,
   `runtime/pipeline.go`), update the matching LSP tables too — including `signatures.go` and
   the standard-library and native-operation tables in `docs/site/Docs-Reference.dc.html`. `signatures_test.go` fails when the method *sets* drift, but not
   when a signature's parameter list or prose goes stale.

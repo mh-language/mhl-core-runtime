@@ -24,10 +24,7 @@ import (
 	"github.com/mh-language/mhl-core-runtime/internal/engine/interpreter"
 	"github.com/mh-language/mhl-core-runtime/internal/engine/runtime"
 	"github.com/mh-language/mhl-core-runtime/internal/execsvc"
-	_ "github.com/mh-language/mhl-core-runtime/internal/extbuiltin" // registers the built-in MCP/A2A extensions
 	"github.com/mh-language/mhl-core-runtime/internal/extension/external"
-	"github.com/mh-language/mhl-core-runtime/internal/features/a2a"
-	"github.com/mh-language/mhl-core-runtime/internal/features/mcp"
 	"github.com/mh-language/mhl-core-runtime/internal/features/memory"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/lint"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/mhfile"
@@ -45,18 +42,10 @@ import (
 // says "dev" rather than a stale or fabricated version number.
 var Version = "dev"
 
-// The MCP client (internal/features/mcp) reports a clientInfo.version on its
-// handshake; it sits below this package in the dependency order and can't read
-// Version itself, so hand it over. Some MCP servers reject an empty version.
-//
-// The built-in runtime extensions (MCP, A2A) register themselves into
-// internal/extension via the blank import of internal/extbuiltin above; here
-// we only hand them the CLI version string. Once they are packages, each
-// reports its own version (docs/MHL-EXTENSIONS-MCP-A2A.md).
+// The packages below this one in the dependency order can't read Version
+// themselves, so hand it over: the host version an external extension's
+// handshake sees, and the servers' and checkpoints' own.
 func init() {
-	mcp.ClientVersion = Version
-	mcp.ExtensionVersion = Version
-	a2a.ExtensionVersion = Version
 	external.SetHostVersion(Version)
 	mcpserver.ServerVersion = Version
 	a2aserver.ServerVersion = Version

@@ -2089,15 +2089,15 @@ if (dir.exists("artifacts/reports")) dir.delete("artifacts/reports") // empty on
 var expires_at = time.add(time.now(), 7d)</code></pre>
 </section>
 
-<section class="feature doc-section" id="extension" data-title="extension kind mcp a2a external adapter declare call built-in installed manifest">
+<section class="feature doc-section" id="extension" data-title="extension kind mcp a2a external adapter declare call official package install installed manifest">
 <h2><code>extension</code></h2>
 
-<p class="feature-lede"><code>extension &lt;kind&gt; &lt;Name&gt; { ...props }</code> declares a use of a runtime capability provider. The core sees only a kind, a name, and a property bag; the adapter registered for that kind validates the properties and defines the methods you call on <code>&lt;Name&gt;</code>. Two kinds ship built in — <code>mcp</code> and <code>a2a</code>, detailed below. Any other kind resolves through an installed external adapter.</p>
+<p class="feature-lede"><code>extension &lt;kind&gt; &lt;Name&gt; { ...props }</code> declares a use of a runtime capability provider. The core sees only a kind, a name, and a property bag; the adapter registered for that kind validates the properties and defines the methods you call on <code>&lt;Name&gt;</code>. Every kind resolves through an installed adapter. <code>mcp</code> and <code>a2a</code>, detailed below, are the official packages <code>mhl.mcp</code> and <code>mhl.a2a</code>: install each once per project, from its root, with <code>mhl extension install mhl.mcp</code> (or <code>mhl.a2a</code>). Without it, <code>mhl lint</code> and the editor warn on the declaration, and a call fails with the same command.</p>
 
 <div class="table-scroll"><table class="doc-table syntax-table">
 <thead><tr><th scope="col">Kind</th><th scope="col">Backs</th><th scope="col">Where</th></tr></thead><tbody>
-<tr><th scope="row"><code>extension mcp</code></th><td>a Model Context Protocol server</td><td><a href="#mcp">Built-in MCP client</a></td></tr>
-<tr><th scope="row"><code>extension a2a</code></th><td>a remote Agent2Agent endpoint</td><td><a href="#a2a">Built-in A2A client</a></td></tr>
+<tr><th scope="row"><code>extension mcp</code></th><td>a Model Context Protocol server</td><td><a href="#mcp">MCP client, package <code>mhl.mcp</code></a></td></tr>
+<tr><th scope="row"><code>extension a2a</code></th><td>a remote Agent2Agent endpoint</td><td><a href="#a2a">A2A client, package <code>mhl.a2a</code></a></td></tr>
 <tr><th scope="row"><code>extension &lt;other&gt;</code></th><td>a custom capability</td><td><a href="Docs-Extensions.dc.html">external adapter</a></td></tr>
 </tbody></table></div>
 
@@ -2122,7 +2122,7 @@ extension data Db    from "mhl.data.postgres" { dsn: env("DATABASE_URL") }</code
 <section class="feature doc-section" id="mcp" data-title="mcp server stdio http sse headers credential tools call list_tools discover x-mcp-header input_required mrtr protocol auto handshake initialize 2025-11-25 2025-06-18 2026-07-28 negotiation fallback">
 <h2><code>extension mcp</code></h2>
 
-<p class="feature-lede">Declares a Model Context Protocol server connection. Configuration supports stdio or HTTP transports and secure environment references. Call it with <code>Server.call("toolName", { ... })</code>, discover its catalog with <code>Server.list_tools()</code>, or inspect it with <code>Server.discover()</code>.</p>
+<p class="feature-lede">Declares a Model Context Protocol server connection. Configuration supports stdio or HTTP transports and secure environment references. Call it with <code>Server.call("toolName", { ... })</code>, discover its catalog with <code>Server.list_tools()</code>, or inspect it with <code>Server.discover()</code>. Served by the official package <code>mhl.mcp</code>: run <code>mhl extension install mhl.mcp</code> once in the project.</p>
 
 <div class="code-examples" data-label="MCP transports" data-pt-label="Transportes MCP">
             <div><h3 id="stdio">stdio</h3><pre class="code-block"><code class="language-mhl">extension mcp LocalFiles {
@@ -2172,7 +2172,7 @@ var info = IssueTracker.discover()</code></pre></div>
 <section class="feature doc-section" id="a2a" data-title="a2a agent2agent protocol remote agent send agent_card get_task cancel task message json-rpc message/send tasks/get tasks/cancel well-known agent-card poll blocking context">
 <h2><code>extension a2a</code></h2>
 
-<p class="feature-lede">Declares a stateless connection to a remote agent that speaks the <a href="https://a2a-protocol.org/latest/specification/">Agent2Agent (A2A)</a> protocol, revision 0.2.x: JSON-RPC 2.0 over HTTP(S) with header-based auth. Send it a message with <code>Agent.send("...")</code>, read its published capabilities with <code>Agent.agent_card()</code>, and poll or abort a running task with <code>Agent.get_task(id)</code> / <code>Agent.cancel(id)</code>.</p>
+<p class="feature-lede">Declares a stateless connection to a remote agent that speaks the <a href="https://a2a-protocol.org/latest/specification/">Agent2Agent (A2A)</a> protocol, revision 0.2.x: JSON-RPC 2.0 over HTTP(S) with header-based auth. Send it a message with <code>Agent.send("...")</code>, read its published capabilities with <code>Agent.agent_card()</code>, and poll or abort a running task with <code>Agent.get_task(id)</code> / <code>Agent.cancel(id)</code>. Served by the official package <code>mhl.a2a</code>: run <code>mhl extension install mhl.a2a</code> once in the project.</p>
 
 <div class="code-examples" data-label="A2A declaration and calls" data-pt-label="Declaração e chamadas A2A">
             <div><h3 id="declaration" data-pt="Declaração">Declaration</h3><pre class="code-block"><code class="language-mhl">extension a2a Translator {

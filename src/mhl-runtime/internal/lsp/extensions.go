@@ -4,8 +4,6 @@ import (
 	"github.com/mh-language/mhl-core-runtime/internal/extension"
 	"github.com/mh-language/mhl-core-runtime/internal/extension/external"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/lint"
-
-	_ "github.com/mh-language/mhl-core-runtime/internal/extbuiltin" // populate extension.Builtins()
 )
 
 // The diagnostics the LSP publishes (lint.Source) check an extension
@@ -17,11 +15,11 @@ func init() { lint.SetExtensionSpecs(external.SpecFor) }
 // help all come from a DeclarationSpec / MethodSpec rather than from tables
 // hand-copied out of the interpreter. Whatever serves the kind for the
 // buffer's file — an extension the project locked, one bundled with the
-// runtime, or a built-in (internal/extbuiltin), in that order, as at run time
-// (projectext.go) — supplies it, so a custom kind (e.g. a `cache` extension
-// backed by mhl-cache-redis) gets the same completion/signature-help support
-// a built-in one does, and a project that pins its own `mhl.mcp` sees that
-// version's surface. path "" means no file: the built-ins alone.
+// runtime, or a built-in (none ships today; tests register fakes), in that
+// order, as at run time (projectext.go) — supplies it, so any kind (e.g. a
+// `cache` extension backed by mhl-cache-redis, or `mcp` once a project
+// installs mhl.mcp) gets completion and signature help from the version the
+// project installed. path "" means no file: the built-ins alone.
 
 // extensionSpec resolves kind to the DeclarationSpec of the extension that
 // serves it for a declaration in path — the one with id provider when the

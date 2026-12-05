@@ -3,9 +3,10 @@
 `extension <kind> <Name> { ...props }` declares a use of a runtime extension.
 The core knows only the shape — kind, name, property bag; whichever extension is
 registered for that `kind` validates the properties, declares the callable
-methods, and executes them. `mcp` and `a2a` are built in; other kinds come from
-an installed external extension (see `internal/extension` and
-`Docs-Extensions.dc.html`). An optional `from "<id>"` names which installed
+methods, and executes them. Every kind comes from an installed extension (see
+`internal/extension` and `Docs-Extensions.dc.html`): `mcp` and `a2a` from the
+official packages `mhl.mcp` / `mhl.a2a` (`mhl extension install mhl.mcp`),
+which `make functional-test` provides. An optional `from "<id>"` names which installed
 extension serves the declaration, so several of one kind can be used side by
 side.
 
@@ -16,5 +17,5 @@ side.
   [../../features/a2a](../../features/a2a).
 - [extension_from_names_the_provider.mh](extension_from_names_the_provider.mh)
   — `extension <kind> <Name> from "<id>"`: selects the extension by its
-  manifest id (the built-in `mcp` adapter is `"mhl.mcp"`), and an id that is
+  manifest id (the official `mcp` package is `"mhl.mcp"`), and an id that is
   not installed, or that serves another kind, is a runtime error.

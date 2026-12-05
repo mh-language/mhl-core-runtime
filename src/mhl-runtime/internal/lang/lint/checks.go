@@ -11,6 +11,7 @@ import (
 	"github.com/alecthomas/participle/v2/lexer"
 
 	"github.com/mh-language/mhl-core-runtime/internal/extension"
+	"github.com/mh-language/mhl-core-runtime/internal/extension/official"
 	"github.com/mh-language/mhl-core-runtime/internal/features/prompt"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/types"
@@ -862,6 +863,12 @@ func checkExtensions(file string, prog *ast.Program) []Finding {
 		}
 		spec, ok := extensionSpec(fileAt(file, decl.Extension.Pos), kind, decl.Extension.Provider)
 		if !ok {
+			if message := missingOfficialPackage(kind, name, decl.Extension.Provider); message != "" {
+				pos := decl.Extension.Pos
+				findings = append(findings, Finding{
+					File: fileAt(file, pos), Line: pos.Line, Column: pos.Column, Severity: SeverityWarning, Message: message,
+				})
+			}
 			continue
 		}
 		for _, p := range props {
@@ -885,6 +892,22 @@ func checkExtensions(file string, prog *ast.Program) []Finding {
 		}
 	}
 	return findings
+}
+
+// missingOfficialPackage is the warning for an `extension <kind> <name>`
+// declaration no installed extension serves, when an official package does
+// (official.ForKind: `mcp` → mhl.mcp): the runtime has no client of its own
+// for those kinds, so the declaration only works once the project runs the
+// install the message names. A warning, not an error: lint sees what is
+// installed where it runs, and the program may run where it is. "" when the
+// declaration names a provider other than the official one, or no official
+// package serves kind (lint stays silent on an unknown kind, as before).
+func missingOfficialPackage(kind, name, provider string) string {
+	id, ok := official.ForKind(kind)
+	if !ok || (provider != "" && provider != id) {
+		return ""
+	}
+	return fmt.Sprintf("extension %s %s: no installed extension serves kind %q; %s", kind, name, kind, official.InstallHint(kind))
 }
 
 // propertyPos returns the position of the named property, or the zero position

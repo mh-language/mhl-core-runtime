@@ -17,7 +17,7 @@
     "Runtime MHL e o executável echo no PATH.": "The MHL runtime and the echo executable on PATH.",
     "Runtime MHL e echo no PATH.": "The MHL runtime and echo on PATH.",
     "Runtime MHL; a execução cria um arquivo JSON em .mhl/.": "The MHL runtime; running this example creates a JSON file in .mhl/.",
-    "Serviços MCP/A2A reais e MCP_TOKEN no ambiente. Os endereços são ilustrativos.": "Real MCP/A2A services and MCP_TOKEN in the environment. The URLs are placeholders."
+    "Os pacotes mhl.mcp e mhl.a2a (mhl extension install mhl.mcp), serviços MCP/A2A reais e MCP_TOKEN no ambiente. Os endereços são ilustrativos.": "The mhl.mcp and mhl.a2a packages (mhl extension install mhl.mcp), real MCP/A2A services and MCP_TOKEN in the environment. The URLs are placeholders."
   };
   const translations = {
     valores: {
@@ -151,7 +151,7 @@
       title: "MCP, A2A and external services",
       description: "Connect MCP tools and A2A agents using declarative configuration and environment credentials.",
       result: "The response depends on the configured services.\nReplace the example.com URLs and set MCP_TOKEN before running.",
-      notes: ["MCP calls tools; A2A sends messages to remote agents.", "For direct operations, the runtime also provides http, fs, cmd, git, json, time and uuid. See the reference for their contracts."],
+      notes: ["MCP calls tools; A2A sends messages to remote agents. Both come from the official packages mhl.mcp and mhl.a2a: run mhl extension install mhl.mcp (and mhl.a2a) once in the project.", "For direct operations, the runtime also provides http, fs, cmd, git, json, time and uuid. See the reference for their contracts."],
       challenge: "Adapt an extension to a service in your environment and validate with mhl lint before running."
     }
   };

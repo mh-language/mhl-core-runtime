@@ -24,7 +24,9 @@ type Lock struct {
 
 // LockEntry pins one extension. Version and SHA256 are always set. PackageSHA256
 // is required by lockfile version 2 and covers every regular file in the
-// materialized package. Source and Commit are recorded only for an extension installed from a git remote
+// materialized package: HashPackage in a project lock, HashPackageContent in a
+// bundle's (BundleLockName), which runs on other machines than the one that
+// wrote it. Source and Commit are recorded only for an extension installed from a git remote
 // (`mhl extension install <url>[//<subdir>][#<ref>]`): Source is the spec as
 // given, Commit is the 40-hex commit it resolved to — together they make a
 // git install auditable and reproducible. A local-directory install leaves
@@ -112,7 +114,17 @@ func fileSHA256(path string) (string, error) {
 // canonical input is each regular file's slash-separated relative path,
 // permission bits, and bytes in lexical path order. Links and special files
 // are rejected so a package's digest cannot depend on content outside its root.
-func HashPackage(root string) (string, error) {
+func HashPackage(root string) (string, error) { return hashPackage(root, true) }
+
+// HashPackageContent is HashPackage without the permission bits: the package
+// hash of a bundle lock. A bundle is written on one machine (a release build)
+// and checked on others, where the same bytes can carry other bits — Windows
+// reports every file as 0666 or 0444, a VSIX or an extraction under another
+// umask may change them. Whether the executable can run is checked apart
+// (executableMode).
+func HashPackageContent(root string) (string, error) { return hashPackage(root, false) }
+
+func hashPackage(root string, perms bool) (string, error) {
 	var paths []string
 	if err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
@@ -152,7 +164,11 @@ func HashPackage(root string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if _, err := io.WriteString(h, rel+"\x00"+strconv.FormatUint(uint64(info.Mode().Perm()), 8)+"\x00"+strconv.FormatInt(info.Size(), 10)+"\x00"); err != nil {
+		header := rel + "\x00"
+		if perms {
+			header += strconv.FormatUint(uint64(info.Mode().Perm()), 8) + "\x00"
+		}
+		if _, err := io.WriteString(h, header+strconv.FormatInt(info.Size(), 10)+"\x00"); err != nil {
 			return "", err
 		}
 		if _, err := h.Write(data); err != nil {

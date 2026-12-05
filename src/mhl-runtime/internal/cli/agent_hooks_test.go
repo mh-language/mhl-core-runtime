@@ -14,6 +14,7 @@ import (
 // the model may ignore — these are real calls executed by mhl itself before
 // the agent ever runs.
 func TestAgentBeforeHookFetchesRealDataForPromptInterpolation(t *testing.T) {
+	requireKind(t, "mcp")
 	src := `
 agent Echo {
     command: "echo"
@@ -61,6 +62,7 @@ extension mcp GitHub {
 // TestAgentBeforeHookFetchesFromMultipleToolsAndExtensions proves a hook body
 // can call any number of declared tools and extensions by name.
 func TestAgentBeforeHookFetchesFromMultipleToolsAndExtensions(t *testing.T) {
+	requireKind(t, "mcp")
 	src := `
 agent Echo {
     command: "echo"

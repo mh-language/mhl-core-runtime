@@ -48,10 +48,11 @@ func handshakeMCPServer(t *testing.T, answerVersion string) *httptest.Server {
 }
 
 // TestMCPServerCallHandshakeHTTP proves the interpreter wires a `protocol:`
-// pinned handshake through to features/mcp: `.call()` completes the
+// pinned handshake through to the mhl.mcp package: `.call()` completes the
 // initialize / notifications/initialized sequence and the tool result lands
 // back as an ordinary MHL value.
 func TestMCPServerCallHandshakeHTTP(t *testing.T) {
+	requireKind(t, "mcp")
 	srv := handshakeMCPServer(t, "2025-06-18")
 	src := `
 extension mcp Wiki {
@@ -82,6 +83,7 @@ extension mcp Wiki {
 // `server/discover` method to call in this revision, so it surfaces the
 // initialize result's identity instead.
 func TestMCPServerListToolsAndDiscoverHandshakeHTTP(t *testing.T) {
+	requireKind(t, "mcp")
 	srv := handshakeMCPServer(t, "2025-11-25")
 	src := `
 extension mcp Wiki {
@@ -116,6 +118,7 @@ extension mcp Wiki {
 // falls back: the first stateless attempt is rejected (HTTP 400 on _meta) and
 // the call still succeeds via the handshake, with no `protocol:` declared.
 func TestMCPServerCallAutoNegotiatesHandshakeHTTP(t *testing.T) {
+	requireKind(t, "mcp")
 	srv := handshakeMCPServer(t, "2025-11-25")
 	src := `
 extension mcp Wiki {
@@ -140,6 +143,7 @@ extension mcp Wiki {
 // handshake: a mock shell server does the three-read initialize / initialized /
 // call exchange on one long-lived process.
 func TestMCPServerCallHandshakeStdio(t *testing.T) {
+	requireKind(t, "mcp")
 	initResp := `{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-11-25\",\"serverInfo\":{\"name\":\"mock\"}}}`
 	callResp := `{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"article\":\"Model Context Protocol\"}}`
 	script := `read a; printf '` + initResp + `\n'; read b; read c; printf '` + callResp + `\n'`
@@ -168,6 +172,7 @@ extension mcp Wiki {
 // fails closed on an unrecognized `protocol:` value, naming the server and the
 // bad value.
 func TestMCPServerProtocolUnknownValueRejected(t *testing.T) {
+	requireKind(t, "mcp")
 	src := `
 extension mcp Wiki {
     transport: "stdio"
@@ -190,13 +195,14 @@ extension mcp Wiki {
 // TestMCPServerCallDispatchesToolsCallOverHTTP proves the end-to-end wiring
 // added for `<mcp_server>.call(...)`: a declared mcp_server's `http`
 // transport, a real JSON-RPC "tools/call" request/response round trip
-// through features/mcp.Client, and the decoded result landing back as an
+// through the mhl.mcp package's client, and the decoded result landing back as an
 // ordinary MHL value (here, read with plain field access). The fake server
 // stands in for a real one (e.g. GitHub's remote MCP server at
 // api.githubcopilot.com/mcp/, which speaks this same JSON-RPC-over-HTTP
 // shape) — swapping `url` for the real endpoint and `headers` for a live
 // token is the only difference from calling it for real.
 func TestMCPServerCallDispatchesToolsCallOverHTTP(t *testing.T) {
+	requireKind(t, "mcp")
 	var gotAuth, gotMethod, gotToolName string
 	var gotArgs map[string]any
 
@@ -274,6 +280,7 @@ extension mcp GitHub {
 // an env var that isn't set aborts the call with an error, rather than
 // silently sending a request with an empty Authorization header.
 func TestMCPServerCallFailsClosedOnMissingCredential(t *testing.T) {
+	requireKind(t, "mcp")
 	src := `
 extension mcp GitHub {
     transport: "http"
@@ -297,6 +304,7 @@ extension mcp GitHub {
 // stdio server) receives the JSON-RPC request on stdin and its stdout is
 // decoded back into the call's result.
 func TestMCPServerCallOverStdio(t *testing.T) {
+	requireKind(t, "mcp")
 	src := `
 extension mcp MockTools {
     transport: "stdio"
@@ -321,6 +329,7 @@ extension mcp MockTools {
 // "tools/list" (not "tools/call") and decodes the server's advertised tool
 // catalog back into an ordinary MHL value.
 func TestMCPServerListTools(t *testing.T) {
+	requireKind(t, "mcp")
 	var gotMethod string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -364,6 +373,7 @@ extension mcp GitHub {
 // "server/discover" and decodes the server's advertised versions/identity
 // back into an ordinary MHL value.
 func TestMCPServerDiscover(t *testing.T) {
+	requireKind(t, "mcp")
 	var gotMethod string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -405,6 +415,7 @@ extension mcp GitHub {
 // with a clear error naming the limitation, not a decoded
 // InputRequiredResult masquerading as the tool's real data.
 func TestMCPServerCallRejectsInputRequiredResult(t *testing.T) {
+	requireKind(t, "mcp")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":{"resultType":"input_required","inputRequests":[]}}`))
@@ -436,6 +447,7 @@ extension mcp GitHub {
 // on the actual "tools/call" request — an argument NOT annotated stays out
 // of the headers entirely.
 func TestMCPServerCallMirrorsXMCPHeaderAnnotatedArguments(t *testing.T) {
+	requireKind(t, "mcp")
 	var gotRegionHeader string
 	var sawParamHeaderForQuery bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

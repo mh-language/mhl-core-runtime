@@ -18,8 +18,7 @@ var (
 )
 
 // builtinSpec is lint's default view: only the extensions compiled into the
-// binary (extension.BuiltinSpec — empty unless something imported
-// internal/extbuiltin).
+// binary (extension.BuiltinSpec — empty unless a test registered one).
 func builtinSpec(_, kind, _ string) (extension.DeclarationSpec, bool) {
 	return extension.BuiltinSpec(kind)
 }

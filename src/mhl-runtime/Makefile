@@ -8,32 +8,50 @@ PLAYGROUND_DIR ?= ../../docs/site/assets/playground
 VERSION := $(shell git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X $(MODULE)/internal/cli.Version=$(VERSION)
 
-.PHONY: build bundle playground test functional-test release clean verify-release redhat mac-apple-silicon linux-arm64 sync-skills
+.PHONY: build bundle official-extensions playground test functional-test release clean verify-release redhat mac-apple-silicon linux-arm64 sync-skills
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/mhl $(CMD)
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(SAMPLE)/mhl $(CMD)
 
-# the extensions this runtime ships with (bundled-extensions.json: id →
-# archive URL#sha256) for this host, next to dist/mhl, where the binary looks
-# for them (internal/extension/external BundledDir). An empty pin ships none.
+# the official packages this runtime lists (internal/extension/official:
+# id → archive URL#sha256, what `mhl extension install <id>` installs), built
+# for this host. The runtime has no MCP or A2A client of its own, so the tests
+# and samples that run `extension mcp` / `extension a2a` need mhl.mcp /
+# mhl.a2a: `test` and `functional-test` point MHL_BUNDLED_EXTENSIONS here.
+# Downloaded once — an unchanged bundle is kept (`mhl extension bundle` checks
+# it against the list) — so only the first run, or a new list, needs the
+# network; CI caches the directory by the list's hash (gate.yml).
+OFFICIAL_LIST := internal/extension/official/extensions.json
+OFFICIAL_EXTENSIONS := $(abspath $(DIST)/official-extensions)
+official-extensions: build
+	$(DIST)/mhl extension bundle $(OFFICIAL_LIST) --out $(OFFICIAL_EXTENSIONS)
+
+# the same packages next to dist/mhl, where the binary looks for bundled
+# extensions (internal/extension/external BundledDir), so dist/mhl answers
+# `extension mcp` / `extension a2a` without a project install. A local
+# convenience, not a distribution: nothing ships them. Remove dist/extensions
+# to see what a fresh install does.
 bundle: build
-	$(DIST)/mhl extension bundle bundled-extensions.json --out $(DIST)/extensions
+	$(DIST)/mhl extension bundle $(OFFICIAL_LIST) --out $(DIST)/extensions
 
 playground:
 	mkdir -p "$(PLAYGROUND_DIR)"
 	GOOS=js GOARCH=wasm go build -trimpath -ldflags "-s -w" -o "$(PLAYGROUND_DIR)/mhl.wasm" ./cmd/mhl-playground
 	install -m 0644 "$$(go env GOROOT)/lib/wasm/wasm_exec.js" "$(PLAYGROUND_DIR)/wasm_exec.js"
 
-test:
-	go test ./...
+# the MCP/A2A tests skip without the official packages (internal/cli
+# requireKind); here they always run with them
+test: official-extensions
+	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) go test ./...
 
 # runs the sample/ tree (docs-facing .mh examples, migrated from the old
 # test/e2e/{lang/syntax,features}) through the binary build produces above
-functional-test: build
-	$(SAMPLE)/mhl lint $(SAMPLE)
-	$(SAMPLE)/mhl test $(SAMPLE)/syntax
-	$(SAMPLE)/mhl test $(SAMPLE)/features --env-file $(SAMPLE)/features/env/sample.env
+# (with the official packages, which sample/features/{mcp,a2a} declare)
+functional-test: official-extensions
+	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) $(SAMPLE)/mhl lint $(SAMPLE)
+	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) $(SAMPLE)/mhl test $(SAMPLE)/syntax
+	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) $(SAMPLE)/mhl test $(SAMPLE)/features --env-file $(SAMPLE)/features/env/sample.env
 
 # refreshes the copy of the repo's skills/mhl-* that `mhl init` embeds into a
 # new project's .mhl/skills (go:embed cannot reach outside the module);

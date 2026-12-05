@@ -411,3 +411,69 @@ func TestRunToleratesNoExtensionLock(t *testing.T) {
 		t.Fatalf("pipeline output missing: %q", buf.String())
 	}
 }
+
+// TestExtensionInstallOfficialID: `mhl extension install <id>` installs the
+// archive the runtime's official list pins for that id, checked against its
+// sha256, and the lock records that archive as the source. An id the list
+// lacks is refused naming the ones it has; an archive holding another package
+// is refused; a local directory of that name still wins.
+func TestExtensionInstallOfficialID(t *testing.T) {
+	body, sum := tgzExtension(t, "mhl-demo_linux_amd64") // holds dev.demo.x
+	var fetches int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fetches++
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+	source := srv.URL + "/mhl-demo.tar.gz#sha256=" + sum
+	defer cli.SetOfficialList(map[string]string{"dev.demo.x": source, "dev.demo.other": source})()
+
+	proj := t.TempDir()
+	t.Chdir(proj)
+	var buf bytes.Buffer
+	if err := cli.Run([]string{"extension", "install", "dev.demo.x"}, &buf); err != nil {
+		t.Fatalf("install by official id: %v\n%s", err, buf.String())
+	}
+	if !strings.Contains(buf.String(), "official") {
+		t.Errorf("output does not say where the package came from: %q", buf.String())
+	}
+	lock, _ := os.ReadFile(filepath.Join(proj, ".mhl", "extensions.lock"))
+	if !strings.Contains(string(lock), `"source": "`+source+`"`) {
+		t.Fatalf("lock does not record the official archive:\n%s", lock)
+	}
+	var doctor bytes.Buffer
+	if err := cli.Run([]string{"extension", "doctor"}, &doctor); err != nil {
+		t.Fatalf("doctor: %v\n%s", err, doctor.String())
+	}
+
+	if err := cli.Run([]string{"extension", "install", "dev.demo.other"}, &buf); err == nil ||
+		!strings.Contains(err.Error(), `the package's id is "dev.demo.x", not the official "dev.demo.other"`) {
+		t.Fatalf("an archive holding another package: err = %v", err)
+	}
+	if err := cli.Run([]string{"extension", "install", "dev.demo.unknown"}, &buf); err == nil ||
+		!strings.Contains(err.Error(), "an official package (dev.demo.other, dev.demo.x)") {
+		t.Fatalf("an id the list lacks: err = %v", err)
+	}
+
+	// A directory named like the id is installed as a directory: no download.
+	if err := os.MkdirAll(filepath.Join(proj, "dev.demo.x", "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(proj, "dev.demo.x", "extension.json"), []byte(
+		`{"id":"dev.demo.x","version":"9.9.9","api_version":"1","executable":"bin/x","declarations":[{"kind":"demo"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(proj, "dev.demo.x", "bin", "x"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before := fetches
+	if err := cli.Run([]string{"extension", "install", "dev.demo.x"}, &buf); err != nil {
+		t.Fatalf("install from the local directory: %v", err)
+	}
+	if fetches != before {
+		t.Fatalf("a local directory named like the id was downloaded instead")
+	}
+	if lock, _ := os.ReadFile(filepath.Join(proj, ".mhl", "extensions.lock")); !strings.Contains(string(lock), `"9.9.9"`) {
+		t.Fatalf("lock is not the local directory's version:\n%s", lock)
+	}
+}

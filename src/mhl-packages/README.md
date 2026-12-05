@@ -7,11 +7,11 @@ studio (`src/mhl-studio`), and are released on their own `packages-vX.Y.Z` tags.
 
 | Package id | Kind | Archive / binary | Language | Backend |
 | --- | --- | --- | --- | --- |
-| [mhl.a2a](mhl.a2a/) | a2a | `mhl-a2a` | Go | Agent2Agent (A2A) 0.2.x client; replaces the runtime's built-in |
+| [mhl.a2a](mhl.a2a/) | a2a | `mhl-a2a` | Go | Agent2Agent (A2A) 0.2.x client; the only one: the runtime has none built in |
 | [mhl.data.postgres](mhl.data.postgres/) | data | `mhl-sql-postgres` | Go | PostgreSQL data queries (DQL, read-only by default) |
 | [mhl.data.redis](mhl.data.redis/) | data | `mhl-cache-redis` | Go | Redis cache with TTL |
 | [mhl.data.sqlite](mhl.data.sqlite/) | data | `mhl-sql-sqlite` | Rust | SQLite data queries (DQL, read-only by default) |
-| [mhl.mcp](mhl.mcp/) | mcp | `mhl-mcp` | Go | Model Context Protocol client (stdio, HTTP; 2026-07-28 and the 2025 handshake); replaces the runtime's built-in |
+| [mhl.mcp](mhl.mcp/) | mcp | `mhl-mcp` | Go | Model Context Protocol client (stdio, HTTP; 2026-07-28 and the 2025 handshake); the only one: the runtime has none built in |
 | [mhl.state.postgres](mhl.state.postgres/) | state | `mhl-store-postgres` | Go | PostgreSQL durable runtime state |
 | [mhl.state.redis](mhl.state.redis/) | state | `mhl-store-redis` | Go | Redis durable runtime state |
 | [mhl.state.sqlite](mhl.state.sqlite/) | state | `mhl-store-sqlite` | Go | Local SQLite durable runtime state |
@@ -19,9 +19,10 @@ studio (`src/mhl-studio`), and are released on their own `packages-vX.Y.Z` tags.
 The package id (also its directory) is what `extension.mh` and the lock file
 name; the kind is what a workflow declares (`extension data Db { … }`); the
 archive name is the release asset (`<name>.tar.gz`) and the binary stem.
-A protocol client whose kind the runtime also builds in (`mhl.a2a`, `mhl.mcp`) keeps the
-built-in's id, `mhl.<kind>`, so that it replaces the built-in: the runtime ranks a
-locked package above a bundled one above a built-in.
+The protocol clients (`mhl.a2a`, `mhl.mcp`) keep the id the runtime's removed built-ins had,
+`mhl.<kind>`, so a workflow written `from "mhl.mcp"` for those still resolves. The runtime
+ranks a locked package above a bundled one; its official list maps the `mcp` and `a2a`
+kinds to these ids, which is what its "install" hint and lint warning name.
 
 Each package keeps its own Go module or Cargo crate and dependencies. The `EXTENSIONS` variable
 in [Makefile](Makefile) is the authoritative distribution list. Every package has the same
@@ -162,7 +163,15 @@ before publication. It cannot publish a branch or replace a release.
 
 ## Install
 
-Choose an extension bundle from the repository's
+`mhl.a2a` and `mhl.mcp` install by id: the runtime lists the version it was tested with, and
+`install` downloads that archive and checks its sha256. A project that declares
+`extension mcp` or `extension a2a` needs this: the runtime has no client of its own.
+
+```sh
+mhl extension install mhl.mcp
+```
+
+For any other package, or another version, choose an extension bundle from the repository's
 [`packages-v*` releases](https://github.com/mh-language/mhl-core-runtime/releases?q=packages-v&expanded=true),
 copy the package hash from that release's `SHA256SUMS`, and run, replacing
 `<bundle-tag>` and `<sha256>`:

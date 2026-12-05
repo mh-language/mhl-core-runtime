@@ -209,10 +209,10 @@ workflow Calculate {
             <h2 data-pt="Como o runtime chama extensões">How the runtime calls extensions</h2>
             <p class="feature-lede">An external extension is an executable with a manifest. MHL evaluates a workflow's properties and arguments, then sends those values to the executable over stdin and stdout.</p>
             <p>The host starts a process per extension on first use and reuses it for the run. Requests can overlap and responses can arrive out of order. Match each response to its unsigned request <code>id</code>.</p>
-            <p>For the MCP and A2A client declarations used in MHL programs, see the <a href="Docs-Reference.dc.html#mcp">MCP client</a> and <a href="Docs-Reference.dc.html#a2a">A2A client</a> sections of the language reference.</p>
+            <p>The MCP and A2A clients are extensions too: the official packages <code>mhl.mcp</code> and <code>mhl.a2a</code>, which install by id (<code>mhl extension install mhl.mcp</code>) at the version the runtime lists. For their declarations and methods, see the <a href="Docs-Reference.dc.html#mcp">MCP client</a> and <a href="Docs-Reference.dc.html#a2a">A2A client</a> sections of the language reference.</p>
 
             <h3 id="provider" data-pt="Escolher um provedor">Choose a provider</h3>
-            <p>Without <code>from</code>, MHL looks for the kind in the project lock first, then in the runtime bundle and built-ins. If the highest-priority origin has multiple providers, choose the manifest <code>id</code> with <code>from</code>.</p>
+            <p>Without <code>from</code>, MHL looks for the kind in the project lock first, then in the runtime bundle. If the highest-priority origin has multiple providers, choose the manifest <code>id</code> with <code>from</code>.</p>
             <div class="code-examples" data-label="Provider selection" data-pt-label="Seleção de provedor">
               <div>
                 <span data-pt="Por prioridade">By priority</span>

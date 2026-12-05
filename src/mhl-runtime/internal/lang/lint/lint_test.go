@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mh-language/mhl-core-runtime/internal/extension"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/lint"
 )
 
@@ -2518,45 +2519,59 @@ pipeline P {
 	}
 }
 
-// TestCheckExtensionMCPProtocolRejectsUnknownValue proves an `extension mcp`
-// declaration's `protocol:` is validated the same way retry.backoff is: only
-// "auto", "2026-07-28", "2025-11-25", and "2025-06-18" are accepted, and
-// anything else is a lint finding rather than a silent fall-through to auto.
-func TestCheckExtensionMCPProtocolRejectsUnknownValue(t *testing.T) {
-	dir := t.TempDir()
-	main := filepath.Join(dir, "main.mh")
-	write(t, main, `
-extension mcp Wiki {
-    transport: "stdio"
-    command: "docker"
-    protocol: "1999-01-01"
-}
-`)
-	findings := lint.File(main)
-	if len(findings) != 1 {
-		t.Fatalf("expected 1 finding, got %d: %+v", len(findings), findings)
+// TestCheckExtensionOfficialKindNotInstalled: the runtime has no client of
+// its own for `mcp` / `a2a`, so a declaration of one no installed extension
+// serves gets a warning (not an error) at the declaration naming the install
+// that fixes it. A provider other than the official one, or a kind no
+// official package serves, stays silent, as before; the `protocol:` values
+// an installed mhl.mcp accepts are its spec's data (see
+// TestCheckExtensionValuesComeFromTheSpec).
+func TestCheckExtensionOfficialKindNotInstalled(t *testing.T) {
+	cases := []struct {
+		name, src, want string
+	}{
+		{"mcp", "extension mcp Wiki {\n    transport: \"stdio\"\n}\n",
+			"extension mcp Wiki: no installed extension serves kind \"mcp\"; install the official package with `mhl extension install mhl.mcp`"},
+		{"a2a", "\nextension a2a Translator {\n    url: \"http://x\"\n}\n",
+			"extension a2a Translator: no installed extension serves kind \"a2a\"; install the official package with `mhl extension install mhl.a2a`"},
+		{"official provider named", "extension mcp Wiki from \"mhl.mcp\" {\n}\n",
+			"`mhl extension install mhl.mcp`"},
+		{"another provider", "extension mcp Wiki from \"acme.mcp\" {\n}\n", ""},
+		{"no official package", "extension nosuchkind X {\n}\n", ""},
 	}
-	if !strings.Contains(findings[0].Message, `mcp "Wiki" protocol "1999-01-01" is not supported`) {
-		t.Errorf("unexpected message: %q", findings[0].Message)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			main := filepath.Join(t.TempDir(), "main.mh")
+			write(t, main, tc.src)
+			findings := lint.File(main)
+			if tc.want == "" {
+				if len(findings) != 0 {
+					t.Fatalf("expected no findings, got %+v", findings)
+				}
+				return
+			}
+			if len(findings) != 1 || !strings.Contains(findings[0].Message, tc.want) {
+				t.Fatalf("expected one finding containing %q, got %+v", tc.want, findings)
+			}
+			f := findings[0]
+			if f.Severity != lint.SeverityWarning {
+				t.Errorf("severity = %v, want a warning", f.Severity)
+			}
+			if wantLine := strings.Count(tc.src[:strings.Index(tc.src, "extension")], "\n") + 1; f.Line != wantLine {
+				t.Errorf("line = %d, want the declaration's (%d)", f.Line, wantLine)
+			}
+		})
 	}
-}
 
-// TestCheckExtensionMCPProtocolAcceptsEveryValidValue proves each of the four
-// recognized `protocol:` values lints clean.
-func TestCheckExtensionMCPProtocolAcceptsEveryValidValue(t *testing.T) {
-	for _, v := range []string{"auto", "2026-07-28", "2025-11-25", "2025-06-18"} {
-		dir := t.TempDir()
-		main := filepath.Join(dir, "main.mh")
-		write(t, main, `
-extension mcp Wiki {
-    transport: "stdio"
-    command: "docker"
-    protocol: "`+v+`"
-}
-`)
-		if findings := lint.File(main); len(findings) != 0 {
-			t.Errorf("protocol %q: expected 0 findings, got %+v", v, findings)
-		}
+	// Installed, the kind's spec answers and the warning goes away.
+	lint.SetExtensionSpecs(func(path, kind, provider string) (extension.DeclarationSpec, bool) {
+		return extension.DeclarationSpec{Kind: kind}, kind == "mcp"
+	})
+	t.Cleanup(func() { lint.SetExtensionSpecs(nil) })
+	main := filepath.Join(t.TempDir(), "main.mh")
+	write(t, main, "extension mcp Wiki {\n    transport: \"stdio\"\n}\n")
+	if findings := lint.File(main); len(findings) != 0 {
+		t.Fatalf("installed: expected no findings, got %+v", findings)
 	}
 }
 

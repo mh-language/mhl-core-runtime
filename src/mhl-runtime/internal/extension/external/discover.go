@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 
 	"github.com/mh-language/mhl-core-runtime/internal/extension"
@@ -92,7 +93,7 @@ func Discover(projectDir string) (*Set, error) {
 
 	set := &Set{}
 	for id, entry := range lock.Extensions {
-		m, prob := resolveLocked(searchDirs(projectDir), id, entry)
+		m, prob := resolveLocked(searchDirs(projectDir), id, entry, HashPackage)
 		if prob != "" {
 			set.problems = append(set.problems, Problem{ID: id, Message: prob})
 			continue
@@ -113,7 +114,7 @@ func Discover(projectDir string) (*Set, error) {
 		if _, locked := lock.Extensions[id]; locked {
 			continue
 		}
-		m, prob := resolveLocked([]string{dir}, id, entry)
+		m, prob := resolveLocked([]string{dir}, id, entry, HashPackageContent)
 		if prob != "" {
 			set.problems = append(set.problems, Problem{ID: id, Message: "bundled: " + prob})
 			continue
@@ -157,7 +158,11 @@ func inspectLock(lock *Lock, dirs []string, origin extension.Origin) []Status {
 
 	out := make([]Status, 0, len(ids))
 	for _, id := range ids {
-		m, prob := resolveLocked(dirs, id, lock.Extensions[id])
+		hash := HashPackage
+		if origin == extension.OriginBundled {
+			hash = HashPackageContent
+		}
+		m, prob := resolveLocked(dirs, id, lock.Extensions[id], hash)
 		st := Status{ID: id, OK: prob == "", Problem: prob, Origin: origin}
 		if m != nil {
 			st.Version = m.Version
@@ -172,10 +177,12 @@ func inspectLock(lock *Lock, dirs []string, origin extension.Origin) []Status {
 }
 
 // resolveLocked finds — in the first of dirs that has it — and fully
-// validates the extension for one lock entry. It returns the loaded manifest
-// (nil only when no manifest could be read) and an empty string on success,
-// or a human-readable problem. It never spawns the process.
-func resolveLocked(dirs []string, id string, entry LockEntry) (*Manifest, string) {
+// validates the extension for one lock entry, checking its PackageSHA256 with
+// hashPackage (HashPackage for a project lock, HashPackageContent for a
+// bundle's). It returns the loaded manifest (nil only when no manifest could
+// be read) and an empty string on success, or a human-readable problem. It
+// never spawns the process.
+func resolveLocked(dirs []string, id string, entry LockEntry, hashPackage func(string) (string, error)) (*Manifest, string) {
 	var manifestPath string
 	for _, dir := range dirs {
 		if p, ok := FindManifestFile(filepath.Join(dir, id)); ok {
@@ -198,7 +205,7 @@ func resolveLocked(dirs []string, id string, entry LockEntry) (*Manifest, string
 		return m, fmt.Sprintf("installed version %q does not match locked %q", m.Version, entry.Version)
 	}
 	if entry.PackageSHA256 != "" {
-		sum, err := HashPackage(filepath.Dir(manifestPath))
+		sum, err := hashPackage(filepath.Dir(manifestPath))
 		if err != nil {
 			return m, "hashing package: " + err.Error()
 		}
@@ -212,7 +219,7 @@ func resolveLocked(dirs []string, id string, entry LockEntry) (*Manifest, string
 	if err != nil {
 		return m, "executable not found: " + exe
 	}
-	if info.Mode()&0o111 == 0 {
+	if !executableMode(runtime.GOOS, info.Mode()) {
 		return m, "executable is not executable: " + exe
 	}
 	sum, err := fileSHA256(exe)
@@ -226,4 +233,11 @@ func resolveLocked(dirs []string, id string, entry LockEntry) (*Manifest, string
 		return m, "executable sha256 does not match the lock (refusing to run a changed binary)"
 	}
 	return m, ""
+}
+
+// executableMode reports whether a file with mode can be run on goos. Windows
+// runs any .exe and reports no execute bits (Go's FileMode there is 0666 or
+// 0444), so only elsewhere does a missing one mean it won't run.
+func executableMode(goos string, mode os.FileMode) bool {
+	return goos == "windows" || mode&0o111 != 0
 }

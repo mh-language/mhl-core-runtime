@@ -10,12 +10,62 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Removed
+
+- **Breaking: the runtime no longer has built-in MCP and A2A clients.** Only the official
+  packages `mhl.mcp` and `mhl.a2a` serve `extension mcp` and `extension a2a` now.
+  - To migrate, run this once in each project that declares one, from the project's root. It
+    needs the internet:
+
+    ```sh
+    mhl extension install mhl.mcp
+    mhl extension install mhl.a2a
+    ```
+
+  - The packages keep the removed clients' ids, declarations, methods, results and error
+    messages. The runtime's MCP and A2A tests pass against them.
+  - Without the package, `mhl lint` and the editor warn on the declaration, and a call fails.
+    Both messages give the install command.
+  - A container that runs `mhl serve` with such a workflow needs the install in its image.
+  - The editor completes `mcp` and `a2a` members from the installed package.
+  - `mhl serve mcp` and `mhl serve a2a`, which serve your workflows, are unchanged.
+
+### Added
+
+- **Install an official package by its id.** `mhl extension install mhl.mcp` (or
+  `mhl.a2a`) installs the version this runtime lists, without pasting its URL.
+  - The runtime carries a list of official packages. Each one is pinned to an archive of a
+    `packages-v*` release by sha256. `install` downloads that archive and checks it.
+  - This release lists `mhl.a2a` and `mhl.mcp` 1.0.0, from `packages-v1.1.0`.
+  - A local directory with the id's name is still installed as a directory.
+- `mhl extension bundle` downloads nothing when `--out` already holds that pin's bundle for that
+  platform, unchanged. It says so instead.
+
+### Fixed
+
+- On Windows, external extensions load. The runtime rejected every one as "executable is not
+  executable", because Windows reports no execute permission bits.
+- A bundle's `extensions.lock` no longer depends on file permissions. Its package hash covers
+  paths and bytes only, so a bundle built on another machine is accepted after Windows, a VSIX
+  or a stricter umask changes the bits. A project's lock is unchanged.
+- The directory `mhl extension bundle` writes is readable by every user. It was 0700, so
+  other users of a bundle extracted as root got none.
+
 ### Repository
 
-- `src/mhl-runtime/bundled-extensions.json` pins `mhl.a2a` and `mhl.mcp` 1.0.0 from the
-  `packages-v1.1.0` release, by sha256. `make bundle` builds them into `dist/extensions`, where
-  `dist/mhl` loads them in place of its built-in clients. Release archives and the installers
-  do not carry them yet.
+- `internal/features/mcp`, `internal/features/a2a` and `internal/extbuiltin` are gone. The
+  client code lives in `src/mhl-packages/mhl.mcp` and `src/mhl-packages/mhl.a2a`.
+- The official list is `src/mhl-runtime/internal/extension/official/extensions.json`,
+  embedded in the binary. It replaces `src/mhl-runtime/bundled-extensions.json`. Its `kinds`
+  map says which package to suggest for `mcp` and `a2a`. No distribution ships the packages:
+  the release archives, the installers, the studio and the VS Code extension carry the runtime
+  alone.
+- `make test` and `make functional-test` download the listed packages once into
+  `dist/official-extensions` and run with them. A bare `go test` skips the MCP and A2A tests
+  and says how to get the packages. The gate caches that directory by the list's hash.
+  `skills/check.sh` uses it too.
+- `make bundle` puts the listed packages beside `dist/mhl`, so a local `dist/mhl` serves
+  `mcp` and `a2a` without a project install.
 
 ## 2.4.0 — 2026-12-05
 
