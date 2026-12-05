@@ -7,6 +7,8 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.1.0 — 2026-12-05
+
 ### Changed
 
 - Every package is now **1.0.0**, out of beta. The code is unchanged:
