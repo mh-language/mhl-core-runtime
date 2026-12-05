@@ -11,8 +11,8 @@
   "bugs": {
     "url": "https://github.com/mh-language/mhl-core-runtime/issues"
   },
-  "version": "0.17.0",
-  "mhlRuntime": "v2.4.0",
+  "version": "0.18.0",
+  "mhlRuntime": "v3.0.0",
   "publisher": "mhl-language",
   "icon": "assets/mhl-logo-rebrand.png",
   "license": "MIT",

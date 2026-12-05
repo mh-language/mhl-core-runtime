@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
+
+### Changed
+
+- Bundles the mhl runtime v3.0.0. It has no MCP or A2A client of its own, so the editor warns
+  on an `extension mcp` or `extension a2a` declaration until the project runs
+  `mhl extension install mhl.mcp` (or `mhl.a2a`). Completion for those kinds then comes from
+  the installed package.
 
 ## 0.17.0
 
