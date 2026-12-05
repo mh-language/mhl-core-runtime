@@ -10,6 +10,11 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Repository
+
+- The VS Code extension moved from `src/vscode-mhl` to `src/mhl-vscode`, matching
+  `src/mhl-runtime` and `src/mhl-studio`.
+
 ## 2.3.0 — 2026-12-03
 
 ### Added
@@ -477,7 +482,7 @@ Per-tag release notes are also generated automatically on the
 
 No changes to the language or the `mhl` CLI: the runtime is built from the same source as
 1.11.0. Only the VS Code extension shipped with the release changed (0.7.2, see
-[its changelog](src/vscode-mhl/CHANGELOG.md)).
+[its changelog](src/mhl-vscode/CHANGELOG.md)).
 
 ## 1.11.0 — 2026-11-15
 

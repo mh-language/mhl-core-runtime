@@ -39,7 +39,7 @@ jobs:
           - target: universal
     defaults:
       run:
-        working-directory: src/vscode-mhl
+        working-directory: src/mhl-vscode
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,7 +53,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: src/vscode-mhl/package-lock.json
+          cache-dependency-path: src/mhl-vscode/package-lock.json
 
       - name: Setup Go
         if: matrix.target != 'universal'
@@ -98,7 +98,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vsix-${{ matrix.target }}
-          path: src/vscode-mhl/mhl-language-${{ matrix.target }}.vsix
+          path: src/mhl-vscode/mhl-language-${{ matrix.target }}.vsix
           if-no-files-found: error
 
   # Only this job can mint an OIDC token, and it installs nothing from the repo.

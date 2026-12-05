@@ -107,5 +107,5 @@ Todos podem ser testados com `mhl test`, com agentes falsos como os que já usam
 ## 7. Compatibilidade
 
 - **Campo opcional e retrocompatível.** Nenhum `.mh` existente muda de comportamento.
-- **Ferramentas:** o `mhl lint` e o `mhl lsp` (vscode-mhl) precisam aceitar o campo e validar a duração.
+- **Ferramentas:** o `mhl lint` e o `mhl lsp` (mhl-vscode) precisam aceitar o campo e validar a duração.
 - **Do lado do Dumont:** quando a versão com `timeout:` sair, adicionamos o campo aos agentes (geradores com cerca de 10 min, agentes de código com cerca de 45 min, ainda a calibrar) e removemos o vigia do wrapper.

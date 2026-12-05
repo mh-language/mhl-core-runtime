@@ -10,7 +10,7 @@ prompts, and the pipelines that wire them together. It has five tracked parts:
 
 - **`src/mhl-runtime/`** — the Go implementation of the `mhl` CLI (parser, interpreter,
   runtime, LSP). This is where nearly all engineering work happens.
-- **`src/vscode-mhl/`** — a VS Code extension providing syntax highlighting, diagnostics, and
+- **`src/mhl-vscode/`** — a VS Code extension providing syntax highlighting, diagnostics, and
   completion for `.mh` files; it's a thin `vscode-languageclient` wrapper around `mhl lsp`.
 - **`src/mhl-studio/`** — **mhl studio**, a Tauri 2 (Rust) + React desktop app: a Step Functions-style workflow
   designer (React Flow) synced both ways with a Monaco editor, running workflows live. It
@@ -56,7 +56,7 @@ make verify-release   # release + asserts each binary is non-empty
 ```
 
 Each product has its own `release.sh` next to it and its own tag: the language here
-(`vX.Y.Z`), `src/vscode-mhl/release.sh` (`extensions-vX.Y.Z`), `src/mhl-studio/release.sh`
+(`vX.Y.Z`), `src/mhl-vscode/release.sh` (`extensions-vX.Y.Z`), `src/mhl-studio/release.sh`
 (`studio-vX.Y.Z`). The step-by-step for all three — order, version choice, each bump's
 quirks, verifying, recovering a failed release — is `docs/RELEASING.md`; keep it in sync
 when a `release.sh` or release workflow changes.
@@ -83,7 +83,7 @@ mhl run <pipeline.mh> [--workflow <name>] [--input key=value ...] [--resume [--f
 mhl test <file.mh|dir> [--env-file <path> ...]  # run and test first load ./.env, or each --env-file instead (internal/features/dotenv via cli/envfile.go, before extensions load); an already-set variable always wins
 mhl lint [dir]
 mhl graph <file.mh> [--stdin] [--merged [--root <entry.mh>]]  # --merged: each partial workflow from all its fragments in run order (flow.BuildMerged; members from another fragment carry `file` = its abs path, spans index that file — the studio's sync/edits.ts `localGraph` drops them so edits stay single-file); JSON control-flow graph for editors/visual tools, e.g. src/mhl-studio (internal/lang/flow): nodes (with each step's `callSites`)/edges — plus each `tool`'s methods (args, returns, header/body spans) and `Name.` call sites — with byte spans from the AST's parser-set Pos/EndPos (`parser:"" digest:"-"`, so DefinitionDigest is unchanged); flow.GotoTargets/AlwaysDiverts are the one copy execsvc.Inspect and lint use
-mhl lsp        # LSP server over stdio, used by vscode-mhl
+mhl lsp        # LSP server over stdio, used by mhl-vscode
 mhl serve mcp [dir]                 # workflows as MCP tools (stdio JSON-RPC)
 mhl serve mcp --http [--addr h:p] [--token t] [--state-dir path] [--principal-header h] [--drain-timeout d] [--max-concurrent-runs n] [--single-replica] [--workflows-pack file] [dir]  # ... over Streamable HTTP (POST /mcp; GET /healthz, /readyz, /metrics); --single-replica (or MHL_SERVE_SINGLE_REPLICA) is required to start with a non-cas `extension state`; --workflows-pack (MHL_SERVE_WORKFLOWS_PACK, key in MHL_SERVE_WORKFLOWS_KEY, unset from the env before anything runs) loads the program from an encrypted DMPK v2 pack (`internal/pack`) in memory only — `execsvc.ParseFS`/`LoadFilesFS` → `interpreter.NewImportCacheFS`, whose read func replaces os.ReadFile for imports/prompts/skills/schemas; [dir] is then only the root a schema's path is composed under
 mhl serve a2a [--addr h:p] [--token t] [--principal-header h] [dir]  # workflows as A2A skills (HTTP JSON-RPC); same bearer/principal-header/Origin/body-cap guard as `serve mcp --http` (a2aserver.Config, security.go)
@@ -223,7 +223,7 @@ as one object by `Pipeline.BindInputs`; `Out` requires an explicit `output:` (li
 `types.Type.Optional`). New AST fields are tagged `digest:"omitzero"` so unused ones don't change
 `DefinitionDigest` (pinned by `TestDefinitionDigestUnchangedByOmitzeroFields`).
 
-VS Code extension, from `src/vscode-mhl`. Like the studio's sidecar, it vendors the runtime:
+VS Code extension, from `src/mhl-vscode`. Like the studio's sidecar, it vendors the runtime:
 `scripts/vendor-runtime.mjs --target <vscode-target>` builds package.json's `"mhlRuntime"` tag
 (a released `vX.Y.Z`, via `git archive`; `--source` builds the working tree instead) into `bin/`
 (`mhl[.exe]`, `mhl.json` {target, version}, LICENSE/THIRD_PARTY_NOTICES), and `vsce package
@@ -238,7 +238,7 @@ npm run watch
 npm run vendor -- [--target darwin-arm64] [--source]   # needs go
 npx @vscode/vsce package [--target darwin-arm64]       # .vsix (universal = no bin/)
 ```
-Open `src/vscode-mhl/` in VS Code and press F5 for an Extension Development Host.
+Open `src/mhl-vscode/` in VS Code and press F5 for an Extension Development Host.
 
 The extension ships on its own version and tag, not the runtime's: pushing
 `extensions-v<version>` (must equal `package.json`'s version) runs
@@ -247,9 +247,9 @@ The extension ships on its own version and tag, not the runtime's: pushing
 publishes them all to the VS Marketplace via Trusted Publishing (OIDC, no stored PAT) and to Open
 VSX (`OPEN_VSX` secret). `release.yml`'s VSIX (for install.sh) stays universal. The Marketplace
 policy names that workflow file, so renaming it means updating the policy.
-`src/vscode-mhl/release.sh --bump X.Y.Z [--runtime vA.B.C]` sets package.json/lock, renames the
+`src/mhl-vscode/release.sh --bump X.Y.Z [--runtime vA.B.C]` sets package.json/lock, renames the
 CHANGELOG's `## Unreleased` to `## X.Y.Z` and optionally pins `mhlRuntime` (no commit); then
-`src/vscode-mhl/release.sh [X.Y.Z] [--dry-run]` cuts that tag: it checks package.json/lock/CHANGELOG
+`src/mhl-vscode/release.sh [X.Y.Z] [--dry-run]` cuts that tag: it checks package.json/lock/CHANGELOG
 agree, the tree is clean and in sync with `origin/main`, `mhlRuntime` is a tag on `origin`,
 packages (universal + host target) with the workflow's pinned `vsce`, then pushes the tag — it publishes nothing itself.
 

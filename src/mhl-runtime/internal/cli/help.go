@@ -33,7 +33,7 @@ Commands:
   test <file.mh|dir>         Run every test { ... } block in a file or directory
   lint [dir]                 Statically check .mh files (default ".")
   graph <file.mh> [--stdin] [--merged]  Print a file's workflow control-flow graph as JSON
-  lsp                        Start the language server over stdio (used by vscode-mhl)
+  lsp                        Start the language server over stdio (used by mhl-vscode)
   serve <mcp|a2a> [flags]    Expose workflows as MCP tools or A2A skills
   pack <dir> -o <file>       Seal a workflow directory into an encrypted pack
   extension <subcommand>     Manage extensions: list, doctor, init, test, package, install
@@ -216,7 +216,7 @@ absolute path in "file" (its spans index that file).
 	"lsp": `mhl lsp
 
 Start the Language Server Protocol server on stdin/stdout, for editor
-integrations (used by vscode-mhl). Takes no arguments; stdout is a raw
+integrations (used by mhl-vscode). Takes no arguments; stdout is a raw
 LSP-framed JSON-RPC stream.
 `,
 	"serve": `mhl serve <mcp|a2a> [flags] [dir]

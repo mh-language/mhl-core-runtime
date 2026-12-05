@@ -1,14 +1,14 @@
 // Monaco, bundled locally (no CDN — the app must work offline), with the
-// `mhl` language: TextMate highlighting from vscode-mhl's grammar via Shiki,
-// and brackets/comments from vscode-mhl's language-configuration.json.
+// `mhl` language: TextMate highlighting from mhl-vscode's grammar via Shiki,
+// and brackets/comments from mhl-vscode's language-configuration.json.
 import * as monaco from "./monaco-core.js";
 import { createHighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { shikiToMonaco } from "@shikijs/monaco";
 import githubDark from "shiki/themes/github-dark-default.mjs";
 import githubLight from "shiki/themes/github-light-default.mjs";
-import grammar from "../../../vscode-mhl/syntaxes/mhl.tmLanguage.json";
-import langConf from "../../../vscode-mhl/language-configuration.json";
+import grammar from "../../../mhl-vscode/syntaxes/mhl.tmLanguage.json";
+import langConf from "../../../mhl-vscode/language-configuration.json";
 import { MH_EXTENSIONS } from "../lib/mhfile";
 import markdown from "shiki/langs/markdown.mjs";
 import json from "shiki/langs/json.mjs";

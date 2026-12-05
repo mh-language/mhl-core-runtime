@@ -97,7 +97,7 @@ can install it by searching for **Meta-Harness Language (MHL)** in the Extension
 
 ## Development
 
-From `src/vscode-mhl/` in the [repository](https://github.com/mh-language/mhl-core-runtime):
+From `src/mhl-vscode/` in the [repository](https://github.com/mh-language/mhl-core-runtime):
 
 ```bash
 npm install

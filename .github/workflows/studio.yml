@@ -14,16 +14,16 @@ on:
     paths:
       - "src/mhl-studio/**"
       - "src/mhl-runtime/**"
-      - "src/vscode-mhl/syntaxes/**"
-      - "src/vscode-mhl/language-configuration.json"
+      - "src/mhl-vscode/syntaxes/**"
+      - "src/mhl-vscode/language-configuration.json"
       - ".github/workflows/studio.yml"
   pull_request:
     branches: [main, develop]
     paths:
       - "src/mhl-studio/**"
       - "src/mhl-runtime/**"
-      - "src/vscode-mhl/syntaxes/**"
-      - "src/vscode-mhl/language-configuration.json"
+      - "src/mhl-vscode/syntaxes/**"
+      - "src/mhl-vscode/language-configuration.json"
       - ".github/workflows/studio.yml"
   workflow_dispatch:
   # studio-release.yml runs these checks before building any installer.

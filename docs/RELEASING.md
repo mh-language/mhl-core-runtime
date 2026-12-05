@@ -5,7 +5,7 @@ This repository ships three products. Each has its own version, tag and `release
 | Product | Tag | Script | Version lives in | Published by | Published to |
 |---|---|---|---|---|---|
 | Language (`mhl` CLI) | `vX.Y.Z` | `src/mhl-runtime/release.sh` | the tag only (`mhl version` reads `git describe`) | `.github/workflows/release.yml` | GitHub Release (binaries, archives, checksums, a universal VSIX for `install.sh`) |
-| VS Code extension | `extensions-vX.Y.Z` | `src/vscode-mhl/release.sh` | `package.json` and `package-lock.json` (`"mhlRuntime"` pins the bundled language release) | `.github/workflows/publish-extension.yml` | VS Marketplace and Open VSX |
+| VS Code extension | `extensions-vX.Y.Z` | `src/mhl-vscode/release.sh` | `package.json` and `package-lock.json` (`"mhlRuntime"` pins the bundled language release) | `.github/workflows/publish-extension.yml` | VS Marketplace and Open VSX |
 | mhl studio | `studio-vX.Y.Z` | `src/mhl-studio/release.sh` | `tauri.conf.json`, `package.json`, `package-lock.json`, `Cargo.toml` | `.github/workflows/studio-release.yml` | GitHub Release, never marked "Latest" (unsigned installers) |
 
 No script publishes anything from your machine. Each one does four things:
@@ -44,7 +44,7 @@ To list what changed since the last release:
 git tag --sort=-creatordate | head            # latest tags of all three
 git log --oneline v1.14.0..HEAD               # since a language tag
 git log --oneline studio-v0.7.0..HEAD -- src/mhl-studio
-git log --oneline extensions-v0.10.0..HEAD -- src/vscode-mhl
+git log --oneline extensions-v0.10.0..HEAD -- src/mhl-vscode
 ```
 
 ## Before any release
@@ -90,7 +90,7 @@ mhl version                               # reports v1.15.0
 ## 2. VS Code extension — `extensions-vX.Y.Z`
 
 ```sh
-cd src/vscode-mhl
+cd src/mhl-vscode
 ./release.sh --bump 0.11.0 --runtime v1.15.0
 #   package.json + package-lock.json → 0.11.0, "mhlRuntime" → v1.15.0,
 #   CHANGELOG.md: "## Unreleased" → "## 0.11.0" (no date, no new "## Unreleased")
@@ -109,7 +109,7 @@ git push
 
   Before pushing, it packages the universal VSIX and the one for your platform with the workflow's pinned `vsce`. That needs `go`, which builds the bundled runtime.
 - The workflow builds one VSIX per platform plus a universal one. It publishes to the Marketplace through Trusted Publishing (OIDC: no token). It publishes to Open VSX with the `OPEN_VSX` secret. If you rename `publish-extension.yml`, update the Marketplace's Trusted Publishing policy, which names that file.
-- **After release**, add `## Unreleased` back at the top of `src/vscode-mhl/CHANGELOG.md`. The bump doesn't recreate it.
+- **After release**, add `## Unreleased` back at the top of `src/mhl-vscode/CHANGELOG.md`. The bump doesn't recreate it.
 
 **Watch:** https://github.com/mh-language/mhl-core-runtime/actions/workflows/publish-extension.yml
 

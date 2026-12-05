@@ -31,7 +31,7 @@ the `.mh` code stay in sync in both directions. Tauri 2 (Rust) + React + React F
   (parameters with types and defaults, return type, `internal`) and its body (an
   expression, or a block of statements). **Run method** calls a method with real arguments.
   Dragging a method onto the diagram adds a step that calls it.
-- **Code:** a Monaco editor with mhl highlighting (vscode-mhl's TextMate grammar) and the
+- **Code:** a Monaco editor with mhl highlighting (mhl-vscode's TextMate grammar) and the
   `mhl lsp` language server (diagnostics, completion, hover, signature help, go-to-definition).
 - **Run:** an inputs form built from the workflow's declared inputs. While a run executes,
   each step's status is drawn live on the diagram and the path taken is highlighted. Below

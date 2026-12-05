@@ -153,7 +153,7 @@ Todos testáveis com `mhl test` e agentes falsos (`command: "bash"` ou `pwd`):
 ## 7. Compatibilidade
 
 - **Campos novos são opcionais.** O único comportamento que muda é o argumento desconhecido em `run`, que deixa de ser ignorado. Isso conserta erros, mas pode quebrar um `.mh` que hoje passa argumentos a mais sem perceber. Se preferirem, isso pode ser um aviso numa versão e erro na seguinte.
-- **Ferramentas:** o `mhl lint` e o `mhl lsp` (vscode-mhl) precisam conhecer `cwd`, `input`, o spread e `log` com expressão.
+- **Ferramentas:** o `mhl lint` e o `mhl lsp` (mhl-vscode) precisam conhecer `cwd`, `input`, o spread e `log` com expressão.
 
 ## 8. Do lado do Dumont
 

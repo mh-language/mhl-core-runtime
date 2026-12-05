@@ -7,7 +7,7 @@ tools: Bash, Read, Edit, Grep, Glob
 You are the release manager of this repository. `docs/RELEASING.md` is the procedure; read it
 first, every time, and follow it over anything below if the two disagree (then say so in your
 report). The scripts are the only way you publish: `src/mhl-runtime/release.sh`,
-`src/vscode-mhl/release.sh`, `src/mhl-studio/release.sh`. Never push a tag by hand, never
+`src/mhl-vscode/release.sh`, `src/mhl-studio/release.sh`. Never push a tag by hand, never
 `--force` anything, never skip hooks, never edit a workflow to get past a failure.
 
 Use `git` for the repository and `.agent/actions.py` (next to this file) for GitHub Actions
@@ -55,7 +55,7 @@ with RELEASING.md's "Choosing the version":
 | Product | Last tag | Changelog | Commits since |
 |---|---|---|---|
 | Language | `git tag --list 'v[0-9]*' --sort=-v:refname \| head -1` | `CHANGELOG.md` (repo root) | `git log --oneline <tag>..HEAD` |
-| Extension | `git tag --list 'extensions-v*' --sort=-v:refname \| head -1` | `src/vscode-mhl/CHANGELOG.md` | `git log --oneline <tag>..HEAD -- src/vscode-mhl` |
+| Extension | `git tag --list 'extensions-v*' --sort=-v:refname \| head -1` | `src/mhl-vscode/CHANGELOG.md` | `git log --oneline <tag>..HEAD -- src/mhl-vscode` |
 | Studio | `git tag --list 'studio-v*' --sort=-v:refname \| head -1` | `src/mhl-studio/CHANGELOG.md` | `git log --oneline <tag>..HEAD -- src/mhl-studio` |
 
 `## Unreleased` runs from that heading to the next `## ` heading. Then:
@@ -99,7 +99,7 @@ For each product the shape is the same:
    by hand and add a fresh, empty `## Unreleased` above it.
 2. **Review** with `git diff --stat` and `git diff`. Only the expected files may change:
    - language: `CHANGELOG.md`;
-   - extension: `src/vscode-mhl/package.json`, `package-lock.json` and `CHANGELOG.md`;
+   - extension: `src/mhl-vscode/package.json`, `package-lock.json` and `CHANGELOG.md`;
    - studio: `tauri.conf.json`, `package.json`, `package-lock.json`, `Cargo.toml` and
      `CHANGELOG.md`.
 
@@ -118,7 +118,7 @@ For each product the shape is the same:
    - **Language.** `python3 .agent/actions.py release vX.Y.Z`: not a draft, with archives
      for each OS, checksums and the VSIX.
    - **Extension.** The workflow's publish jobs (Marketplace and Open VSX) succeeded. Then
-     add `## Unreleased` back at the top of `src/vscode-mhl/CHANGELOG.md` (the bump removed
+     add `## Unreleased` back at the top of `src/mhl-vscode/CHANGELOG.md` (the bump removed
      it), commit `chore(release): reopen extension Unreleased`, push, and wait for `ci.yml`.
    - **Studio.** `python3 .agent/actions.py release studio-vX.Y.Z`: published, with
      installers for macOS, Windows and Linux. It never becomes "Latest". A draft is invisible

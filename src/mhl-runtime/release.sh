@@ -4,7 +4,7 @@
 # the binaries, packages the archives, builds the VS Code extension, writes
 # checksums, and publishes the GitHub Release with generated notes.
 #
-# Usage (from src/mhl-runtime, like src/vscode-mhl/release.sh and src/mhl-studio/release.sh):
+# Usage (from src/mhl-runtime, like src/mhl-vscode/release.sh and src/mhl-studio/release.sh):
 #   ./release.sh v0.2.0
 #   ./release.sh v0.3.0-beta.1                # prerelease (GitHub marks it as such)
 #   ./release.sh v0.2.0 --no-verify-release   # skip the cross-compile dry run

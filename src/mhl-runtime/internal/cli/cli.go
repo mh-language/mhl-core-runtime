@@ -109,7 +109,7 @@ func Run(args []string, out io.Writer) error {
 //	mhl lsp
 //
 // It starts a Language Server Protocol server on stdin/stdout for editor
-// integrations (see vscode-mhl). out must be exactly the client's stdin —
+// integrations (see mhl-vscode). out must be exactly the client's stdin —
 // unlike every other subcommand, nothing but LSP-framed JSON-RPC may ever
 // be written to it, so this stays the one command that treats out as a raw
 // protocol stream rather than as user-facing text.

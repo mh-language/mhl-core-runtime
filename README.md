@@ -87,11 +87,11 @@ Download a binary and/or the `.vsix` directly from the
 (cd src/mhl-runtime && ./build.sh build)
 
 # VS Code extension
-cd src/vscode-mhl && npm install && npx @vscode/vsce package   # outputs mhl-language-<version>.vsix
+cd src/mhl-vscode && npm install && npx @vscode/vsce package   # outputs mhl-language-<version>.vsix
 ```
 
 Then install the `.vsix` in VS Code via **Extensions → ⋯ → Install from VSIX...**, or run
-`src/vscode-mhl/install.sh`, which builds and installs it in one step.
+`src/mhl-vscode/install.sh`, which builds and installs it in one step.
 
 ## Documentation
 
@@ -114,7 +114,7 @@ feature — run any of them directly with `mhl test <file>`:
 
 - [`src/mhl-runtime/`](src/mhl-runtime) — the Go implementation of the `mhl` CLI (parser,
   interpreter, runtime, LSP)
-- [`src/vscode-mhl/`](src/vscode-mhl) — the VS Code extension (syntax highlighting, diagnostics,
+- [`src/mhl-vscode/`](src/mhl-vscode) — the VS Code extension (syntax highlighting, diagnostics,
   completion), a thin wrapper around `mhl lsp`
 - [`src/mhl-studio/`](src/mhl-studio) — mhl studio, the optional desktop IDE: a workflow diagram
   kept in sync with the `.mh` code, with live runs

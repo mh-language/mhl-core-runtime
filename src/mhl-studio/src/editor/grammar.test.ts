@@ -1,10 +1,10 @@
-// The mhl TextMate grammar (src/vscode-mhl/syntaxes/mhl.tmLanguage.json),
+// The mhl TextMate grammar (src/mhl-vscode/syntaxes/mhl.tmLanguage.json),
 // tokenized the way the studio's editor does it: shiki with its JavaScript
 // regex engine. The same grammar highlights `.mh` in VS Code.
 import { describe, expect, it } from "vitest";
 import { createHighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
-import grammar from "../../../vscode-mhl/syntaxes/mhl.tmLanguage.json";
+import grammar from "../../../mhl-vscode/syntaxes/mhl.tmLanguage.json";
 
 async function scopesOf(code: string): Promise<Map<string, string[]>> {
   const h = await createHighlighterCore({

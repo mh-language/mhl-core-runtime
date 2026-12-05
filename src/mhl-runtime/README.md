@@ -8,7 +8,7 @@ extensions (MCP, A2A), prompts and the pipelines that wire them together.
 mhl run <pipeline.mh> [--input key=value ...] [--resume [--force]]
 mhl test <file.mh|dir>
 mhl lint [dir]
-mhl lsp                                    # language server over stdio (used by vscode-mhl)
+mhl lsp                                    # language server over stdio (used by mhl-vscode)
 mhl serve mcp [--http] [dir]               # workflows as MCP tools
 mhl serve a2a [--addr h:p] [--token t] [dir]  # workflows as A2A skills
 mhl extension <list|doctor|init|test|package|install>
@@ -52,7 +52,7 @@ Three packages sit deliberately outside the four groups:
   built-in extension adapters (`features/mcp`, `features/a2a`) into `extension`'s built-in set.
   Imported for its side effect by the CLI and the LSP; the interpreter reads the set through
   `extension.Builtins()` and never needs the import.
-- **[`internal/lsp/`](internal/lsp)** — the `mhl lsp` language server (used by `vscode-mhl`):
+- **[`internal/lsp/`](internal/lsp)** — the `mhl lsp` language server (used by `mhl-vscode`):
   completion, diagnostics, symbol discovery and the callable-signature catalogue. It re-states
   the interpreter's knowledge by hand — there is no shared source of truth — so a new native
   op, value method, or declaration property has to be mirrored here too.

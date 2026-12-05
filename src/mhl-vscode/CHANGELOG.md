@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- The extension's source moved to `src/mhl-vscode/` in the repository, matching
+  `src/mhl-runtime/` and `src/mhl-studio/`; the `repository.directory` field and the README's
+  development instructions point there.
+
 ## 0.16.0
 
 ### Changed

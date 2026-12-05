@@ -7,7 +7,7 @@ name: Release Gate
 # green, not two that can drift apart — see the maturity-audit follow-up
 # (B5): the previous ci.yml/release.yml pair covered vet/build/test/
 # functional-test only, with no -race, no govulncheck, and no coverage of
-# vscode-mhl, docs/site, installers, or the MCP host E2E suite.
+# mhl-vscode, docs/site, installers, or the MCP host E2E suite.
 on:
   workflow_call:
 
@@ -91,11 +91,11 @@ jobs:
           retention-days: 7
 
   vscode:
-    name: vscode-mhl (compile, test, audit)
+    name: mhl-vscode (compile, test, audit)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: src/vscode-mhl
+        working-directory: src/mhl-vscode
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
