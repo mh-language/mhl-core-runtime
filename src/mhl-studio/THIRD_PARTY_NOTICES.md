@@ -52,7 +52,7 @@ Production dependencies of the frontend bundle (package-lock.json, without dev-o
 | d3-zoom | 3.0.1 | ISC | https://github.com/d3/d3-zoom |
 | dequal | 2.0.3 | MIT | lukeed/dequal |
 | devlop | 1.1.0 | MIT | wooorm/devlop |
-| dompurify | 3.4.17 | (MPL-2.0 OR Apache-2.0) | https://github.com/cure53/DOMPurify |
+| dompurify | 3.5.1 | (MPL-2.0 OR Apache-2.0) | https://github.com/cure53/DOMPurify |
 | elkjs | 0.12.1 | EPL-2.0 OR GPL-3.0-or-later | https://github.com/kieler/elkjs |
 | hast-util-to-html | 9.0.6 | MIT | syntax-tree/hast-util-to-html |
 | hast-util-whitespace | 3.0.0 | MIT | syntax-tree/hast-util-whitespace |
@@ -645,7 +645,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-Used by: dompurify 3.4.17 (LICENSE-MPL)
+Used by: dompurify 3.5.1 (LICENSE-MPL)
 
 ```text
 Mozilla Public License Version 2.0
@@ -1023,7 +1023,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 ```
 
-Used by: dompurify 3.4.17 (LICENSE)
+Used by: dompurify 3.5.1 (LICENSE)
 
 ```text
 Apache License
