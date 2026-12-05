@@ -7,6 +7,16 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+### Changed
+
+- Every package is now **1.0.0**, out of beta. The code is unchanged:
+  - `mhl.a2a` and `mhl.mcp` were 1.0.0-beta.1;
+  - `mhl.data.postgres`, `mhl.data.redis`, `mhl.data.sqlite`, `mhl.state.postgres`,
+    `mhl.state.redis` and `mhl.state.sqlite` were 1.0.0-beta.3.
+
+  A project whose lock pins a `packages-v1.0.0` archive keeps working, since that release
+  stays published. Installing from this release updates the lock to 1.0.0.
+
 ## 1.0.0 — 2026-12-05
 
 ### Added

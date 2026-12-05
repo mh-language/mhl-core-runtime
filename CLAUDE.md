@@ -398,7 +398,10 @@ Key packages:
   `Discover` reads the project lock **and** the bundle next to the binary (`BundledDir`:
   `<exe>/extensions` or `<exe>/../lib/mhl/extensions`, each `<id>/` + `extensions.lock`;
   `MHL_BUNDLED_EXTENSIONS` overrides, empty = off), built by `mhl extension bundle` from
-  `src/mhl-runtime/bundled-extensions.json`; `SpecFor`/`Providers` are the read-only,
+  `src/mhl-runtime/bundled-extensions.json` (pins `mhl.a2a`/`mhl.mcp` from a `packages-v*`
+  release by sha256; not yet wired into GoReleaser/installers). `make bundle` downloads them into
+  `dist/extensions`, so `dist/mhl` then serves `a2a`/`mcp` from the packages, not the built-ins —
+  remove that dir or set `MHL_BUNDLED_EXTENSIONS=` to compare; `SpecFor`/`Providers` are the read-only,
   file-relative view with the same precedence, used by the LSP and installed into lint with
   `lint.SetExtensionSpecs` (lint alone sees only built-ins). The process gets only the variables
   `permissions.environment` names, and a capability-gated `$/cancel` when a call's ctx ends. MCP and

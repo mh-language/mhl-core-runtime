@@ -9,7 +9,7 @@ runtime that bundles it, takes precedence over the built-in.
 extensible a2a {
     manifest: {
         id: "mhl.a2a",
-        version: "1.0.0-beta.1",
+        version: "1.0.0",
         api_version: "1",
         executable: "bin/mhl-a2a",
         permissions: {

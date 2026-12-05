@@ -10,6 +10,13 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Repository
+
+- `src/mhl-runtime/bundled-extensions.json` pins `mhl.a2a` and `mhl.mcp` 1.0.0-beta.1 from the
+  `packages-v1.0.0` release, by sha256. `make bundle` builds them into `dist/extensions`, where
+  `dist/mhl` loads them in place of its built-in clients. Release archives and the installers
+  do not carry them yet.
+
 ## 2.4.0 — 2026-12-05
 
 ### Added

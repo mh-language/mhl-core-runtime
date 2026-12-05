@@ -42,7 +42,7 @@ import (
 
 const (
 	extID      = "mhl.state.sqlite"
-	extVersion = "1.0.0-beta.3"
+	extVersion = "1.0.0"
 	apiVersion = "1"
 )
 

@@ -1,6 +1,6 @@
 # Nota de design: MCP e A2A como pacotes oficiais
 
-**Status:** fase 1 implementada; fases 2 e 3 em andamento (pacotes `mhl.a2a` e `mhl.mcp` prontos, ainda não publicados nem embutidos); fase 4 proposta · **Data:** 2026-12-05
+**Status:** fase 1 publicada (v2.4.0); fases 2 e 3 em andamento (`mhl.a2a` e `mhl.mcp` publicados em `packages-v1.0.0` e pinados, falta ligar o pin à distribuição); fase 4 proposta · **Data:** 2026-12-05
 
 **Contexto:** os clientes MCP e A2A são extensões embutidas no runtime (`internal/extbuiltin`
 registra `mcp.NewExtension()` e `a2a.NewExtension()`). Os dois protocolos lançam revisões com
@@ -299,7 +299,7 @@ primeiro item). Com o pin vazio não havia como validar essa ligação ponta a p
 
 ## 14. Estado da fase 2
 
-O pacote existe e foi validado. Nada foi publicado, e o pin continua vazio.
+O pacote existe e foi validado. A publicação e o pin estão na seção 16.
 
 - **`src/mhl-packages/mhl.a2a`** (`mhl-a2a` 1.0.0-beta.1, Go, só biblioteca padrão) é um port
   de `internal/features/a2a` com a mesma id, declaração, resultados e texto de erro. O
@@ -333,17 +333,12 @@ O pacote existe e foi validado. Nada foi publicado, e o pin continua vazio.
   - Por isso a ordem é obrigatória: primeiro o minor da linguagem com a fase 1, depois o
     `packages-vN` com o `mhl.a2a`, e só então o pin.
 
-Falta, nesta ordem:
-
-1. Publicar o minor da linguagem com a fase 1.
-2. Publicar o `packages-vN` com o `mhl.a2a` (e o `mhl.mcp`, seção 15).
-3. Pinar o `mhl.a2a` (e o `mhl.mcp`) em `src/mhl-runtime/bundled-extensions.json` (D3).
-4. Ligar o pin à distribuição (o primeiro item da fase 2, acima), incluindo um
-   `make functional-test` com o bundle.
+Os três primeiros passos que faltavam (o minor da linguagem, o `packages-vN` e o pin) estão
+feitos; ver a seção 16.
 
 ## 15. Estado da fase 3
 
-O pacote existe e foi validado. Nada foi publicado, e o pin continua vazio.
+O pacote existe e foi validado. A publicação e o pin estão na seção 16.
 
 - **`src/mhl-packages/mhl.mcp`** (`mhl-mcp` 1.0.0-beta.1, Go, só biblioteca padrão) é um port
   de `internal/features/mcp`. Mantém as mesmas revisões (2026-07-28 stateless, os handshakes
@@ -396,5 +391,34 @@ O pacote existe e foi validado. Nada foi publicado, e o pin continua vazio.
 - **Compatibilidade de release.** É a mesma do `mhl.a2a`: a v2.3.0 não carrega o pacote, e o
   smoke sai com 77.
 
-Falta o mesmo que na fase 2, agora com os dois pacotes juntos: o minor da linguagem, um
-`packages-vN` com `mhl.a2a` e `mhl.mcp`, o pin dos dois e a ligação do pin à distribuição.
+O que faltava, para os dois pacotes juntos, está na seção 16.
+
+## 16. Publicação e pin
+
+- **v2.4.0** (2026-12-05) é o minor da linguagem com a fase 1. É o primeiro runtime que
+  carrega os dois pacotes.
+- **`packages-v1.0.0`** (2026-12-05) traz `mhl.a2a` e `mhl.mcp` em 1.0.0-beta.1, junto com os
+  pacotes `data`/`state` em 1.0.0-beta.3. O `release.json` registra a v2.4.0 como o runtime
+  testado. No `packages.yml`, os smokes dos dois rodaram de fato contra a v2.4.0 publicada, em
+  vez de sair com 77.
+- **Pin.** `src/mhl-runtime/bundled-extensions.json` aponta para `mhl-a2a.tar.gz` e
+  `mhl-mcp.tar.gz` desse release, cada um com o `#sha256=` do `SHA256SUMS`, conferido também
+  contra o `release.json`. Com ele:
+  - `make bundle` baixa os dois, confere os hashes e monta `dist/extensions`, que o
+    `dist/mhl` ao lado já carrega com origem `bundled`;
+  - a suíte do runtime e `make functional-test` passam com esse bundle
+    (`MHL_BUNDLED_EXTENSIONS=dist/extensions`).
+- **Versões.** A versão do bundle é só a tag. `src/mhl-packages/release.sh --bump` mexe apenas
+  no `CHANGELOG.md`, e cada pacote mantém a sua versão no `extension.mh` e no `src/main.go`
+  (ou `Cargo.toml`). Por isso o runtime vai embutir `mhl.a2a`/`mhl.mcp` 1.0.0-beta.1, que é o
+  que `mhl extension list` mostra. Para embuti-los como 1.0.0, é preciso subir as versões à
+  mão, publicar um novo `packages-v*` e repinar.
+
+Falta:
+
+1. Ligar o pin à distribuição, o primeiro item da fase 2: um passo do GoReleaser que roda
+   `mhl extension bundle --target` por plataforma e põe `extensions/` em cada arquivo;
+   `install.sh` e `install.ps1` copiando essa pasta; o sidecar do studio e o
+   `vendor-runtime.mjs` do VS Code fazendo o mesmo; e o `make functional-test` do CI rodando
+   com o bundle.
+2. Até lá, uma release do runtime sai sem os pacotes: o pin só tem efeito em `make bundle`.

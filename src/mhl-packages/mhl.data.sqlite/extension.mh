@@ -9,7 +9,7 @@ system library. Not the `state` KV backend — see mhl-store-sqlite.
 extensible data {
     manifest: {
         id: "mhl.data.sqlite",
-        version: "1.0.0-beta.3",
+        version: "1.0.0",
         api_version: "1",
         executable: "bin/mhl-sql-sqlite",
         permissions: {

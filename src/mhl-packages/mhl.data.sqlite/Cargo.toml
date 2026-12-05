@@ -1,7 +1,7 @@
 [package]
 name = "mhl-sql-sqlite"
 # Keep in sync with extension.mh `version` (CI rejects disagreement).
-version = "1.0.0-beta.3"
+version = "1.0.0"
 edition = "2024"
 publish = false
 

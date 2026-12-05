@@ -46,7 +46,7 @@ import (
 
 const (
 	extID      = "mhl.data.redis"
-	extVersion = "1.0.0-beta.3"
+	extVersion = "1.0.0"
 	apiVersion = "1"
 )
 
