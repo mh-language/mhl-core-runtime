@@ -6,6 +6,8 @@ section here, and the release workflow uses that section as the release notes.
 
 ## Unreleased
 
+## 0.11.0
+
 ### Changed
 
 - The "MCP server" file template says how to install the MCP client: the runtime no longer
