@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.0.0 — 2026-12-05
+
 ### Removed
 
 - **Breaking: the runtime no longer has built-in MCP and A2A clients.** Only the official
