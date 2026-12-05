@@ -42,6 +42,17 @@ var mcpMethods = []extension.MethodSpec{
 	{Name: "discover", Returns: "object", Signature: "discover() -> object", Documentation: "server/discover: the server's advertised versions, capabilities and identity."},
 }
 
+// protocolValues is what `protocol:` accepts — ParseProtocol's set. It is
+// declared as the property's Values, so `mhl lint` checks a literal against
+// this extension's own list instead of a copy in the language core.
+var protocolValues = []string{
+	string(ProtocolAuto), string(ProtocolStateless), string(ProtocolHandshake2511), string(ProtocolHandshake2506),
+}
+
+// sensitiveHeaders are the `headers:` entries registered for redaction before
+// Bind (PropertySpec.SensitiveKeys), however their value was written.
+var sensitiveHeaders = []string{"Authorization", "Proxy-Authorization", "Cookie"}
+
 func (Extension) Declarations() []extension.DeclarationSpec {
 	return []extension.DeclarationSpec{{
 		Kind:          "mcp",
@@ -51,8 +62,8 @@ func (Extension) Declarations() []extension.DeclarationSpec {
 			{Name: "command", Type: "string", Documentation: "stdio: the server executable"},
 			{Name: "args", Type: "string[]", Documentation: "stdio: arguments for command"},
 			{Name: "url", Type: "string", Documentation: "http: the server endpoint"},
-			{Name: "headers", Type: "object", Documentation: "http: request headers"},
-			{Name: "protocol", Type: "string", Documentation: `"auto" (default), "2026-07-28", "2025-11-25", or "2025-06-18"`},
+			{Name: "headers", Type: "object", Documentation: "http: request headers", SensitiveKeys: sensitiveHeaders},
+			{Name: "protocol", Type: "string", Documentation: `"auto" (default), "2026-07-28", "2025-11-25", or "2025-06-18"`, Values: protocolValues},
 		},
 		Methods: mcpMethods,
 	}}
@@ -103,8 +114,8 @@ func serverConfigFrom(decl extension.Declaration) (ServerConfig, error) {
 			s, _ := p.Value.(string)
 			proto, err := ParseProtocol(s)
 			if err != nil {
-				// Name the declaration in the message, like
-				// ast.MCPProtocolFromProps does for the lint path.
+				// Same wording as extension.ValuesMessage, which lint and
+				// the Registry use for protocolValues.
 				return ServerConfig{}, fmt.Errorf(
 					"mcp %q protocol %q is not supported — use %q, %q, %q, or %q",
 					decl.Name, s, ProtocolAuto, ProtocolStateless, ProtocolHandshake2511, ProtocolHandshake2506)

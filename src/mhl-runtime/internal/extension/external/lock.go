@@ -89,6 +89,11 @@ func HashExecutable(m *Manifest) (string, error) {
 	return fileSHA256(m.ExecutablePath())
 }
 
+// HashFile returns the lowercase hex sha256 of the file at path — a lock
+// entry's "sha256" for an executable that isn't the host's (a bundle built
+// for another platform), where HashExecutable can't resolve it.
+func HashFile(path string) (string, error) { return fileSHA256(path) }
+
 // fileSHA256 returns the lowercase hex sha256 of the file at path.
 func fileSHA256(path string) (string, error) {
 	f, err := os.Open(path)

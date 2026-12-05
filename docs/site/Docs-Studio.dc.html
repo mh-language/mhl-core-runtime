@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en-US">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,403 +20,546 @@
 <meta name="twitter:description" content="Design MHL workflows as a diagram, keep the code as the source of truth, run them live and test them as an MCP server." />
 <meta name="twitter:image" content="https://mh-language.github.io/mhl-core-runtime/assets/mhl-studio.png" />
 <meta name="twitter:image:alt" content="mhl studio: a workflow diagram next to its .mh code and the inspector." />
-<script src="./support.js"></script>
+  <link rel="icon" href="assets/mhl-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="language-docs.css">
+  <link rel="stylesheet" href="studio-guide.css">
+  <script src="playground-core.js" defer></script>
+  <script src="language-docs.js" defer></script>
+  <script src="home.js" defer></script>
 </head>
 <body>
-<x-dc>
-<helmet>
-<link rel="icon" href="assets/mhl-logo.png" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" />
-<link rel="stylesheet" href="styles.css" />
-
-<link rel="stylesheet" href="docs-modern.css" />
-<style>
-html { scroll-behavior:smooth; }
-::selection { background:var(--accent); color:#fff; }
-.studio-shot { margin:30px 0 6px; }
-.studio-shot-frame { position:relative; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#16181d; box-shadow:0 18px 50px rgba(0,0,0,.18); }
-.studio-shot-frame img { display:block; width:100%; height:auto; }
-.studio-pin { position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--accent); color:#fff !important; font:700 12px 'DM Mono',monospace; box-shadow:0 0 0 3px rgba(255,255,255,.85),0 4px 12px rgba(0,0,0,.35); text-decoration:none; }
-.studio-pin:hover { transform:translate(-50%,-50%) scale(1.15); }
-.studio-shot figcaption { margin-top:10px; color:var(--muted); font-size:14px; }
-.studio-points { margin:0 0 18px; padding-left:20px; display:grid; gap:8px; line-height:1.6; }
-.studio-tour { margin:0; padding:0; list-style:none; counter-reset:tour; display:grid; gap:10px; }
-.studio-tour li { counter-increment:tour; position:relative; padding:12px 14px 12px 50px; border:1px solid var(--line); border-radius:10px; background:var(--panel); line-height:1.6; scroll-margin-top:96px; }
-.studio-tour li::before { content:counter(tour); position:absolute; left:14px; top:12px; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--accent); color:#fff; font:700 12px 'DM Mono',monospace; }
-.studio-tour li:target { border-color:var(--accent); }
-.studio-figs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin:22px 0 18px; align-items:start; }
-.studio-fig { margin:0; }
-.studio-fig-wide { margin:22px 0 18px; }
-.studio-fig .studio-shot-frame { display:block; }
-.studio-fig img { display:block; width:100%; height:auto; }
-.studio-fig-tall img { max-height:420px; width:auto; max-width:100%; margin:0 auto; }
-.studio-fig-tall .studio-shot-frame { background:#16181d; }
-.studio-fig figcaption { margin-top:9px; color:var(--muted); font-size:14px; line-height:1.55; }
-.studio-table-2 .table-row { grid-template-columns:minmax(0,.7fr) minmax(0,2fr); }
-.studio-download { display:inline-flex; gap:10px; align-items:center; padding:11px 18px; border-radius:8px; background:var(--accent); color:#fff !important; font-weight:800; font-size:15px; text-decoration:none; }
-.studio-download:hover { filter:brightness(1.08); }
-.studio-download-note { margin-left:10px; color:var(--muted); font-size:14px; }
-.studio-content kbd { font:12px 'DM Mono',monospace; border:1px solid var(--line); border-radius:4px; padding:0 4px; background:var(--panel); white-space:nowrap; }
-.studio-figs-files { grid-template-columns:minmax(0,.55fr) minmax(0,1fr); }
-@media (max-width:900px) { .studio-figs, .studio-figs-files { grid-template-columns:1fr; } .studio-figs-files .studio-fig:first-child img { max-width:340px; margin:0 auto; } }
-@media (max-width:700px) { .studio-pin { width:18px; height:18px; font-size:10px; } }
-</style>
-</helmet>
-
-<div class="studio-page" style="min-height:100vh;background:var(--bg)">
-  <header class="docs-header" style="position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:0 clamp(18px,3vw,40px);height:70px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(20px)">
-    <a href="index.html" style="display:flex;align-items:center;gap:11px;color:var(--ink)">
-      <img src="assets/mhl-logo.png" alt="" style="width:32px;height:32px;object-fit:contain;display:block" />
-      <span style="display:grid;gap:2px;letter-spacing:-.02em">
-        <strong style="font-size:16.5px;line-height:1">MHL</strong>
-        <small style="color:var(--muted);font:400 11px/1 'DM Mono',monospace;letter-spacing:.08em">META-HARNESS LANGUAGE</small>
-      </span>
-    </a>
-    <nav class="site-menu" aria-label="Main navigation" data-pt-aria-label="Navegação principal">
-      <a href="start.html" data-pt="Começar">Get started</a>
-      <a href="examples.html" data-pt="Exemplos">Examples</a>
-      <a href="playground-en.html" data-playground>Playground</a>
-      <a href="docs.html" aria-current="true" data-pt="Documentação">Documentation</a>
-      <a href="download.html" data-pt="Download">Download</a>
-    </nav>
-    <div class="docs-header-actions" style="display:flex;align-items:center;gap:9px">
-      <label for="site-search" style="display:flex;align-items:center;gap:8px;width:230px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 10px;color:var(--muted)">
-        <span aria-hidden="true" style="font-size:14.5px">⌕</span>
-        <input id="site-search" type="search" aria-label="Search this page" placeholder="Search this page" autocomplete="off" data-pt-placeholder="Buscar nesta página" style="width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:13.5px 'DM Mono',monospace" />
-        <kbd style="font:12px 'DM Mono',monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted);white-space:nowrap">/</kbd>
-      </label>
-      <button id="lang-toggle" type="button" style="border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;height:34px;padding:0 10px;cursor:pointer;font:700 13px 'DM Mono',monospace;letter-spacing:.04em">PT</button>
-      <button id="theme-toggle" type="button" aria-label="Toggle theme" style="border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;height:34px;width:34px;cursor:pointer;font-size:16.5px">☼</button>
-      <a href="https://github.com/mh-language/mhl-core-runtime" target="_blank" rel="noreferrer" style="border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;height:34px;display:flex;align-items:center;padding:0 12px;font-size:13.5px;font-weight:700;white-space:nowrap">GitHub ↗</a>
+  <a class="skip-link" href="#main" data-pt="Ir para o conteúdo">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="MHL — Meta-Harness Language">
+        <img src="assets/mhl-logo.png" alt="" width="36" height="36">
+        <span>MHL<small>Meta-Harness Language</small></span>
+      </a>
+      <nav class="site-menu" aria-label="Main navigation" data-pt-aria-label="Navegação principal">
+        <a href="start.html" data-pt="Começar">Get started</a>
+        <a href="examples.html" data-pt="Exemplos">Examples</a>
+        <a href="playground-en.html" data-playground>Playground</a>
+        <a href="docs.html" aria-current="true" data-pt="Documentação">Documentation</a>
+        <a href="download.html" data-pt="Download">Download</a>
+      </nav>
+      <div class="header-actions">
+        <button id="lang-toggle" class="icon-button" type="button" aria-label="Mudar para português">PT</button>
+        <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Switch to dark theme">◐</button>
+        <a class="github-link" href="https://github.com/mh-language/mhl-core-runtime" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+      </div>
     </div>
   </header>
 
-  <div class="docs-shell" style="display:grid;grid-template-columns:236px minmax(0,1fr) 216px;gap:clamp(24px,3vw,52px);max-width:1460px;margin:0 auto;padding:34px clamp(18px,3vw,40px) 70px">
-    <aside class="docs-nav" style="position:sticky;top:96px;align-self:start;max-height:calc(100vh - 130px);overflow:auto;display:grid;gap:4px;align-content:start">
-      <p data-pt="DOCUMENTAÇÃO" style="margin:0 0 10px;color:var(--muted);font:500 12px 'DM Mono',monospace;letter-spacing:.16em">DOCUMENTATION</p>
-        <a href="Docs-Reference.dc.html" data-pt="Referência" style="display:flex;gap:10px;align-items:baseline;color:var(--muted);background:transparent;border-left:2px solid transparent;border-radius:0 7px 7px 0;padding:8px 12px;font-size:15px;font-weight:500">Reference</a>
-        <a href="Docs-Extensions.dc.html" data-pt="Extensões" style="display:flex;gap:10px;align-items:baseline;color:var(--muted);background:transparent;border-left:2px solid transparent;border-radius:0 7px 7px 0;padding:8px 12px;font-size:15px;font-weight:500">Extensions</a>
-        <a href="Docs-Servers.dc.html" data-pt="Servidores" style="display:flex;gap:10px;align-items:baseline;color:var(--muted);background:transparent;border-left:2px solid transparent;border-radius:0 7px 7px 0;padding:8px 12px;font-size:15px;font-weight:500">Servers</a>
-        <a href="Docs-Studio.dc.html" style="display:flex;gap:10px;align-items:baseline;color:var(--ink);background:var(--soft);border-left:2px solid var(--accent);border-radius:0 7px 7px 0;padding:8px 12px;font-size:15px;font-weight:700">Studio</a>
-      <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:grid;gap:8px">
-        <a href="index.html" data-pt="← Voltar para a home" style="font:500 13.5px 'DM Mono',monospace">← Back to home</a>
-        <a href="https://github.com/mh-language/mhl-core-runtime" target="_blank" rel="noreferrer" style="color:var(--muted);font:500 13.5px 'DM Mono',monospace">Source ↗</a>
+  <main id="main" class="language-docs studio-guide">
+    <div class="docs-nav-band">
+      <nav class="container docs-pages" aria-label="Documentation pages" data-pt-aria-label="Páginas da documentação">
+        <a href="Docs-Reference.dc.html" data-pt="Referência">Reference</a>
+        <a href="Docs-Extensions.dc.html" data-pt="Extensões">Extensions</a>
+        <a href="Docs-Servers.dc.html" data-pt="Servidores">Servers</a>
+        <a href="Docs-Studio.dc.html" aria-current="page">Studio</a>
+      </nav>
+    </div>
+
+    <section class="container docs-intro" id="intro" aria-labelledby="docs-title">
+      <div class="docs-intro-copy">
+        <p class="eyebrow"><a href="docs.html" data-pt="DOCUMENTAÇÃO">DOCUMENTATION</a></p>
+        <h1 id="docs-title">mhl studio</h1>
+        <p class="docs-lede" data-pt="Edite o diagrama e o código do mesmo workflow, acompanhe a execução e teste a pasta como servidor MCP.">Edit the diagram and code of the same workflow, follow its execution, and test the folder as an MCP server.</p>
+        <form class="docs-search" role="search" hidden>
+          <label class="visually-hidden" for="site-search" data-pt="Buscar no guia do Studio">Search the Studio guide</label>
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="site-search" type="search" placeholder="Search editing, shortcuts, or MCP" data-pt-placeholder="Busque edição, atalhos ou MCP" autocomplete="off" aria-controls="search-results" aria-keyshortcuts="/">
+          <kbd aria-hidden="true">/</kbd>
+        </form>
+        <nav class="docs-shortcuts" aria-label="Popular topics" data-pt-aria-label="Tópicos em destaque">
+          <a href="#install" data-pt="Instalar">Install</a>
+          <a href="#tour" data-pt="Conhecer a janela">Tour the window</a>
+          <a href="#example" data-pt="Abrir o exemplo">Try the example</a>
+          <a href="#mcp" data-pt="Testar MCP">Test MCP</a>
+        </nav>
       </div>
-    </aside>
+      <figure class="workflow-trace" data-trace>
+        <div class="trace-header">
+          <div class="trace-heading">
+            <p class="trace-label" data-pt="Simulação">Simulation</p>
+            <figcaption><span data-pt="Acompanhar SupportTriage">Follow SupportTriage</span></figcaption>
+          </div>
+          <label class="trace-input" hidden><span data-pt="Solicitação">Ticket</span>
+            <select data-trace-input>
+              <option value="urgent" data-pt="Urgente">Urgent</option>
+              <option value="normal" data-pt="Comum">Routine</option>
+            </select>
+          </label>
+        </div>
+        <div class="trace-graph" aria-hidden="true">
+          <div class="trace-row"><code class="trace-node is-active" data-node="classify">Classify</code></div>
+          <div class="trace-row studio-branch-row">
+            <div class="studio-trace-branch"><code class="trace-node" data-node="auto">AutoReply</code></div>
+            <div class="studio-trace-branch"><code class="trace-node" data-node="draft">Draft</code><code class="trace-node" data-node="approve">Approve · pause()</code></div>
+          </div>
+          <div class="trace-row"><code class="trace-node" data-node="send">Send</code></div>
+        </div>
+        <ol class="trace-frames">
+          <li data-active="classify"><span data-pt="Classify escolhe o caminho com base na urgência.">Classify selects a path based on urgency.</span></li>
+          <li data-path="urgent" data-active="draft" data-done="classify" data-skip="auto"><span data-pt="O grupo Draft prepara duas versões em paralelo e reúne as respostas antes da aprovação.">Draft runs two branches in parallel and merges their replies before approval.</span></li>
+          <li data-path="urgent" data-active="approve" data-done="classify draft" data-skip="auto" data-hold><span data-pt="Approve pausa. No Studio, ajuste approved para true e retome a execução.">Approve pauses. In Studio, set approved to true and resume the run.</span></li>
+          <li data-path="urgent" data-active="send" data-done="classify draft approve" data-skip="auto"><span data-pt="Approve roda novamente e libera Send. Draft já terminou.">Approve re-enters and lets Send run. Draft has already finished.</span></li>
+          <li data-path="normal" data-active="auto" data-done="classify" data-skip="draft approve"><span data-pt="AutoReply responde com a mensagem padrão e vai direto para Send.">AutoReply supplies the default reply and goes straight to Send.</span></li>
+          <li data-path="normal" data-active="send" data-done="classify auto" data-skip="draft approve"><span data-pt="Send conclui com a resposta automática.">Send finishes with the automatic reply.</span></li>
+        </ol>
+        <p class="trace-status" aria-live="polite" aria-atomic="true" hidden></p>
+        <div class="trace-footer">
+          <div class="trace-controls" hidden>
+            <button type="button" data-trace-play data-pt="Reproduzir">Play</button>
+            <button type="button" data-trace-next data-pt="Avançar">Next</button>
+            <button type="button" data-trace-reset data-pt="Reiniciar">Reset</button>
+          </div>
+          <a class="trace-source" href="#example" data-pt="Ver workflow">View workflow</a>
+        </div>
+      </figure>
+    </section>
 
-    <details class="docs-toc">
-      <summary data-pt="Nesta página">On this page</summary>
-      <nav aria-label="On this page">
-          <a href="#intro" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">Design workflows as a diagram</a>
-          <a href="#model" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">The code is the source of truth</a>
-          <a href="#install" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">Install</a>
-          <a href="#tour" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">A tour of the window</a>
-          <a href="#files" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">Files and templates</a>
-          <a href="#mapping" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">What each shape is in the code</a>
-          <a href="#editing" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">Editing on the diagram</a>
-          <a href="#inspector" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">The inspector</a>
-          <a href="#tools" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">Building tools</a>
-          <a href="#code" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">The code editor</a>
-          <a href="#running" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">Running a workflow</a>
-          <a href="#mcp" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">The MCP test bench</a>
-          <a href="#example" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">The example on this page</a>
-          <a href="#limits" data-toc style="color:var(--muted);border-left:2px solid transparent;padding:5px 10px;font-size:14px;line-height:1.45;border-radius:0 6px 6px 0;transition:.2s">Known limits</a>
-      </nav>
-    </details>
-
-    <div class="docs-body" style="min-width:0">
-      <nav aria-label="Breadcrumb" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:26px;color:var(--muted);font:13px 'DM Mono',monospace;letter-spacing:.06em;text-transform:uppercase">
-        <a href="index.html" style="color:var(--muted)">MHL</a>
-        <span>/</span>
-        <a href="docs.html" data-pt="Documentação">Documentation</a>
-        <span>/</span>
-        <span style="color:var(--ink)">Studio</span>
-        <span id="search-count" style="display:none;margin-left:auto;color:var(--accent);text-transform:none"></span>
-      </nav>
-
-      <p id="search-empty" data-pt="Nenhuma seção corresponde à busca nesta página." style="display:none;margin:0 0 24px;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--muted);font-size:15px">No section on this page matches that search.</p>
-
-      <div class="content reference-content studio-content">
-        <section class="ref-hero doc-section" id="intro" data-title="mhl studio desktop ide visual designer diagram workflow step functions tauri">
-          <p class="eyebrow accent">MHL · STUDIO · PREVIEW</p>
-          <h1>Design workflows as a diagram. Keep the code as the source of truth.</h1>
-          <p class="lead"><strong>mhl studio</strong> is a desktop IDE for designing and running MHL workflows, in the spirit of a visual workflow designer. You drag states onto a diagram, the diagram and the <code>.mh</code> code stay in sync in both directions, a run streams live onto the same diagram, and the folder can be tested as the MCP server your clients will see. It is optional: the language, the CLI and every server work without it.</p>
-          <figure class="studio-shot">
-            <div class="studio-shot-frame">
-              <a href="assets/mhl-studio.png" target="_blank" rel="noreferrer" title="Open full size"><img src="assets/mhl-studio.png" width="3200" height="2000" alt="mhl studio in Split view: the folder's files on the left, the states bar and the diagram of the SupportTriage workflow in the middle — Normalize, Classify, a parallel group Draft with two agent branches and a merge, Approve, AutoReply and Send — the matching .mh code to its right, and the workflow inspector with its inputs on the far right." /></a>
-              <a class="studio-pin" href="#tour-explorer" style="left:9%;top:34%" aria-label="1: explorer">1</a>
-              <a class="studio-pin" href="#tour-states" style="left:30.5%;top:10%" aria-label="2: states bar">2</a>
-              <a class="studio-pin" href="#tour-diagram" style="left:44%;top:56%" aria-label="3: diagram">3</a>
-              <a class="studio-pin" href="#tour-imports" style="left:23%;top:13.4%" aria-label="4: imports card">4</a>
-              <a class="studio-pin" href="#tour-code" style="left:72.5%;top:31%" aria-label="5: code editor">5</a>
-              <a class="studio-pin" href="#tour-inspector" style="left:95%;top:45%" aria-label="6: inspector">6</a>
-              <a class="studio-pin" href="#tour-run" style="left:46%;top:96.4%" aria-label="7: run panel">7</a>
-              <a class="studio-pin" href="#tour-toolbar" style="left:78%;top:4.6%" aria-label="8: run and view toolbar">8</a>
-              <a class="studio-pin" href="#tour-mode" style="left:18.4%;top:4.6%" aria-label="9: Editor | MCP switch">9</a>
+    <div class="container docs-layout">
+      <aside class="docs-index">
+        <details class="docs-toc" open>
+          <summary id="on-this-page" data-pt="Índice desta página">On this page</summary>
+          <nav aria-labelledby="on-this-page">
+            <div class="toc-group">
+              <p data-pt="Primeiros passos">Get started</p>
+              <a href="#install" data-toc data-pt="Instalar">Install</a>
+              <a href="#tour" data-toc data-pt="Conhecer a janela">Tour the window</a>
+              <a href="#model" data-toc data-pt="Diagrama e código">Diagram and code</a>
+              <a href="#example" data-toc data-pt="Exemplo SupportTriage">SupportTriage example</a>
             </div>
-            <figcaption>The <a href="#example">example</a> used on this page, in Split view: the diagram and the code are the same file. The numbers match <a href="#tour">the tour</a> below · <a href="assets/mhl-studio.png" target="_blank" rel="noreferrer">open full size ↗</a></figcaption>
-          </figure>
-          <div class="quick-index">
-            <a href="download.html#studio">Download<span>macOS, Windows, Linux</span></a>
-            <a href="#tour">Tour<span>the nine areas</span></a>
-            <a href="#editing">Editing<span>drag, drop, inspect</span></a>
-            <a href="#running">Running<span>live runs, pause, resume</span></a>
-            <a href="#mcp">MCP test bench<span>serve the folder, call it</span></a>
+            <div class="toc-group">
+              <p data-pt="Editar">Edit</p>
+              <a href="#files" data-toc data-pt="Arquivos e modelos">Files and templates</a>
+              <a href="#mapping" data-toc data-pt="Formas do diagrama">Diagram shapes</a>
+              <a href="#editing" data-toc data-pt="Editar no diagrama">Edit on the diagram</a>
+              <a href="#inspector" data-toc data-pt="Usar o inspetor">Use the inspector</a>
+              <a href="#tools" data-toc data-pt="Criar e testar ferramentas">Build and test tools</a>
+              <a href="#code" data-toc data-pt="Editor de código">Code editor</a>
+            </div>
+            <div class="toc-group">
+              <p data-pt="Executar e testar">Run and test</p>
+              <a href="#running" data-toc data-pt="Executar um workflow">Run a workflow</a>
+              <a href="#studio-resume" data-toc data-pt="Pausar e retomar">Pause and resume</a>
+              <a href="#mcp" data-toc data-pt="Bancada MCP">MCP test bench</a>
+              <a href="#limits" data-toc data-pt="Limitações">Known limits</a>
+            </div>
+          </nav>
+        </details>
+      </aside>
+
+      <div class="docs-reading">
+        <p id="search-status" class="visually-hidden" role="status"></p>
+        <section class="search-results" id="search-results" aria-labelledby="search-title" data-empty="No results. Try diagram, resume, or MCP." data-pt-empty="Nenhum resultado. Tente diagrama, retomada ou MCP." hidden>
+          <div class="search-heading">
+            <h2 id="search-title" data-pt="Resultados da busca" tabindex="-1">Search results</h2>
+            <button type="button" class="docs-button" data-clear-search data-pt="Limpar busca">Clear search</button>
           </div>
+          <p data-search-summary></p>
+          <ol data-search-list></ol>
+          <button type="button" class="docs-button" data-more-results data-pt="Ver mais resultados">Show more results</button>
         </section>
 
-        <section class="feature doc-section" id="model" data-title="source of truth projection mhl graph text edits sidecar runtime vendored lsp">
-          <div class="feature-head"><h2><span class="feature-num">01</span>The code is the source of truth</h2><span class="status status-partial">Preview</span></div>
-          <p class="feature-lede">The studio never keeps a model of its own. The diagram is drawn from the code, every diagram action becomes a small text edit, and every run is a real <code>mhl run</code>.</p>
-          <ul class="studio-points">
-            <li><strong>The diagram is a projection.</strong> It comes from <code>mhl graph &lt;file&gt; --stdin</code>, which reports every step, parallel group, route, transition and call with the byte span of the source it came from.</li>
-            <li><strong>Edits are text edits.</strong> A diagram or inspector action rewrites only those spans, as one undoable step in the editor. Comments and formatting elsewhere are never touched.</li>
-            <li><strong>A split workflow is drawn whole.</strong> A <code>partial</code> workflow is graphed with <code>mhl graph --merged</code>, from the file that declares its <code>entry</code> step, so every fragment shows in one diagram. Steps from another file are dashed, carry that file's name and are read-only here: double-click one, or its file chip, to open the file and edit it there. Renaming or deleting a step another fragment's <code>goto</code> targets is refused.</li>
-            <li><strong>Stages are boxes.</strong> A stage — the <code>stage Name</code> on a <code>partial</code> fragment's header — is drawn as a titled box around that fragment's steps and parallel groups, in the whole-workflow diagram; a <code>goto</code> to the stage lands on the box, and during a run the box takes its steps' status. Double-click a box to show it in the code. When a run has stopped — paused or failed — a box shows <strong>↻ redo</strong>: it resumes the run at that stage’s first step (<code>mhl run --resume --from</code>), with the variables as of the stop.</li>
-            <li><strong>Gates ask for a decision.</strong> A step with <code>pause(reason, decision: T)</code> is labelled <em>Gate · T</em>; a run paused there shows a form built from <code>T</code> — a select per enum, a checkbox per bool — and <strong>Resume with decision</strong> answers it.</li>
-            <li><strong>Editing the code redraws the diagram.</strong> While the code does not parse, the diagram keeps the last version that did, read-only, until the code is fixed.</li>
-            <li><strong>It ships its own runtime.</strong> Each installer bundles the <code>mhl</code> binary it was built with — its version is shown at the right of the toolbar — so the language it edits is the runtime it runs, never an <code>mhl</code> on your <code>PATH</code>.</li>
-          </ul>
-          <div class="reference-table">
-            <div class="table-row table-head"><span>Feature</span><span><code>mhl</code> command</span><span>What it provides</span></div>
-            <div class="table-row"><span>Diagram</span><span><code>mhl graph --stdin [--merged]</code></span><span>nodes, edges, call sites and spans; a partial workflow from all its fragments</span></div>
-            <div class="table-row"><span>Inputs form</span><span><code>mhl run --dry-run --format json</code></span><span>the declared inputs and their types, validated before a run</span></div>
-            <div class="table-row"><span>Execution</span><span><code>mhl run --format jsonl</code></span><span>streamed <code>step_start</code> / <code>step_end</code> / <code>log</code> / <code>result</code> events</span></div>
-            <div class="table-row"><span>Run method</span><span><code>mhl run --format json</code></span><span>a throwaway one-step program that calls a tool method, written outside the workspace</span></div>
-            <div class="table-row"><span>Editor</span><span><code>mhl lsp</code></span><span>diagnostics, completion, hover, signature help, go-to-definition</span></div>
-            <div class="table-row"><span>MCP test bench</span><span><code>mhl serve mcp</code></span><span>the folder served over stdio or Streamable HTTP, exactly as a client sees it</span></div>
-          </div>
-        </section>
+        <article class="docs-content" aria-labelledby="docs-title" lang="en-US">
+          <section class="doc-section" id="install" data-title="install download studio-v desktop tauri dmg msi exe AppImage unsigned gatekeeper smartscreen">
+            <h2 data-pt="Instalar o Studio">Install Studio</h2>
+            <p class="feature-lede">The <a href="download.html#studio">download page</a> selects an installer for your system. Studio releases use <code>studio-vX.Y.Z</code> tags and include the MHL runtime.</p>
+            <div class="table-scroll">
+              <table class="doc-table">
+                <thead><tr><th scope="col" data-pt="Plataforma">Platform</th><th scope="col" data-pt="Formato">Format</th><th scope="col" data-pt="Instalação">Installation</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">macOS</th><td><code>_aarch64.dmg</code> (Apple Silicon) or <code>_x64.dmg</code> (Intel)</td><td>Drag <strong>mhl studio</strong> into Applications.</td></tr>
+                  <tr><th scope="row">Windows</th><td><code>_x64-setup.exe</code>, <code>.msi</code> (x64), or <code>_arm64-setup.exe</code> (ARM)</td><td>Open the setup package for your architecture.</td></tr>
+                  <tr><th scope="row">Linux · x64 / ARM</th><td><code>.AppImage</code>, <code>.deb</code> or <code>.rpm</code></td><td>Make the AppImage executable, or install the package for your distribution.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <details class="doc-note">
+              <summary id="unsigned-installers" data-pt="Instaladores sem assinatura">Unsigned installers</summary>
+              <p>Studio installers are currently unsigned. macOS Gatekeeper or Windows SmartScreen may block the downloaded build. The project publishes release-specific installation instructions alongside each installer. <a href="https://github.com/mh-language/mhl-core-runtime/releases">Studio releases on GitHub</a></p>
+            </details>
+            <details class="doc-note">
+              <summary id="studio-source-build" data-pt="Compilar a partir do código-fonte">Build from source</summary>
+              <p>Use the Go version from <code>src/mhl-runtime/go.mod</code>, Node 22, and Rust stable. On Linux, install WebKitGTK 4.1, GTK 3, and librsvg. Run these commands from the cloned repository.</p>
+              <pre><code class="language-sh">cd src/mhl-studio
+npm ci
+npm run tauri dev
+# Build a distributable bundle for this machine:
+npm run tauri build</code></pre>
+            </details>
+          </section>
 
-        <section class="feature doc-section" id="install" data-title="install download release studio-v dmg msi exe deb rpm appimage unsigned gatekeeper smartscreen build from source">
-          <div class="feature-head"><h2><span class="feature-num">02</span>Install</h2><span class="status status-partial">Preview</span></div>
-          <p class="feature-lede">Studio releases are published on the project's <a href="https://github.com/mh-language/mhl-core-runtime/releases" target="_blank" rel="noreferrer">GitHub Releases</a> under their own <code>studio-vX.Y.Z</code> tags, separate from the language's <code>vX.Y.Z</code> releases. Every installer already contains the runtime — nothing else to install.</p>
-          <p><a class="studio-download" href="download.html#studio">Go to the download page <span aria-hidden="true">→</span></a> <span class="studio-download-note">It picks the right installer for your system.</span></p>
-          <div class="reference-table">
-            <div class="table-row table-head"><span>Platform</span><span>Download</span><span>Notes</span></div>
-            <div class="table-row"><span>macOS · Apple Silicon</span><span><code>…_aarch64.dmg</code></span><span>drag <strong>mhl studio</strong> to Applications</span></div>
-            <div class="table-row"><span>macOS · Intel</span><span><code>…_x64.dmg</code></span><span>same</span></div>
-            <div class="table-row"><span>Windows · x64</span><span><code>…_x64-setup.exe</code> or <code>.msi</code></span><span>the installer, or the MSI package</span></div>
-            <div class="table-row"><span>Windows · ARM</span><span><code>…_arm64-setup.exe</code></span><span>the installer (there is no ARM64 MSI)</span></div>
-            <div class="table-row"><span>Linux · x64 / ARM</span><span><code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code></span><span>the AppImage runs without installing</span></div>
-          </div>
-          <div class="security-banner"><span>!</span><div><strong>The installers are not code-signed yet</strong><p>On <strong>macOS</strong>, if it says the app "is damaged" or "can't be opened", run <code>xattr -dr com.apple.quarantine "/Applications/mhl studio.app"</code> once, or right-click the app → Open. On <strong>Windows</strong>, SmartScreen shows "Windows protected your PC": choose <strong>More info → Run anyway</strong>. On <strong>Linux</strong>, make the AppImage executable with <code>chmod +x</code>.</p></div></div>
-          <p class="block-label">Build from source</p>
-          <p>Needs Go (the version in <code>src/mhl-runtime/go.mod</code>), Node 22 and Rust stable — plus WebKitGTK 4.1, GTK 3 and librsvg on Linux.</p>
-          <div class="code-wrap">
-            <button class="copy-button" type="button" data-copy="copy">Copy</button>
-            <pre class="code-block"><code>git clone https://github.com/mh-language/mhl-core-runtime
-cd mhl-core-runtime/src/mhl-studio
-npm install
-npm run tauri dev     # builds the bundled runtime, starts the app
-npm run tauri build   # an installer for this machine</code></pre>
-          </div>
-        </section>
+          <section class="doc-section" id="tour" data-title="tour window split design code explorer files states bar palette inspector shortcuts viewport diagram">
+            <h2 data-pt="Conhecer a janela">Tour the window</h2>
+            <p class="feature-lede">Open a folder and select a <code>.mh</code> file. In <strong>Split</strong>, the diagram and the code are visible together.</p>
+            <figure class="studio-figure studio-shot">
+              <div class="studio-shot-frame">
+                <a href="assets/mhl-studio.png" target="_blank" rel="noreferrer" title="Open full size"><img src="assets/mhl-studio.png" width="3200" height="2000" loading="lazy" alt="Studio in Split view, with files, the SupportTriage diagram, its MHL code, and the workflow inspector." /></a>
+                <a class="studio-pin" href="#tour-explorer" style="--pin-x:9%;--pin-y:34%" aria-label="1: explorer">1</a>
+                <a class="studio-pin" href="#tour-states" style="--pin-x:30.5%;--pin-y:10%" aria-label="2: states bar">2</a>
+                <a class="studio-pin" href="#tour-diagram" style="--pin-x:44%;--pin-y:56%" aria-label="3: diagram">3</a>
+                <a class="studio-pin" href="#tour-imports" style="--pin-x:23%;--pin-y:13.4%" aria-label="4: imports card">4</a>
+                <a class="studio-pin" href="#tour-code" style="--pin-x:72.5%;--pin-y:31%" aria-label="5: code editor">5</a>
+                <a class="studio-pin" href="#tour-inspector" style="--pin-x:95%;--pin-y:45%" aria-label="6: inspector">6</a>
+                <a class="studio-pin" href="#tour-run" style="--pin-x:46%;--pin-y:96.4%" aria-label="7: run panel">7</a>
+                <a class="studio-pin" href="#tour-toolbar" style="--pin-x:78%;--pin-y:4.6%" aria-label="8: run and view toolbar">8</a>
+                <a class="studio-pin" href="#tour-mode" style="--pin-x:18.4%;--pin-y:4.6%" aria-label="9: Editor | MCP switch">9</a>
+              </div>
+              <figcaption><strong>Split view.</strong> Select a marker to jump to its control, or <a href="assets/mhl-studio.png" target="_blank" rel="noreferrer">open the full-size image</a>.</figcaption>
+            </figure>
+            <ol class="studio-tour">
+              <li id="tour-explorer"><strong>Explorer.</strong> Browse <code>.mh</code>, <code>.mhl</code>, Markdown, JSON and <code>.env</code> files. Use <strong>+</strong> for a template or drag a declaration file onto the diagram.</li>
+              <li id="tour-states"><strong>States bar.</strong> Drag Pass, Choice, Parallel, Human approval, Succeed or Fail onto the diagram.</li>
+              <li id="tour-diagram"><strong>Diagram.</strong> Follow the workflow from Start to End, with one box per agent or tool call inside its step. <kbd>Shift+1</kbd> fits the diagram and <kbd>Shift+2</kbd> centers it.</li>
+              <li id="tour-imports"><strong>Imports card.</strong> Click a name to highlight the steps that use it, or use ↗ to open its source. Drop a <code>.mh</code> file on the card to import it.</li>
+              <li id="tour-code"><strong>Code.</strong> Edit the same <code>.mh</code> file. The diagram redraws as the code changes.</li>
+              <li id="tour-inspector"><strong>Inspector.</strong> Edit the selected workflow, step, Choice, parallel group or tool.</li>
+              <li id="tour-run"><strong>Run panel.</strong> Inspect the execution summary, events, logs, and variables.</li>
+              <li id="tour-toolbar"><strong>Run and view controls.</strong> The arrow beside <strong>Run</strong> opens the inputs. Choose <strong>Design</strong>, <strong>Split</strong>, or <strong>Code</strong>. Pick a workflow in a multi-workflow file or use <strong>+</strong> to add one.</li>
+              <li id="tour-mode"><strong>Editor | MCP.</strong> Open the test bench. Its green dot indicates that the server is running.</li>
+            </ol>
+            <details class="doc-note">
+              <summary id="studio-shortcuts" data-pt="Atalhos dos painéis e zoom">Panel shortcuts and zoom</summary>
+              <p><kbd>⌘B</kbd> toggles files, <kbd>⌘J</kbd> the run panel and <kbd>⌥⌘B</kbd> the inspector. Use <kbd>⌘+</kbd>, <kbd>⌘−</kbd> and <kbd>⌘0</kbd> to zoom the whole window. Use Ctrl in place of Command outside macOS. Studio remembers the zoom level and open panels.</p>
+            </details>
+          </section>
 
-        <section class="feature doc-section" id="tour" data-title="tour window explorer states bar palette diagram imports card code editor monaco inspector run panel toolbar split design mcp mode">
-          <div class="feature-head"><h2><span class="feature-num">03</span>A tour of the window</h2><span class="status status-full">Available</span></div>
-          <p class="feature-lede">Open a folder with the folder button (<kbd>⌘O</kbd>); every <code>.mh</code> file in it is editable, and the studio reopens the last folder on launch. The numbers match the screenshot above.</p>
-          <ol class="studio-tour">
-            <li id="tour-explorer"><strong>Explorer.</strong> The folder's <code>.mh</code> (and <code>.mhl</code>, its alias), Markdown, JSON and <code>.env</code> files. <strong>+</strong> creates a file from a <a href="#files">template</a>; files also drag onto the diagram — an agent, a prompt, a schema — so the explorer doubles as the toolbox.</li>
-            <li id="tour-states"><strong>States bar.</strong> The shapes you can drag onto the diagram, grouped as <em>Flow</em> (Pass, Choice, Parallel), <em>Gate</em> (Human approval) and <em>End</em> (Succeed, Fail).</li>
-            <li id="tour-diagram"><strong>Diagram.</strong> Laid out automatically from the code, top to bottom, from <em>Start</em> to <em>End</em>. Each step shows one box per agent or tool call it makes. The controls on its right zoom, fit the whole diagram (<kbd>⇧1</kbd>), center it (<kbd>⇧2</kbd>), or keep it centered after each change.</li>
-            <li id="tour-imports"><strong>Imports card.</strong> What the file imports and from where, with how many times each name is used. Click a name to highlight the steps that use it; ↗ opens the file it comes from. Drop another <code>.mh</code> file on it to import it.</li>
-            <li id="tour-code"><strong>Code.</strong> The <code>.mh</code> file, with MHL highlighting and the <a href="#code">language server</a>. Typing redraws the diagram.</li>
-            <li id="tour-inspector"><strong>Inspector.</strong> Edits whatever is selected — the <a href="#inspector">workflow, a step, a Choice, a parallel group</a>, or a <a href="#tools">tool</a>.</li>
-            <li id="tour-run"><strong>Run panel.</strong> The run's execution summary, events, logs and variables (<kbd>⌘J</kbd> shows or hides it).</li>
-            <li id="tour-toolbar"><strong>Run and views.</strong> <strong>Run</strong> starts the workflow; the arrow next to it opens its inputs. <strong>Design</strong>, <strong>Split</strong> and <strong>Code</strong> switch between the diagram, both, and the code alone; the three panel buttons show or hide the files (<kbd>⌘B</kbd>), the run panel (<kbd>⌘J</kbd>) and the inspector (<kbd>⌥⌘B</kbd>). A file with several workflows offers a picker, and <strong>+</strong> adds a workflow to it.</li>
-            <li id="tour-mode"><strong>Editor | MCP.</strong> Swaps the editor for the <a href="#mcp">MCP test bench</a>. A green dot on <em>MCP</em> means its server is running.</li>
-          </ol>
-          <div class="tip-row"><span>ZOOM</span><p><kbd>⌘+</kbd>, <kbd>⌘-</kbd> and <kbd>⌘0</kbd> (Ctrl elsewhere) scale the whole window — diagram, editor and panels together — and the level is remembered, as is which panels are open.</p></div>
-        </section>
+          <section class="doc-section" id="model" data-title="source of truth projection mhl graph spans edits undo sidecar runtime merged partial workflow stages">
+            <h2 data-pt="Como diagrama e código se mantêm em sincronia">How the diagram and code stay in sync</h2>
+            <p class="feature-lede">Studio draws the diagram from the <code>.mh</code> file. A diagram edit updates the relevant text as one undoable change. During a syntax error, the last valid diagram stays visible in read-only mode.</p>
+            <div class="table-scroll">
+              <table class="doc-table">
+                <thead><tr><th scope="col" data-pt="Recurso">Feature</th><th scope="col" data-pt="Comando do runtime">Runtime command</th><th scope="col" data-pt="O que fornece">What it provides</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Diagram</th><td><code>mhl graph &lt;file&gt; --stdin</code></td><td>Nodes, transitions, calls and their source spans.</td></tr>
+                  <tr><th scope="row">Inputs</th><td><code>mhl run &lt;file&gt; --dry-run --format json</code></td><td>Typed inputs and validation.</td></tr>
+                  <tr><th scope="row">Execution</th><td><code>mhl run &lt;file&gt; --format jsonl</code></td><td>Step, log and result events.</td></tr>
+                  <tr><th scope="row">Run method</th><td><code>mhl run &lt;temp-file&gt; --format json</code></td><td>A temporary workflow that calls one method.</td></tr>
+                  <tr><th scope="row">Code editor</th><td><code>mhl lsp</code></td><td>Diagnostics, suggestions, and source navigation.</td></tr>
+                  <tr><th scope="row">MCP test bench</th><td><code>mhl serve mcp</code></td><td>The workspace served over stdio or Streamable HTTP.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>The version at the right of the toolbar is the bundled <code>mhl</code> binary used by the editor, runner, and MCP bench.</p>
+            <details class="doc-note">
+              <summary id="studio-stages" data-pt="Workflows em vários arquivos e estágios">Workflows split across files and stages</summary>
+              <p>For a <code>partial</code> workflow, Studio uses <code>mhl graph --merged</code> from the entry file. Steps from other files are dashed. Double-click a step or its file chip to edit it in the declaring file. A rename or deletion is refused if a step in another fragment targets it.</p>
+              <p>A <code>stage Name</code> fragment is drawn as a titled group. A transition to the stage enters its first step. After a pause or failure, <strong>↻ redo</strong> resumes from that stage with the variables as of the stop.</p>
+            </details>
+          </section>
 
-        <section class="feature doc-section" id="files" data-title="new file template workflow tool agent prompt markdown json schema env memory mcp server type enum test folder rename delete move agent picker claude codex copilot antigravity devin api">
-          <div class="feature-head"><h2><span class="feature-num">04</span>Files and templates</h2><span class="status status-full">Available</span></div>
-          <p class="feature-lede"><strong>+</strong> in the explorer's header (or on a folder) asks what the new file declares and starts it from a template that already parses and lints clean, its declaration named after the file: <code>flows/review_bot.mh</code> → <code>ReviewBot</code>. New tools, agents and prompts start out <code>export</code>ed, so a workflow file can import them.</p>
-          <div class="studio-figs studio-figs-files">
-            <figure class="studio-fig">
-              <a class="studio-shot-frame" href="assets/studio/new-file.webp" target="_blank" rel="noreferrer"><img src="assets/studio/new-file.webp" width="959" height="1639" loading="lazy" alt="The explorer's New menu: Workflow, Tool, Agent…, Prompt, Prompt (Markdown), JSON Schema, Environment (.env), Memory, MCP server, Type, Enum, Test, Empty file and Folder, each with a one-line hint." /></a>
+          <section class="doc-section" id="files" data-title="new file template create folder rename delete move agent picker cli api env gitignore prompt markdown schema">
+            <h2 data-pt="Criar arquivos e usar modelos">Create files from templates</h2>
+            <p class="feature-lede">Use <strong>+</strong> in the Explorer or on a folder. The template takes its declaration name from the file, so <code>review_bot.mh</code> starts with <code>ReviewBot</code>. New tools, agents and prompts are exported for named imports.</p>
+            <figure class="studio-figure studio-figure-narrow">
+              <a class="studio-shot-frame" href="assets/studio/new-file.webp" target="_blank" rel="noreferrer"><img src="assets/studio/new-file.webp" width="959" height="1639" loading="lazy" alt="Studio’s New menu with workflow, tool, agent, prompt, schema, environment and test templates." /></a>
               <figcaption>The <strong>+</strong> menu: one template per kind of declaration.</figcaption>
             </figure>
-            <figure class="studio-fig">
-              <a class="studio-shot-frame" href="assets/studio/agent-picker.webp" target="_blank" rel="noreferrer"><img src="assets/studio/agent-picker.webp" width="1088" height="1096" loading="lazy" alt="The New agent picker: a table of agent CLIs — Claude Code, Codex CLI, GitHub Copilot CLI, Antigravity, Devin CLI — by role (Structured answer, Coder, Reader), each marked installed, and a table of HTTP APIs — Claude API, OpenAI-compatible API, Gemini API — by Structured answer or Text answer, marked curl + jq." /></a>
+            <ul>
+              <li><strong>Workflow</strong> opens on the diagram. <strong>Tool</strong> opens the tool builder with one method.</li>
+              <li><strong>Prompt (Markdown)</strong> and <strong>JSON Schema</strong> create files you can drag onto an agent step.</li>
+              <li><strong>Environment (.env)</strong> adds the file to <code>.gitignore</code>. Studio loads the workspace root's <code>.env</code> automatically.</li>
+              <li><strong>Test</strong> creates a declaration you can check with <code>mhl test</code>. Memory, MCP server, type, enum, empty file, and folder have their own templates.</li>
+            </ul>
+
+            <h3 id="agent-picker" data-pt="Escolher um agente">Choose an agent</h3>
+            <p>Choose <strong>Agent…</strong>, a CLI or HTTP API, and a role. The picker checks CLI availability on the login shell's <code>PATH</code>. You can choose a missing CLI for workflows that run elsewhere.</p>
+            <figure class="studio-figure studio-figure-portrait">
+              <a class="studio-shot-frame" href="assets/studio/agent-picker.webp" target="_blank" rel="noreferrer"><img src="assets/studio/agent-picker.webp" width="1088" height="1096" loading="lazy" alt="Agent picker with CLI and HTTP API options, supported roles, and installation status." /></a>
               <figcaption><strong>Agent…</strong> picks a ready-made agent: a CLI or an HTTP API, and a role.</figcaption>
             </figure>
-          </div>
-          <div class="reference-table">
-            <div class="table-row table-head"><span>Template</span><span>Starts</span><span>Notes</span></div>
-            <div class="table-row"><span>Workflow</span><span>a <code>workflow</code> with inputs and steps</span><span>opens on the diagram</span></div>
-            <div class="table-row"><span>Tool</span><span>an exported <code>tool</code> with one method</span><span>opens the <a href="#tools">tool inspector</a></span></div>
-            <div class="table-row"><span>Agent…</span><span>an exported <code>agent</code> for a CLI or an API, in a role</span><span>the prompt goes on stdin; model and effort are per-call inputs; an API key stays in the environment, never on the command line</span></div>
-            <div class="table-row"><span>Prompt · Prompt (Markdown)</span><span>a <code>prompt</code>, or a <code>.md</code> body</span><span>a Markdown file drags onto the diagram as a prompt</span></div>
-            <div class="table-row"><span>JSON Schema</span><span>a <code>.json</code> answer shape</span><span>drags onto a step as an agent call's <code>schema:</code></span></div>
-            <div class="table-row"><span>Environment (.env)</span><span>keys and settings every run loads</span><span>added to <code>.gitignore</code>; only the root <code>.env</code> is loaded automatically</span></div>
-            <div class="table-row"><span>Memory · MCP server · Type · Enum · Test · Empty</span><span>the matching declaration</span><span>a test file runs with <code>mhl test</code></span></div>
-          </div>
-          <p>In the agent picker, each CLI is marked <em>✓ installed</em> or <em>… not found</em> from your shell's <code>PATH</code>; a missing one is still offered, since the workflow may run elsewhere. Right-click a row for <em>New</em>, <em>Rename</em> and <em>Delete</em> (<kbd>F2</kbd> renames, <kbd>⌘⌫</kbd> moves to the Trash); drag a row onto a folder to move it, and references to the moved file are rewritten.</p>
-        </section>
+            <details class="doc-note">
+              <summary id="agent-template-config" data-pt="Entradas e credenciais dos modelos de agente">Agent template inputs and credentials</summary>
+              <p>Templates pass the prompt on stdin. Model and effort are per-call inputs where supported. HTTP API templates read credentials from the environment.</p>
+            </details>
+            <p>Use the file context menu to rename, move, or delete. <kbd>F2</kbd> renames a file. Drop it on a folder to move it and update references.</p>
+          </section>
 
-        <section class="feature doc-section" id="mapping" data-title="diagram code mapping step parallel merge choice goto match route entry route pause complete fail edges">
-          <div class="feature-head"><h2><span class="feature-num">05</span>What each shape is in the code</h2><span class="status status-full">Available</span></div>
-          <p class="feature-lede">Every shape on the diagram is a piece of the language — nothing on it is studio-only.</p>
-          <div class="reference-table">
-            <div class="table-row table-head"><span>On the diagram</span><span>In the code</span><span>Notes</span></div>
-            <div class="table-row"><span>Step (Pass, Task)</span><span><code>step Name { … }</code></span><span>a <em>Task</em> when it calls an agent or tool — one box per call</span></div>
-            <div class="table-row"><span>Choice ◇</span><span><code>goto match value { … }</code></span><span>one labelled edge per arm; <code>_</code> reads "otherwise"</span></div>
-            <div class="table-row"><span>Route ◇</span><span><code>route Name(x: T) { … }</code></span><span>its own node: callers point at it, its arms leave it. A route no step calls is drawn apart, marked <em>unused</em></span></div>
-            <div class="table-row"><span>Entry route</span><span><code>entry route Name(x: T) { … }</code></span><span><em>Start</em> leads straight to it: the run begins by dispatching on the input <code>x</code></span></div>
-            <div class="table-row"><span>Parallel group</span><span><code>parallel Name { step … step … }</code></span><span>its own vars on the header; a <code>merge { … }</code> is the bar along its bottom</span></div>
-            <div class="table-row"><span>Human approval 👤</span><span><code>pause("…")</code></span><span>the run parks there until it is resumed</span></div>
-            <div class="table-row"><span>Succeed ✓ / Fail ✕</span><span><code>complete()</code> / <code>fail("…")</code></span><span>edges to <em>End</em> or <em>Fail</em></span></div>
-            <div class="table-row"><span>Edge</span><span>fall-through, <code>goto</code>, an arm</span><span>a dashed edge is a fall-through to the next declared step; a label is the arm's pattern or the <code>if</code> guarding a <code>goto</code></span></div>
-            <div class="table-row"><span>⏱ badge</span><span><code>step Name timeout 5m { … }</code></span><span>editable in the inspector</span></div>
-          </div>
-        </section>
+          <section class="doc-section" id="mapping" data-title="diagram shape pass task parallel merge choice goto route entry route pause complete fail transition timeout">
+            <h2 data-pt="Ler as formas do diagrama">Read the diagram shapes</h2>
+            <div class="table-scroll">
+              <table class="doc-table">
+                <thead><tr><th scope="col" data-pt="No diagrama">Diagram</th><th scope="col" data-pt="No código">MHL code</th><th scope="col" data-pt="Comportamento">Behavior</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Pass / Task</th><td><code>step Name { … }</code></td><td>Task steps show an agent or tool call box for each call.</td></tr>
+                  <tr><th scope="row">Choice</th><td><code>goto match value { … }</code></td><td>One edge per rule. <code>_</code> is the otherwise arm.</td></tr>
+                  <tr><th scope="row">Route / Entry route</th><td><code>route Name(x: T)</code><br><code>entry route Name(x: T)</code></td><td>Incoming calls point to the route. Start connects to the entry route.</td></tr>
+                  <tr><th scope="row">Parallel / Merge</th><td><code>parallel Name { … }</code><br><code>merge (branches) { … }</code></td><td>The merge bar follows the branches.</td></tr>
+                  <tr><th scope="row">Human approval</th><td><code>pause("…")</code></td><td>Pause the run at this step.</td></tr>
+                  <tr><th scope="row">Succeed / Fail</th><td><code>complete()</code><br><code>fail("…")</code></td><td>End or fail the run.</td></tr>
+                  <tr><th scope="row">Transition</th><td>Fall-through, <code>goto</code> or arm</td><td>Dashed for fall-through. Labels show patterns or guards.</td></tr>
+                  <tr><th scope="row">Timeout badge</th><td><code>step Name timeout 5m</code></td><td>Set the duration in the inspector.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>Compare two ways to branch. Open each file in Studio and see where Start and the labeled edges lead.</p>
+            <div class="code-examples" data-label="Diagram shapes as workflows" data-pt-label="Formas do diagrama em workflows">
+              <div>
+                <span>Choice · choose.mh</span>
+                <pre><code class="language-mhl" data-example="choose.mh">workflow ChooseReply {
+    input urgent: bool = false
 
-        <section class="feature doc-section" id="editing" data-title="editing connect delete transition drag drop state agent prompt schema import export call site toolbox">
-          <div class="feature-head"><h2><span class="feature-num">06</span>Editing on the diagram</h2><span class="status status-full">Available</span></div>
-          <p class="feature-lede">Each action below is a text edit you can undo (<kbd>⌘Z</kbd>) like typing. The file is marked unsaved (●) until you save it (<kbd>⌘S</kbd>).</p>
-          <figure class="studio-fig studio-fig-wide">
-            <a class="studio-shot-frame" href="assets/studio/drop-state.webp" target="_blank" rel="noreferrer"><img src="assets/studio/drop-state.webp" width="2080" height="1488" loading="lazy" alt="After dropping Pass on the Normalize step: a new empty step named Step sits between Normalize and Classify on the diagram, and the code shows step Step { } inserted after step Normalize, highlighted; the inspector shows the new step with its fall-through transition to Classify." /></a>
-            <figcaption>A <em>Pass</em> dropped on <code>Normalize</code> becomes <code>step Step { }</code> right after it, falling through to <code>Classify</code>.</figcaption>
-          </figure>
-          <figure class="studio-fig studio-fig-wide">
-            <a class="studio-shot-frame" href="assets/studio/drop-prompt.webp" target="_blank" rel="noreferrer"><img src="assets/studio/drop-prompt.webp" width="2080" height="1200" loading="lazy" alt="After dragging reply.prompt.md from the explorer onto the DraftEmpathetic branch: a toast reads Declared prompt Reply from ./prompts/reply.prompt.md, and the branch's agent call now passes prompt: Reply(...)." /></a>
-            <figcaption><code>reply.prompt.md</code> dropped on an agent step: the prompt is declared and the call now reads <code>Drafter.run(prompt: Reply(ticket: ticket))</code>.</figcaption>
-          </figure>
-          <div class="reference-table">
-            <div class="table-row table-head"><span>Action</span><span>Becomes</span><span></span></div>
-            <div class="table-row"><span>Drag a state onto empty space</span><span>a new step there</span><span>Pass, Choice (<code>goto match</code>), Parallel, Human approval (<code>pause</code>), Succeed or Fail</span></div>
-            <div class="table-row"><span>Drag a state onto a step</span><span>a new step right after it</span><span>onto a branch of a parallel group, it joins the group</span></div>
-            <div class="table-row"><span>Connect two steps</span><span><code>goto Target</code></span><span>or retargets the step's trailing <code>goto</code>; on a Choice, a new rule</span></div>
-            <div class="table-row"><span>Delete a transition</span><span>removes its line</span><span>a <code>goto</code>, a <code>goto match</code> arm or a route arm; a fall-through ends the step with <code>complete()</code></span></div>
-            <div class="table-row"><span>Drag an agent's file onto a step</span><span><code>var reply = Agent.run(prompt: …)</code></span><span>for a <code>.mh</code> file that declares one agent; placed before the step's final <code>goto</code>/<code>complete()</code>. Onto empty space: a new step calling it</span></div>
-            <div class="table-row"><span>Drag a Markdown file</span><span>the agent call's <code>prompt:</code></span><span>declares <code>prompt Name(…) from "./file.md"</code>; onto empty space, a new agent step</span></div>
-            <div class="table-row"><span>Drag a JSON file</span><span>the agent call's <code>schema:</code></span><span>declaring the schema from the file</span></div>
-            <div class="table-row"><span>Use something from another file</span><span><code>import { Name } from "./file.mh"</code></span><span>merged into an existing import of that file, and marks the declaration <code>export</code> in its own file when needed. Dropping a <code>.mh</code> file on the Imports card imports it</span></div>
-          </div>
-          <figure class="studio-fig studio-fig-wide">
-            <a class="studio-shot-frame" href="assets/studio/call-site.webp" target="_blank" rel="noreferrer"><img src="assets/studio/call-site.webp" width="2080" height="1040" loading="lazy" alt="The Tickets.priority call box inside the Classify step is selected, and the code editor highlights Tickets.priority(urgency) on the goto match line." /></a>
-            <figcaption>Click a call box inside a step to find that call in the code — here <code>Tickets.priority(urgency)</code> in <code>Classify</code>.</figcaption>
-          </figure>
-        </section>
+    step Choose {
+        goto match urgent {
+            true -> Review
+            _ -> Answer
+        }
+    }
+    step Review {
+        log("review")
+        complete()
+    }
+    step Answer { log("answer") }
+}</code></pre>
+              </div>
+              <div>
+                <span>Entry route · route.mh</span>
+                <pre><code class="language-mhl" data-example="route.mh">workflow RouteReply {
+    input urgent: bool = false
 
-        <section class="feature doc-section" id="inspector" data-title="inspector workflow inputs loop description routes properties problems step timeout transitions choice rules parallel branches group vars merge up down show code delete">
-          <div class="feature-head"><h2><span class="feature-num">07</span>The inspector</h2><span class="status status-full">Available</span></div>
-          <p class="feature-lede">The right-hand panel edits whatever is selected. Every field writes to the code, and <strong>Show code</strong> jumps to the selection's source.</p>
-          <div class="studio-figs">
-            <figure class="studio-fig">
-              <a class="studio-shot-frame" href="assets/studio/choice.webp" target="_blank" rel="noreferrer"><img src="assets/studio/choice.webp" width="1472" height="1160" loading="lazy" alt="The Classify step selected: the inspector, titled Choice, shows its name, timeout, the call it makes, the expression it branches on — Tickets.priority(urgency) — and its rules: high to Draft, low to AutoReply, otherwise to Fail, plus a row to add a rule; the step's code is highlighted in the editor." /></a>
+    entry route Choose(urgent: bool) {
+        true -> Review
+        _ -> Answer
+    }
+    step Review {
+        log("review")
+        complete()
+    }
+    step Answer { log("answer") }
+}</code></pre>
+              </div>
+            </div>
+            <details class="doc-note">
+              <summary id="unused-routes" data-pt="Rotas sem chamadas">Routes with no callers</summary>
+              <p>Studio draws an unused route separately and labels it <em>unused</em>. To call a route from a step, write <code>goto Route(x)</code> in the code editor.</p>
+            </details>
+          </section>
+
+          <section class="doc-section" id="editing" data-title="drag drop editar text edit undo save connect transition agent prompt schema import export">
+            <h2 data-pt="Editar no diagrama">Edit on the diagram</h2>
+            <p class="feature-lede">Drag <strong>Pass</strong> onto <code>Normalize</code> in the support example. Studio adds <code>step Step { }</code> below it. Undo with <kbd>⌘Z</kbd> or <kbd>Ctrl+Z</kbd>, and save with <kbd>⌘S</kbd> or <kbd>Ctrl+S</kbd>.</p>
+            <figure class="workflow-trace" data-trace>
+              <div class="trace-header">
+                <div class="trace-heading">
+                  <p class="trace-label" data-pt="Simulação">Simulation</p>
+                  <figcaption><span data-pt="Inserir uma etapa depois de Normalize">Insert a step after Normalize</span></figcaption>
+                </div>
+              </div>
+              <div class="trace-graph" aria-hidden="true">
+                <div class="trace-row"><code class="trace-node is-active" data-node="normalize">Normalize</code></div>
+                <div class="trace-row"><code class="trace-node is-skipped" data-node="step">step Step { }</code></div>
+                <div class="trace-row"><code class="trace-node" data-node="classify">Classify</code></div>
+              </div>
+              <ol class="trace-frames">
+                <li data-active="normalize" data-skip="step"><span data-pt="Antes da edição, Normalize segue para Classify.">Before the edit, Normalize falls through to Classify.</span></li>
+                <li data-active="step" data-done="normalize"><span data-pt="Ao soltar Pass em Normalize, o Studio insere step Step { } depois dele no arquivo.">Dropping Pass on Normalize inserts step Step { } after it in the file.</span></li>
+                <li data-active="classify" data-done="normalize step"><span data-pt="O diagrama redesenhado mostra o novo caminho de Step até Classify.">The redrawn diagram shows the fall-through from Step to Classify.</span></li>
+              </ol>
+              <p class="trace-status" aria-live="polite" aria-atomic="true" hidden></p>
+              <div class="trace-footer">
+                <div class="trace-controls" hidden>
+                  <button type="button" data-trace-play data-pt="Reproduzir">Play</button>
+                  <button type="button" data-trace-next data-pt="Avançar">Next</button>
+                  <button type="button" data-trace-reset data-pt="Reiniciar">Reset</button>
+                </div>
+                <a class="trace-source" href="#drop-state" data-pt="Ver captura">View screenshot</a>
+              </div>
+            </figure>
+            <h3 id="drop-state" data-pt="Inserir ou conectar etapas">Insert or connect steps</h3>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/drop-state.webp" target="_blank" rel="noreferrer"><img src="assets/studio/drop-state.webp" width="2080" height="1488" loading="lazy" alt="A Pass adds step Step after Normalize, with the new step selected and highlighted in code." /></a>
+              <figcaption>A <em>Pass</em> dropped on <code>Normalize</code> becomes <code>step Step { }</code> right after it, falling through to <code>Classify</code>.</figcaption>
+            </figure>
+            <p>Drop a state anywhere on the canvas to insert it. Dropping a regular step onto a parallel branch adds it to that group. Connect two workflow steps to create or retarget a <code>goto</code>. From a Choice, the connection adds a rule.</p>
+            <details class="doc-note">
+              <summary id="remove-transition" data-pt="Excluir uma transição">Remove a transition</summary>
+              <p>Remove a standalone <code>goto</code>, conditional <code>goto</code>, or match or route arm from the diagram. Removing an ordinary fall-through adds <code>complete()</code>. Use the code editor for transitions that share a line with other code.</p>
+            </details>
+
+            <h3 id="drop-file" data-pt="Vincular um agente, prompt ou schema">Attach an agent, prompt, or schema</h3>
+            <ul>
+              <li>Drop a file declaring one agent onto a step. Studio inserts <code>Agent.run(...)</code> before the step's terminal statement. Drop it on empty space to create a new agent step.</li>
+              <li>Drop a Markdown file onto an agent step to set <code>prompt:</code>, or a JSON file to set <code>schema:</code>. Studio declares the prompt or schema from the file.</li>
+              <li>For a declaration in another file, Studio adds or merges the named import and marks the declaration <code>export</code> as needed.</li>
+            </ul>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/drop-prompt.webp" target="_blank" rel="noreferrer"><img src="assets/studio/drop-prompt.webp" width="2080" height="1200" loading="lazy" alt="The DraftEmpathetic agent call uses Reply after dropping reply.prompt.md onto its step." /></a>
+              <figcaption><code>reply.prompt.md</code> dropped on an agent step: the prompt is declared and the call now reads <code>Drafter.run(prompt: Reply(ticket: ticket))</code>.</figcaption>
+            </figure>
+            <details class="doc-note">
+              <summary id="call-location" data-pt="Ir da chamada ao trecho de código">Find a call in the code</summary>
+              <p>Click a call box inside a step to highlight that expression in the editor.</p>
+              <figure class="studio-figure">
+                <a class="studio-shot-frame" href="assets/studio/call-site.webp" target="_blank" rel="noreferrer"><img src="assets/studio/call-site.webp" width="2080" height="1040" loading="lazy" alt="Selecting the call box highlights Tickets.priority(urgency) inside Classify." /></a>
+                <figcaption>Click a call box inside a step to find that call in the code — here <code>Tickets.priority(urgency)</code> in <code>Classify</code>.</figcaption>
+              </figure>
+            </details>
+          </section>
+
+          <section class="doc-section" id="inspector" data-title="inspector selection workflow description input timeout choice condition rules parallel branches merge show code problems">
+            <h2 data-pt="Usar o inspetor">Use the inspector</h2>
+            <p class="feature-lede">Select an item to edit its properties. <strong>Show code</strong> opens the matching location in the file.</p>
+
+            <h3 id="workflow-properties" data-pt="Editar inputs e propriedades do workflow">Edit workflow inputs and properties</h3>
+            <p>Click empty canvas space to select the workflow. Edit its inputs, description, loop, routes or <code>output:</code> and review lint problems. Descriptions use the <code>///</code> lines above the workflow. Editing a legacy <code>description:</code> converts it to that form.</p>
+
+            <h3 id="choice-inspector" data-pt="Editar regras de uma Choice">Edit Choice rules</h3>
+            <p>A step exposes its name, timeout, calls and transitions. A Choice also lets you edit the branch expression and each pattern and target. Use <strong>+ Rule</strong> to add a rule and ↗ to select a target.</p>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/choice.webp" target="_blank" rel="noreferrer"><img src="assets/studio/choice.webp" width="1472" height="1160" loading="lazy" alt="The Classify inspector shows Tickets.priority(urgency) and three rules targeting Draft, AutoReply, and Fail." /></a>
               <figcaption>A <strong>Choice</strong>: the expression it branches on and one rule per arm, each with its target.</figcaption>
             </figure>
-            <figure class="studio-fig">
-              <a class="studio-shot-frame" href="assets/studio/parallel.webp" target="_blank" rel="noreferrer"><img src="assets/studio/parallel.webp" width="1472" height="1432" loading="lazy" alt="The Draft parallel group selected: the inspector shows its name, a 2-minute timeout, its branches DraftEmpathetic and DraftConcise with Add branch, group vars, the merge with Show in code and Remove merge, and its transition goto Approve; the group's code is highlighted." /></a>
+
+            <h3 id="parallel-inspector" data-pt="Editar ramos, variáveis e merge">Edit parallel branches, variables, and merge</h3>
+            <p>Select the group for its timeout, branches, group variables, merge and transitions. Select an individual branch to edit its name, timeout and calls.</p>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/parallel.webp" target="_blank" rel="noreferrer"><img src="assets/studio/parallel.webp" width="1472" height="1432" loading="lazy" alt="The Draft inspector shows a two-minute timeout, two branches, group variables and merge controls." /></a>
               <figcaption>A <strong>parallel group</strong>: its timeout, branches, group vars, merge and transitions.</figcaption>
             </figure>
-          </div>
-          <div class="reference-table studio-table-2">
-            <div class="table-row table-head"><span>Selected</span><span>You can edit</span></div>
-            <div class="table-row"><span>Nothing (the workflow)</span><span>name, description (written as the <code>///</code> lines above the workflow; an old <code>description:</code> property is moved there), <strong>Loop</strong> (run the steps again after the last one), inputs — name, type, default; add or remove — routes, properties such as <code>output:</code>, and the file's problems</span></div>
-            <div class="table-row"><span>A step</span><span>name, timeout (h / m / s / ms), the calls it makes, transitions (add, remove), <strong>Up</strong>/<strong>Down</strong> to reorder, <strong>Show code</strong>, <strong>Delete</strong></span></div>
-            <div class="table-row"><span>A Choice</span><span>everything a step has, plus the expression it branches on and its rules: pattern → target, an <em>otherwise</em> arm, <strong>+ Rule</strong>, ↗ to select a target</span></div>
-            <div class="table-row"><span>A parallel group</span><span>name, timeout, branches (<strong>+ Add branch</strong>), group vars with initial values, its merge (<strong>Show in code</strong>, <strong>Remove merge</strong>) and transitions</span></div>
-            <div class="table-row"><span>A branch of a group</span><span>name, timeout, the calls it makes</span></div>
-          </div>
-        </section>
+          </section>
 
-        <section class="feature doc-section" id="tools" data-title="tool builder method parameters return type internal body expression block run method test">
-          <div class="feature-head"><h2><span class="feature-num">08</span>Building tools</h2><span class="status status-partial">Preview</span></div>
-          <p class="feature-lede">A <code>tool</code> is a set of methods that steps, agent hooks and other tools call. Create one with <strong>+ → Tool</strong> and the inspector becomes a small tool builder.</p>
-          <figure class="studio-fig studio-fig-wide">
-            <a class="studio-shot-frame" href="assets/studio/tool-method.webp" target="_blank" rel="noreferrer"><img src="assets/studio/tool-method.webp" width="2720" height="1472" loading="lazy" alt="The new tool ReplyFormat open in the code editor, and the inspector editing its method greet: name, a parameter name of type string, return type string, an internal checkbox, the body as an Expression, and a Test section where the argument support team was entered; Run method shows ReplyFormat.greet(&quot;support team&quot;) returning &quot;hello support team&quot;." /></a>
-            <figcaption><strong>Run method</strong> called <code>ReplyFormat.greet("support team")</code> through the bundled runtime and shows its result.</figcaption>
-          </figure>
-          <ul class="studio-points">
-            <li><strong>The tool.</strong> Rename it (its calls in this file are rewritten; files that import it are not), add or delete methods, <strong>Show code</strong>, <strong>Delete tool</strong>.</li>
-            <li><strong>A method.</strong> Its name, parameters (name, type, default), return type, <code>internal</code> (only the tool itself and this file's tests may call it), and its body — an <em>Expression</em> (<code>-&gt; value</code>) or a <em>Block</em> of statements, where native ops (<code>fs</code>, <code>cmd</code>, <code>git</code>, <code>http</code>, <code>json</code>, …) are available.</li>
-            <li><strong>Run method.</strong> Type the arguments as MHL values (<code>"text"</code>, <code>3</code>, <code>true</code>, <code>[1, 2]</code>). It saves the file and calls the method for real — native ops do run — in a throwaway program outside your folder, so nothing else is written to the workspace.</li>
-          </ul>
-        </section>
+          <section class="doc-section" id="tools" data-title="tool builder method parameters defaults return type internal body expression block test run method">
+            <h2 data-pt="Criar e testar ferramentas">Build and test tools</h2>
+            <p class="feature-lede">Use <strong>+ → Tool</strong> to create a tool, then select a method in the inspector. Set its parameters, default values, return type and body.</p>
+            <div class="code-examples" data-label="Tool source and method arguments" data-pt-label="Código e argumentos do método">
+              <div>
+                <span>reply_format.mh</span>
+                <pre><code class="language-mhl" data-example="reply_format.mh">export tool ReplyFormat {
+    greet(name: string): string -> "hello ${name}"
+}
 
-        <section class="feature doc-section" id="code" data-title="code editor monaco lsp language server diagnostics completion hover signature help go to definition">
-          <div class="feature-head"><h2><span class="feature-num">09</span>The code editor</h2><span class="status status-full">Available</span></div>
-          <p class="feature-lede">A Monaco editor with MHL highlighting and the bundled <code>mhl lsp</code>: diagnostics, completion, hover, signature help and go-to-definition — across the folder's imports.</p>
-          <figure class="studio-fig studio-fig-wide">
-            <a class="studio-shot-frame" href="assets/studio/code-hover.webp" target="_blank" rel="noreferrer"><img src="assets/studio/code-hover.webp" width="2080" height="1312" loading="lazy" alt="Code view of support_triage.mh with a hover card over Tickets: tool Tickets, its doc comment Deterministic helpers the support workflow calls, and its methods normalize, urgency and priority." /></a>
-            <figcaption>Code view, hovering an imported tool: its doc comment and its methods, read from <code>tools/tickets.mh</code>.</figcaption>
-          </figure>
-        </section>
+test Greeting {
+    describe format {
+        are_equal(ReplyFormat.greet("support team"), "hello support team")
+    }
+}</code></pre>
+              </div>
+              <div>
+                <span data-pt="Entrada do campo name">Value for name</span>
+                <pre><code class="language-mhl">"support team"</code></pre>
+              </div>
+              <div>
+                <span data-pt="Resultado do método">Method result</span>
+                <pre><code class="language-json">"hello support team"</code></pre>
+              </div>
+            </div>
+            <p>In the inspector's test form, enter the MHL literal <code>"support team"</code> and click <strong>Run method</strong>.</p>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/tool-method.webp" target="_blank" rel="noreferrer"><img src="assets/studio/tool-method.webp" width="2720" height="1472" loading="lazy" alt="The tool inspector runs ReplyFormat.greet with support team as input and returns hello support team." /></a>
+              <figcaption><strong>Run method</strong> called <code>ReplyFormat.greet("support team")</code> through the bundled runtime and shows its result.</figcaption>
+            </figure>
+            <details class="doc-note">
+              <summary id="tool-method-effects" data-pt="Escopo, renomeação e efeitos do método">Method scope, renames, and effects</summary>
+              <p><code>internal</code> methods can be called by their tool and by that file's tests. A method body can be an expression or a block. A tool rename updates calls in the current file. Update imports and callers in other files separately.</p>
+              <p><strong>Run method</strong> saves the file and invokes the method in a temporary program. Native operations in the method body run with their normal effects.</p>
+            </details>
+          </section>
 
-        <section class="feature doc-section" id="running" data-title="run execute live status highlight path events logs variables inputs validate pause approve resume cancel checkpoint jsonl">
-          <div class="feature-head"><h2><span class="feature-num">10</span>Running a workflow</h2><span class="status status-full">Available</span></div>
-          <p class="feature-lede"><strong>Run</strong> starts a real <code>mhl run</code> of the selected workflow and draws it on the diagram as it goes.</p>
-          <div class="studio-figs">
-            <figure class="studio-fig">
-              <a class="studio-shot-frame" href="assets/studio/run-inputs.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-inputs.webp" width="884" height="416" loading="lazy" alt="The Inputs for SupportTriage popover under the Run button: ticket as a string with its default as placeholder, approved as a bool select showing default (false), a Validate button and Run SupportTriage, with Enter to run." /></a>
+          <section class="doc-section" id="code" data-title="code editor Monaco syntax highlighting mhl lsp language server diagnostics completion hover go to definition">
+            <h2 data-pt="Navegar no editor de código">Navigate the code editor</h2>
+            <p>Use <strong>Code</strong> to focus on the file or <strong>Split</strong> to see it beside the diagram. The bundled language server provides diagnostics, completion, hover, signature help, and go-to-definition across imports.</p>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/code-hover.webp" target="_blank" rel="noreferrer"><img src="assets/studio/code-hover.webp" width="2080" height="1312" loading="lazy" alt="The editor tooltip lists the imported Tickets tool and its three methods." /></a>
+              <figcaption>Code view, hovering an imported tool: its doc comment and its methods, read from <code>tools/tickets.mh</code>.</figcaption>
+            </figure>
+          </section>
+
+          <section class="doc-section" id="running" data-title="execute run live inputs validate diagnostics panel events logs vars variables">
+            <h2 data-pt="Executar e acompanhar um workflow">Run and follow a workflow</h2>
+            <ol>
+              <li>Select the workflow and open the arrow beside <strong>Run</strong>.</li>
+              <li>Fill the typed inputs and click <strong>Validate</strong> to check them with a dry run.</li>
+              <li>Click <strong>Run</strong> to follow the actual steps and taken path on the diagram.</li>
+            </ol>
+            <figure class="studio-figure studio-figure-narrow">
+              <a class="studio-shot-frame" href="assets/studio/run-inputs.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-inputs.webp" width="884" height="416" loading="lazy" alt="The run inputs form shows a ticket field, an approved selector, and Validate and Run buttons." /></a>
               <figcaption>The arrow next to <strong>Run</strong>: a form built from the declared inputs and their types. <strong>Validate</strong> checks them with a dry run.</figcaption>
             </figure>
-            <figure class="studio-fig studio-fig-tall">
-              <a class="studio-shot-frame" href="assets/studio/run-live.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-live.webp" width="1100" height="1200" loading="lazy" alt="The diagram during a run: Normalize and Classify are marked SUCCEEDED with the high edge in green, and both branches of the Draft parallel group are marked RUNNING." /></a>
+            <figure class="studio-figure studio-figure-portrait">
+              <a class="studio-shot-frame" href="assets/studio/run-live.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-live.webp" width="1100" height="1200" loading="lazy" alt="Normalize and Classify have succeeded while both Draft branches are running." /></a>
               <figcaption>Live: finished steps and the path taken turn green; both branches of <code>Draft</code> are still <em>RUNNING</em>.</figcaption>
             </figure>
-          </div>
-          <figure class="studio-fig studio-fig-wide">
-            <a class="studio-shot-frame" href="assets/studio/run-paused.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-paused.webp" width="3200" height="2000" loading="lazy" alt="A run paused at the Approve step: the path from Start through Normalize, Classify and both Draft branches is green, Approve is amber and marked PAUSED, the toolbar shows a Resume button, and the run panel shows a Waiting for a decision card with the pause reason and a Set inputs and resume button, the session id and the steps executed." /></a>
-            <figcaption>Human in the loop: the run reached <code>pause("urgent reply needs a human: …")</code> in <code>Approve</code> and waits for a decision.</figcaption>
-          </figure>
-          <ul class="studio-points">
-            <li><strong>Pause and resume.</strong> A run that reaches <code>pause("…")</code> stops there, resumable, with its reason in the panel. <strong>Set inputs and resume…</strong> opens the inputs form: set what the gate reads (here <code>approved = true</code>) and <strong>Resume</strong> — the paused step runs again with them, and the steps before it are skipped, not re-run.</li>
-            <li><strong>Cancel.</strong> A run in flight can be cancelled; it saves a checkpoint you can resume from.</li>
-            <li><strong>The run panel.</strong> <em>Execution</em> has the session, the steps executed and those skipped on resume; <em>Events</em> every <code>run_start</code> / <code>step_start</code> / <code>step_end</code> with its time, step and outcome (<code>goto → Draft</code>, <code>ok · 612 ms</code>); <em>Logs</em> the run's output; <em>Variables</em> its result. <strong>Clear</strong> clears the execution view.</li>
-          </ul>
-          <figure class="studio-fig studio-fig-wide">
-            <a class="studio-shot-frame" href="assets/studio/run-completed.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-completed.webp" width="2080" height="1536" loading="lazy" alt="After resuming: every step on the taken path, Approve and Send included, is green and marked SUCCEEDED, and the Variables tab shows the result: reply and urgency 4; the status reads Succeeded." /></a>
-            <figcaption>Resumed with <code>approved = true</code>: the run succeeds and <em>Variables</em> shows its <code>output:</code>.</figcaption>
-          </figure>
-          <figure class="studio-fig studio-fig-wide">
-            <a class="studio-shot-frame" href="assets/studio/run-events.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-events.webp" width="2080" height="496" loading="lazy" alt="The Events tab: a table with Time, Event, Step and Detail columns listing RunStarted, StepEntered and StepExited for Normalize and Classify — goto → Draft — and the two Draft branches entering in parallel." /></a>
-            <figcaption>The <em>Events</em> tab: the runtime's own event stream, step by step.</figcaption>
-          </figure>
-          <div class="tip-row"><span>SAME RUNTIME</span><p>A run from the studio is the same <code>mhl run --format jsonl</code> you can start from a terminal, with the runtime bundled in the app — what you see on the diagram is the runtime's own event stream. Agent CLIs and their API keys come from your login shell's environment, as in a terminal.</p></div>
-        </section>
 
-        <section class="feature doc-section" id="mcp" data-title="mcp test bench serve mcp stdio http streamable token curl tools call run start resume cancel resources manifest console traffic server log">
-          <div class="feature-head"><h2><span class="feature-num">11</span>The MCP test bench</h2><span class="status status-partial">Preview</span></div>
-          <p class="feature-lede"><strong>Editor | MCP</strong> swaps the editor for a bench that serves the open folder with <code>mhl serve mcp</code> — one tool per workflow, a manifest resource for each — exactly as Claude Desktop, VS Code or any other MCP client would see it. It is laid out like an API client. See <a href="Docs-Servers.dc.html">Servers</a> for the protocol itself.</p>
-          <figure class="studio-fig studio-fig-wide">
-            <a class="studio-shot-frame" href="assets/studio/mcp-call.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-call.webp" width="3200" height="2000" loading="lazy" alt="The MCP bench over HTTP: on the left a tree with Tools (SupportTriage), Run control (mhl_run_start, status, resume, cancel, list, logs), Resources, Runs and Raw request; in the middle the SupportTriage tool with tools/call, its URL and Send, an Arguments table generated from its input schema with approved true and a ticket, and below the response: OK, 944 ms, 293 B, with the reply and urgency as pretty JSON." /></a>
-            <figcaption>A <code>tools/call</code> of the <code>SupportTriage</code> workflow over Streamable HTTP, with its arguments generated from the tool's <code>inputSchema</code>.</figcaption>
-          </figure>
-          <ul class="studio-points">
-            <li><strong>Transport.</strong> <em>stdio</em>, or <em>HTTP</em> on a free loopback port with a random bearer token. <strong>URL</strong>, <strong>Token</strong> and <strong>curl</strong> copy what another client needs to reach the same server.</li>
-            <li><strong>Left:</strong> a filterable tree of what the server serves — tools (<code>CALL</code>), the <code>mhl_run_*</code> control tools (<code>CTRL</code>), resources (<code>READ</code>), runs, and a <strong>Raw request</strong> for any method with any params.</li>
-            <li><strong>Middle:</strong> the request — method, address and <strong>Send</strong> — then the arguments, as a key/value form generated from the tool's <code>inputSchema</code>, as <strong>JSON</strong>, or the <strong>Schema</strong> and <strong>Docs</strong> themselves.</li>
-            <li><strong>Below:</strong> the response, with its status, time and size, shown <strong>Pretty</strong> (highlighted, foldable), <strong>Raw</strong> or as a <strong>Table</strong>. A string that holds JSON, such as an agent CLI's raw output, is shown decoded and marked <code>JSON string</code>.</li>
-          </ul>
-          <figure class="studio-fig studio-fig-wide">
-            <a class="studio-shot-frame" href="assets/studio/mcp-run.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-run.webp" width="2176" height="1216" loading="lazy" alt="An async run under Runs: SupportTriage, paused, with its run id and a run/cancel button, a progress bar, the steps reached Normalize → Classify → DraftEmpathetic → DraftConcise → Approve, 5 of 8 steps run, the pause reason, a run/resume form with approved and ticket, and the run's vars below." /></a>
-            <figcaption>An async run from <code>run/start</code>: paused at the gate, with <code>run/resume</code> and <code>run/cancel</code> one click away.</figcaption>
-          </figure>
-          <figure class="studio-fig studio-fig-wide">
-            <a class="studio-shot-frame" href="assets/studio/mcp-resource.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-resource.webp" width="2720" height="1904" loading="lazy" alt="The resources/read of mhl://workflow/SupportTriage returning the workflow manifest — async tool, checkpoint strategy per_step, declared agents Drafter and Reviewer and tool Tickets, description, file and input schema — above the console's Traffic tab listing each JSON-RPC message with time, method, id, HTTP status, duration and size." /></a>
-            <figcaption>The workflow's manifest resource, and the <em>Traffic</em> console with every JSON-RPC message.</figcaption>
-          </figure>
-          <ul class="studio-points">
-            <li><strong>Async runs (HTTP only).</strong> Switch a tool's method from <code>tools/call</code> to <code>run/start</code>: it returns at once and the run is followed under <strong>Runs</strong> — progress, the steps reached, its vars, logs and status. A paused run is resumed with new arguments (<code>run/resume</code>); a running one can be cancelled.</li>
-            <li><strong>Console.</strong> <em>Traffic</em> lists every JSON-RPC message with its status, time and size (status polls are hidden unless you ask for them); <em>Server log</em> is the server's own output.</li>
-            <li><strong>Saved files only.</strong> The server reads the files on disk when it starts. The bench flags unsaved files and offers a restart after a save.</li>
-          </ul>
-        </section>
+            <h3 id="studio-resume" data-pt="Pausar para aprovação e retomar">Pause for approval and resume</h3>
+            <p>In <code>SupportTriage</code>, an urgent ticket stops at <code>Approve</code>. Click <strong>Set inputs and resume…</strong>, set <code>approved</code> to <code>true</code>, and resume. The gate runs again with the updated inputs.</p>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/run-paused.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-paused.webp" width="3200" height="2000" loading="lazy" alt="The urgent run is paused at Approve. Its reason and Set inputs and resume button appear in the run panel." /></a>
+              <figcaption>Human in the loop: the run reached <code>pause("urgent reply needs a human: …")</code> in <code>Approve</code> and waits for a decision.</figcaption>
+            </figure>
+            <details class="doc-note">
+              <summary id="studio-typed-gates" data-pt="Decisões tipadas, cancelamento e checkpoints">Typed decisions, cancellation, and checkpoints</summary>
+              <p>For <code>pause(reason, decision: T)</code>, Studio labels the step <em>Gate · T</em> and builds a decision form from its schema. Submit it with <strong>Resume with decision</strong>. <strong>Cancel</strong> stops an active run. When a resumable checkpoint is available, <strong>Resume</strong> continues from it.</p>
+            </details>
 
-        <section class="feature doc-section" id="example" data-title="example sample support desk triage workflow agents tools reproduce">
-          <div class="feature-head"><h2><span class="feature-num">12</span>The example on this page</h2><span class="status status-full">Available</span></div>
-          <p class="feature-lede">Every screenshot above is the same small folder, <code>support-desk/</code>. Its two agents are shell commands standing in for model CLIs, so it runs offline — swap their <code>command</code>/<code>args</code> for <code>claude</code>, <code>codex</code>, … to use real ones.</p>
-          <p class="block-label">support_triage.mh</p>
-          <div class="code-wrap">
-            <button class="copy-button" type="button" data-copy="copy">Copy</button>
-            <pre class="code-block"><code class="language-mhl">import { Drafter, Reviewer } from "./agents/assistants.mh"
+            <h3 id="studio-run-panel" data-pt="Consultar eventos, logs e variáveis">Read events, logs, and variables</h3>
+            <p><strong>Execution</strong> shows the session and steps taken. <strong>Events</strong> shows step entries and exits. <strong>Logs</strong> shows runtime output and <strong>Variables</strong> shows the result. <strong>Clear</strong> resets the execution view.</p>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/run-completed.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-completed.webp" width="2080" height="1536" loading="lazy" alt="The resumed run succeeded after Send. The Variables tab shows the reply and urgency 4." /></a>
+              <figcaption>Resumed with <code>approved = true</code>: the run succeeds and <em>Variables</em> shows its <code>output:</code>.</figcaption>
+            </figure>
+            <details class="doc-note">
+              <summary id="studio-events-example" data-pt="Ver a sequência de eventos do exemplo">View the sample event stream</summary>
+              <p>The panel reads events from <code>mhl run --format jsonl</code>. Agent executables and credentials come from the login shell environment.</p>
+              <figure class="studio-figure">
+                <a class="studio-shot-frame" href="assets/studio/run-events.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-events.webp" width="2080" height="496" loading="lazy" alt="The Events tab records when Normalize and Classify ran and both parallel branches started." /></a>
+                <figcaption>The <em>Events</em> tab: the runtime's own event stream, step by step.</figcaption>
+              </figure>
+            </details>
+          </section>
+
+          <section class="doc-section" id="mcp" data-title="mcp test bench stdio http streamable token curl tools call run start resume cancel resources manifest traffic server log saved files">
+            <h2 data-pt="Testar o servidor MCP no Studio">Test the MCP server in Studio</h2>
+            <p class="feature-lede">Open <strong>MCP</strong> in the top toolbar and serve the workspace over stdio or HTTP. Studio starts the bundled <code>mhl serve mcp</code>. For the protocol and CLI options, see the <a href="Docs-Servers.dc.html">server guide</a>.</p>
+
+            <h3 id="bench-call" data-pt="Chamar uma ferramenta">Call a tool</h3>
+            <p>Pick <code>SupportTriage</code> under <strong>Tools</strong>. Set <code>approved</code> to <code>true</code> for a complete synchronous call and click <strong>Send</strong>. Enter inputs in the form or as JSON.</p>
+            <pre><code class="language-json">{
+  "ticket": "URGENT: I was charged twice, please refund",
+  "approved": true
+}</code></pre>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/mcp-call.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-call.webp" width="3200" height="2000" loading="lazy" alt="The MCP bench calls SupportTriage with a ticket and approved set to true. The result shows reply and urgency." /></a>
+              <figcaption>A <code>tools/call</code> of the <code>SupportTriage</code> workflow over Streamable HTTP, with its arguments generated from the tool's <code>inputSchema</code>.</figcaption>
+            </figure>
+            <details class="doc-note">
+              <summary id="bench-transport" data-pt="Transporte e arquivos salvos">Transport and saved files</summary>
+              <p>HTTP binds a free loopback port and uses a generated bearer token. Use <strong>URL</strong>, <strong>Token</strong> or <strong>curl</strong> to connect another client. Keep the token private. The server loads saved files when it starts, and the bench offers to restart it after a save.</p>
+            </details>
+
+            <h3 id="bench-run" data-pt="Acompanhar uma execução assíncrona por HTTP">Follow an async run over HTTP</h3>
+            <p>Choose HTTP and use <code>run/start</code> to start the workflow without waiting for completion. Under <strong>Runs</strong>, inspect the steps reached, variables and logs. Use <code>run/resume</code> after a pause or <code>run/cancel</code> while work is in progress.</p>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/mcp-run.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-run.webp" width="2176" height="1216" loading="lazy" alt="The MCP Runs view shows a paused SupportTriage run, its progress and the resume inputs." /></a>
+              <figcaption>An async run from <code>run/start</code>: paused at the gate, with <code>run/resume</code> and <code>run/cancel</code> one click away.</figcaption>
+            </figure>
+
+            <h3 id="bench-traffic" data-pt="Inspecionar recursos e tráfego JSON-RPC">Inspect resources and JSON-RPC traffic</h3>
+            <p>Under <strong>Resources</strong>, read <code>mhl://workflow/SupportTriage</code> for the manifest. <strong>Raw request</strong> accepts a custom method and params. The console shows JSON-RPC traffic and server logs, with status polls hidden by default.</p>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/mcp-resource.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-resource.webp" width="2720" height="1904" loading="lazy" alt="The MCP bench displays the SupportTriage workflow manifest and a log of JSON-RPC requests." /></a>
+              <figcaption>The workflow's manifest resource, and the <em>Traffic</em> console with every JSON-RPC message.</figcaption>
+            </figure>
+            <details class="doc-note">
+              <summary id="bench-response" data-pt="Formatos de resposta">Response views</summary>
+              <p>Inspect status, time, and size. <strong>Pretty</strong> shows foldable JSON, <strong>Raw</strong> preserves the original body, and <strong>Table</strong> displays tabular values. A decoded string containing JSON is marked <code>JSON string</code>. Click the label to see the original string.</p>
+            </details>
+          </section>
+
+          <section class="doc-section" id="example" data-title="example support desk support_triage reproduce screenshots agents tools checkpoint approval urgent route">
+            <h2 data-pt="Reproduzir o exemplo SupportTriage">Try the SupportTriage example</h2>
+            <p class="feature-lede">Create a <code>support-desk/</code> folder and save each file at the path on its tab. Open the folder in Studio, then open <code>support_triage.mh</code> in Split view.</p>
+            <p>The two demo agents use local <code>sh</code> commands to draft replies offline. Run with the defaults to pause at <code>Approve</code>, or enter <code>hello</code> as the ticket to take the <code>AutoReply</code> path.</p>
+            <div class="code-examples" data-label="Support desk project files" data-pt-label="Arquivos do projeto SupportTriage">
+              <div>
+                <span>support_triage.mh</span>
+                <pre><code class="language-mhl" data-example="support_triage.mh">import { Drafter, Reviewer } from "./agents/assistants.mh"
 import { Tickets } from "./tools/tickets.mh"
 
 /// Triages a support ticket, drafts replies with two agents and asks a human before sending urgent ones.
@@ -480,13 +623,10 @@ workflow SupportTriage {
         complete()
     }
 }</code></pre>
-          </div>
-          <p class="block-label">agents/assistants.mh</p>
-          <div class="code-wrap">
-            <button class="copy-button" type="button" data-copy="copy">Copy</button>
-            <pre class="code-block"><code class="language-mhl">// Two local "assistants": shell commands standing in for real model CLIs,
-// so the workflow runs offline. Swap `command`/`args` for claude, codex, ...
-export agent Drafter {
+              </div>
+              <div>
+                <span>agents/assistants.mh</span>
+                <pre><code class="language-mhl" data-example="agents/assistants.mh">export agent Drafter {
     command: "sh"
     args: ["-c", "sleep 0.6; echo 'We are sorry about the double charge - a refund is on its way.'"]
 }
@@ -495,11 +635,10 @@ export agent Reviewer {
     command: "sh"
     args: ["-c", "sleep 0.9; echo 'Refund issued. You will see it in 3-5 business days.'"]
 }</code></pre>
-          </div>
-          <p class="block-label">tools/tickets.mh</p>
-          <div class="code-wrap">
-            <button class="copy-button" type="button" data-copy="copy">Copy</button>
-            <pre class="code-block"><code class="language-mhl">// Deterministic helpers the support workflow calls.
+              </div>
+              <div>
+                <span>tools/tickets.mh</span>
+                <pre><code class="language-mhl" data-example="tools/tickets.mh">// Deterministic helpers the support workflow calls.
 export tool Tickets {
     normalize(text: string): string -> text.trim().to_lower()
 
@@ -521,158 +660,35 @@ export tool Tickets {
         return "low"
     }
 }</code></pre>
-          </div>
-          <p>The same folder runs without the studio: <code>mhl run support_triage.mh</code> pauses at <code>Approve</code>, and <code>--input approved=true</code> (or <code>--input "ticket=hello"</code>, which takes the <code>AutoReply</code> branch) runs it to the end.</p>
-        </section>
+              </div>
+              <div>
+                <span data-pt="Executar na CLI">Run in the terminal</span>
+                <pre><code class="language-sh">mhl lint .
+mhl run support_triage.mh --session support-demo
+mhl run support_triage.mh --session support-demo --resume --input approved=true
+mhl run support_triage.mh --input ticket=hello</code></pre>
+              </div>
+            </div>
+            <p>The urgent example returns <code>urgency: 4</code> after approval. The routine example reaches <code>AutoReply</code> and <code>Send</code>.</p>
+          </section>
 
-        <section class="feature doc-section" id="limits" data-title="limitations known limits windows cancel unsigned auto update transitions tool method drag">
-          <div class="feature-head"><h2><span class="feature-num">13</span>Known limits</h2><span class="status status-partial">Preview</span></div>
-          <ul class="studio-points">
-            <li>Only transitions that are a whole line can be deleted on the diagram — a <code>goto</code>, an <code>if (…) goto</code>, a single arm. The rest are edited in the code.</li>
-            <li>Linking a step to a route by dragging is not supported yet: write <code>goto Route(x)</code> in the step.</li>
-            <li>Tool methods cannot be dragged onto the diagram yet, and the tool inspector opens for a tool created with <strong>+ → Tool</strong>: call an existing tool's methods, and edit its methods, in the code.</li>
-            <li>On Windows, cancel ends the run's processes at once; a resume re-runs the interrupted step.</li>
-            <li>The installers are not code-signed yet, and there is no auto-update: download new versions from GitHub Releases.</li>
-          </ul>
-        </section>
+          <section class="doc-section" id="limits" data-title="limits windows cancel unsigned no auto update transitions route drag tool inspector">
+            <h2 data-pt="Limitações">Known limits</h2>
+            <ul>
+              <li>Use <strong>Code</strong> for <code>goto Route(x)</code> and edge edits that span part of a line.</li>
+              <li>Use <strong>+ → Tool</strong> to open the visual tool builder. Edit existing tool files and add calls to their methods in the code editor.</li>
+              <li>On Windows, cancellation terminates the run's process tree. Resuming re-runs the interrupted step when a checkpoint is available.</li>
+              <li>Install updates from the <a href="download.html#studio">download page</a> or GitHub Releases.</li>
+            </ul>
+          </section>
+        </article>
       </div>
-
-      <nav style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:24px;padding-top:28px;border-top:1px solid var(--line)">
-        <a href="Docs-Servers.dc.html" style="display:grid;gap:5px;border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--panel);color:var(--ink)">
-          <span data-pt="← Anterior" style="color:var(--muted);font:12px 'DM Mono',monospace;letter-spacing:.12em;text-transform:uppercase">← Previous</span>
-          <strong data-pt="Servidores" style="font-size:16.5px">Servers</strong>
-        </a>
-        <a href="Docs-Reference.dc.html" style="display:grid;gap:5px;justify-items:end;text-align:right;border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--panel);color:var(--ink)">
-          <span data-pt="Próximo →" style="color:var(--muted);font:12px 'DM Mono',monospace;letter-spacing:.12em;text-transform:uppercase">Next →</span>
-          <strong data-pt="Referência" style="font-size:16.5px">Reference</strong>
-        </a>
-      </nav>
     </div>
-
-  </div>
-
-  <footer style="border-top:1px solid var(--line)">
-    <div style="max-width:1460px;margin:0 auto;padding:26px clamp(18px,3vw,40px);display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;color:var(--muted);font-size:14px">
-      <span>© 2026 MHL · <span data-pt="Criado por Yan Justino">Created by Yan Justino</span></span>
-      <span style="display:flex;flex-wrap:wrap;gap:16px">
-        <a href="Docs-Reference.dc.html" data-pt="Referência">Reference</a>
-        <a href="Docs-Extensions.dc.html" data-pt="Extensões">Extensions</a>
-        <a href="Docs-Servers.dc.html" data-pt="Servidores">Servers</a>
-        <a href="Docs-Studio.dc.html">Studio</a>
-        <a href="https://github.com/mh-language/mhl-core-runtime" target="_blank" rel="noreferrer">GitHub ↗</a>
-      </span>
-    </div>
+    <span class="visually-hidden" id="copy-status" role="status"></span>
+  </main>
+  <footer class="container site-footer">
+    <a class="footer-brand" href="index.html">MHL <span>Meta-Harness Language</span></a>
+    <a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a>
   </footer>
-</div>
-</x-dc>
-<script type="text/x-dc" data-dc-script>
-const KEYWORDS=new Set('import from as export loop entry route var mem if else while try catch finally return break goto for in self fail pause'.split(' '));
-const DECLS=new Set('agent router memory tool pipeline prompt extension parallel stage step input output test describe'.split(' '));
-const CONSTS=new Set(['true','false','null']);
-const esc=(v)=>v.replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const span=(cls,v)=>'<span class="'+cls+'">'+v+'</span>';
-function stringBody(value){let out='',cursor=0;for(const m of value.matchAll(/\\?\${[^}]*}/g)){out+=esc(value.slice(cursor,m.index));out+=span(m[0].startsWith('\\')?'tok-escape':'tok-var',esc(m[0]));cursor=m.index+m[0].length;}return out+esc(value.slice(cursor));}
-function highlight(src){let html='',i=0;while(i<src.length){
- if(src.startsWith('//',i)){const e=src.indexOf('\n',i);const v=src.slice(i,e<0?src.length:e);html+=span('tok-comment',esc(v));i+=v.length;continue;}
- if(src.startsWith('"""',i)){const e=src.indexOf('"""',i+3);const f=e<0?src.length:e+3;const v=src.slice(i,f);html+=span('tok-string',stringBody(v));i=f;continue;}
- if(src[i]==='"'){let e=i+1;while(e<src.length){if(src[e]==='\\')e+=2;else if(src[e++]==='"')break;}const v=src.slice(i,e);html+=span('tok-string',stringBody(v));i=e;continue;}
- const num=src.slice(i).match(/^\d+(?:\.\d+)?(?:ms|s|m|h|d)\b/)||src.slice(i).match(/^\d+(?:\.\d+)?\b/);
- if(num){html+=span('tok-number',num[0]);i+=num[0].length;continue;}
- const id=src.slice(i).match(/^[a-zA-Z_][a-zA-Z0-9_]*/);
- if(id){const v=id[0],after=src.slice(i+v.length);let cls='tok-variable';
-  if(DECLS.has(v))cls='tok-declaration';else if(KEYWORDS.has(v))cls='tok-keyword';else if(CONSTS.has(v))cls='tok-boolean';
-  else if(/^\s*:/.test(after))cls='tok-property';else if(/^\s*\(/.test(after))cls='tok-function';
-  html+=span(cls,v);i+=v.length;continue;}
- const op=src.slice(i).match(/^(?:==|!=|<=|>=|&&|\|\||->|\.\.|[+*/%<>=!^-])/);
- if(op){html+=span('tok-operator',esc(op[0]));i+=op[0].length;continue;}
- const ch=src[i];html+=/[{}[\]().,:]/.test(ch)?span('tok-punctuation',esc(ch)):esc(ch);i+=1;}
- return html;}
-function highlightJson(src){let html='',i=0;while(i<src.length){
- if(src[i]==='"'){let e=i+1;while(e<src.length){if(src[e]==='\\')e+=2;else if(src[e++]==='"')break;}const v=src.slice(i,e);
-  html+=span(/^\s*:/.test(src.slice(e))?'tok-json-key':'tok-json-string',esc(v));i=e;continue;}
- const num=src.slice(i).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/);
- if(num){html+=span('tok-json-number',num[0]);i+=num[0].length;continue;}
- const lit=src.slice(i).match(/^(?:true|false|null)\b/);
- if(lit){html+=span('tok-json-literal',lit[0]);i+=lit[0].length;continue;}
- const ch=src[i];html+='{}[],:'.includes(ch)?span('tok-json-punctuation',esc(ch)):esc(ch);i+=1;}
- return html;}
-
-class Component extends DCLogic {
-  componentDidMount(){
-    document.querySelector('.docs-toc').open=matchMedia('(min-width: 1201px)').matches;
-    this.lang=localStorage.getItem('mhl-lang')||'en';
-    this.setTheme(localStorage.getItem('mhl-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
-    this.paintCode();
-    this.applyLang(this.lang);
-    this.bind();
-  }
-  setTheme(theme){
-    document.documentElement.classList.toggle('dark',theme==='dark');
-    const b=document.querySelector('#theme-toggle');
-    if(b)b.textContent=theme==='dark'?'☾':'☼';
-    this.theme=theme;
-  }
-  paintCode(){
-    document.querySelectorAll('code.language-mhl').forEach((el)=>{if(el.dataset.raw===undefined)el.dataset.raw=el.textContent;el.innerHTML=highlight(el.dataset.raw);});
-    document.querySelectorAll('code.language-json').forEach((el)=>{if(el.dataset.raw===undefined)el.dataset.raw=el.textContent;el.innerHTML=highlightJson(el.dataset.raw);});
-  }
-  applyLang(lang){
-    this.lang=lang;const pt=lang==='pt';
-    document.querySelectorAll('[data-pt]').forEach((el)=>{if(el.dataset.en===undefined)el.dataset.en=el.textContent;el.textContent=pt?el.dataset.pt:el.dataset.en;});
-    document.querySelectorAll('[data-pt-placeholder]').forEach((el)=>{if(el.dataset.enPlaceholder===undefined)el.dataset.enPlaceholder=el.placeholder;el.placeholder=pt?el.dataset.ptPlaceholder:el.dataset.enPlaceholder;});
-    document.querySelector('[data-playground]').href=pt?'playground.html':'playground-en.html';
-    const t=document.querySelector('#lang-toggle');if(t)t.textContent=pt?'EN':'PT';
-    localStorage.setItem('mhl-lang',lang);
-  }
-  bind(){
-    document.querySelector('#theme-toggle')?.addEventListener('click',()=>{const next=this.theme==='dark'?'light':'dark';this.setTheme(next);localStorage.setItem('mhl-theme',next);});
-    document.querySelector('#lang-toggle')?.addEventListener('click',()=>this.applyLang(this.lang==='pt'?'en':'pt'));
-    document.querySelectorAll('[data-copy="copy"], .copy-button').forEach((button)=>{
-      button.addEventListener('click',async()=>{
-        const code=button.parentElement.querySelector('code');
-        const text=code?(code.dataset.raw??code.textContent):'';
-        const idle=button.textContent;
-        try{await navigator.clipboard.writeText(text);button.textContent=this.lang==='pt'?'Copiado':'Copied';}
-        catch{button.textContent=this.lang==='pt'?'Selecione':'Select it';}
-        setTimeout(()=>{button.textContent=idle;},1400);
-      });
-    });
-    const search=document.querySelector('#site-search');
-    const blocks=[...document.querySelectorAll('.content .doc-section, .content .feature')];
-    search?.addEventListener('input',()=>{
-      const q=search.value.trim().toLowerCase();
-      let shown=0;
-      blocks.forEach((s)=>{
-        const hay=((s.dataset.title||'')+' '+s.textContent).toLowerCase();
-        const hide=q&&!hay.includes(q);
-        s.style.display=hide?'none':'';
-        if(!hide)shown+=1;
-      });
-      const empty=document.querySelector('#search-empty');
-      if(empty)empty.style.display=q&&shown===0?'block':'none';
-      const count=document.querySelector('#search-count');
-      if(count){count.style.display=q?'inline':'none';count.textContent=shown+(this.lang==='pt'?' seções':' sections');}
-    });
-    document.addEventListener('keydown',(e)=>{
-      if(e.key==='/'&&document.activeElement!==search&&!e.metaKey&&!e.ctrlKey){e.preventDefault();search?.focus();}
-    });
-    const links=[...document.querySelectorAll('[data-toc]')];
-    const targets=links.map((a)=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
-    const io=new IntersectionObserver((entries)=>{
-      entries.forEach((entry)=>{
-        if(!entry.isIntersecting)return;
-        links.forEach((a)=>{
-          const on=a.getAttribute('href')==='#'+entry.target.id;
-          a.style.color=on?'var(--ink)':'var(--muted)';
-          a.style.borderLeftColor=on?'var(--accent)':'transparent';
-          a.style.background=on?'var(--soft)':'transparent';
-        });
-      });
-    },{rootMargin:'-12% 0px -75% 0px'});
-    targets.forEach((t)=>io.observe(t));
-  }
-  renderVals(){return {};}
-}
-</script>
 </body>
 </html>

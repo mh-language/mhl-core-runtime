@@ -225,11 +225,11 @@
 .trace-graph { margin: 16px 0 13px; padding: 11px; display: grid; gap: 12px; border: 1px solid var(--code-line); border-radius: 6px; background: radial-gradient(#54655a70 1px, transparent 1px) 0 0 / 15px 15px, #ffffff03; }
 .trace-row { display: flex; justify-content: center; align-items: stretch; gap: 5px 12px; position: relative; }
 .trace-row + .trace-row::before { content: ""; width: 1px; height: 12px; background: #758479; position: absolute; bottom: 100%; left: 50%; }
-.trace-row:has(.trace-node:nth-child(2)):not(:has(.trace-node:nth-child(3)))::after {
+.trace-row:has(> .trace-node:nth-child(2)):not(:has(> .trace-node:nth-child(3)))::after {
   content: ""; position: absolute; top: -7px; left: 25%; right: 25%; height: 7px;
   border: 1px solid #758479; border-bottom: 0; border-radius: 3px 3px 0 0; pointer-events: none;
 }
-.trace-row:has(.trace-node:nth-child(2)):not(:has(.trace-node:nth-child(3))) + .trace-row:not(:has(.trace-node:nth-child(2)))::after {
+.trace-row:has(> .trace-node:nth-child(2)):not(:has(> .trace-node:nth-child(3))) + .trace-row:not(:has(> .trace-node:nth-child(2)))::after {
   content: ""; position: absolute; bottom: calc(100% + 5px); left: 25%; right: 25%; height: 7px;
   border: 1px solid #758479; border-top: 0; border-radius: 0 0 3px 3px; pointer-events: none;
 }

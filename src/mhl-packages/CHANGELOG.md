@@ -1,0 +1,59 @@
+# Changelog
+
+Changes to the **official mhl extension packages** bundle (`src/mhl-packages`). The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A bundle is tagged
+`packages-vX.Y.Z`; each package also keeps its own version in its `extension.mh`, recorded per
+release in `release.json`. A version's section here becomes its GitHub Release notes.
+
+## Unreleased
+
+### Added
+
+- **`mhl.a2a` 1.0.0-beta.1** (`mhl-a2a`): the Agent2Agent (A2A) 0.2.x client, moved out of
+  the runtime. It has the built-in's id, declaration, results and error text, so a project that
+  locks it, or a runtime that bundles it, uses it instead of the built-in. The differences:
+  - a cancelled run or a timed-out step stops its request or polling at once (`$/cancel`);
+  - requests carry `User-Agent: mhl-a2a/<version>`;
+  - the process inherits only the proxy and CA variables;
+  - a result over 8 MiB fails its call.
+
+  It needs a runtime newer than v2.3.0, which cannot load it. Its smoke runs against a fake
+  agent on 127.0.0.1, so CI covers it.
+- **`mhl.mcp` 1.0.0-beta.1** (`mhl-mcp`): the Model Context Protocol client, moved out of the
+  runtime. It speaks the same revisions (stateless 2026-07-28, the 2025-11-25 and 2025-06-18
+  handshakes, `"auto"`) over stdio and HTTP. It has the built-in's id, declaration and results,
+  so a project that locks it, or a runtime that bundles it, uses it instead of the built-in.
+  A stdio server still inherits mhl's whole environment and working directory, so
+  `command: "npx"` needs no configuration. The differences:
+  - a cancelled run or a timed-out step kills its stdio server at once, or aborts its HTTP
+    request and sends the server `notifications/cancelled`;
+  - HTTP requests carry `User-Agent: mhl-mcp/<version>`;
+  - a result over 8 MiB fails its call.
+
+  It needs a runtime newer than v2.3.0, which cannot load it. Its smoke runs the repo's
+  `stdio_mock_server_*.mh` samples and fake servers on 127.0.0.1, so CI covers it.
+- A package's `smoke.sh` can exit 77 when the runtime cannot load the package. CI treats that
+  as a skip. A `packages-v*` release fails on it instead, because its `release.json` records a
+  runtime that would not run every package.
+
+### Changed
+
+- The packages moved back into the mhl monorepo
+  ([`mh-language/mhl-core-runtime`](https://github.com/mh-language/mhl-core-runtime)), under
+  `src/mhl-packages`. Bundles are now released there on `packages-vX.Y.Z` tags (cut with
+  `release.sh`), instead of `vX.Y.Z` tags in `mh-language/mhl-packages`. That repository is
+  gone, and with it the `v1.0.0-beta.1` to `v1.0.0-beta.3` bundles: a project whose lock file
+  pins one of their URLs must reinstall the package from a `packages-v*` release, which also
+  changes its pinned hash.
+- CI no longer runs Docker: the live-database tests and the smoke of the packages that need a
+  service run locally with `make integration`. CI still runs the unit tests, vet/clippy, the
+  six-platform archives and the smoke of the packages that need no service (the SQLite ones).
+- CI tests against the newest `v*` runtime release of the monorepo, stable before beta, now
+  that its releases also carry `studio-v*` and `packages-v*` tags.
+
+### Removed
+
+- **`mhl.blob.s3`** (`mhl-blob-s3`, the S3-compatible `blob` extension) is no longer part of
+  the bundle: bundles from this one on have no `mhl-blob-s3.tar.gz`. Object storage is being
+  reworked as a different proposal. The runtime is unchanged: extension kinds are generic, so a
+  project can still install its own `blob`-kind extension.

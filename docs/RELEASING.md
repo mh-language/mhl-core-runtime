@@ -1,12 +1,13 @@
 # Releasing
 
-This repository ships three products. Each has its own version, tag and `release.sh`:
+This repository ships four products. Each has its own version, tag and `release.sh`:
 
 | Product | Tag | Script | Version lives in | Published by | Published to |
 |---|---|---|---|---|---|
 | Language (`mhl` CLI) | `vX.Y.Z` | `src/mhl-runtime/release.sh` | the tag only (`mhl version` reads `git describe`) | `.github/workflows/release.yml` | GitHub Release (binaries, archives, checksums, a universal VSIX for `install.sh`) |
 | VS Code extension | `extensions-vX.Y.Z` | `src/mhl-vscode/release.sh` | `package.json` and `package-lock.json` (`"mhlRuntime"` pins the bundled language release) | `.github/workflows/publish-extension.yml` | VS Marketplace and Open VSX |
 | mhl studio | `studio-vX.Y.Z` | `src/mhl-studio/release.sh` | `tauri.conf.json`, `package.json`, `package-lock.json`, `Cargo.toml` | `.github/workflows/studio-release.yml` | GitHub Release, never marked "Latest" (unsigned installers) |
+| Official extension packages | `packages-vX.Y.Z` | `src/mhl-packages/release.sh` | the tag only (each package's own version is in its `extension.mh`, `src/main.go` / `Cargo.toml`) | `.github/workflows/packages-release.yml` | GitHub Release, never marked "Latest" (one `.tar.gz` per package, `SHA256SUMS`, `release.json`) |
 
 No script publishes anything from your machine. Each one does four things:
 
@@ -23,9 +24,10 @@ Release them in this order:
 
 1. **Language first.** The extension bundles a *released* language version: its script refuses an `mhlRuntime` that is not a tag on `origin`. The studio's sidecar takes its version from `git describe` over the `v*` tags, so it reports the new version only once that tag exists.
 2. **Extension next**, pinned to the new language tag (`--bump X.Y.Z --runtime vA.B.C`).
-3. **Studio last.**
+3. **Studio next.**
+4. **Packages last.** CI tests them against the latest *released* runtime (`v*`, stable before beta), so they see the new language version only once its release is published.
 
-Each product can also be released alone. The language never waits for the studio: the studio's checks are not part of the language's release gate.
+Each product can also be released alone. The language never waits for the studio or the packages: their checks are not part of the language's release gate.
 
 ## Choosing the version
 
@@ -36,16 +38,19 @@ Read the product's `## Unreleased` section:
 - A change that breaks an existing program or a published contract → think twice.
   - Language: major. Or minor, if the "Changed" entry tells users how to keep the old behaviour, as the stage-inputs change did.
   - Studio and extension (0.x): minor.
-- **Prerelease**: `v1.15.0-beta.1`. Only the language and the studio take one. The extension's version must be plain `X.Y.Z`.
+- **Prerelease**: `v1.15.0-beta.1`. Only the language, the studio and the packages take one. The extension's version must be plain `X.Y.Z`.
 
 To list what changed since the last release:
 
 ```sh
-git tag --sort=-creatordate | head            # latest tags of all three
+git tag --sort=-creatordate | head            # latest tags of all four
 git log --oneline v1.14.0..HEAD               # since a language tag
 git log --oneline studio-v0.7.0..HEAD -- src/mhl-studio
 git log --oneline extensions-v0.10.0..HEAD -- src/mhl-vscode
+git log --oneline packages-v1.0.0..HEAD -- src/mhl-packages
 ```
+
+The packages' first bundle from this repository has no `packages-v*` tag to compare with: the earlier ones are `v1.0.0-beta.1` to `v1.0.0-beta.3` in `mh-language/mhl-packages`. Continue that sequence (for example `1.0.0-beta.4` or `1.0.0`), and read its `## Unreleased` section instead.
 
 ## Before any release
 
@@ -144,6 +149,47 @@ git push
 
 **Verify:** `gh release view studio-v0.8.0`, and the download page (`docs/site/download.html`, which reads the GitHub releases API) offers it.
 
+## 4. Official extension packages — `packages-vX.Y.Z`
+
+CI runs no Docker, so first run the service integration locally. It needs Docker and an `mhl` binary, ideally the latest released one, which is what CI tests against:
+
+```sh
+cd src/mhl-packages
+make release
+python3 scripts/package_release.py prepare --runtime /path/to/mhl
+make integration MHL=/path/to/mhl
+#   starts every docker-compose service, runs the live-database tests and every
+#   package's smoke through the runtime, then removes the containers and volumes
+```
+
+Then:
+
+```sh
+./release.sh --bump 1.0.0
+#   CHANGELOG.md (src/mhl-packages): "## Unreleased" → "## 1.0.0 — <today>",
+#   with a fresh, empty "## Unreleased" above it. Nothing else changes.
+git diff CHANGELOG.md                      # review
+git commit -am "chore(release): packages 1.0.0"
+git push
+./release.sh 1.0.0 --dry-run               # optional
+./release.sh 1.0.0
+```
+
+- The bundle's version is only the tag. A package that changed needs its own version bumped by hand first: in `extension.mh`, and in `extVersion` in `src/main.go` (Rust: `version` in `Cargo.toml`).
+- The script checks that `## 1.0.0` exists, that the tree is clean and in sync, and that the tag is new. Then it runs the release-tooling tests, `package_release.py check-versions` (each manifest agrees with its source) and `make vet test`. It needs `go`, `cargo` and `python3`.
+- The workflow reruns packages.yml's checks for the tagged commit. They cover the six-platform archives, `release.json` and the smoke of the packages that need no service. It then publishes exactly those artifacts, with the version's CHANGELOG section and the package table as the release notes.
+- A package that the latest released runtime cannot load fails the release. Its `smoke.sh` exits 77, which CI on `main` only reports as a skip. For example, `mhl.a2a` needs a runtime newer than v2.3.0, so release that runtime first.
+- The release is never marked "Latest", which stays the language's. A prerelease version also gets GitHub's prerelease flag. The workflow refuses to replace an existing release.
+
+**Watch:** https://github.com/mh-language/mhl-core-runtime/actions/workflows/packages-release.yml
+
+**Verify:** `gh release view packages-v1.0.0`. It should have one `.tar.gz` per package, `SHA256SUMS` and `release.json`. Then install one package from it:
+
+```sh
+mhl extension install 'https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.0.0/mhl-store-sqlite.tar.gz#sha256=<its SHA256SUMS entry>'
+mhl extension doctor
+```
+
 ## When something goes wrong
 
 | Refusal | Fix |
@@ -154,6 +200,8 @@ git push
 | `"## Unreleased" is empty; nothing to release` | Write the CHANGELOG entries first. |
 | extension: `mhlRuntime … is not a tag on origin` | Release the language first, or pin an existing tag with `--bump X.Y.Z --runtime vA.B.C`. |
 | studio: `… says A but tauri.conf.json says B` | Run `./release.sh --bump <version>` again. |
+| packages: `<package>: manifest version differs from binary source` | Make that package's `extension.mh` version and its `src/main.go` `extVersion` (or `Cargo.toml` `version`) agree, then commit. |
+| packages workflow: `Release already exists` | That version is taken. Bump to the next one. |
 | `tag … already exists` | That version is taken. Bump to the next one. |
 
 If the workflow fails **after the tag was pushed**:

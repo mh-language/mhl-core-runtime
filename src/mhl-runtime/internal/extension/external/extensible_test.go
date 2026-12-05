@@ -3,8 +3,11 @@ package external
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mh-language/mhl-core-runtime/internal/extension"
 )
 
 func writeExtensible(t *testing.T, dir, source string) string {
@@ -182,5 +185,92 @@ func TestExtensiblePropertyAndMethodTypesRenderArraysAndShapes(t *testing.T) {
 	}
 	if d.Methods[0].Signature != "lookup(ids: string[]): string[]" {
 		t.Fatalf("method signature = %q", d.Methods[0].Signature)
+	}
+}
+
+// TestExtensibleRuleClauses: a property's `in [...]` and `sensitive [...]`
+// clauses become its PropertySpec's Values / Sensitive / SensitiveKeys, and a
+// property may itself be named `sensitive`.
+func TestExtensibleRuleClauses(t *testing.T) {
+	dir := t.TempDir()
+	p := writeExtensible(t, dir, `extensible mcp {
+    manifest: { id: "x.mcp", version: "1.0.0", api_version: "1", executable: "bin/x" }
+    properties: {
+        protocol: string in ["auto", "2026-07-28"] /// The revision.
+        password: string sensitive
+        headers: object sensitive ["Authorization", "Cookie"]
+        sensitive: string
+    }
+}
+`)
+	m, err := LoadManifest(p)
+	if err != nil {
+		t.Fatalf("LoadManifest: %v", err)
+	}
+	props := map[string]extension.PropertySpec{}
+	for _, ps := range m.Declares[0].Properties {
+		props[ps.Name] = ps
+	}
+	if got := props["protocol"]; !slices.Equal(got.Values, []string{"auto", "2026-07-28"}) || got.Documentation != "The revision." {
+		t.Errorf("protocol = %+v", got)
+	}
+	if got := props["password"]; !got.Sensitive || len(got.SensitiveKeys) != 0 {
+		t.Errorf("password = %+v, want Sensitive", got)
+	}
+	if got := props["headers"]; got.Sensitive || !slices.Equal(got.SensitiveKeys, []string{"Authorization", "Cookie"}) {
+		t.Errorf("headers = %+v, want SensitiveKeys", got)
+	}
+	if got, ok := props["sensitive"]; !ok || got.Sensitive || got.Type != "string" {
+		t.Errorf("a property named sensitive = %+v (present %v)", got, ok)
+	}
+}
+
+// A defaulted parameter is caller-optional, so the signature marks it "?"
+// the way every other LSP signature does (lsp.sigFromParams, the built-ins'
+// hand-written ones); a `///` on a parameter's own line documents that
+// parameter, while the method's doc stays on the method's first line.
+func TestExtensibleMethodOptionalAndDocumentedParams(t *testing.T) {
+	dir := t.TempDir()
+	p := writeExtensible(t, dir, `extensible remote {
+    manifest: {
+        id: "dev.mhl.remote",
+        version: "0.1.0",
+        api_version: "1",
+        executable: "bin/remote",
+        permissions: { network: ["*"], secrets: [] }
+    }
+
+    send(message: string, context: string = ""): object /// Send one message.
+    get_task( /// tasks/get for one task id.
+        id: string, /// Task id, as send() returned it.
+        history_length: number = 0, limit: number = 0 /// Two on a line: whose is it?
+    ): object
+}
+`)
+	m, err := LoadManifest(p)
+	if err != nil {
+		t.Fatalf("LoadManifest: %v", err)
+	}
+	send, get := m.Declares[0].Methods[0], m.Declares[0].Methods[1]
+	if send.Signature != "send(message: string, context?: string): object" {
+		t.Errorf("send signature = %q", send.Signature)
+	}
+	if !send.Params[1].Optional || send.Params[0].Optional {
+		t.Errorf("send params = %+v", send.Params)
+	}
+	if send.Documentation != "Send one message." || send.Params[0].Documentation != "" || send.Params[1].Documentation != "" {
+		t.Errorf("a single-line method's doc is the method's, never a parameter's: %+v", send)
+	}
+	if get.Documentation != "tasks/get for one task id." {
+		t.Errorf("get_task doc = %q", get.Documentation)
+	}
+	if get.Params[0].Documentation != "Task id, as send() returned it." {
+		t.Errorf("id doc = %q", get.Params[0].Documentation)
+	}
+	if get.Params[1].Documentation != "" || get.Params[2].Documentation != "" {
+		t.Errorf("a doc shared by two parameters on one line names neither: %+v", get.Params)
+	}
+	if get.Signature != "get_task(id: string, history_length?: number, limit?: number): object" {
+		t.Errorf("get_task signature = %q", get.Signature)
 	}
 }

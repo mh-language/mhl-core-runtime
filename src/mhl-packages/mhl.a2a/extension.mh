@@ -1,0 +1,41 @@
+/**
+A remote agent that speaks the Agent2Agent (A2A) protocol, revision 0.2.x, over
+JSON-RPC 2.0. Stateless: every call is an independent HTTP request, and a
+blocking send() polls tasks/get until the task ends, keeping nothing but the
+task id. Replaces the A2A client built into the mhl runtime: same id, same
+declaration and the same results, so a project that locks this package, or a
+runtime that bundles it, takes precedence over the built-in.
+**/
+extensible a2a {
+    manifest: {
+        id: "mhl.a2a",
+        version: "1.0.0-beta.1",
+        api_version: "1",
+        executable: "bin/mhl-a2a",
+        permissions: {
+            network: ["*"],
+            secrets: [],
+            environment: ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR"]
+        }
+    }
+
+    properties: {
+        url: string /// The agent's JSON-RPC endpoint. Required. The Agent Card is read from /.well-known/agent-card.json on the same origin.
+        headers: object sensitive ["Authorization", "Proxy-Authorization", "Cookie"] /// Request headers, sent on every call. Credential headers are redacted from output, even when written as literals; prefer env(...).
+        poll_interval: duration /// Delay between tasks/get polls while a sent task is still working. Default 1s.
+        poll_timeout: duration /// Give up polling a sent task after this. Default 120s.
+    }
+
+    send( /// message/send, then tasks/get until the task is completed, canceled, failed or rejected. Returns {kind: "message", text, parts, message_id, context_id} or {kind: "task", task_id, context_id, state, text, artifacts, history, status}. A task waiting on input (input-required, auth-required) is an error.
+        message: string, /// The message text to send to the remote agent.
+        context: string = "" /// A task or context id from a prior send(), to continue that conversation. Omit to start a new one.
+    ): object
+    agent_card(): object /// GET /.well-known/agent-card.json — the agent's advertised capabilities.
+    get_task( /// tasks/get for one task id, normalized as send() returns it.
+        id: string, /// Task id, as send() (or a prior get_task()) returned it.
+        history_length: number = 0 /// The most past messages to include in the task's history. Omit for the server's default.
+    ): object
+    cancel( /// tasks/cancel for one task id, normalized as send() returns it.
+        id: string /// Task id to cancel, as send() returned it.
+    ): object
+}

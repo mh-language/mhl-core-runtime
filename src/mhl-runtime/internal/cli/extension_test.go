@@ -183,6 +183,7 @@ func TestExtensionInstallMultiPlatformNoHostBinary(t *testing.T) {
 }
 
 func TestExtensionListEmptyProject(t *testing.T) {
+	t.Setenv("MHL_BUNDLED_EXTENSIONS", "") // no bundle: the list is the project's alone
 	t.Chdir(t.TempDir())
 	var buf bytes.Buffer
 	if err := cli.Run([]string{"extension", "list"}, &buf); err != nil {

@@ -1,0 +1,4 @@
+dist/
+__pycache__/
+# scripts/fetch-runtime.sh's runtime download
+/.dist/

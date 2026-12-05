@@ -31,6 +31,10 @@ func TestMain(m *testing.M) {
 		return
 	}
 	testBinary = os.Args[0]
+	// A bundle in the developer's environment (MHL_BUNDLED_EXTENSIONS) would
+	// add entries to every Discover/Inspect here; a test that wants one
+	// builds its own (writeBundle) and sets the variable itself.
+	os.Setenv(BundledDirEnv, "")
 	os.Exit(m.Run())
 }
 
@@ -50,6 +54,10 @@ func runFakeExtension() {
 	}
 
 	calls := 0
+	var (
+		cancelMu  sync.Mutex
+		cancelled = []uint64{} // request ids the host sent CancelMethod for
+	)
 	for in.Scan() {
 		var m message
 		if err := json.Unmarshal(in.Bytes(), &m); err != nil {
@@ -63,6 +71,9 @@ func runFakeExtension() {
 				api = v
 			}
 			res := initializeResult{APIVersion: api}
+			if os.Getenv("FAKE_CANCEL") == "1" {
+				res.Capabilities = []string{CapabilityCancel}
+			}
 			res.Extension.ID = "com.test.fake"
 			res.Extension.Version = "9.9.9"
 			if os.Getenv("FAKE_DECLARE") == "1" {
@@ -72,6 +83,12 @@ func runFakeExtension() {
 				}}
 			}
 			send(message{ID: m.ID, Result: mustRaw(res)})
+		case CancelMethod:
+			var cp cancelParams
+			_ = json.Unmarshal(m.Params, &cp)
+			cancelMu.Lock()
+			cancelled = append(cancelled, cp.ID)
+			cancelMu.Unlock()
 		case "shutdown":
 			// Simulates an extension doing real cleanup (flush, close a
 			// connection, ...) before it actually exits — regression fixture
@@ -136,6 +153,20 @@ func runFakeExtension() {
 					send(message{ID: m.ID, Error: &wireError{Message: "secret denied: " + reply.Error.Message}})
 				} else {
 					send(message{ID: m.ID, Result: reply.Result})
+				}
+			case "cancelled":
+				cancelMu.Lock()
+				send(message{ID: m.ID, Result: mustRaw(cancelled)})
+				cancelMu.Unlock()
+			case "env":
+				name, _ := json.Marshal(cp.Args[0])
+				var key string
+				_ = json.Unmarshal(name, &key)
+				v, ok := os.LookupEnv(key)
+				if !ok {
+					send(message{ID: m.ID, Result: mustRaw(nil)})
+				} else {
+					send(message{ID: m.ID, Result: mustRaw(v)})
 				}
 			case "log_then_ok":
 				send(message{Method: "log", Params: mustRaw(logParams{Message: "hello from the extension"})})
@@ -320,6 +351,85 @@ func TestExternalCallTimeoutDoesNotWedge(t *testing.T) {
 	}
 }
 
+// TestExternalCancelNotifiesACapableExtension: when the caller's ctx ends
+// mid-call, an extension that advertised CapabilityCancel is sent
+// CancelMethod for exactly that request id; one that did not is sent
+// nothing (it may not know the method).
+func TestExternalCancelNotifiesACapableExtension(t *testing.T) {
+	for _, capable := range []bool{true, false} {
+		t.Run(fmt.Sprintf("capable=%v", capable), func(t *testing.T) {
+			var env []string
+			if capable {
+				env = []string{"FAKE_CANCEL=1"}
+			}
+			_, inst := bindFake(t, fakeManifest(t, Permissions{}, env), &recordingHost{})
+			if _, err := callFake(t, inst, "echo", "warm-up"); err != nil {
+				t.Fatal(err)
+			}
+
+			ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+			defer cancel()
+			if _, err := inst.Call(ctx, extension.CallRequest{
+				Declaration: extension.Declaration{Kind: "fake", Name: "F"},
+				Method:      "slow",
+			}); err == nil {
+				t.Fatal("expected the slow call to end with its ctx")
+			}
+
+			got, err := callFake(t, inst, "cancelled")
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Request ids count up per process: initialize = 1, the
+			// warm-up echo = 2, the slow call = 3.
+			ids, _ := got.([]any)
+			if !capable {
+				if len(ids) != 0 {
+					t.Fatalf("a non-capable extension was sent %s: %v", CancelMethod, got)
+				}
+				return
+			}
+			if len(ids) != 1 || ids[0] != float64(3) {
+				t.Fatalf("cancelled ids = %v, want [3] (the slow call)", got)
+			}
+		})
+	}
+}
+
+// TestExternalInheritsOnlyTheEnvironmentItAskedFor: by default the process
+// sees no host variable; permissions.environment lets named ones through, and
+// "*" all of them. The fixed MHL_EXTENSION_* pair can't be shadowed by an
+// inherited value.
+func TestExternalInheritsOnlyTheEnvironmentItAskedFor(t *testing.T) {
+	t.Setenv("MHL_TEST_ALLOWED", "yes")
+	t.Setenv("MHL_TEST_OTHER", "also-set")
+	t.Setenv("MHL_EXTENSION_ID", "from-the-parent")
+
+	tests := []struct {
+		name    string
+		allowed []string
+		want    map[string]any
+	}{
+		{"none", nil, map[string]any{"MHL_TEST_ALLOWED": nil, "MHL_TEST_OTHER": nil, "MHL_EXTENSION_ID": "com.test.fake"}},
+		{"named", []string{"MHL_TEST_ALLOWED", "MHL_TEST_UNSET"}, map[string]any{"MHL_TEST_ALLOWED": "yes", "MHL_TEST_OTHER": nil, "MHL_TEST_UNSET": nil}},
+		{"all", []string{"*"}, map[string]any{"MHL_TEST_ALLOWED": "yes", "MHL_TEST_OTHER": "also-set", "MHL_EXTENSION_ID": "com.test.fake"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, inst := bindFake(t, fakeManifest(t, Permissions{Environment: tt.allowed}, nil), &recordingHost{})
+			for name, want := range tt.want {
+				got, err := callFake(t, inst, "env", name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got != want {
+					t.Errorf("%s = %#v, want %#v", name, got, want)
+				}
+			}
+		})
+	}
+}
+
 // TestExternalCloseWaitsForActualExit is the B4 regression: Close must not
 // kill the child before it has had a real chance to finish its own
 // notify("shutdown")-triggered cleanup. The fake extension sleeps 150ms and
@@ -485,6 +595,26 @@ func TestExternalNoWarningWithoutOSPermissions(t *testing.T) {
 	}
 }
 
+// A bundled extension ships with the runtime, pinned by its release: the
+// notice is for what a project brings in, not for the runtime's own parts.
+func TestExternalBundledDoesNotWarnOnOSPermissions(t *testing.T) {
+	host := &recordingHost{}
+	ext := newWithOrigin(fakeManifest(t, Permissions{Network: []string{"*"}}, nil), extension.OriginBundled)
+	inst, err := ext.Bind(extension.Declaration{Kind: "fake", Name: "F"}, host)
+	if err != nil {
+		t.Fatalf("Bind: %v", err)
+	}
+	t.Cleanup(func() { ext.Close() })
+	if _, err := callFake(t, inst, "echo", "x"); err != nil {
+		t.Fatal(err)
+	}
+	host.mu.Lock()
+	defer host.mu.Unlock()
+	if strings.Contains(strings.Join(host.logs, "\n"), "does not enforce") {
+		t.Fatalf("a bundled extension got the unenforced-permissions notice: %q", host.logs)
+	}
+}
+
 func TestManifestValidation(t *testing.T) {
 	base := func() *Manifest {
 		return &Manifest{ID: "x", APIVersion: APIVersion, Executable: "bin/x", Declares: []extension.DeclarationSpec{{Kind: "k"}}}
@@ -501,5 +631,12 @@ func TestManifestValidation(t *testing.T) {
 	bad.Declares = nil
 	if err := bad.validate(); err == nil {
 		t.Fatal("expected a no-kinds error")
+	}
+	for _, name := range []string{"", "PATH=/bin"} {
+		bad = base()
+		bad.Perms.Environment = []string{"HOME", name}
+		if err := bad.validate(); err == nil || !strings.Contains(err.Error(), "permissions.environment") {
+			t.Fatalf("environment %q: err = %v, want a permissions.environment error", name, err)
+		}
 	}
 }

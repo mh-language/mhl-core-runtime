@@ -75,7 +75,10 @@ func discoverStoreExtension(dir string, files []execsvc.File, logw io.Writer) (m
 		return nil, func() {}, fmt.Errorf("workflow directory declares `extension %s %s`: %w", decl.Kind, decl.Name, err)
 	}
 
-	inst, err := chosen.Bind(decl, host)
+	// Through the registry, not chosen.Bind, so the spec's property rules
+	// (allowed values, sensitive values registered for redaction) apply here
+	// exactly as they do to a declaration the interpreter binds.
+	inst, err := reg.Resolve(decl)
 	if err != nil {
 		set.CloseAll()
 		return nil, func() {}, fmt.Errorf("binding store extension %q: %w", chosen.ID(), err)
@@ -208,6 +211,10 @@ func (h serveHost) Logf(format string, args ...any) {
 	}
 }
 func (h serveHost) Redact(s string) string { return auth.Redact(s) }
+
+// RegisterSecret adds a sensitive declaration value to the redaction set
+// (extension.SecretRegistrar).
+func (h serveHost) RegisterSecret(value string) { auth.Register(value) }
 
 // extKV adapts a bound `store` extension.Instance to mcpserver.KVStore (and,
 // when the extension advertised the "cas" capability, mcpserver.LockingKVStore).

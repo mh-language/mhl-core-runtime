@@ -43,6 +43,10 @@ type process struct {
 
 	nextID atomic.Uint64
 
+	// cancelable is set after the handshake when the extension advertised
+	// CapabilityCancel: a call whose ctx ends then sends it CancelMethod.
+	cancelable atomic.Bool
+
 	mu      sync.Mutex
 	pending map[uint64]chan message
 	closed  bool
@@ -112,6 +116,12 @@ func (p *process) call(ctx context.Context, method string, params any) (json.Raw
 
 	select {
 	case <-ctx.Done():
+		// Tell an extension that can act on it to stop the work too; one
+		// that can't just has its eventual reply dropped (deliver finds no
+		// waiter once the deferred delete runs).
+		if p.cancelable.Load() {
+			_ = p.notify(CancelMethod, cancelParams{ID: id})
+		}
 		return nil, ctx.Err()
 	case reply := <-ch:
 		if reply.Error != nil {

@@ -1,4 +1,4 @@
-/* Search and workflow traces for the language reference. */
+/* Search and workflow traces for the documentation pages. */
 (() => {
   'use strict';
 
@@ -15,15 +15,16 @@
 
   // Common Portuguese search terms also match English technical clauses.
   const terms = [
-    ['aprovação', 'approval'], ['arquivo', 'file'], ['assíncrono', 'async'],
-    ['atribuição', 'assignment'], ['barreira', 'barrier'], ['busca', 'search'],
+    ['aprovação', 'approval'], ['arquivo', 'file'], ['arrastar', 'drag'], ['assíncrono', 'async'],
+    ['atalho', 'shortcut'], ['atribuição', 'assignment'], ['barreira', 'barrier'], ['busca', 'search'], ['cancelamento', 'cancel'],
     ['concorrência', 'concurrency'], ['conformidade', 'conformance'], ['credencial', 'credential'],
-    ['declaração', 'declaration'], ['duração', 'duration'], ['entrada', 'input'], ['erro', 'error'],
+    ['declaração', 'declaration'], ['diagrama', 'diagram'], ['duração', 'duration'], ['entrada', 'input'], ['erro', 'error'],
     ['estado', 'state'], ['etapa', 'step'], ['execução', 'execution'], ['extensão', 'extension'],
-    ['falha', 'failure'], ['função', 'function'], ['gramática', 'grammar'], ['juntar', 'merge'],
-    ['limite', 'limit'], ['laço', 'loop'], ['memória', 'memory'], ['módulo', 'module'],
+    ['falha', 'failure'], ['ferramenta', 'tool'], ['função', 'function'], ['gramática', 'grammar'], ['juntar', 'merge'],
+    ['limite', 'limit'], ['laço', 'loop'], ['manifesto', 'manifest'], ['memória', 'memory'], ['módulo', 'module'],
     ['opcional', 'optional'], ['paralelo', 'parallel'], ['pausa', 'pause'], ['pausar', 'pause'],
-    ['prazo', 'timeout'], ['repetição', 'loop'], ['retomar', 'resume'], ['retomada', 'resume'],
+    ['permissão', 'permission'], ['permissões', 'permissions'], ['prazo', 'timeout'], ['provedor', 'provider'],
+    ['repetição', 'loop'], ['retomar', 'resume'], ['retomada', 'resume'], ['sessão', 'session'],
     ['retentativa', 'retry'], ['rota', 'route'], ['roteamento', 'routing'], ['saída', 'output'],
     ['segredo', 'secret'], ['segurança', 'security'], ['servidor', 'server'], ['teste', 'test'],
     ['tipo', 'type'], ['valor', 'value'], ['variável', 'variable'],
@@ -51,7 +52,7 @@
         else if (headings[index + 1]) range.setEndBefore(headings[index + 1].closest('.doc-note') || headings[index + 1]);
         else range.setEnd(section, section.childNodes.length);
         const fragment = range.cloneContents();
-        const blocks = 'p, pre, li, tr, .cli-command, .pipeline-anatomy > div, .doc-warning > strong';
+        const blocks = 'p, pre, li, tr, figcaption, .cli-command, .pipeline-anatomy > div, .doc-warning > strong';
         const paragraphs = [...fragment.querySelectorAll(blocks)].map(el =>
           compact(el.cells ? [...el.cells].map(cell => cell.textContent).join(' ') : el.textContent));
         const translated = [...fragment.querySelectorAll('[data-pt]')].map(el => el.dataset.pt);
@@ -242,6 +243,7 @@
             label.className = 'table-cell-label';
             label.setAttribute('aria-hidden', 'true');
             label.textContent = labels[index];
+            if (headers[index].dataset.pt) label.dataset.pt = headers[index].dataset.pt;
             cell.prepend(label);
           });
         }
@@ -341,6 +343,7 @@
 
   const form = page.querySelector('.docs-search');
   const input = form.querySelector('input');
+  const searchPlaceholder = input.placeholder;
   const results = page.querySelector('#search-results');
   const list = results.querySelector('[data-search-list]');
   const summary = results.querySelector('[data-search-summary]');
@@ -380,7 +383,10 @@
     const resultCount = ranked.length;
     const message = resultCount
       ? translate(`${resultCount} ${resultCount === 1 ? 'result' : 'results'}`, `${resultCount} ${resultCount === 1 ? 'resultado' : 'resultados'}`)
-      : translate('No results. Try a keyword such as route, type, or timeout.', 'Nenhum resultado. Tente um termo como rota, tipo ou timeout.');
+      : translate(
+        results.dataset.empty || 'No results. Try a keyword such as route, type, or timeout.',
+        results.dataset.ptEmpty || 'Nenhum resultado. Tente um termo como rota, tipo ou timeout.'
+      );
     summary.textContent = message;
     searchStatus.textContent = message;
     more.hidden = resultCount <= limit;
@@ -516,7 +522,7 @@
   }, { passive: true });
 
   document.addEventListener('mhl:language', () => {
-    input.placeholder = translate('Search keywords, syntax, and examples', input.dataset.ptPlaceholder);
+    input.placeholder = translate(searchPlaceholder, input.dataset.ptPlaceholder);
     article.querySelectorAll('[data-pt]').forEach(element => { element.lang = isPortuguese() ? 'pt-BR' : 'en-US'; });
     if (!results.hidden) renderResults();
   });

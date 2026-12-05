@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This repo is the implementation of **mhl** (Meta-Harness Language, `.mh`): a declarative
 language for describing AI agent pipelines — agents, tools, memory, MCP servers,
-prompts, and the pipelines that wire them together. It has five tracked parts:
+prompts, and the pipelines that wire them together. It has six tracked parts:
 
 - **`src/mhl-runtime/`** — the Go implementation of the `mhl` CLI (parser, interpreter,
   runtime, LSP). This is where nearly all engineering work happens.
@@ -26,6 +26,24 @@ prompts, and the pipelines that wire them together. It has five tracked parts:
   published once all uploaded, never "Latest"; unsigned for now). The version lives in
   `tauri.conf.json`, `package.json`, `package-lock.json` and `Cargo.toml` — `release.sh --bump`
   sets all four. `release.yml` drops `studio-v*` refs before GoReleaser. See its README.
+- **`src/mhl-packages/`** — the official external extension packages (`mhl.a2a`, `mhl.mcp`, `mhl.state.*`,
+  `mhl.data.*`), one Go module or Cargo crate each, consumed by the runtime only
+  through `mhl extension install` (or `mhl extension bundle`) of a `<name>.tar.gz`. `mhl.a2a`
+  and `mhl.mcp` keep the built-ins' ids so they replace them (Fases 2–3 of
+  `docs/MHL-EXTENSIONS-MCP-A2A.md`); `MHL_BUNDLED_EXTENSIONS=<mhl extension bundle dir> go test
+  ./...` in `src/mhl-runtime` is their parity check against the built-ins' tests. The root `Makefile` (`EXTENSIONS` is the
+  distribution list) and `scripts/package_release.py` build the six-platform archives,
+  `release.json` and `SHA256SUMS`. Checked by `.github/workflows/packages.yml`, outside the
+  release gate like the studio, against the latest *released* runtime
+  (`scripts/fetch-runtime.sh`, not `src/mhl-runtime`). CI runs **no Docker**: the live-database
+  tests and the service packages' smoke are `make integration MHL=…`, local only. A `smoke.sh`
+  exits 77 when the runtime cannot load its package (`mhl.a2a`/`mhl.mcp` on v2.3.0 and older):
+  `package_release.py smoke_ran` skips it for a `snapshot`, fails a `packages-v*` release. Released on
+  `packages-vX.Y.Z` tags (`src/mhl-packages/release.sh` → `packages-release.yml`, never
+  "Latest"); the bundle version is only the tag + its `CHANGELOG.md` section, while each
+  package's own version lives in `extension.mh` and `src/main.go`/`Cargo.toml`, which must agree
+  (`package_release.py check-versions`). `release.yml` drops `packages-v*` refs before
+  GoReleaser. See its README.
 - **`docs/site/`** — `reference.html` (and `index.html`) is the single, canonical language
   reference, deployed as-is to GitHub Pages by `.github/workflows/page.yml`. There is no
   separate wiki; some example fields may still be aspirational, not yet implemented — see
@@ -57,7 +75,8 @@ make verify-release   # release + asserts each binary is non-empty
 
 Each product has its own `release.sh` next to it and its own tag: the language here
 (`vX.Y.Z`), `src/mhl-vscode/release.sh` (`extensions-vX.Y.Z`), `src/mhl-studio/release.sh`
-(`studio-vX.Y.Z`). The step-by-step for all three — order, version choice, each bump's
+(`studio-vX.Y.Z`), `src/mhl-packages/release.sh` (`packages-vX.Y.Z`). The step-by-step for all
+four — order, version choice, each bump's
 quirks, verifying, recovering a failed release — is `docs/RELEASING.md`; keep it in sync
 when a `release.sh` or release workflow changes.
 
@@ -369,6 +388,22 @@ Key packages:
   get a structured result" entry point extracted from `cli.runPipeline`. `internal/cli`'s
   `run` and (later) the MCP/A2A server adapters call it. `Request.Context` carries the
   cancel/deadline; the caller owns `interpreter.SetSessionExtensions`.
+- **`internal/extension`** — the extension contract (`Extension`/`Instance`/DTOs, dependency-free so
+  lint and the LSP can import it) and the per-execution `Registry`. Providers carry an `Origin`
+  (`builtin` < `bundled` < `project`): for a kind only the most explicit origin answers a declaration
+  without `from` (`Registry.servingLocked`), and an extension with a less explicit one's ID replaces it
+  (how a bundled `mhl.mcp` would take over the built-in). `Registry.Resolve` applies the spec's
+  property rules before `Bind`: `PropertySpec.Values` (`CheckValues`) and `Sensitive`/`SensitiveKeys`
+  (registered via a host that is a `SecretRegistrar`). `external/` runs out-of-process extensions:
+  `Discover` reads the project lock **and** the bundle next to the binary (`BundledDir`:
+  `<exe>/extensions` or `<exe>/../lib/mhl/extensions`, each `<id>/` + `extensions.lock`;
+  `MHL_BUNDLED_EXTENSIONS` overrides, empty = off), built by `mhl extension bundle` from
+  `src/mhl-runtime/bundled-extensions.json`; `SpecFor`/`Providers` are the read-only,
+  file-relative view with the same precedence, used by the LSP and installed into lint with
+  `lint.SetExtensionSpecs` (lint alone sees only built-ins). The process gets only the variables
+  `permissions.environment` names, and a capability-gated `$/cancel` when a call's ctx ends. MCP and
+  A2A are still built-ins (`internal/extbuiltin`); `docs/MHL-EXTENSIONS-MCP-A2A.md` is the plan to
+  move them to `src/mhl-packages`.
 - **`internal/features/*`** — `prompt`, `memory` (kv/json/log/jsonl backends),
   `mcp`, `nativeops` (the actual `cmd.exec`/`fs.read`/... implementations behind `tool.go`),
   `tools` (low-level subprocess exec), `adapters` (runs an agent's `cli/*` or `ollama/*`

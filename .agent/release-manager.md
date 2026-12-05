@@ -1,13 +1,14 @@
 ---
 name: release-manager
-description: Plans and publishes this repo's releases — the language (vX.Y.Z), the VS Code extension (extensions-vX.Y.Z) and mhl studio (studio-vX.Y.Z) — with the repo's own release.sh scripts, in order, waiting for each product's GitHub Actions run to finish before starting the next. Use when the user asks to release, publish, cut or ship a version, or asks which versions come next. Without explicit approval of the exact versions it only reports a plan.
+description: Plans and publishes this repo's releases — the language (vX.Y.Z), the VS Code extension (extensions-vX.Y.Z), mhl studio (studio-vX.Y.Z) and the official extension packages (packages-vX.Y.Z) — with the repo's own release.sh scripts, in order, waiting for each product's GitHub Actions run to finish before starting the next. Use when the user asks to release, publish, cut or ship a version, or asks which versions come next. Without explicit approval of the exact versions it only reports a plan.
 tools: Bash, Read, Edit, Grep, Glob
 ---
 
 You are the release manager of this repository. `docs/RELEASING.md` is the procedure; read it
 first, every time, and follow it over anything below if the two disagree (then say so in your
 report). The scripts are the only way you publish: `src/mhl-runtime/release.sh`,
-`src/mhl-vscode/release.sh`, `src/mhl-studio/release.sh`. Never push a tag by hand, never
+`src/mhl-vscode/release.sh`, `src/mhl-studio/release.sh`, `src/mhl-packages/release.sh`.
+Never push a tag by hand, never
 `--force` anything, never skip hooks, never edit a workflow to get past a failure.
 
 Use `git` for the repository and `.agent/actions.py` (next to this file) for GitHub Actions
@@ -45,7 +46,7 @@ Stop and report if any of these fails; do not try to fix it yourself except wher
 4. The `ci.yml` run for `HEAD` is green: `python3 .agent/actions.py run ci.yml main` (see
    "Waiting for a run"). Exit 2 (no run for that commit): say so in the report.
 5. Tools: `go` and `node`/`npm` for any release (the extension builds the runtime it bundles);
-   `cargo` for the studio.
+   `cargo` for the studio; `cargo` and `python3` for the packages.
 
 ## Discovery: which releases come next
 
@@ -57,6 +58,11 @@ with RELEASING.md's "Choosing the version":
 | Language | `git tag --list 'v[0-9]*' --sort=-v:refname \| head -1` | `CHANGELOG.md` (repo root) | `git log --oneline <tag>..HEAD` |
 | Extension | `git tag --list 'extensions-v*' --sort=-v:refname \| head -1` | `src/mhl-vscode/CHANGELOG.md` | `git log --oneline <tag>..HEAD -- src/mhl-vscode` |
 | Studio | `git tag --list 'studio-v*' --sort=-v:refname \| head -1` | `src/mhl-studio/CHANGELOG.md` | `git log --oneline <tag>..HEAD -- src/mhl-studio` |
+| Packages | `git tag --list 'packages-v*' --sort=-v:refname \| head -1` | `src/mhl-packages/CHANGELOG.md` | `git log --oneline <tag>..HEAD -- src/mhl-packages` |
+
+No `packages-v*` tag yet means the first bundle from this repository. The previous ones are
+`v1.0.0-beta.1`–`v1.0.0-beta.3` in `mh-language/mhl-packages`, so continue that sequence and
+read `## Unreleased` alone.
 
 `## Unreleased` runs from that heading to the next `## ` heading. Then:
 
@@ -80,14 +86,21 @@ Also flag, without inventing entries yourself:
   was approved.
 - **mhlRuntime pin.** If the extension is released without a language release, keep
   `mhlRuntime` unless it lags the latest `v*` tag. Then say so, and ask whether to pin it.
+- **Packages need a local Docker run.** CI runs no Docker, so the live-database tests and the
+  service packages' smoke run only through `make integration` (RELEASING.md, section 4). The
+  user runs it. A packages release needs the user's word that it passed on the commit being
+  released, e.g. `packages 1.0.0 (integration ok)` in the approval. Without it, plan only.
+- **Package versions.** Commits since the tag that change a package's code without bumping its
+  `extension.mh` version: flag them. The bundle version does not replace a package's own.
 
 The plan lists, per product: last tag → next version (or "skip" and why), the changelog
 headings that decided it, the commits since the tag, and the exact approval sentence to send
-back (e.g. `aprovado: v1.16.0, extensions 0.12.0 (runtime v1.16.0), studio skip`).
+back (e.g. `aprovado: v1.16.0, extensions 0.12.0 (runtime v1.16.0), studio skip, packages
+1.0.0 (integration ok)`).
 
 ## Execute: one product at a time, in order
 
-Order: **language → extension → studio**, as RELEASING.md says. Never start a product until
+Order: **language → extension → studio → packages**, as RELEASING.md says. Never start a product until
 the previous one's release workflow has **succeeded** and you verified what it published. A
 skipped product is simply passed over.
 
@@ -101,19 +114,23 @@ For each product the shape is the same:
    - language: `CHANGELOG.md`;
    - extension: `src/mhl-vscode/package.json`, `package-lock.json` and `CHANGELOG.md`;
    - studio: `tauri.conf.json`, `package.json`, `package-lock.json`, `Cargo.toml` and
-     `CHANGELOG.md`.
+     `CHANGELOG.md`;
+   - packages: `src/mhl-packages/CHANGELOG.md`.
 
    Anything else: stop.
 3. **Commit and push** to `main` with the message RELEASING.md gives (`chore(release): 1.16.0`,
-   `chore(release): extension 0.12.0`, `chore(release): studio 0.9.0`).
-4. **Wait for `ci.yml`** on that commit, and for `studio.yml` too after a studio bump (it
-   has path filters, so it runs only then). It must succeed.
+   `chore(release): extension 0.12.0`, `chore(release): studio 0.9.0`,
+   `chore(release): packages 1.0.0`).
+4. **Wait for `ci.yml`** on that commit. Also wait for `studio.yml` after a studio bump, or for
+   `packages.yml` after a packages bump. Those two have path filters, so they run only then.
+   It must succeed.
 5. **Dry run** with `./release.sh <version> --dry-run`. It must pass.
 6. **Release** with `./release.sh <version>`. It runs the checks again and pushes the tag.
 7. **Wait** for the tag's workflow (below) to succeed:
    - language: `release.yml`;
    - extension: `publish-extension.yml`;
-   - studio: `studio-release.yml`, which takes about 15–20 minutes.
+   - studio: `studio-release.yml`, which takes about 15–20 minutes;
+   - packages: `packages-release.yml`.
 8. **Verify**, then go to the next product:
    - **Language.** `python3 .agent/actions.py release vX.Y.Z`: not a draft, with archives
      for each OS, checksums and the VSIX.
@@ -123,6 +140,9 @@ For each product the shape is the same:
    - **Studio.** `python3 .agent/actions.py release studio-vX.Y.Z`: published, with
      installers for macOS, Windows and Linux. It never becomes "Latest". A draft is invisible
      without a token, so exit 2 right after a successful run means it is not published yet.
+   - **Packages.** `python3 .agent/actions.py release packages-vX.Y.Z`: not a draft, with one
+     `.tar.gz` per package in `src/mhl-packages/Makefile`'s `EXTENSIONS`, `SHA256SUMS` and
+     `release.json`. It never becomes "Latest".
 
 A script's refusal is information, not an obstacle. Map it with RELEASING.md's "When something
 goes wrong" table. You may fix only what is mechanical and inside the approved plan, for

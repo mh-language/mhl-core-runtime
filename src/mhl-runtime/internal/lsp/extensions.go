@@ -2,34 +2,34 @@ package lsp
 
 import (
 	"github.com/mh-language/mhl-core-runtime/internal/extension"
+	"github.com/mh-language/mhl-core-runtime/internal/extension/external"
+	"github.com/mh-language/mhl-core-runtime/internal/lang/lint"
 
 	_ "github.com/mh-language/mhl-core-runtime/internal/extbuiltin" // populate extension.Builtins()
 )
 
+// The diagnostics the LSP publishes (lint.Source) check an extension
+// declaration against the same spec completion shows.
+func init() { lint.SetExtensionSpecs(external.SpecFor) }
+
 // This file makes the LSP's knowledge of `extension` declarations
 // metadata-driven: property lists, dot-callable method names, and signature
 // help all come from a DeclarationSpec / MethodSpec rather than from tables
-// hand-copied out of the interpreter. A new built-in extension kind
-// (registered in internal/extbuiltin) is picked up here automatically; an
-// unrecognized kind falls back to path's project's locked external
-// extensions (projectext.go) — the ones `mhl extension install` vendored —
-// so a custom kind (e.g. a `cache` extension backed by mhl-cache-redis) gets
-// the same completion/signature-help support a built-in one does. path may
-// be "" (the three package-level *Sigs/*Methods vars below, always for a
-// built-in kind), in which case the project fallback is skipped.
+// hand-copied out of the interpreter. Whatever serves the kind for the
+// buffer's file — an extension the project locked, one bundled with the
+// runtime, or a built-in (internal/extbuiltin), in that order, as at run time
+// (projectext.go) — supplies it, so a custom kind (e.g. a `cache` extension
+// backed by mhl-cache-redis) gets the same completion/signature-help support
+// a built-in one does, and a project that pins its own `mhl.mcp` sees that
+// version's surface. path "" means no file: the built-ins alone.
 
-// extensionSpec resolves kind to its DeclarationSpec: a built-in first
-// (internal/extbuiltin's registered adapters), else path's project's locked
-// external extensions — the one with id provider when the declaration names
-// one (`from "<id>"`), else the only one serving kind. ok is false when
-// neither knows kind, or several locked extensions serve it and provider is
-// "" (the same ambiguity the runtime rejects).
+// extensionSpec resolves kind to the DeclarationSpec of the extension that
+// serves it for a declaration in path — the one with id provider when the
+// declaration names one (`from "<id>"`). ok is false when nothing serves
+// kind, or it is ambiguous (the runtime rejects that too).
 func extensionSpec(path, kind, provider string) (extension.DeclarationSpec, bool) {
-	if spec, ok := extension.BuiltinSpec(kind); ok {
-		return spec, true
-	}
 	if path == "" {
-		return extension.DeclarationSpec{}, false
+		return extension.BuiltinSpec(kind)
 	}
 	return projectExtensionSpec(path, kind, provider)
 }

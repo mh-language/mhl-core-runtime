@@ -118,6 +118,8 @@ feature — run any of them directly with `mhl test <file>`:
   completion), a thin wrapper around `mhl lsp`
 - [`src/mhl-studio/`](src/mhl-studio) — mhl studio, the optional desktop IDE: a workflow diagram
   kept in sync with the `.mh` code, with live runs
+- [`src/mhl-packages/`](src/mhl-packages) — the official extension packages (state and data
+  backends), installed with `mhl extension install`
 - [`docs/site/`](docs/site) — the canonical language reference, deployed to GitHub Pages
 - [`skills/`](skills) — agent skills that teach models to write `.mh`
 - [`sample/`](sample) — worked `.mh` examples, doubling as the docs-facing test suite
@@ -126,10 +128,12 @@ feature — run any of them directly with `mhl test <file>`:
 
 ## Official extensions
 
-The official external extensions used by MHL (`mhl-blob-s3`, `mhl-cache-redis`,
-`mhl-sql-postgres`, `mhl-store-postgres`, `mhl-store-redis`, `mhl-store-sqlite`) live in
-their own repository, [`mh-language/mhl-packages`](https://github.com/mh-language/mhl-packages) —
-split out so their Docker-backed integration CI and six-platform release builds don't slow
-down runtime iteration here. See that repo for source, build/release instructions, and
-`mhl extension install` usage. Releases published before the split remain under this
-repository's `extensions-vX.Y.Z` tags.
+The official external extensions used by MHL (`mhl-cache-redis`, `mhl-sql-postgres`,
+`mhl-sql-sqlite`, `mhl-store-postgres`, `mhl-store-redis`, `mhl-store-sqlite`) live in [`src/mhl-packages/`](src/mhl-packages). They are released as one
+bundle on this repository's
+[`packages-vX.Y.Z` releases](https://github.com/mh-language/mhl-core-runtime/releases?q=packages-v&expanded=true),
+independent of the language. Their CI is not part of the language's release gate and runs no
+Docker: the service-backed integration is a local `make integration`. See
+[its README](src/mhl-packages/README.md) for building, releasing and `mhl extension install`
+usage. The bundles once published in `mh-language/mhl-packages` are gone with that
+repository: reinstall from a `packages-v*` release.

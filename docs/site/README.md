@@ -23,17 +23,18 @@ playground runs the MHL runtime compiled to WebAssembly in a browser worker.
 | `download.test.cjs` | Download-page link checks, and unit tests of `download.js`'s system detection and release/asset picking (against the real `v1.11.1` asset names and tauri-action's installer names). |
 | `Docs-Reference.dc.html` | The canonical language reference. Copyable examples sit beside execution rules, standard-library signatures, and the formal grammar. |
 | `Docs-Specification.dc.html`, `reference.html` | Redirects for older reference URLs. The specification redirect maps renamed or moved section anchors. |
-| `language-docs.css`, `language-docs.js` | Reference layout, search, and workflow traces. The reference shares the homepage's visual styles, preferences, and copy controls. |
+| `language-docs.css`, `language-docs.js` | Shared documentation layout, search, code tabs, tables, and traces. |
 | `language-docs.test.cjs` | Checks anchors and trace frames, and optionally runs the copyable examples with the MHL CLI. |
-| `Docs-Servers.dc.html` | The server side of `mhl serve`: stdio and Streamable HTTP MCP transports, the async `run/*` methods and their `mhl_run_*` control tools, `pause()`/`run/resume` for human-in-the-loop, `mhl://` resources, per-caller ownership, `--state-dir`, and A2A skills. |
-| `Docs-Studio.dc.html` | mhl studio, the optional desktop IDE: install (and the unsigned-installer caveats), an annotated tour of the window over `assets/mhl-studio.png`, file templates and the agent picker, how each diagram shape maps to the language (steps, Choice, `route`/`entry route`, parallel/merge, pause, terminals), editing by drag and drop, the inspector, the tool builder, the code editor, running (live status, pause/resume, events), the MCP test bench, the `support-desk` example every screenshot uses, and known limits. Screenshots live in `assets/studio/` (WebP, cropped from 2× captures of the real app). Uses `styles.css` + `docs-modern.css` and its own inline styles. |
-| `Docs-Extensions.dc.html` | For runtime developers: external extension manifests, permissions, the newline-delimited JSON-RPC process protocol, and locked installation. |
+| `Docs-Servers.dc.html` | Serve example workflows over MCP stdio, Streamable HTTP, or A2A. Includes tabbed calls and traces for async progress, cancellation, and approval. Covers resources, caller ownership, state, and deployment options. |
+| `Docs-Studio.dc.html` | Install Studio, explore the annotated window, and edit, run, or serve the tabbed SupportTriage example. Includes screenshots of the actual app and interactive diagrams for approval and drag-and-drop. |
+| `Docs-Extensions.dc.html` | Install and call an extension, look up manifest and JSON-RPC examples, and trace provider selection and cancellation. Covers permissions, locks, and distribution bundles. |
 | `Docs-Proposta.html` | A pt-BR executive deck, not part of the language documentation set. |
 | `review-types.mh` | Shared type module retained for existing review examples. |
-| `styles.css`, `docs-modern.css`, `serve.css`, `extensions.css` | Stylesheets for the extension, server, and Studio guides. |
+| `studio-guide.css` | Styles for screenshot figures and markers in the Studio window tour. |
+| `extensions.css` | Storage architecture diagram styles in the extensions guide. |
 | `support.js` | The design-canvas runtime the `.dc.html` pages load; generated, do not hand-edit. |
 
-The language reference builds its search index directly from the page's headings,
+The reference and guides build their search indexes from the pages' headings,
 examples, and expandable notes.
 Traces illustrate the behavior of the linked examples with preset inputs. The CLI
 runs the examples themselves. Use `data-example="filename.mh"` on a complete

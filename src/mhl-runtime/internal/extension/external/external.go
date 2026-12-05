@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -35,6 +36,7 @@ const maxRestarts = 3
 // it is started on first call, not at registration.
 type External struct {
 	manifest *Manifest
+	origin   extension.Origin
 
 	mu          sync.Mutex
 	host        extension.HostContext
@@ -45,8 +47,17 @@ type External struct {
 	capsKnown   bool
 }
 
-// New builds an External from a loaded manifest.
-func New(m *Manifest) *External { return &External{manifest: m} }
+// New builds an External from a loaded manifest. Its origin is
+// extension.OriginProject: an extension someone chose to run.
+func New(m *Manifest) *External { return newWithOrigin(m, extension.OriginProject) }
+
+func newWithOrigin(m *Manifest, origin extension.Origin) *External {
+	return &External{manifest: m, origin: origin}
+}
+
+// Origin is where the extension was discovered (extension.Origined): the
+// Registry ranks the providers of one kind by it.
+func (e *External) Origin() extension.Origin { return e.origin }
 
 func (e *External) ID() string      { return e.manifest.ID }
 func (e *External) Version() string { return e.manifest.Version }
@@ -145,6 +156,7 @@ func (e *External) process(ctx context.Context) (*process, error) {
 		return nil, fmt.Errorf("extension %q handshake: %w", e.manifest.ID, err)
 	}
 	e.caps, e.capsKnown = res.Capabilities, true
+	p.cancelable.Store(slices.Contains(res.Capabilities, CapabilityCancel))
 	e.proc = p
 	return p, nil
 }
@@ -168,9 +180,10 @@ func (e *External) Capabilities(ctx context.Context) ([]string, error) {
 	return e.caps, nil
 }
 
-// childEnv is the environment the extension process runs with. Bloc A keeps
-// it minimal on purpose — no ambient secrets; the extension asks for
-// credentials through secret.resolve, which the manifest gates.
+// childEnv is the environment the extension process runs with: minimal on
+// purpose — no ambient secrets; the extension asks for credentials through
+// secret.resolve, and inherits only the host variables its manifest's
+// permissions.environment names (Manifest.launchEnv).
 func (e *External) childEnv() []string { return e.manifest.launchEnv() }
 
 // warnUnenforcedPerms emits a one-time notice (via the host log) when a
@@ -179,9 +192,11 @@ func (e *External) childEnv() []string { return e.manifest.launchEnv() }
 // an ordinary child process with the host's own privileges; those fields are
 // advisory, for an external policy layer or a future OS sandbox. `secrets`
 // IS enforced (Manifest.AllowsSecret), so it is deliberately not named here.
-// The caller holds e.mu.
+// A bundled extension is exempt: it ships inside the runtime's release, pinned
+// by hash, with the trust of the binary itself — like the built-in it
+// replaces, which never warned. The caller holds e.mu.
 func (e *External) warnUnenforcedPerms() {
-	if e.warnedPerms || e.host == nil {
+	if e.warnedPerms || e.host == nil || e.origin == extension.OriginBundled {
 		return
 	}
 	p := e.manifest.Perms

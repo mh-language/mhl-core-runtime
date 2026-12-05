@@ -44,3 +44,7 @@ func (h *inProcessHost) Logf(format string, args ...any) {
 
 // Redact masks known secret substrings via the runtime's auth machinery.
 func (h *inProcessHost) Redact(s string) string { return auth.Redact(s) }
+
+// RegisterSecret adds a sensitive declaration value (PropertySpec.Sensitive /
+// SensitiveKeys) to the runtime's redaction set — extension.SecretRegistrar.
+func (h *inProcessHost) RegisterSecret(value string) { auth.Register(value) }

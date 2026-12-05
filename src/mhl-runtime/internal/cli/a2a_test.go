@@ -135,3 +135,38 @@ extension a2a Translator {
 		t.Errorf("output missing decoded card fields, got:\n%s", out)
 	}
 }
+
+// TestA2AAgentLiteralAuthorizationHeaderIsRedacted proves a credential
+// written straight into `headers:` (no env(...)) is registered for redaction
+// before the call, from the a2a spec's SensitiveKeys — so it is masked in
+// output however it resurfaces. The header key's case does not matter.
+func TestA2AAgentLiteralAuthorizationHeaderIsRedacted(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"name":"card-agent"}`)
+	}))
+	defer server.Close()
+
+	src := `
+extension a2a Card {
+    url: "` + server.URL + `"
+    headers: {
+        "authorization": "Bearer literal-tok-123456"
+    }
+}
+` + wrapStep(`
+        var c = Card.agent_card()
+        log("sent Bearer literal-tok-123456 to ${c.name}")
+    `)
+
+	out, err := run(t, src)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if strings.Contains(out, "literal-tok-123456") {
+		t.Fatalf("the literal Authorization value leaked into output:\n%s", out)
+	}
+	if !strings.Contains(out, "sent [REDACTED] to card-agent") {
+		t.Fatalf("expected the header value masked in the log line, got:\n%s", out)
+	}
+}

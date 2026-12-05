@@ -51,7 +51,8 @@ var Version = "dev"
 //
 // The built-in runtime extensions (MCP, A2A) register themselves into
 // internal/extension via the blank import of internal/extbuiltin above; here
-// we only hand them the CLI version string (see docs/plano-extensoes-mcp-a2a.md).
+// we only hand them the CLI version string. Once they are packages, each
+// reports its own version (docs/MHL-EXTENSIONS-MCP-A2A.md).
 func init() {
 	mcp.ClientVersion = Version
 	mcp.ExtensionVersion = Version

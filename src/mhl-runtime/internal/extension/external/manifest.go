@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -45,13 +46,22 @@ type Manifest struct {
 }
 
 // Permissions is the capability surface an extension declares it needs. The
-// host uses it to gate secret resolution and (Bloc B, OS-level) network,
-// subprocess and filesystem access.
+// host enforces Secrets (secret.resolve) and Environment (what the process is
+// started with); Network, Subprocess and Filesystem are advisory, for an
+// external policy layer or a future OS sandbox.
 type Permissions struct {
 	Network    []string `json:"network,omitempty"`
 	Secrets    []string `json:"secrets,omitempty"`
 	Subprocess bool     `json:"subprocess,omitempty"`
 	Filesystem []string `json:"filesystem,omitempty"`
+	// Environment names the host environment variables the extension process
+	// inherits ("*" = all of them). Without it the process gets none: only
+	// MHL_EXTENSION_API, MHL_EXTENSION_ID and the manifest's own "env". An
+	// extension that starts other programs — an MCP client launching a stdio
+	// server — typically needs at least PATH. Inherited values are not
+	// registered for redaction; a credential should still go through
+	// secret.resolve.
+	Environment []string `json:"environment,omitempty"`
 }
 
 // ManifestFilenames lists the accepted manifest filenames, in the order
@@ -197,6 +207,11 @@ func (m *Manifest) validate() error {
 	if len(m.Declares) == 0 {
 		return fmt.Errorf("declares no kinds (need \"declarations\" or \"declarations_file\" with at least one { \"kind\": ... })")
 	}
+	for _, name := range m.Perms.Environment {
+		if name == "" || strings.ContainsAny(name, "=\x00") {
+			return fmt.Errorf("permissions.environment: %q is not a variable name", name)
+		}
+	}
 	seen := map[string]bool{}
 	for i, d := range m.Declares {
 		if d.Kind == "" {
@@ -210,15 +225,35 @@ func (m *Manifest) validate() error {
 	return nil
 }
 
-// launchEnv is the environment the extension process runs with: two fixed
-// vars plus whatever the manifest declares. The ambient environment is NOT
-// inherited — no secret reaches the process except through secret.resolve.
+// launchEnv is the environment the extension process runs with: the host
+// variables permissions.environment names, then two fixed vars, then the
+// manifest's own "env" (later entries win, so neither an inherited variable
+// nor the manifest can be shadowed by the one before it). Nothing else of the
+// ambient environment is inherited — no secret reaches the process except
+// through secret.resolve or a variable the manifest explicitly asked for.
 func (m *Manifest) launchEnv() []string {
-	env := []string{
-		"MHL_EXTENSION_API=" + APIVersion,
-		"MHL_EXTENSION_ID=" + m.ID,
-	}
+	env := m.inheritedEnv()
+	env = append(env,
+		"MHL_EXTENSION_API="+APIVersion,
+		"MHL_EXTENSION_ID="+m.ID,
+	)
 	return append(env, m.Env...)
+}
+
+// inheritedEnv returns the KEY=VALUE pairs of the host environment the
+// manifest's permissions.environment allows: every variable for "*", else
+// each named one that is set.
+func (m *Manifest) inheritedEnv() []string {
+	if slices.Contains(m.Perms.Environment, "*") {
+		return os.Environ()
+	}
+	var out []string
+	for _, name := range m.Perms.Environment {
+		if v, ok := os.LookupEnv(name); ok {
+			out = append(out, name+"="+v)
+		}
+	}
+	return out
 }
 
 // ExecutablePath is the absolute path to the extension binary for the running
@@ -268,10 +303,17 @@ func (m *Manifest) executableRel(goos, goarch string) string {
 // manifest-relative path, or an error naming the platforms the package does
 // provide. Used by `mhl extension install` to vendor just the one binary.
 func (m *Manifest) HostExecutableRel() (string, error) {
-	if rel := m.executableRel(runtime.GOOS, runtime.GOARCH); rel != "" {
+	return m.ExecutableRelFor(runtime.GOOS, runtime.GOARCH)
+}
+
+// ExecutableRelFor is HostExecutableRel for another platform — what `mhl
+// extension bundle --target` vendors when it prepares a runtime archive built
+// for goos/goarch.
+func (m *Manifest) ExecutableRelFor(goos, goarch string) (string, error) {
+	if rel := m.executableRel(goos, goarch); rel != "" {
 		return rel, nil
 	}
-	target := runtime.GOOS + "/" + runtime.GOARCH
+	target := goos + "/" + goarch
 	if got := m.availablePlatforms(); len(got) > 0 {
 		return "", fmt.Errorf("no %s binary — this package provides: %s", target, strings.Join(got, ", "))
 	}

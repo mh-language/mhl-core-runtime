@@ -191,15 +191,6 @@ func memoryMethods(mem *ast.Memory) []string {
 	return memoryMethodsForType(memType)
 }
 
-// mcpServerMethods / a2aAgentMethods come from the registered extension
-// adapters' DeclarationSpec.Methods (see extensions.go) — no longer a hand
-// copy of the interpreter's dispatch. signatures_test.go still cross-checks
-// them against the signature tables.
-var (
-	mcpServerMethods = extensionMethodNames("", "mcp", "")
-	a2aAgentMethods  = extensionMethodNames("", "a2a", "")
-)
-
 func memoryMethodsForType(memType string) []string {
 	switch memType {
 	case "kv", "json":

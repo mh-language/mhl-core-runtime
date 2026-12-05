@@ -52,11 +52,36 @@ type ExtensibleItem struct {
 
 // ExtensibleProperty is one `name: Type` entry of a properties block — a
 // config field the extension's declaration accepts, with no default or
-// value, just its shape.
+// value, just its shape — optionally followed by the host-enforced rules
+// extension.PropertySpec carries:
+//
+//	protocol: string in ["auto", "2026-07-28"]          // Values
+//	password: string sensitive                          // Sensitive
+//	headers: object sensitive ["Authorization"]         // SensitiveKeys
 type ExtensibleProperty struct {
-	Pos  lexer.Position
-	Name string    `parser:"@Ident ':'"`
-	Type *TypeExpr `parser:"@@"`
+	Pos       lexer.Position
+	Name      string               `parser:"@Ident ':'"`
+	Type      *TypeExpr            `parser:"@@"`
+	Values    *ExtensibleValues    `parser:"@@?" digest:"omitzero"`
+	Sensitive *ExtensibleSensitive `parser:"@@?" digest:"omitzero"`
+}
+
+// ExtensibleValues is an ExtensibleProperty's `in ["a", "b"]` clause: the
+// closed set of strings the property accepts (extension.PropertySpec.Values).
+type ExtensibleValues struct {
+	Pos   lexer.Position
+	Items []string `parser:"'in' '[' ( @String ( ',' @String )* ','? )? ']'"`
+}
+
+// ExtensibleSensitive is an ExtensibleProperty's `sensitive` clause: bare, the
+// whole value is a credential; with a list, only the values under those keys
+// of an object-valued property are. It comes after an `in [...]` clause, and
+// the negative lookahead keeps a next property that is itself named
+// `sensitive` (`sensitive: string`) a property, not this clause.
+type ExtensibleSensitive struct {
+	Pos     lexer.Position
+	Keyword bool     `parser:"@'sensitive' (?! ':' )"`
+	Keys    []string `parser:"( '[' ( @String ( ',' @String )* ','? )? ']' )?"`
 }
 
 // ExtensibleMethod is one bare `name(params): ReturnType` signature — an

@@ -59,7 +59,10 @@ func searchDirs(projectDir string) []string {
 }
 
 // Status is one lock entry's resolution outcome — for `mhl extension
-// list`/`doctor`, which never spawn a process.
+// list`/`doctor`, which never spawn a process. Origin says which lock it
+// comes from: the project's, or the bundle shipped with the runtime. A
+// bundled entry the project also locks is Shadowed: the project's wins and
+// the bundled one is not loaded.
 type Status struct {
 	ID       string
 	Version  string
@@ -67,13 +70,20 @@ type Status struct {
 	Manifest string
 	OK       bool
 	Problem  string
+	Origin   extension.Origin
+	Shadowed bool
 }
 
-// Discover reads projectDir/.mhl/extensions.lock and returns a Set with one
-// External per locked extension whose manifest is valid and whose executable
-// hashes to the pinned sha256. An extension on disk but not in the lock is
-// ignored (explicit allow-list). A locked extension that can't be resolved is
-// recorded as a Problem, not an error — one bad entry never blocks the rest.
+// Discover returns a Set with one External per extension the project locked
+// in projectDir/.mhl/extensions.lock (extension.OriginProject) and per
+// extension bundled with the runtime (BundledDir, extension.OriginBundled) —
+// each only when its manifest is valid and its executable hashes to the
+// pinned sha256. An extension on disk but in neither lock is ignored
+// (explicit allow-list). A bundled extension whose id the project also locks
+// is skipped: the project's pin wins, even when that entry is broken (it is
+// then reported, never silently swapped for the bundled one). An entry that
+// can't be resolved is recorded as a Problem, not an error — one bad entry
+// never blocks the rest.
 func Discover(projectDir string) (*Set, error) {
 	lock, err := LoadLock(filepath.Join(projectDir, LockPath))
 	if err != nil {
@@ -82,24 +92,63 @@ func Discover(projectDir string) (*Set, error) {
 
 	set := &Set{}
 	for id, entry := range lock.Extensions {
-		m, prob := resolveLocked(projectDir, id, entry)
+		m, prob := resolveLocked(searchDirs(projectDir), id, entry)
 		if prob != "" {
 			set.problems = append(set.problems, Problem{ID: id, Message: prob})
 			continue
 		}
-		set.exts = append(set.exts, New(m))
+		set.exts = append(set.exts, newWithOrigin(m, extension.OriginProject))
+	}
+
+	dir, ok := BundledDir()
+	if !ok {
+		return set, nil
+	}
+	bundle, err := LoadLock(filepath.Join(dir, BundleLockName))
+	if err != nil {
+		set.problems = append(set.problems, Problem{ID: dir, Message: "bundled extensions: " + err.Error()})
+		return set, nil
+	}
+	for id, entry := range bundle.Extensions {
+		if _, locked := lock.Extensions[id]; locked {
+			continue
+		}
+		m, prob := resolveLocked([]string{dir}, id, entry)
+		if prob != "" {
+			set.problems = append(set.problems, Problem{ID: id, Message: "bundled: " + prob})
+			continue
+		}
+		set.exts = append(set.exts, newWithOrigin(m, extension.OriginBundled))
 	}
 	return set, nil
 }
 
-// Inspect resolves every lock entry to a Status without building an External
-// or starting anything — the read-only view `mhl extension list`/`doctor`
-// print.
+// Inspect resolves every entry of the project's lock and of the bundle to a
+// Status — sorted by id, the project's before a bundled one of the same id —
+// without building an External or starting anything: the read-only view
+// `mhl extension list`/`doctor` print.
 func Inspect(projectDir string) ([]Status, error) {
 	lock, err := LoadLock(filepath.Join(projectDir, LockPath))
 	if err != nil {
 		return nil, err
 	}
+	out := inspectLock(lock, searchDirs(projectDir), extension.OriginProject)
+
+	if dir, ok := BundledDir(); ok {
+		bundle, err := LoadLock(filepath.Join(dir, BundleLockName))
+		if err != nil {
+			return nil, fmt.Errorf("bundled extensions: %w", err)
+		}
+		for _, st := range inspectLock(bundle, []string{dir}, extension.OriginBundled) {
+			_, st.Shadowed = lock.Extensions[st.ID]
+			out = append(out, st)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func inspectLock(lock *Lock, dirs []string, origin extension.Origin) []Status {
 	ids := make([]string, 0, len(lock.Extensions))
 	for id := range lock.Extensions {
 		ids = append(ids, id)
@@ -108,8 +157,8 @@ func Inspect(projectDir string) ([]Status, error) {
 
 	out := make([]Status, 0, len(ids))
 	for _, id := range ids {
-		m, prob := resolveLocked(projectDir, id, lock.Extensions[id])
-		st := Status{ID: id, OK: prob == "", Problem: prob}
+		m, prob := resolveLocked(dirs, id, lock.Extensions[id])
+		st := Status{ID: id, OK: prob == "", Problem: prob, Origin: origin}
 		if m != nil {
 			st.Version = m.Version
 			st.Manifest = m.manifestPath
@@ -119,16 +168,16 @@ func Inspect(projectDir string) ([]Status, error) {
 		}
 		out = append(out, st)
 	}
-	return out, nil
+	return out
 }
 
-// resolveLocked finds and fully validates the extension for one lock entry.
-// It returns the loaded manifest (nil only when no manifest could be read)
-// and an empty string on success, or a human-readable problem. It never
-// spawns the process.
-func resolveLocked(projectDir, id string, entry LockEntry) (*Manifest, string) {
+// resolveLocked finds — in the first of dirs that has it — and fully
+// validates the extension for one lock entry. It returns the loaded manifest
+// (nil only when no manifest could be read) and an empty string on success,
+// or a human-readable problem. It never spawns the process.
+func resolveLocked(dirs []string, id string, entry LockEntry) (*Manifest, string) {
 	var manifestPath string
-	for _, dir := range searchDirs(projectDir) {
+	for _, dir := range dirs {
 		if p, ok := FindManifestFile(filepath.Join(dir, id)); ok {
 			manifestPath = p
 			break

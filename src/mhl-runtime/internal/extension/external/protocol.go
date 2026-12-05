@@ -1,6 +1,6 @@
 // Package external runs an extension as a persistent child process and speaks
-// to it over newline-delimited JSON-RPC on stdin/stdout — the Bloc B host
-// from docs/plano-extensoes-mcp-a2a.md. One process is started per extension
+// to it over newline-delimited JSON-RPC on stdin/stdout (the wire contract is
+// documented in docs/site/Docs-Extensions.dc.html). One process is started per extension
 // on first use, kept alive for the rest of the run, multiplexed by request
 // id, and shut down gracefully at the end. It never starts a process per
 // method call.
@@ -77,6 +77,25 @@ type initializeResult struct {
 	// extension that supports put_if_absent / compare_and_swap. The host
 	// degrades gracefully when one it wanted is absent.
 	Capabilities []string `json:"capabilities,omitempty"`
+}
+
+// CapabilityCancel is the initialize capability by which an extension says it
+// handles CancelMethod. The host sends the notification only to an extension
+// that advertised it, so an older extension never sees a method it doesn't
+// know.
+const CapabilityCancel = "cancel"
+
+// CancelMethod is the host -> extension notification sent when the caller of
+// an in-flight "call" gave up on it (the run was cancelled, a step timed out).
+// The host has already stopped waiting: the extension should abort the work
+// behind that request id (an MCP extension forwards it as
+// notifications/cancelled, say) and may answer the request with an error or
+// not at all — a late reply is dropped.
+const CancelMethod = "$/cancel"
+
+// cancelParams names the request a CancelMethod notification cancels.
+type cancelParams struct {
+	ID uint64 `json:"id"`
 }
 
 // callParams carries one method invocation. It mirrors extension.CallRequest

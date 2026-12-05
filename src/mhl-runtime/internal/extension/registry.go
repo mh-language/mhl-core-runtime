@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -17,14 +18,21 @@ import (
 // the interpreter's registryFor) and is safe for concurrent use — a
 // `parallel` pipeline block runs steps, and therefore extension calls, from
 // several goroutines.
+//
+// Every extension carries an Origin. For a kind, only the providers of the
+// most explicit origin serving it answer a declaration without `from`: an
+// extension the project locked shadows a bundled one, and either shadows a
+// built-in. An extension that has the ID of a less explicit one replaces it
+// outright — that is how a bundled `mhl.mcp` package takes over from the
+// built-in of the same ID, and how a project pins its own version of it.
 type Registry struct {
 	host HostContext
 
-	mu       sync.Mutex
-	byKind   map[string][]Extension
-	byID     map[string]Extension
-	reserved map[string]bool // kinds claimed via Register (built-ins): never shared
-	ordered  []Extension
+	mu      sync.Mutex
+	byKind  map[string][]Extension
+	byID    map[string]Extension
+	origin  map[string]Origin // by ID
+	ordered []Extension
 
 	instMu    sync.Mutex
 	instances map[string]Instance
@@ -36,57 +44,81 @@ func NewRegistry(host HostContext) *Registry {
 		host:      host,
 		byKind:    map[string][]Extension{},
 		byID:      map[string]Extension{},
-		reserved:  map[string]bool{},
+		origin:    map[string]Origin{},
 		instances: map[string]Instance{},
 	}
 }
 
-// Register adds a built-in ext, claiming every declaration kind it serves
-// exclusively: no other extension, built-in or external, may serve the same
-// kind afterwards. Registering a kind twice, or an ID twice, is a programming
-// error and panics: the set of built-in extensions is fixed at build time.
+// Register adds a built-in ext (OriginBuiltin). Two built-ins serving one
+// kind, or sharing an ID, is a programming error and panics: the set of
+// built-in extensions is fixed at build time.
 func (r *Registry) Register(ext Extension) {
-	if err := r.register(ext, true); err != nil {
+	if err := r.register(ext, OriginBuiltin); err != nil {
 		panic("extension: " + err.Error())
 	}
 }
 
 // TryRegister is Register without the panic — for extensions that are not
-// fixed at build time (external ones discovered from a lock file), where an
-// id collision must fail that one extension, not the whole process. Unlike
-// Register, the kinds it claims are shared: several external extensions may
-// serve the same kind (mhl.data.redis and mhl.data.postgres both serve
-// `data`), and a declaration picks one with `from "<id>"` (see Lookup). A
-// kind reserved by a built-in is still refused.
+// fixed at build time (external ones, bundled or discovered from a lock
+// file), where a collision must fail that one extension, not the whole
+// process. Its origin is ext's own (Origined), OriginProject when it doesn't
+// say. The kinds it serves are shared: several external extensions may serve
+// the same kind (mhl.data.redis and mhl.data.postgres both serve `data`), and
+// a declaration picks one with `from "<id>"` (see Lookup).
 func (r *Registry) TryRegister(ext Extension) error {
-	return r.register(ext, false)
+	origin := OriginProject
+	if o, ok := ext.(Origined); ok {
+		origin = o.Origin()
+	}
+	return r.register(ext, origin)
 }
 
-func (r *Registry) register(ext Extension, exclusive bool) error {
+func (r *Registry) register(ext Extension, origin Origin) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if _, dup := r.byID[ext.ID()]; dup {
-		return fmt.Errorf("ID %q registered twice", ext.ID())
-	}
-	for _, spec := range ext.Declarations() {
-		prev := r.byKind[spec.Kind]
-		if len(prev) == 0 {
-			continue
+	id := ext.ID()
+	if prev, dup := r.byID[id]; dup {
+		if r.origin[id] >= origin {
+			return fmt.Errorf("ID %q registered twice", id)
 		}
-		if exclusive || r.reserved[spec.Kind] {
-			return fmt.Errorf("kind %q claimed by both %q and %q", spec.Kind, prev[0].ID(), ext.ID())
+		r.unregister(prev)
+	}
+	if origin == OriginBuiltin {
+		for _, spec := range ext.Declarations() {
+			for _, prev := range r.byKind[spec.Kind] {
+				if r.origin[prev.ID()] == OriginBuiltin {
+					return fmt.Errorf("kind %q claimed by both %q and %q", spec.Kind, prev.ID(), id)
+				}
+			}
 		}
 	}
-	r.byID[ext.ID()] = ext
+	r.byID[id] = ext
+	r.origin[id] = origin
 	for _, spec := range ext.Declarations() {
 		r.byKind[spec.Kind] = append(r.byKind[spec.Kind], ext)
-		if exclusive {
-			r.reserved[spec.Kind] = true
-		}
 	}
 	r.ordered = append(r.ordered, ext)
 	return nil
+}
+
+// unregister drops ext from every index. The caller holds r.mu.
+func (r *Registry) unregister(ext Extension) {
+	id := ext.ID()
+	delete(r.byID, id)
+	delete(r.origin, id)
+	for kind, exts := range r.byKind {
+		r.byKind[kind] = slices.DeleteFunc(exts, func(e Extension) bool { return e.ID() == id })
+	}
+	r.ordered = slices.DeleteFunc(r.ordered, func(e Extension) bool { return e.ID() == id })
+}
+
+// OriginOf reports the origin of the registered extension with id.
+func (r *Registry) OriginOf(id string) (Origin, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	o, ok := r.origin[id]
+	return o, ok
 }
 
 // LookupError explains why Lookup could not pick an extension. Code is one of
@@ -124,7 +156,7 @@ func (r *Registry) Lookup(kind, provider string) (Extension, error) {
 			Message: fmt.Sprintf("extension %q does not serve kind %q", provider, kind)}
 	}
 
-	switch exts := r.byKind[kind]; len(exts) {
+	switch exts := r.servingLocked(kind); len(exts) {
 	case 0:
 		return nil, &LookupError{Code: "unknown-extension-kind",
 			Message: fmt.Sprintf("no extension registered for kind %q", kind)}
@@ -139,6 +171,25 @@ func (r *Registry) Lookup(kind, provider string) (Extension, error) {
 		return nil, &LookupError{Code: "ambiguous-extension-kind",
 			Message: fmt.Sprintf("kind %q is served by %s; name one with `from \"<id>\"`", kind, strings.Join(ids, ", "))}
 	}
+}
+
+// servingLocked returns the providers of kind that answer a declaration
+// without `from`: those of the most explicit origin among all that serve it.
+// The caller holds r.mu.
+func (r *Registry) servingLocked(kind string) []Extension {
+	var (
+		best Origin = -1
+		out  []Extension
+	)
+	for _, e := range r.byKind[kind] {
+		switch o := r.origin[e.ID()]; {
+		case o > best:
+			best, out = o, []Extension{e}
+		case o == best:
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // Extensions returns the registered extensions in registration order.
@@ -182,7 +233,10 @@ func (r *Registry) Validate(decl Declaration) []Diagnostic {
 // it thereafter for the life of the Registry. Binding is keyed by the
 // declaration's kind, provider, name, and the content of its resolved properties, so a
 // re-resolve with identical config hits the cache while a changed config does
-// not.
+// not. Before a first Bind, the owning spec's property rules are applied: a
+// value outside a property's Values fails the resolve (CheckValues), and the
+// values it marks sensitive are registered with the host for redaction
+// (SensitiveValues, when the host is a SecretRegistrar).
 func (r *Registry) Resolve(decl Declaration) (Instance, error) {
 	ext, err := r.Lookup(decl.Kind, decl.Provider)
 	if err != nil {
@@ -195,6 +249,16 @@ func (r *Registry) Resolve(decl Declaration) (Instance, error) {
 	defer r.instMu.Unlock()
 	if inst, cached := r.instances[key]; cached {
 		return inst, nil
+	}
+	if spec, ok := specFor(ext, decl.Kind); ok {
+		if err := CheckValues(spec, decl); err != nil {
+			return nil, err
+		}
+		if reg, ok := r.host.(SecretRegistrar); ok {
+			for _, v := range SensitiveValues(spec, decl) {
+				reg.RegisterSecret(v)
+			}
+		}
 	}
 	inst, err := ext.Bind(decl, r.host)
 	if err != nil {
@@ -211,6 +275,16 @@ func (r *Registry) Call(ctx context.Context, req CallRequest) (Value, error) {
 		return nil, err
 	}
 	return inst.Call(ctx, req)
+}
+
+// specFor returns ext's spec for kind.
+func specFor(ext Extension, kind string) (DeclarationSpec, bool) {
+	for _, spec := range ext.Declarations() {
+		if spec.Kind == kind {
+			return spec, true
+		}
+	}
+	return DeclarationSpec{}, false
 }
 
 // declKey is a stable identity for a declaration + its resolved config.

@@ -10,10 +10,65 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **Extensions bundled with the runtime.** A distribution can ship extensions in an
+  `extensions/` directory next to the `mhl` binary (or `lib/mhl/extensions` beside its
+  `bin/`), with an `extensions.lock` pinning each one's executable and package by sha256.
+  They load without `mhl extension install`, and the hashes are checked on every run, like a
+  project's lock. `MHL_BUNDLED_EXTENSIONS` points elsewhere, and set empty turns bundled
+  extensions off. `mhl extension bundle <pin.json> --out <dir> [--target <goos>/<goarch>]`
+  builds that directory for one platform from a pin of id → archive URL `#sha256=`. The
+  runtime's own pin, `src/mhl-runtime/bundled-extensions.json`, is empty for now:
+  this release ships no bundled extensions. A bundled extension gets no notice for the
+  `network`/`filesystem`/`subprocess` permissions its manifest declares. The host does not
+  enforce those, but a bundled extension ships pinned inside the runtime's own release, like
+  the built-ins.
+- **Extension providers are ranked by origin.** For a kind, an extension the project locked
+  shadows a bundled one, and either shadows a built-in. An extension with the same id as a
+  less explicit one replaces it, so a project can pin its own version of a bundled package.
+  `from "<id>"` still reaches a shadowed provider. `mhl extension list` and `doctor` show
+  each entry's origin. `mhl lint` and the LSP resolve specs with the same precedence.
+- **Extension manifests declare property rules the host enforces.** A property may list the
+  only strings it accepts (`protocol: string in ["auto", "2026-07-28"]`, or `"values"` in
+  JSON). `mhl lint` rejects another literal, and the runtime rejects any other evaluated
+  value before the extension is bound. `sensitive` marks a property's value as a credential,
+  and `sensitive ["Authorization", "Cookie"]` marks only the values under those keys of an
+  object. Those values are registered for redaction before the extension is bound, however
+  they were written.
+- **`permissions.environment` in an extension manifest** names the host environment
+  variables the extension process inherits (`"*"` for all of them). An extension that starts
+  other programs needs at least `PATH`. Without it, the process still gets no ambient
+  variable.
+- **Cancelling a call reaches the extension.** When a run is cancelled or a step times out
+  during a call, an extension whose `initialize` result lists the `cancel` capability is sent
+  a `$/cancel` notification with that request's id. An extension without the capability is
+  sent nothing, as before.
+- **Parameter docs in an `extension.mh` manifest.** With one parameter per line, a `///`
+  comment on a parameter's line documents that parameter in signature help. The method's own
+  comment stays on its first line (`call( /// Invoke a tool.`). Signature help also marks a
+  parameter with a default as optional (`context?: string`).
+
+### Changed
+
+- The `mcp` extension's accepted `protocol:` values are now the `mcp` extension's own
+  property rule, not a check in the language core. The message is unchanged. A
+  `protocol:` written as an expression (`env("MCP_PROTOCOL")`) is no longer a lint error; it
+  is checked when the declaration is bound.
+- A literal credential in an `mcp` declaration's `headers:` (`Authorization`,
+  `Proxy-Authorization`, `Cookie`) is now redacted from output, as it already was for `a2a`.
+  Before, `mcp` masked only a value read with `env(...)`.
+
 ### Repository
 
 - The VS Code extension moved from `src/vscode-mhl` to `src/mhl-vscode`, matching
   `src/mhl-runtime` and `src/mhl-studio`.
+- The official extension packages are back in this repository, under `src/mhl-packages`,
+  after a time in `mh-language/mhl-packages`. They are released here on their own
+  `packages-vX.Y.Z` tags, outside the language's release gate. Their CI runs no Docker: the
+  service-backed integration is a local `make integration`. `mh-language/mhl-packages` is
+  gone, and with it the `v1.0.0-beta.1` to `v1.0.0-beta.3` bundles. A project whose lock file
+  pins one of them must reinstall the package from a `packages-v*` release.
 
 ## 2.3.0 — 2026-12-03
 

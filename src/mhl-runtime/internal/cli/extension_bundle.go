@@ -1,0 +1,192 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+
+	"github.com/mh-language/mhl-core-runtime/internal/extension/external"
+)
+
+// bundlePin is the file that names the extensions a runtime release ships
+// with (src/mhl-runtime/bundled-extensions.json): id → source. A source is an
+// archive URL with its `#sha256=` (what a release pins), or a local package
+// directory relative to the pin file (a development build).
+type bundlePin struct {
+	Extensions map[string]string `json:"extensions"`
+}
+
+const bundleUsage = "usage: mhl extension bundle <pin.json> --out <dir> [--target <goos>/<goarch>]"
+
+// extensionBundle materializes a pin file into a bundled-extensions directory
+// for one platform: <out>/<id>/ per extension (its manifest, README and only
+// that platform's binary) plus <out>/extensions.lock pinning each executable
+// and package by sha256 — the layout external.BundledDir finds next to the
+// mhl binary. It is a packaging step (release archives, the studio sidecar,
+// the VS Code bin/), not something a project runs: a project locks what it
+// needs with `mhl extension install`.
+//
+// The directory is built aside and swapped in whole; an existing --out that
+// isn't a bundle (no extensions.lock) is refused rather than replaced. An
+// empty pin removes the bundle: the runtime then ships none.
+func extensionBundle(args []string, out io.Writer) error {
+	var pinPath, outDir string
+	goos, goarch := runtime.GOOS, runtime.GOARCH
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; {
+		case a == "--out" && i+1 < len(args):
+			i++
+			outDir = args[i]
+		case a == "--target" && i+1 < len(args):
+			i++
+			var ok bool
+			if goos, goarch, ok = strings.Cut(args[i], "/"); !ok || goos == "" || goarch == "" {
+				return fmt.Errorf("--target %q: want <goos>/<goarch>, e.g. linux/amd64", args[i])
+			}
+		case strings.HasPrefix(a, "-"):
+			return fmt.Errorf("unknown flag %q\n%s", a, bundleUsage)
+		case pinPath == "":
+			pinPath = a
+		default:
+			return fmt.Errorf("unexpected argument %q\n%s", a, bundleUsage)
+		}
+	}
+	if pinPath == "" || outDir == "" {
+		return fmt.Errorf("%s", bundleUsage)
+	}
+
+	raw, err := os.ReadFile(pinPath)
+	if err != nil {
+		return err
+	}
+	var pin bundlePin
+	if err := json.Unmarshal(raw, &pin); err != nil {
+		return fmt.Errorf("%s: %w", pinPath, err)
+	}
+	if err := checkBundleTarget(outDir); err != nil {
+		return err
+	}
+
+	if len(pin.Extensions) == 0 {
+		if err := os.RemoveAll(outDir); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "%s pins no extensions: no bundle at %s\n", pinPath, outDir)
+		return nil
+	}
+
+	if err := os.MkdirAll(filepath.Dir(outDir), 0o755); err != nil {
+		return err
+	}
+	stage, err := os.MkdirTemp(filepath.Dir(outDir), "."+filepath.Base(outDir)+"-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+
+	ids := make([]string, 0, len(pin.Extensions))
+	for id := range pin.Extensions {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+
+	lock := &external.Lock{Extensions: map[string]external.LockEntry{}}
+	for _, id := range ids {
+		entry, err := bundleOne(id, pin.Extensions[id], filepath.Dir(pinPath), stage, goos, goarch, out)
+		if err != nil {
+			return fmt.Errorf("bundling %s: %w", id, err)
+		}
+		lock.Extensions[id] = entry
+	}
+	if err := lock.Save(filepath.Join(stage, external.BundleLockName)); err != nil {
+		return err
+	}
+
+	if err := os.RemoveAll(outDir); err != nil {
+		return err
+	}
+	if err := os.Rename(stage, outDir); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "bundled %d extension(s) for %s/%s into %s\n", len(ids), goos, goarch, outDir)
+	return nil
+}
+
+// checkBundleTarget refuses to replace a non-empty directory that isn't a
+// bundle, so a mistyped --out can't wipe something else.
+func checkBundleTarget(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if os.IsNotExist(err) || (err == nil && len(entries) == 0) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(filepath.Join(dir, external.BundleLockName)); err != nil {
+		return fmt.Errorf("%s is not empty and holds no %s: refusing to replace it", dir, external.BundleLockName)
+	}
+	return nil
+}
+
+// bundleOne fetches one pinned extension and vendors it, for goos/goarch,
+// into stage/<id>, returning its lock entry.
+func bundleOne(id, source, pinDir, stage, goos, goarch string, out io.Writer) (external.LockEntry, error) {
+	src := source
+	if as, ok := parseArchiveSource(source); ok {
+		if as.SHA256 == "" {
+			return external.LockEntry{}, fmt.Errorf("%s: a bundled archive must be pinned with #sha256=<hex>", source)
+		}
+		dir, cleanup, err := fetchArchiveSource(context.Background(), as, out)
+		if err != nil {
+			return external.LockEntry{}, err
+		}
+		defer cleanup()
+		src = dir
+	} else {
+		if !filepath.IsAbs(src) {
+			src = filepath.Join(pinDir, src)
+		}
+		if fi, err := os.Stat(src); err != nil || !fi.IsDir() {
+			return external.LockEntry{}, fmt.Errorf("%q is neither an archive URL (….tar.gz / .zip#sha256=hex) nor a package directory", source)
+		}
+	}
+
+	manifestPath, ok := external.FindManifestFile(src)
+	if !ok {
+		return external.LockEntry{}, fmt.Errorf("no extension.json, extension.mh or extension.mhl in %s", source)
+	}
+	m, err := external.LoadManifest(manifestPath)
+	if err != nil {
+		return external.LockEntry{}, err
+	}
+	if m.ID != id {
+		return external.LockEntry{}, fmt.Errorf("the package's id is %q, not the pinned %q", m.ID, id)
+	}
+	exeRel, err := m.ExecutableRelFor(goos, goarch)
+	if err != nil {
+		return external.LockEntry{}, err
+	}
+
+	// Only what a release archive holds (manifest, declarations, README) and
+	// the one binary — never a package directory's sources or build files.
+	dest := filepath.Join(stage, id)
+	if err := installHostBinary(src, dest, m, exeRel); err != nil {
+		return external.LockEntry{}, err
+	}
+	sum, err := external.HashFile(filepath.Join(dest, exeRel))
+	if err != nil {
+		return external.LockEntry{}, err
+	}
+	packageSum, err := external.HashPackage(dest)
+	if err != nil {
+		return external.LockEntry{}, err
+	}
+	fmt.Fprintf(out, "%s %s: %s\n", id, m.Version, filepath.ToSlash(exeRel))
+	return external.LockEntry{Version: m.Version, SHA256: sum, PackageSHA256: packageSum, Source: source}, nil
+}

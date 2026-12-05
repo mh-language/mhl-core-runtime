@@ -1,7 +1,7 @@
 // Package extension defines the in-process contract between the mhl runtime
-// core and a capability provider (an "extension"). MCP and A2A are migrating
-// to become the first two implementations of this contract; see
-// docs/plano-extensoes-mcp-a2a.md.
+// core and a capability provider (an "extension"). MCP and A2A are its two
+// built-in implementations, planned to move out of the runtime into official
+// packages (docs/MHL-EXTENSIONS-MCP-A2A.md).
 //
 // Scope: every type an extension exchanges with the host is a plain,
 // JSON-serialisable DTO — json tags, primitives, map[string]any, slices. The

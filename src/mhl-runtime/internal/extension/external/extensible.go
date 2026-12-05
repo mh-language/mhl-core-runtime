@@ -72,14 +72,25 @@ func loadExtensibleManifest(path string) (*Manifest, error) {
 			}
 		case item.Properties != nil:
 			for _, p := range item.Properties {
-				spec.Properties = append(spec.Properties, extension.PropertySpec{
+				ps := extension.PropertySpec{
 					Name:          p.Name,
 					Type:          p.Type.String(),
 					Documentation: docAt(p.Pos.Line),
-				})
+				}
+				if p.Values != nil {
+					ps.Values = p.Values.Items
+				}
+				if p.Sensitive != nil {
+					if len(p.Sensitive.Keys) > 0 {
+						ps.SensitiveKeys = p.Sensitive.Keys
+					} else {
+						ps.Sensitive = true
+					}
+				}
+				spec.Properties = append(spec.Properties, ps)
 			}
 		case item.Method != nil:
-			spec.Methods = append(spec.Methods, methodSpecFromAST(item.Method, docAt(item.Method.Pos.Line)))
+			spec.Methods = append(spec.Methods, methodSpecFromAST(item.Method, docAt))
 		}
 	}
 	if !manifestSeen {
@@ -114,14 +125,29 @@ func soleExtensible(prog *ast.Program) (*ast.Extensible, error) {
 
 // methodSpecFromAST builds an extension.MethodSpec from a parsed
 // ExtensibleMethod, rendering Signature the same "name(params): returns"
-// shape a hand-written JSON/mhl declarations sidecar uses.
-func methodSpecFromAST(meth *ast.ExtensibleMethod, doc string) extension.MethodSpec {
+// shape a hand-written JSON/mhl declarations sidecar uses, a defaulted (so
+// caller-optional) parameter as "name?: Type" like every other LSP signature
+// (lsp.sigFromParams). docAt reads a line's trailing `///` text: the
+// method's doc is the one on its first line; a parameter written on a line
+// of its own, after it, takes that line's doc — a line holding two
+// parameters documents neither, since the text can't say whose it is.
+func methodSpecFromAST(meth *ast.ExtensibleMethod, docAt func(line int) string) extension.MethodSpec {
 	returns := meth.Returns.String()
-	ms := extension.MethodSpec{Name: meth.Name, Returns: returns, Documentation: doc}
+	ms := extension.MethodSpec{Name: meth.Name, Returns: returns, Documentation: docAt(meth.Pos.Line)}
+	perLine := map[int]int{}
+	for _, p := range meth.Params {
+		perLine[p.Pos.Line]++
+	}
 	paramTexts := make([]string, 0, len(meth.Params))
 	for _, p := range meth.Params {
 		ps := extension.ParamSpec{Name: p.Name, Optional: p.Default != nil}
+		if line := p.Pos.Line; line != meth.Pos.Line && perLine[line] == 1 {
+			ps.Documentation = docAt(line)
+		}
 		text := p.Name
+		if ps.Optional {
+			text += "?"
+		}
 		if p.Type != nil {
 			ps.Type = p.Type.String()
 			text += ": " + ps.Type

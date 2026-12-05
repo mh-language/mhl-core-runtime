@@ -541,16 +541,16 @@
       <figcaption>
         <b>Gap 1</b> &mdash; <b>resolvido para o estado durável</b>: um
         <code>extension store</code> com backends de produção &mdash; S3
-        (<a href="https://github.com/mh-language/mhl-packages"><code>mhl-store-s3</code></a>:
+        (<a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-store-s3</code></a>:
         SigV4 + retry + IRSA/IMDSv2) ou PostgreSQL
-        (<a href="https://github.com/mh-language/mhl-packages"><code>mhl-store-postgres</code></a>:
+        (<a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-store-postgres</code></a>:
         upsert atômico) &mdash; recebe
         <code>session/*</code>, <code>run/&lt;id&gt;/checkpoint/*</code> e o owner. Um segundo
         processo no mesmo bucket/tabela <b>reconstrói e retoma</b> a run
         (<code>run/resume</code> &rarr; <code>completed</code>), e <code>run/start</code>
         concorrentes gravam chaves <code>run/&lt;id&gt;/</code> disjuntas
         (suíte de integração das extensões, hoje mantida em
-        <a href="https://github.com/mh-language/mhl-packages"><code>mhl-packages</code></a>;
+        <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-packages</code></a>;
         FS local + <code>--state-dir</code> em
         <a href="tests_mcp_pods/CENARIO-011/CENARIO-011-state-dir-restart.resultado.md">CENARIO-011</a>).
         <b>Registro live entre pods:</b> a réplica dona publica um <code>run-status</code> por
@@ -689,7 +689,7 @@
         <code>diskSessionStore</code> (<code>--state-dir</code>) ou um
         <code>extension store</code> S3/Postgres, que também carrega checkpoints e owner
         (suíte de integração hoje mantida em
-        <a href="https://github.com/mh-language/mhl-packages"><code>mhl-packages</code></a>);
+        <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-packages</code></a>);
         e o registro <i>live</i> + <code>run/cancel</code> cruzam entre réplicas
         (ITEM-01/02). Toda a lista de distribuição está fechada. (Auth e authz de aprovador
         ficam no service mesh.)
@@ -709,7 +709,7 @@
       <code>--drain-timeout</code> virando no-op porque <code>runsCtx</code> herdava o
       cancelamento do sinal (&rarr; <code>context.WithoutCancel</code>).</p>
       <p>A suíte de integração das extensões, hoje mantida em
-      <a href="https://github.com/mh-language/mhl-packages"><code>mh-language/mhl-packages</code></a>,
+      <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>src/mhl-packages</code></a>,
       registrou 21/21 <span class="pill done">PASS</span> nesta revisão e exercitou o
       <code>extension store</code> pela linguagem <b>e pelo caminho
       <code>mhl serve mcp --http</code></b>: com <code>extension store S { ... }</code> no
@@ -747,7 +747,7 @@
         <tbody>
           <tr><td>01</td><td>Async run state node-local</td>
             <td><span class="pill done">atendido</span></td>
-            <td>Estado durável (checkpoints + owner) num <code>extension store</code> S3/Postgres, com reclaim/resume por outro processo, coberto pela suíte de integração em <a href="https://github.com/mh-language/mhl-packages"><code>mhl-packages</code></a>. E o <b>registro live</b> agora cruza: a réplica que executa publica um <code>run-status</code> por passo no store compartilhado, então <code>run/status</code> noutra réplica reporta <code>working</code> + o step corrente; <code>run/cancel</code> noutra réplica grava um flag <code>cancel</code> que a réplica dona lê (poll de 1&nbsp;s + step boundary) e para a goroutine &mdash; a run alcança <code>canceled</code>, não <code>completed</code> (<a href="tests_mcp_targets/ITEM-01/ITEM-01-live-registry-distributed-cancel.md">tests_mcp_targets/ITEM-01</a> &rarr; <b>MET</b>; <code>TestHTTPRunLiveStatusAndCancelAcrossReplicas</code>).</td></tr>
+            <td>Estado durável (checkpoints + owner) num <code>extension store</code> S3/Postgres, com reclaim/resume por outro processo, coberto pela suíte de integração em <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-packages</code></a>. E o <b>registro live</b> agora cruza: a réplica que executa publica um <code>run-status</code> por passo no store compartilhado, então <code>run/status</code> noutra réplica reporta <code>working</code> + o step corrente; <code>run/cancel</code> noutra réplica grava um flag <code>cancel</code> que a réplica dona lê (poll de 1&nbsp;s + step boundary) e para a goroutine &mdash; a run alcança <code>canceled</code>, não <code>completed</code> (<a href="tests_mcp_targets/ITEM-01/ITEM-01-live-registry-distributed-cancel.md">tests_mcp_targets/ITEM-01</a> &rarr; <b>MET</b>; <code>TestHTTPRunLiveStatusAndCancelAcrossReplicas</code>).</td></tr>
           <tr><td>02</td><td>Sessões MCP na memória de um pod</td>
             <td><span class="pill done">atendido</span></td>
             <td>Com <code>--state-dir</code> as sessões passam a <code>diskSessionStore</code> (um JSON por <code>Mcp-Session-Id</code> em <code>.mhl/state/sessions/</code>) &mdash; ou ao <code>extension store</code> quando há uma <code>extension store</code> declarada. Um <code>Mcp-Session-Id</code> cunhado no Pod A responde <code>200</code> no Pod B (sem re-<code>initialize</code>), e <code>run/start</code> no A + <code>run/status</code> no B com a mesma sessão funciona. Regressão: <code>--principal-header</code> mantém a partição por identidade entre os dois pods (<a href="tests_mcp_targets/ITEM-02/ITEM-02-shared-sessions.md">tests_mcp_targets/ITEM-02</a> &rarr; <b>MET</b>; <code>TestHTTPSharedSessionsAcrossReplicas</code>, <code>TestDiskSessionStoreSharesAcrossInstances</code>). Sem <code>--state-dir</code>: <code>memSessionStore</code> por processo, como antes.</td></tr>
@@ -834,15 +834,15 @@
           <code>SessionStore</code> existe e roteia por um <code>extension store</code>. Além do
           disco (<code>--state-dir</code>, <a href="tests_mcp_pods/CENARIO-011/CENARIO-011-state-dir-restart.resultado.md">CENARIO-011</a>),
           há dois backends de <b>produção</b> verificados ponta a ponta com
-          <code>mhl serve mcp --http</code>: <b>S3</b> (<a href="https://github.com/mh-language/mhl-packages"><code>mhl-store-s3</code></a> &mdash; cliente
+          <code>mhl serve mcp --http</code>: <b>S3</b> (<a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-store-s3</code></a> &mdash; cliente
           SigV4 sem dependências, retry com backoff, credenciais IRSA
           <code>AssumeRoleWithWebIdentity</code> / IMDSv2) e <b>PostgreSQL</b>
-          (<a href="https://github.com/mh-language/mhl-packages"><code>mhl-store-postgres</code></a> &mdash; <code>INSERT ... ON CONFLICT DO UPDATE</code>).
+          (<a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-store-postgres</code></a> &mdash; <code>INSERT ... ON CONFLICT DO UPDATE</code>).
           Com <code>extension store S { ... }</code> no dir de workflows, <code>session/*</code>,
           <code>run/&lt;id&gt;/checkpoint/*</code> e o owner vão para o backend; um segundo processo
           no mesmo bucket/tabela reconstrói a run e <code>run/resume</code> chega a
           <code>completed</code>; <code>run/start</code> concorrentes gravam chaves disjuntas
-          (suíte de integração em <a href="https://github.com/mh-language/mhl-packages"><code>mhl-packages</code></a>).
+          (suíte de integração em <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-packages</code></a>).
           <b>Pendente:</b> o registro <i>live</i> (<code>h.runs</code>, goroutine, <code>cancel</code>)
           multi-pod e o cancel distribuído &mdash; o store não carrega o progresso em memória.</dd>
         </dl>
@@ -875,7 +875,7 @@
           <code>TestHTTPSharedSessionsAcrossReplicas</code>,
           <code>TestDiskSessionStoreSharesAcrossInstances</code>. Backend externo:
           <code>session/&lt;sid&gt;</code> num <code>extension store</code>
-          (suíte de integração em <a href="https://github.com/mh-language/mhl-packages"><code>mhl-packages</code></a>).</dd>
+          (suíte de integração em <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-packages</code></a>).</dd>
         </dl>
       </article>
 
@@ -1182,7 +1182,7 @@
       (<code>mhl-store-s3</code>) e PostgreSQL (<code>mhl-store-postgres</code>),
       verificado ponta a ponta com <code>mhl serve</code> incluindo reclaim pós-restart pela
       suíte de integração hoje mantida em
-      <a href="https://github.com/mh-language/mhl-packages"><code>mhl-packages</code></a>.
+      <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-packages</code></a>.
       Com o <code>--state-dir</code> compartilhado (ou um
       <code>extension store</code>), o <b>multi-réplica</b> está fechado: sessões e registro
       <i>live</i> de runs cruzam entre pods, e <code>run/cancel</code> alcança a réplica dona
@@ -1200,11 +1200,11 @@
   server single-pod; CENARIO-K8S-001 sob Docker Desktop),
   <a href="tests_mcp_targets/REGRESSION.md"><code>tests/cloud/tests_mcp_targets/</code></a>
   (3 MET / 0 PENDING &mdash; 01, 02 e 11 <span class="pill done">MET</span>; lista de distribuição fechada; 04/10/12 em <code>_delegated/</code>) e
-  a suíte de integração de <a href="https://github.com/mh-language/mhl-packages"><code>mhl-packages</code></a>
+  a suíte de integração de <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-packages</code></a>
   (21/21, <code>extension store</code>/<code>sql</code>/<code>cache</code> pela linguagem e pelo
   <code>mhl serve</code>). Empacotamento em <code>tests/cloud/Dockerfile</code> +
-  <code>tests/cloud/k8s/</code>; extensões oficiais no repositório
-  <code>mh-language/mhl-packages</code>.</p>
+  <code>tests/cloud/k8s/</code>; extensões oficiais em
+  <code>src/mhl-packages</code>.</p>
 
 </div>
 </body>

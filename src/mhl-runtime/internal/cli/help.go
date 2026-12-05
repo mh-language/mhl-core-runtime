@@ -267,10 +267,13 @@ Flags (env var in parentheses):
 `,
 	"extension": `mhl extension <subcommand> [args]
 
-Manage extensions vendored under .mhl/extensions/.
+Manage extensions vendored under .mhl/extensions/, and see those bundled
+with mhl (an extensions/ directory next to the binary; MHL_BUNDLED_EXTENSIONS
+overrides it, empty turns it off). The project's lock wins over a bundled
+extension of the same id or kind.
 
 Subcommands:
-  list             Every entry in .mhl/extensions.lock and its status
+  list             Every locked and bundled extension and its status
   doctor           Validate each; non-zero exit if any is broken
   init <dir>       Scaffold an extension project (manifest + sidecar + README)
   test <dir>       Spawn the extension and smoke-test the protocol
@@ -278,6 +281,9 @@ Subcommands:
   install <src>    Vendor and pin an extension; src is a local dir, a git remote
                    (<url>[//<subdir>][#<ref>]), or an archive URL
                    (….tar.gz / .zip[#sha256=<hex>])
+  bundle <pin.json> --out <dir> [--target <goos>/<goarch>]
+                   Packaging: build the bundled-extensions directory a runtime
+                   distribution ships, from a pin of id → archive URL#sha256
 `,
 }
 

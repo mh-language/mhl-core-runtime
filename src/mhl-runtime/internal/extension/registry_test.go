@@ -264,11 +264,108 @@ func TestRegistryLookupByKindAndProvider(t *testing.T) {
 	}
 }
 
-func TestRegistryBuiltinKindIsReserved(t *testing.T) {
+// originExt is a kindExt that reports an Origin.
+type originExt struct {
+	kindExt
+	origin Origin
+}
+
+func (o *originExt) Origin() Origin { return o.origin }
+
+func ext(id, kind string, origin Origin) *originExt {
+	return &originExt{kindExt: kindExt{id: id, kind: kind}, origin: origin}
+}
+
+// TestRegistryOriginRanksProvidersOfAKind: for a declaration without `from`,
+// only the most explicit origin serving the kind answers — project over
+// bundled over built-in — while `from "<id>"` still reaches a shadowed one.
+func TestRegistryOriginRanksProvidersOfAKind(t *testing.T) {
+	tests := []struct {
+		name     string
+		external []Extension
+		wantID   string
+		wantCode string
+	}{
+		{name: "built-in alone", wantID: "test.fake"},
+		{name: "bundled shadows built-in", external: []Extension{ext("x.bundled", "fake", OriginBundled)}, wantID: "x.bundled"},
+		{name: "project shadows bundled and built-in", external: []Extension{
+			ext("x.bundled", "fake", OriginBundled), ext("x.project", "fake", OriginProject),
+		}, wantID: "x.project"},
+		{name: "no origin means project", external: []Extension{
+			ext("x.bundled", "fake", OriginBundled), &kindExt{id: "x.plain", kind: "fake"},
+		}, wantID: "x.plain"},
+		{name: "two of the top origin are ambiguous", external: []Extension{
+			ext("x.a", "fake", OriginProject), ext("x.b", "fake", OriginProject),
+		}, wantCode: "ambiguous-extension-kind"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg := NewRegistry(NopHost{})
+			reg.Register(&fakeExtension{}) // built-in "test.fake" serving "fake"
+			for _, e := range tt.external {
+				if err := reg.TryRegister(e); err != nil {
+					t.Fatalf("TryRegister %s: %v", e.ID(), err)
+				}
+			}
+			got, err := reg.Lookup("fake", "")
+			if tt.wantCode != "" {
+				var le *LookupError
+				if !errors.As(err, &le) || le.Code != tt.wantCode {
+					t.Fatalf("err = %v, want code %q", err, tt.wantCode)
+				}
+				if strings.Contains(err.Error(), "test.fake") {
+					t.Fatalf("the shadowed built-in should not be offered: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.ID() != tt.wantID {
+				t.Fatalf("Lookup picked %q, want %q", got.ID(), tt.wantID)
+			}
+			// The built-in stays reachable by name.
+			if b, err := reg.Lookup("fake", "test.fake"); err != nil || b.ID() != "test.fake" {
+				t.Fatalf(`Lookup("fake", "test.fake") = %v, %v`, b, err)
+			}
+		})
+	}
+}
+
+// TestRegistrySameIDReplacedByAMoreExplicitOrigin: a bundled package with a
+// built-in's ID takes its place (kinds included); a project-locked one takes a
+// bundled one's. The reverse — a less or equally explicit origin — is refused.
+func TestRegistrySameIDReplacedByAMoreExplicitOrigin(t *testing.T) {
 	reg := NewRegistry(NopHost{})
-	reg.Register(&fakeExtension{}) // built-in style: claims "fake" exclusively
-	if err := reg.TryRegister(&kindExt{id: "ext.fake", kind: "fake"}); err == nil {
-		t.Fatal("expected an external extension to be refused a built-in's kind")
+	reg.Register(&fakeExtension{}) // built-in "test.fake" serving "fake"
+
+	bundled := ext("test.fake", "fake", OriginBundled)
+	if err := reg.TryRegister(bundled); err != nil {
+		t.Fatalf("bundled over built-in: %v", err)
+	}
+	if got, _ := reg.Lookup("fake", ""); got != bundled {
+		t.Fatalf("Lookup = %v, want the bundled extension", got)
+	}
+	if o, _ := reg.OriginOf("test.fake"); o != OriginBundled {
+		t.Fatalf("OriginOf = %v, want bundled", o)
+	}
+	if n := len(reg.Extensions()); n != 1 {
+		t.Fatalf("%d extensions registered, want 1 (the built-in replaced)", n)
+	}
+
+	if err := reg.TryRegister(ext("test.fake", "fake", OriginBundled)); err == nil {
+		t.Fatal("a second bundled extension with the same ID should be refused")
+	}
+
+	project := ext("test.fake", "other", OriginProject)
+	if err := reg.TryRegister(project); err != nil {
+		t.Fatalf("project over bundled: %v", err)
+	}
+	if _, err := reg.Lookup("fake", ""); err == nil {
+		t.Fatal(`the replaced extension's kind "fake" should be gone`)
+	}
+	if got, _ := reg.Lookup("other", ""); got != project {
+		t.Fatalf("Lookup(other) = %v, want the project extension", got)
 	}
 }
 

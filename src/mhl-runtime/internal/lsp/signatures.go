@@ -313,13 +313,6 @@ var memoryMethodSigs = map[string]sig{
 	"reset":  {Label: "reset() -> null", Params: nil, Doc: "Ephemeral `mem` only: clears the store."},
 }
 
-// mcpServerMethodSigs / a2aAgentMethodSigs are built from the registered
-// extension adapters' MethodSpec entries (see extensions.go), not hand-copied.
-var (
-	mcpServerMethodSigs = extensionMethodSigs("", "mcp", "")
-	a2aAgentMethodSigs  = extensionMethodSigs("", "a2a", "")
-)
-
 var agentMethodSigs = map[string]sig{
 	"run": {
 		Label:  "run(prompt: string | Prompt(...), schema?: string, skills?: [Name, ...], timeout?: duration) -> string",

@@ -12,9 +12,16 @@ import (
 	"strings"
 
 	"github.com/mh-language/mhl-core-runtime/internal/engine/interpreter"
+	"github.com/mh-language/mhl-core-runtime/internal/extension"
 	"github.com/mh-language/mhl-core-runtime/internal/extension/external"
+	"github.com/mh-language/mhl-core-runtime/internal/lang/lint"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/mhfile"
 )
+
+// lint checks an extension declaration against the spec of whatever serves its
+// kind from the file's project — locked, bundled or built-in, the runtime's
+// own precedence — not the built-ins alone.
+func init() { lint.SetExtensionSpecs(external.SpecFor) }
 
 // runExtension implements the `mhl extension` sub-surface:
 //
@@ -34,7 +41,7 @@ import (
 // #sha256=<hex> is verified against the downloaded bytes before extraction.
 func runExtension(args []string, out io.Writer) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: mhl extension <list|doctor|init|test|package|install> [args]")
+		return fmt.Errorf("usage: mhl extension <list|doctor|init|test|package|install|bundle> [args]")
 	}
 	switch args[0] {
 	case "list":
@@ -49,6 +56,8 @@ func runExtension(args []string, out io.Writer) error {
 		return extensionPackage(args[1:], out)
 	case "install":
 		return extensionInstall(args[1:], out)
+	case "bundle":
+		return extensionBundle(args[1:], out)
 	default:
 		return fmt.Errorf("unknown extension command %q", args[0])
 	}
@@ -418,11 +427,14 @@ func extensionList(out io.Writer) error {
 	}
 	for _, s := range statuses {
 		mark := "ok"
-		if !s.OK {
+		switch {
+		case s.Shadowed:
+			mark = "shadowed by the project lock"
+		case !s.OK:
 			mark = "BROKEN"
 		}
-		fmt.Fprintf(out, "%-24s %-10s [%s] %s\n", s.ID, s.Version, strings.Join(s.Kinds, ","), mark)
-		if !s.OK {
+		fmt.Fprintf(out, "%-24s %-10s %-8s [%s] %s\n", s.ID, s.Version, s.Origin, strings.Join(s.Kinds, ","), mark)
+		if !s.OK && !s.Shadowed {
 			fmt.Fprintf(out, "    %s\n", s.Problem)
 		}
 	}
@@ -436,12 +448,19 @@ func extensionDoctor(out io.Writer) error {
 	}
 	broken := 0
 	for _, s := range statuses {
-		if s.OK {
-			fmt.Fprintf(out, "ok    %s %s\n", s.ID, s.Version)
-			continue
+		origin := ""
+		if s.Origin == extension.OriginBundled {
+			origin = " (bundled with mhl)"
 		}
-		broken++
-		fmt.Fprintf(out, "FAIL  %s: %s\n", s.ID, s.Problem)
+		switch {
+		case s.Shadowed:
+			fmt.Fprintf(out, "skip  %s %s%s: the project lock pins this id\n", s.ID, s.Version, origin)
+		case s.OK:
+			fmt.Fprintf(out, "ok    %s %s%s\n", s.ID, s.Version, origin)
+		default:
+			broken++
+			fmt.Fprintf(out, "FAIL  %s%s: %s\n", s.ID, origin, s.Problem)
+		}
 	}
 	reportSharedKinds(out, statuses)
 	if broken > 0 {
@@ -453,25 +472,40 @@ func extensionDoctor(out io.Writer) error {
 	return nil
 }
 
-// reportSharedKinds notes every kind served by more than one locked
-// extension: legal, but each `extension <kind> <Name>` of that kind must then
-// pick one with `from "<id>"` or it fails as ambiguous at run time.
+// reportSharedKinds notes every kind served by more than one extension of the
+// most explicit origin serving it: legal, but each `extension <kind> <Name>`
+// of that kind must then pick one with `from "<id>"` or it fails as
+// ambiguous at run time. (A project-locked provider shadows a bundled one of
+// the same kind; that is not an ambiguity.)
 func reportSharedKinds(out io.Writer, statuses []external.Status) {
-	byKind := map[string][]string{}
+	type served struct {
+		origin extension.Origin
+		ids    []string
+	}
+	byKind := map[string]*served{}
 	for _, s := range statuses {
+		if s.Shadowed {
+			continue
+		}
 		for _, k := range s.Kinds {
-			byKind[k] = append(byKind[k], s.ID)
+			cur := byKind[k]
+			switch {
+			case cur == nil || s.Origin > cur.origin:
+				byKind[k] = &served{origin: s.Origin, ids: []string{s.ID}}
+			case s.Origin == cur.origin:
+				cur.ids = append(cur.ids, s.ID)
+			}
 		}
 	}
 	kinds := make([]string, 0, len(byKind))
-	for k, ids := range byKind {
-		if len(ids) > 1 {
+	for k, sv := range byKind {
+		if len(sv.ids) > 1 {
 			kinds = append(kinds, k)
 		}
 	}
 	sort.Strings(kinds)
 	for _, k := range kinds {
-		ids := byKind[k]
+		ids := byKind[k].ids
 		sort.Strings(ids)
 		fmt.Fprintf(out, "note  kind %q is served by %s — declare it as `extension %s <Name> from \"<id>\"`\n", k, strings.Join(ids, ", "), k)
 	}

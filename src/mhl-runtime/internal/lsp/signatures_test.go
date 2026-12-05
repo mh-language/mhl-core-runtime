@@ -3,6 +3,8 @@ package lsp
 import (
 	"sort"
 	"testing"
+
+	"github.com/mh-language/mhl-core-runtime/internal/extension"
 )
 
 // TestSignatureCatalogueMatchesSymbolTables is the drift guard the
@@ -34,11 +36,11 @@ func TestSignatureCatalogueMatchesSymbolTables(t *testing.T) {
 	checkValueKind(t, "array", arrayMethods, arrayMethodSigs)
 	checkValueKind(t, "object", objectMethods, objectMethodSigs)
 
-	// extension mcp
-	checkExact(t, "mcpServerMethodSigs", mcpServerMethods, mcpServerMethodSigs)
-
-	// extension a2a
-	checkExact(t, "a2aAgentMethodSigs", a2aAgentMethods, a2aAgentMethodSigs)
+	// every built-in extension kind: names and signatures come from the
+	// same DeclarationSpec, so they must agree.
+	for _, spec := range extension.BuiltinSpecs() {
+		checkExact(t, "extension "+spec.Kind, extensionMethodNames("", spec.Kind, ""), extensionMethodSigs("", spec.Kind, ""))
+	}
 
 	// memory: every method any backend type exposes must resolve, plus the
 	// ephemeral mem's reset().
@@ -134,8 +136,10 @@ func checkExact(t *testing.T, name string, want []string, got map[string]sig) {
 func TestSignatureLabelsNonEmpty(t *testing.T) {
 	all := []map[string]sig{
 		nativeSigs, commonMethodSigs, stringMethodSigs, arrayMethodSigs,
-		objectMethodSigs, memoryMethodSigs, mcpServerMethodSigs,
-		a2aAgentMethodSigs, agentMethodSigs, pipelineMethodSigs, globalSigs, assertionSigs,
+		objectMethodSigs, memoryMethodSigs, agentMethodSigs, pipelineMethodSigs, globalSigs, assertionSigs,
+	}
+	for _, spec := range extension.BuiltinSpecs() {
+		all = append(all, extensionMethodSigs("", spec.Kind, ""))
 	}
 	for _, table := range all {
 		for name, s := range table {

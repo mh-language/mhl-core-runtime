@@ -3,12 +3,14 @@ package lint
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/alecthomas/participle/v2/lexer"
 
+	"github.com/mh-language/mhl-core-runtime/internal/extension"
 	"github.com/mh-language/mhl-core-runtime/internal/features/prompt"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/types"
@@ -842,26 +844,44 @@ func collectPipelineMemNames(prog *ast.Program, p *ast.Pipeline) map[string]type
 // checkToolBlocks statically mirrors internal/engine/interpreter.evalToolCall's Block-body
 // execution: it walks every declared `tool` method's Block (the same
 // checkStatements/collectVarNames machinery checkAgentCalls uses for
-// checkExtensions validates the static config of every extension-shaped
-// declaration — `mcp_server`, `a2a_agent`, and the generic
-// `extension <kind> <Name>` form, all seen through ast.AsExtension. Adding a
-// new extension kind needs no edit here: only the one kind-specific rule that
-// predates the extension refactor and has its own lint tests — an `mcp`
-// server's `protocol:` value — is checked; everything else an extension needs
-// validated it validates itself at run time (extension.Extension.Validate),
-// keeping lint network-free.
+// checkExtensions checks every `extension <kind> <Name>` declaration against
+// the spec of the extension serving it (extensionSpec): a literal given to a
+// property that declares Values must be one of them. The rule is the
+// extension's own data — an `mcp` server's accepted `protocol:` revisions come
+// from the mcp extension's spec, not from the language core — so a new kind,
+// or a new revision, needs no edit here. A non-literal value is left to the
+// Registry, which applies the same rule to the evaluated value at run time
+// (extension.CheckValues). Everything else an extension needs validated it
+// validates itself at run time, keeping lint network-free.
 func checkExtensions(file string, prog *ast.Program) []Finding {
 	var findings []Finding
 	for _, decl := range prog.Decls {
 		kind, name, props, ok := ast.AsExtension(decl)
-		if !ok || kind != "mcp" {
+		if !ok {
 			continue
 		}
-		if _, err := ast.MCPProtocolFromProps(name, props); err != nil {
-			pos := propertyPos(props, "protocol")
-			findings = append(findings, Finding{
-				File: fileAt(file, pos), Line: pos.Line, Column: pos.Column, Message: err.Error(),
-			})
+		spec, ok := extensionSpec(fileAt(file, decl.Extension.Pos), kind, decl.Extension.Provider)
+		if !ok {
+			continue
+		}
+		for _, p := range props {
+			ps, declared := spec.Property(p.Name)
+			if p == nil || !declared || len(ps.Values) == 0 {
+				continue
+			}
+			var message string
+			if s, isString := ast.StringValue(p.Value); isString {
+				if !slices.Contains(ps.Values, s) {
+					message = extension.ValuesMessage(kind, name, p.Name, s, ps.Values)
+				}
+			} else if _, literal := ast.LiteralValue(p.Value); literal {
+				message = extension.NotStringMessage(kind, name, p.Name)
+			}
+			if message != "" {
+				findings = append(findings, Finding{
+					File: fileAt(file, p.Pos), Line: p.Pos.Line, Column: p.Pos.Column, Message: message,
+				})
+			}
 		}
 	}
 	return findings

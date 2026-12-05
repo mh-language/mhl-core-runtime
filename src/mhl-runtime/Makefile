@@ -8,11 +8,17 @@ PLAYGROUND_DIR ?= ../../docs/site/assets/playground
 VERSION := $(shell git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X $(MODULE)/internal/cli.Version=$(VERSION)
 
-.PHONY: build playground test functional-test release clean verify-release redhat mac-apple-silicon linux-arm64 sync-skills
+.PHONY: build bundle playground test functional-test release clean verify-release redhat mac-apple-silicon linux-arm64 sync-skills
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/mhl $(CMD)
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(SAMPLE)/mhl $(CMD)
+
+# the extensions this runtime ships with (bundled-extensions.json: id →
+# archive URL#sha256) for this host, next to dist/mhl, where the binary looks
+# for them (internal/extension/external BundledDir). An empty pin ships none.
+bundle: build
+	$(DIST)/mhl extension bundle bundled-extensions.json --out $(DIST)/extensions
 
 playground:
 	mkdir -p "$(PLAYGROUND_DIR)"

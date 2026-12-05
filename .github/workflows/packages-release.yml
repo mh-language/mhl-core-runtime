@@ -1,0 +1,119 @@
+name: Packages release
+
+# Publishes the official extension packages (src/mhl-packages) to a GitHub
+# Release when a `packages-vX.Y.Z` tag is pushed (cut it with
+# src/mhl-packages/release.sh). The bundle is versioned and released on its
+# own, never as part of a language release (release.yml, `v*` tags), and this
+# workflow is not in gate.yml.
+#
+# The release carries one <package>.tar.gz per package, SHA256SUMS and
+# release.json — exactly the artifacts packages.yml built and validated for the
+# tagged commit; nothing is rebuilt here. It is never marked "Latest" (that stays
+# the language's), and existing releases are never overwritten: a correction is a
+# new tag.
+#
+# Manual dispatch takes an *existing* tag, e.g. to retry a failed build before
+# publication. It cannot publish a branch or replace a release.
+on:
+  push:
+    tags:
+      - "packages-v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish, e.g. packages-v1.0.0"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: Resolve the tag
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      commit: ${{ steps.tag.outputs.commit }}
+    defaults:
+      run:
+        working-directory: src/mhl-packages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate and resolve existing tag
+        id: tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          python3 scripts/package_release.py check-tag "$RELEASE_TAG"
+          commit=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
+          # The tagged commit's CHANGELOG.md must have the version's section:
+          # it becomes the release notes (package_release.py notes).
+          git checkout --quiet --detach "$commit"
+          python3 scripts/package_release.py changelog "$RELEASE_TAG" >/dev/null
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+  validate:
+    needs: resolve
+    uses: ./.github/workflows/packages.yml
+    with:
+      ref: ${{ needs.resolve.outputs.commit }}
+      tag: ${{ needs.resolve.outputs.tag }}
+
+  publish:
+    name: Publish release
+    needs: [resolve, validate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: src/mhl-packages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4.1.3
+        with:
+          name: official-extensions
+          path: src/mhl-packages/dist/release/
+      - name: Verify downloaded assets
+        env:
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+        run: python3 scripts/package_release.py verify --tag "$RELEASE_TAG"
+      - name: Publish new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          # Ensure the remote tag still identifies the commit we tested.
+          # Ask the API (authenticated via GH_TOKEN): checkout ran with
+          # persist-credentials: false, so a plain `git fetch` has no auth.
+          remote_commit=$(gh api "repos/$GH_REPO/commits/refs/tags/$RELEASE_TAG" --jq .sha)
+          test "$remote_commit" = "$RELEASE_COMMIT"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Release already exists; publish a new tag instead of replacing assets."
+            exit 1
+          fi
+          version="${RELEASE_TAG#packages-v}"
+          args=(--verify-tag --latest=false --title "Official extensions $version")
+          if [[ "${version%%+*}" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          python3 scripts/package_release.py notes > "$RUNNER_TEMP/extensions-notes.md"
+          gh release create "$RELEASE_TAG" "${args[@]}" \
+            --notes-file "$RUNNER_TEMP/extensions-notes.md" \
+            dist/release/*.tar.gz \
+            dist/release/SHA256SUMS \
+            dist/release/release.json

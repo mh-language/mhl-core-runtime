@@ -58,12 +58,29 @@ func (d Declaration) StringProp(name string) (value string, ok bool) {
 }
 
 // PropertySpec describes one property a declaration kind accepts. Consumed by
-// lint and by LSP completion.
+// lint and by LSP completion, and by the Registry before a Bind (Values,
+// Sensitive, SensitiveKeys), so an extension declares these rules once, as
+// data, and every host enforces them the same way.
 type PropertySpec struct {
 	Name          string `json:"name"`
 	Type          string `json:"type"`
 	Required      bool   `json:"required,omitempty"`
 	Documentation string `json:"documentation,omitempty"`
+	// Values, when non-empty, is the closed set of strings the property
+	// accepts. `mhl lint` rejects a literal outside it without starting the
+	// extension, and the Registry rejects any other evaluated value before
+	// Bind (CheckValues). An extension's own list of, say, protocol
+	// revisions thereby lives in its manifest, not in the runtime.
+	Values []string `json:"values,omitempty"`
+	// Sensitive marks the whole value as a credential: every string in it
+	// is added to the host's redaction set before Bind, so it is masked in
+	// errors, logs and captured stderr however the extension echoes it.
+	Sensitive bool `json:"sensitive,omitempty"`
+	// SensitiveKeys marks entries of an object-valued property as
+	// credentials — e.g. ["Authorization", "Cookie"] on a `headers:` map.
+	// Keys match case-insensitively (HTTP header names are). Only the
+	// values under those keys are registered for redaction.
+	SensitiveKeys []string `json:"sensitive_keys,omitempty"`
 }
 
 // DeclarationSpec describes one declaration kind an extension serves. Methods
@@ -75,6 +92,17 @@ type DeclarationSpec struct {
 	Documentation string         `json:"documentation,omitempty"`
 	Properties    []PropertySpec `json:"properties,omitempty"`
 	Methods       []MethodSpec   `json:"methods,omitempty"`
+}
+
+// Property returns the spec of the named property and whether the kind
+// declares it.
+func (s DeclarationSpec) Property(name string) (PropertySpec, bool) {
+	for _, p := range s.Properties {
+		if p.Name == name {
+			return p, true
+		}
+	}
+	return PropertySpec{}, false
 }
 
 // ParamSpec is one method parameter. Documentation, when given, is this one

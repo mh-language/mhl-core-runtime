@@ -6,13 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mh-language/mhl-core-runtime/internal/extension"
-	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
 	"github.com/mh-language/mhl-core-runtime/internal/features/nativeops"
 )
 
@@ -62,7 +60,7 @@ func (Extension) Declarations() []extension.DeclarationSpec {
 		Documentation: "A remote agent that speaks the Agent2Agent (A2A) protocol over JSON-RPC 2.0.",
 		Properties: []extension.PropertySpec{
 			{Name: "url", Type: "string", Required: true, Documentation: "the agent's JSON-RPC endpoint"},
-			{Name: "headers", Type: "object", Documentation: "request headers"},
+			{Name: "headers", Type: "object", Documentation: "request headers", SensitiveKeys: []string{"Authorization", "Proxy-Authorization", "Cookie"}},
 			{Name: "poll_interval", Type: "duration", Documentation: "delay between tasks/get polls (default 1s)"},
 			{Name: "poll_timeout", Type: "duration", Documentation: "give up polling after this (default 120s)"},
 		},
@@ -74,16 +72,11 @@ func (Extension) Declarations() []extension.DeclarationSpec {
 // already enforces.
 func (Extension) Validate(extension.Declaration) []extension.Diagnostic { return nil }
 
-// Bind projects an evaluated declaration onto a Config and registers any
-// sensitive header values for redaction, matching the old resolveA2AConfig.
+// Bind projects an evaluated declaration onto a Config. The sensitive
+// `headers:` entries were already registered for redaction by the Registry,
+// from the property's SensitiveKeys, before it called Bind.
 func (Extension) Bind(decl extension.Declaration, host extension.HostContext) (extension.Instance, error) {
 	cfg := configFrom(decl)
-	for name, value := range cfg.Headers {
-		switch http.CanonicalHeaderKey(name) {
-		case "Authorization", "Proxy-Authorization", "Cookie":
-			auth.Register(value)
-		}
-	}
 	return &instance{name: decl.Name, cfg: cfg, host: host}, nil
 }
 

@@ -52,6 +52,7 @@ func checkOneExtensible(file string, ext *ast.Extensible) []Finding {
 					})
 				}
 				seenProps[p.Name] = true
+				findings = append(findings, checkExtensibleRules(file, ext.Kind, p)...)
 			}
 		case item.Method != nil:
 			m := item.Method
@@ -74,6 +75,36 @@ func checkOneExtensible(file string, ext *ast.Extensible) []Finding {
 		findings = append(findings, Finding{
 			File: fileAt(file, ext.Pos), Line: ext.Pos.Line, Column: ext.Pos.Column,
 			Message: `extensible ` + ext.Kind + `: missing a "manifest: { ... }" block`,
+		})
+	}
+	return findings
+}
+
+// checkExtensibleRules checks a property's `in [...]` / `sensitive [...]`
+// clauses against its type: a set of allowed values only means something for
+// a string, and sensitive keys only for an object (a bare `sensitive` fits
+// any type: every string in the value is a credential).
+func checkExtensibleRules(file, kind string, p *ast.ExtensibleProperty) []Finding {
+	var findings []Finding
+	typ := p.Type.String()
+	if v := p.Values; v != nil {
+		switch {
+		case typ != "string":
+			findings = append(findings, Finding{
+				File: fileAt(file, v.Pos), Line: v.Pos.Line, Column: v.Pos.Column,
+				Message: `extensible ` + kind + `: property "` + p.Name + `" is ` + typ + `; "in [...]" lists allowed values of a string property`,
+			})
+		case len(v.Items) == 0:
+			findings = append(findings, Finding{
+				File: fileAt(file, v.Pos), Line: v.Pos.Line, Column: v.Pos.Column,
+				Message: `extensible ` + kind + `: property "` + p.Name + `" has an empty "in []"; list the values it accepts or drop the clause`,
+			})
+		}
+	}
+	if s := p.Sensitive; s != nil && len(s.Keys) > 0 && typ != "object" {
+		findings = append(findings, Finding{
+			File: fileAt(file, s.Pos), Line: s.Pos.Line, Column: s.Pos.Column,
+			Message: `extensible ` + kind + `: property "` + p.Name + `" is ` + typ + `; "sensitive [keys]" names entries of an object property (write a bare "sensitive" to mark the whole value)`,
 		})
 	}
 	return findings

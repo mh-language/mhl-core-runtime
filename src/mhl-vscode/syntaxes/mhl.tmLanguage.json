@@ -553,6 +553,11 @@
           }
         },
         {
+          "comment": "The `sensitive` rule on an `extensible` property, after its type or its `in [...]` list: `headers: object sensitive [\"Authorization\"]`, `token: string sensitive`. Then comes a key list, a `///` doc or the end of the line. Anchored to a preceding `Type ` or `] `, so a variable named `sensitive` stays plain. (`in` is already a control keyword.)",
+          "match": "(?<=[a-zA-Z0-9_\\]] )sensitive\\b(?=[ \\t]*(?:\\[|//|$))",
+          "name": "storage.modifier.mhl"
+        },
+        {
           "comment": "a user-declared return/result type right after a parameter list — `workflow W(req: In): Out`, `m(p: Point): Point ->` (builtins are the rule above)",
           "match": "(?<=\\))[ \\t]*:[ \\t]*(?!(?:string|number|int|integer|float|bool|boolean|array|object|any|prompt|void)\\b)([a-zA-Z_][a-zA-Z0-9_]*(?:\\[\\])*)",
           "captures": {

@@ -32,6 +32,16 @@ type HostContext interface {
 	Redact(s string) string
 }
 
+// SecretRegistrar is implemented by a HostContext that can add a value to its
+// redaction set. The Registry uses it to register a declaration's sensitive
+// property values (PropertySpec.Sensitive / SensitiveKeys) before Bind, so a
+// credential written in the program — not only one resolved through
+// ResolveSecret — is masked wherever the extension echoes it. A host without
+// it (NopHost: lint, the LSP) simply registers nothing.
+type SecretRegistrar interface {
+	RegisterSecret(value string)
+}
+
 // NopHost is a HostContext that resolves no secrets, shares no configured
 // transport, and swallows logs. It is for tests and for call paths (lint, the
 // LSP) that only need the registry's metadata, never a live Bind.

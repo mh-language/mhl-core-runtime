@@ -27,14 +27,20 @@ editor support, and runtime changes.
 - `src/mhl-vscode/` contains the VS Code extension.
 - `src/mhl-studio/` contains mhl studio, the optional desktop IDE (Tauri + React). It is released
   on its own `studio-v*` tags and is not part of the language's release gate.
+- `src/mhl-packages/` contains the official extension packages (`mhl.state.*`, `mhl.data.*`),
+  one Go module or Cargo crate each. They are released as one bundle on
+  `packages-v*` tags, outside the language's release gate. Their CI
+  (`.github/workflows/packages.yml`) runs no Docker: run `make integration` there locally for
+  the live-database tests and the service packages' smoke.
 - `docs/` contains the public documentation under `docs/site/` (reference, specification, guides),
   plus design notes (`docs/MHL-*.md`).
 - `skills/` contains agent skills that teach models to write `.mh`; check their examples with
   `MHL=src/mhl-runtime/dist/mhl skills/check.sh`.
 
 Each product has its own `release.sh` next to it and its own tag: `src/mhl-runtime/release.sh`
-(`vX.Y.Z`), `src/mhl-vscode/release.sh` (`extensions-vX.Y.Z`) and `src/mhl-studio/release.sh`
-(`studio-vX.Y.Z`). The installers (`install.sh`, `install.ps1`, `uninstall.*`) stay at the
+(`vX.Y.Z`), `src/mhl-vscode/release.sh` (`extensions-vX.Y.Z`), `src/mhl-studio/release.sh`
+(`studio-vX.Y.Z`) and `src/mhl-packages/release.sh` (`packages-vX.Y.Z`); `docs/RELEASING.md`
+has the step-by-step. The installers (`install.sh`, `install.ps1`, `uninstall.*`) stay at the
 repository root: their `raw.githubusercontent.com/.../main/...` URLs are published.
 
 A language release turns `CHANGELOG.md`'s `## Unreleased` into the version's section first:
@@ -194,9 +200,9 @@ start a beta for a later version instead, such as `1.6.1-beta.1` or `1.7.0-beta.
 versions and tags are immutable: never move or reuse a release tag. If a beta needs correction,
 publish the next beta number.
 
-Examples of runtime tags are `v1.6.0-beta.1`, `v1.6.0-beta.2`, and `v1.6.0`. Official extension
-packages are versioned and released independently from the
-[`mh-language/mhl-packages`](https://github.com/mh-language/mhl-packages) repository.
+Examples of runtime tags are `v1.6.0-beta.1`, `v1.6.0-beta.2`, and `v1.6.0`. The official
+extension packages (`src/mhl-packages/`) are versioned and released independently, on
+`packages-vX.Y.Z` tags such as `packages-v1.0.0`.
 
 ## Commit messages
 

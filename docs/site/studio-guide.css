@@ -1,0 +1,83 @@
+/* Studio figures use the shared documentation palette. */
+.studio-trace-branch {
+  min-width: 0;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: linear-gradient(#758479, #758479) center / 1px 100% no-repeat;
+}
+.studio-trace-branch .trace-node { flex: none; min-width: 0; overflow-wrap: anywhere; }
+.studio-branch-row::after,
+.studio-branch-row + .trace-row::after {
+  content: "";
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  height: 6px;
+  border: 1px solid #758479;
+  pointer-events: none;
+}
+.studio-branch-row::after { top: -6px; border-bottom: 0; border-radius: 3px 3px 0 0; }
+.studio-branch-row + .trace-row::after { bottom: calc(100% + 6px); border-top: 0; border-radius: 0 0 3px 3px; }
+
+.studio-guide .studio-figure {
+  margin: 16px 0 22px;
+}
+.studio-figure-narrow { max-width: 290px; }
+.studio-figure-portrait { max-width: 440px; }
+.studio-guide #running .studio-figure-narrow { max-width: 440px; }
+.studio-shot-frame {
+  position: relative;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--code);
+}
+.studio-shot-frame > a:not(.studio-pin) { display: block; }
+.studio-shot-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.studio-figure figcaption {
+  max-width: 74ch;
+  margin-block-start: 9px;
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.55;
+}
+.studio-guide .studio-pin {
+  position: absolute;
+  left: var(--pin-x);
+  top: clamp(12px, var(--pin-y), calc(100% - 12px));
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #a63620;
+  color: #fff;
+  text-decoration: none;
+  font: 700 .75rem var(--mono);
+}
+.studio-guide .studio-pin:hover { background: #702819; color: #fff; }
+.studio-guide .studio-pin:focus-visible { outline: 2px solid #fff; }
+.studio-tour { display: grid; gap: 5px; padding-inline-start: 24px; }
+.studio-tour li { padding: 5px 8px; border-radius: 4px; }
+.studio-tour li::marker { color: var(--accent); font-weight: 750; }
+.studio-tour li:target { background: var(--soft); outline: 1px solid var(--accent); }
+.studio-guide kbd {
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  font: .875em var(--mono);
+  white-space: nowrap;
+}
+@media (max-width: 500px) {
+  .studio-guide .studio-pin { width: 20px; height: 20px; font-size: .6875rem; }
+}

@@ -49,7 +49,7 @@ Recommended: one replica plus the shared store for lossless restarts, and a
   K8s). Simple; one pod.
 - **`extension store S { dir: ... }`** in a `.mh` file under the serve dir —
   binds a `store`-kind extension. Official store implementations live in
-  [`mh-language/mhl-packages`](https://github.com/mh-language/mhl-packages). All
+  [`src/mhl-packages`](../../src/mhl-packages). All
   `run/*` and `session/*` keys go there. `--state-dir` then only holds the
   interpreter's scratch files.
 

@@ -17,8 +17,8 @@
 #                                # a fresh, empty "## Unreleased" (no commit, no tag)
 # then review, commit and push, and run ./release.sh v0.2.0.
 #
-# The VS Code extension (extensions-vX.Y.Z) and mhl studio (studio-vX.Y.Z) have
-# their own release.sh and tags.
+# The VS Code extension (extensions-vX.Y.Z), mhl studio (studio-vX.Y.Z) and the
+# official extension packages (packages-vX.Y.Z) have their own release.sh and tags.
 
 set -eu
 

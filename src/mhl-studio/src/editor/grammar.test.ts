@@ -31,6 +31,24 @@ describe("mhl grammar", () => {
     }
   });
 
+  it("highlights `sensitive` on an extensible property, after its type or its `in` list", async () => {
+    for (const line of [
+      'headers: object sensitive ["Authorization", "Cookie"] /// request headers',
+      "token: string sensitive",
+      'mode: string in ["a", "b"] sensitive /// doc',
+    ]) {
+      const s = await scopesOf(`extensible demo {\n    properties: {\n        ${line}\n    }\n}\n`);
+      expect(s.get("sensitive"), line).toContain("storage.modifier.mhl");
+    }
+  });
+
+  it("leaves `sensitive` alone where it is a plain name", async () => {
+    const s = await scopesOf("pipeline P {\n    step A {\n        var sensitive = 1\n        log(sensitive)\n        var x = sensitive\n    }\n}\n");
+    const plain = [...s].filter(([word]) => word.includes("sensitive"));
+    expect(plain.length).toBeGreaterThanOrEqual(1);
+    for (const [word, scopes] of plain) expect(scopes, word).not.toContain("storage.modifier.mhl");
+  });
+
   it("leaves `stage` alone where it is a plain name", async () => {
     const s = await scopesOf("partial workflow W {\n    input stage: string = \"x\"\n    step_start: (step) -> { log(step.stage) }\n}\n");
     const plain = [...s].filter(([word]) => word.replace(/^\./, "").startsWith("stage"));

@@ -1,0 +1,13 @@
+# Pinned so local builds and CI produce the same binaries. `targets` makes
+# rustup install every release target on first use (see Makefile `release`).
+[toolchain]
+channel = "1.97.1"
+components = ["clippy", "rustfmt"]
+targets = [
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-gnu",
+    "aarch64-pc-windows-gnullvm",
+]

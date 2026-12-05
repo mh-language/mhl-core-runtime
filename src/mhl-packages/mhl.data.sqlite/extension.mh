@@ -1,0 +1,35 @@
+/**
+Run free-form data queries (DQL) against a local SQLite file from a workflow
+and get rows back as JSON objects. Read-only by default: the file is opened
+with SQLITE_OPEN_READ_ONLY and `PRAGMA query_only`, so SQLite rejects any
+write. The first argument is the SQL; the rest bind to ?1/$1, ?2/$2, … (never
+interpolated). Written in Rust, SQLite statically linked — no server, no
+system library. Not the `state` KV backend — see mhl-store-sqlite.
+**/
+extensible data {
+    manifest: {
+        id: "mhl.data.sqlite",
+        version: "1.0.0-beta.3",
+        api_version: "1",
+        executable: "bin/mhl-sql-sqlite",
+        permissions: {
+            network: [],
+            secrets: []
+        }
+    }
+
+    properties: {
+        path: string /// Path of the SQLite database file. Required. With read_only true it must already exist; with read_only false it is created on first use, along with any parent directories. env(...) is resolved host-side by the runtime.
+        read_only: bool /// Default true — opens the file read-only (plus PRAGMA query_only), so SQLite rejects any write, and `exec`/`execScript` are disabled. Set false to allow DML/DDL.
+        max_rows: number /// Maximum rows a single `query` may return before it errors (guard against unbounded SELECTs). Default 10000; 0 = unlimited.
+        busy_timeout_ms: number /// How long a statement waits on a locked database before SQLITE_BUSY. Default 5000.
+        statement_timeout_ms: number /// Abort any statement running longer than this. Default 0 = unlimited.
+        log: string /// Optional path to append a JSON-lines wire trace (SQL head + arg count, never values) for debugging.
+    }
+
+    query(sql: string, args: any[]): object[] /// Run a SELECT; every row is an object keyed by column name. args bind to ?1/$1, ?2/$2, ….
+    queryRow(sql: string, args: any[]): object /// The first row, or null when the query yields none.
+    queryValue(sql: string, args: any[]): any /// The first column of the first row, or null.
+    exec(sql: string, args: any[]): number /// Run a single DML/DDL statement, returning the affected-row count. Errors unless read_only is false.
+    execScript(sql: string): number /// Run a multi-statement DDL/DML script in ONE transaction (all-or-nothing). No bind parameters. Errors unless read_only is false.
+}

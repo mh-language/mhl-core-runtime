@@ -1,0 +1,114 @@
+name: Packages
+
+# The official extension packages (src/mhl-packages): unit tests, vet/clippy,
+# all-platform archives, release.json, and the runtime smoke of the packages
+# that need no service. Released on their own `packages-v*` tags
+# (packages-release.yml calls this as its gate). Deliberately NOT part of
+# gate.yml: the language must be publishable whatever the packages' state, and
+# the packages need Rust + zig and a six-platform cross-compile.
+#
+# No Docker here, on purpose: the live-database tests and the smoke of the
+# service packages run locally only (`make integration`, see
+# src/mhl-packages/README.md), so a container image or registry change never
+# turns CI red.
+#
+# The packages are tested against the latest *released* runtime
+# (scripts/fetch-runtime.sh), not src/mhl-runtime: release.json records the
+# runtime a bundle was tested with, and it has to be one users can install. So
+# runtime changes don't trigger this workflow.
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "src/mhl-packages/**"
+      - ".github/workflows/packages.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "src/mhl-packages/**"
+      - ".github/workflows/packages.yml"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Exact commit to build and test"
+        type: string
+        required: true
+      tag:
+        description: "Bundle tag (packages-vX.Y.Z)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Packages (test, vet, archives, hermetic smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src/mhl-packages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/mhl-packages/mhl.data.redis/go.mod
+          cache-dependency-path: "src/mhl-packages/**/go.sum"
+
+      # mhl.data.sqlite is Rust. rustup reads its rust-toolchain.toml (pinned
+      # channel + all six release targets); zig, via cargo-zigbuild, is the C
+      # cross-compiler for the bundled SQLite. The venv's bin/ goes on PATH so
+      # its python3 can run `-m ziglang` for cargo-zigbuild.
+      - name: Install Rust toolchain and cargo-zigbuild
+        working-directory: src/mhl-packages/mhl.data.sqlite
+        run: |
+          rustup toolchain install
+          python3 -m venv "$RUNNER_TEMP/zigbuild"
+          "$RUNNER_TEMP/zigbuild/bin/pip" install cargo-zigbuild==0.23.4 ziglang==0.17.0
+          echo "$RUNNER_TEMP/zigbuild/bin" >> "$GITHUB_PATH"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/mhl-packages/mhl.data.sqlite
+
+      - name: Test release tooling
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+      - name: Package versions agree (extension.mh vs src/main.go / Cargo.toml)
+        run: python3 scripts/package_release.py check-versions
+
+      - name: Download mhl runtime release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/fetch-runtime.sh
+
+      - name: Test extensions
+        run: make vet test
+
+      - name: Build all release platforms
+        run: make release
+
+      - name: Record package versions and runtime compatibility
+        env:
+          RELEASE_TAG: ${{ inputs.tag || 'snapshot' }}
+        run: >-
+          python3 scripts/package_release.py prepare
+          --tag "$RELEASE_TAG" --runtime "$PWD/.dist/mhl"
+
+      - name: Install archives and exercise service-free extensions through runtime
+        timeout-minutes: 5
+        run: make smoke-hermetic MHL="$PWD/.dist/mhl"
+
+      - name: Save validated release packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-extensions
+          path: src/mhl-packages/dist/release/
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,22 @@
+[package]
+name = "mhl-sql-sqlite"
+# Keep in sync with extension.mh `version` (CI rejects disagreement).
+version = "1.0.0-beta.3"
+edition = "2024"
+publish = false
+
+[dependencies]
+# `bundled` compiles SQLite's amalgamation into the binary: no system
+# libsqlite3, so the release binaries are self-contained on every platform.
+rusqlite = { version = "0.40", features = ["bundled", "column_decltype", "hooks"] }
+# preserve_order: row objects keep the SELECT column order.
+serde_json = { version = "1", features = ["preserve_order"] }
+base64 = "0.23"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
