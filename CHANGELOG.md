@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 2.4.0 — 2026-12-05
+
 ### Added
 
 - **Extensions bundled with the runtime.** A distribution can ship extensions in an
