@@ -6,6 +6,12 @@ section here, and the release workflow uses that section as the release notes.
 
 ## Unreleased
 
+### Changed
+
+- The "MCP server" file template says how to install the MCP client: the runtime no longer
+  has one built in, so a project runs `mhl extension install mhl.mcp` once. Until then the
+  editor shows a warning on the declaration, and a call fails with the same command.
+
 ### Security
 
 - Bundles **dompurify 3.5.1**, pulled in by `monaco-editor`. It fixes GHSA-qm7q-q8h9-jg8q and

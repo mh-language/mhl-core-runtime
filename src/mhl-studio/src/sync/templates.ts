@@ -193,7 +193,7 @@ export const NEW_FILE_ITEMS: NewFileItem[] = [
   { kind: "schema-json", label: "JSON Schema", hint: "the shape of an agent's answer — drag it onto a step", icon: "{ }", path: "schemas/answer.schema.json" },
   { kind: "env", label: "Environment (.env)", hint: "API keys and settings every run loads — keep it out of git", icon: "$", path: ".env" },
   { kind: "memory", label: "Memory", hint: "state kept across steps and runs", icon: "▤", path: "memory.mh" },
-  { kind: "mcp", label: "MCP server", hint: "extension mcp — call an MCP server's tools", icon: "⧉", path: "mcp.mh" },
+  { kind: "mcp", label: "MCP server", hint: "extension mcp — call an MCP server's tools (needs mhl.mcp installed)", icon: "⧉", path: "mcp.mh" },
   { kind: "type", label: "Type", hint: "an object shape for inputs and results", icon: "{}", path: "types.mh" },
   { kind: "enum", label: "Enum", hint: "a closed set of values", icon: "≡", path: "enums.mh" },
   { kind: "test", label: "Test", hint: "test { describe … } — run with mhl test", icon: "✓", path: "workflow_test.mh" },
@@ -248,6 +248,7 @@ export memory ${name} {
 `;
     case "mcp":
       return `// An MCP server as an extension: ${name}.call("tool_name", { ...args }).
+// Needs the official package: run \`mhl extension install mhl.mcp\` once in the project.
 export extension mcp ${name} {
     transport: "stdio"
     command: "npx"

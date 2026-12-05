@@ -37,13 +37,19 @@ describe("mhl source files", () => {
   });
 });
 
+const notInstalled = (d: { severity?: string; message: string }) =>
+  d.severity === "warning" && d.message.includes("no installed extension serves kind");
+
 describe.skipIf(!MHL)("new file templates", () => {
   for (const item of NEW_FILE_ITEMS.filter((i) => i.kind !== "prompt-md" && i.kind !== "schema-json" && i.kind !== "env")) {
     it(`${item.label} parses and lints clean`, () => {
       const src = newFileSource(item.kind, "Sample");
       const g = graphOf(src);
       expect(g.ok, src).toBe(true);
-      expect(g.diagnostics, src).toEqual([]);
+      // The MCP template's only finding may be the warning that mhl.mcp is
+      // not installed where the test runs: the runtime has no MCP client of
+      // its own, and the template's comment names the install.
+      expect(g.diagnostics.filter((d) => !notInstalled(d)), src).toEqual([]);
       if (item.kind === "empty") return;
       const declared = [...g.declarations.map((d) => d.name), ...g.workflows.map((w) => w.name)];
       expect(declared).toContain("Sample");
