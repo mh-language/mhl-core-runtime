@@ -401,18 +401,20 @@ O que faltava, para os dois pacotes juntos, está na seção 16.
   pacotes `data`/`state` em 1.0.0-beta.3. O `release.json` registra a v2.4.0 como o runtime
   testado. No `packages.yml`, os smokes dos dois rodaram de fato contra a v2.4.0 publicada, em
   vez de sair com 77.
+- **`packages-v1.1.0`** (2026-12-05) traz os oito pacotes em 1.0.0, fora do beta, sem mudança
+  de código.
 - **Pin.** `src/mhl-runtime/bundled-extensions.json` aponta para `mhl-a2a.tar.gz` e
-  `mhl-mcp.tar.gz` desse release, cada um com o `#sha256=` do `SHA256SUMS`, conferido também
-  contra o `release.json`. Com ele:
+  `mhl-mcp.tar.gz` da `packages-v1.1.0`, cada um com o `#sha256=` do `SHA256SUMS`, conferido
+  também contra o `release.json`. Com ele:
   - `make bundle` baixa os dois, confere os hashes e monta `dist/extensions`, que o
     `dist/mhl` ao lado já carrega com origem `bundled`;
   - a suíte do runtime e `make functional-test` passam com esse bundle
     (`MHL_BUNDLED_EXTENSIONS=dist/extensions`).
 - **Versões.** A versão do bundle é só a tag. `src/mhl-packages/release.sh --bump` mexe apenas
   no `CHANGELOG.md`, e cada pacote mantém a sua versão no `extension.mh` e no `src/main.go`
-  (ou `Cargo.toml`). Por isso o runtime vai embutir `mhl.a2a`/`mhl.mcp` 1.0.0-beta.1, que é o
-  que `mhl extension list` mostra. Para embuti-los como 1.0.0, é preciso subir as versões à
-  mão, publicar um novo `packages-v*` e repinar.
+  (ou `Cargo.toml`). Para sair do beta, as versões subiram à mão para 1.0.0, e a
+  `packages-v1.1.0` foi publicada com elas. O runtime embute então `mhl.a2a`/`mhl.mcp` 1.0.0,
+  que é o que `mhl extension list` mostra.
 
 Falta:
 
