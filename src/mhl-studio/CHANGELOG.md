@@ -6,6 +6,14 @@ section here, and the release workflow uses that section as the release notes.
 
 ## Unreleased
 
+### Security
+
+- Bundles **dompurify 3.5.1**, pulled in by `monaco-editor`. It fixes GHSA-qm7q-q8h9-jg8q and
+  GHSA-hrxw-jjj6-2g2j: with `SAFE_FOR_TEMPLATES`, a nested `<form>` or an orphaned end tag let
+  a template expression reassemble when the sanitized output was parsed again. Even the
+  latest `monaco-editor` (0.58.0) still asks for 3.4.17, so the `dompurify` override in
+  `package.json` moved from 3.4.17 to 3.5.1.
+
 ## 0.10.0
 
 ### Changed
