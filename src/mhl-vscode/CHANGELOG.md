@@ -1,15 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.17.0
 
 ### Added
 
 - Highlights `sensitive` on an `extensible` property (`headers: object sensitive
-  ["Authorization"]`), a manifest rule added in the next mhl runtime. A variable named
+  ["Authorization"]`), a manifest rule added in mhl runtime v2.4.0. A variable named
   `sensitive` stays plain. mhl studio uses the same grammar.
 
 ### Changed
 
+- Bundles the mhl runtime v2.4.0.
 - The extension's source moved to `src/mhl-vscode/` in the repository, matching
   `src/mhl-runtime/` and `src/mhl-studio/`; the `repository.directory` field and the README's
   development instructions point there.
