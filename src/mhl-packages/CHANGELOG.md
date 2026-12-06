@@ -7,6 +7,20 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+### Fixed
+
+- **`mhl.data.sqlite` 1.0.1: each declaration uses its own connection.** The sidecar opened
+  one connection, with the `path` and `read_only` of the first call, and used it for every
+  declaration of the process. Two `extension data` declarations with different paths wrote
+  to the same file, and `mhl test <dir>` shared one database across files.
+  - A connection now belongs to the declaration's resolved `path`, `read_only`, `max_rows`,
+    `busy_timeout_ms` and `statement_timeout_ms`. A read-only declaration of a file another
+    one writes still refuses writes.
+  - A `path` computed by an expression opens the new file on the call that computes it,
+    never writing to the previous one.
+  - At most 32 connections stay open; the least recently used one closes to make room.
+  - A failed open is retried on the next call instead of failing every later call.
+
 ## 1.1.0 — 2026-12-05
 
 ### Changed

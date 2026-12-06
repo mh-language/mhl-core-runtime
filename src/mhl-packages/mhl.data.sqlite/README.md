@@ -63,6 +63,12 @@ must already exist.
 
 `PRAGMA foreign_keys = ON` is set on every connection.
 
+Every declaration has its own connection, opened with its own properties: two declarations
+with different paths write to different files, and a read-only one keeps refusing writes even
+when another declaration writes the same file. Properties are read on every call, so a `path`
+computed by an expression opens the new file on the call that computes it. The process keeps
+at most 32 connections open and closes the least recently used one to make room.
+
 ## Types
 
 | SQLite | JSON |
@@ -137,6 +143,6 @@ reports it through `CARGO_PKG_VERSION`); CI rejects disagreement.
 
 | File | |
 |---|---|
-| `src/main.rs` | JSON-RPC loop and dispatch (calls handled in order on one connection) |
+| `src/main.rs` | JSON-RPC loop and dispatch (calls handled in order; one connection per distinct set of declaration properties) |
 | `src/sql.rs` | connection, `query`/`queryRow`/`queryValue`/`exec`/`execScript`, parameter binding, row→JSON |
 | `smoke.sh` | end-to-end through `mhl`: DDL + writes, then read-only reads and a rejected write |
