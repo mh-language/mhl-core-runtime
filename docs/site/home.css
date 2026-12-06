@@ -79,7 +79,7 @@ pre { margin: 0; overflow: auto; padding: 22px 25px; font: 13px/1.85 var(--mono)
 code, samp { font-family: var(--mono); }
 pre code { font: inherit; }
 /* home.js splits mhl examples into lines: one too long for the panel wraps four columns past its own indentation, so the panel never scrolls sideways. */
-.code-line { --hang: calc(var(--indent, 0ch) + 4ch); display: block; padding-left: var(--hang); text-indent: calc(-1 * var(--hang)); white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-line { --hang: calc(var(--indent, 0ch) + 4ch); display: inline-block; box-sizing: border-box; width: 100%; vertical-align: top; padding-left: var(--hang); text-indent: calc(-1 * var(--hang)); white-space: pre-wrap; overflow-wrap: anywhere; }
 .terminal-line { display: flex; align-items: start; gap: 11px; padding: 13px 20px; border-top: 1px solid var(--code-line); font: 10px/1.8 var(--mono); }
 .terminal-line > span { color: #a9c599; }
 .terminal-line code { min-width: 0; overflow-wrap: anywhere; }
