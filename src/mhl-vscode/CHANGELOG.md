@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.19.0
+
+### Changed
+
+- Bundles the mhl runtime v3.1.0. The editor then knows the new agent properties `env`,
+  `env_remove` and `env_clear`, and the new `zone:`, `on_timeout:` and `sensitive:` arguments.
 
 ## 0.18.0
 
