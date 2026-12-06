@@ -10,12 +10,26 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **Time zones in `time.*`.** `time.format(value, layout, zone: "America/Sao_Paulo")` renders an
+  instant as that IANA zone's wall clock, daylight saving included, and
+  `time.parse(text, layout, zone: ...)` reads a text without an offset as that zone's wall clock.
+  - `time.format("2026-12-03T13:00:00Z", "HH:mm", zone: "America/Sao_Paulo")` is `"10:00"`.
+    Without a layout the result is RFC3339 with the zone's offset.
+  - The zone database is embedded in `mhl`, so the result is the same on Linux, macOS and
+    Windows. Neither the host's tzdata nor `TZ` changes it.
+  - An unknown zone raises an error that names it. `""` and `"Local"` are refused.
+  - Without `zone:`, both functions work in UTC as before.
+
 ### Fixed
 
 - `mhl serve a2a --principal-header` passes the caller's identity to the workflow. A task now
   sees the header's value in `context.principal`, as under `mhl serve mcp --http`; it was
   always `""`. Without the flag, or without the header on the call, it stays `""`, and a call
   without the token is still refused with 401.
+- A `time.format` layout keeps Go's zone abbreviation token `MST`. Its `M` was read as the month,
+  so `"15:04 MST"` printed `13:00 12ST`.
 
 ## 3.0.0 — 2026-12-05
 

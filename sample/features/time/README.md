@@ -14,6 +14,9 @@ already uses for its `"ts"` field.
 - [time_format_with_friendly_layout_tokens.mh](time_format_with_friendly_layout_tokens.mh)
   — the moment.js/ICU-style friendly tokens (`dd/MM/yyyy`, `HH:mm:ss`) as an alternative
   to Go's layout syntax
+- [time_format_and_parse_in_an_iana_zone.mh](time_format_and_parse_in_an_iana_zone.mh) —
+  `zone:` on `time.format`/`time.parse`: an IANA zone's wall clock, daylight saving
+  included, independent of the host's tzdata and `TZ`; an unknown zone raises
 - [time_add_duration_literal.mh](time_add_duration_literal.mh) — `time.add(value,
   duration)` accepts a duration literal (`7d`) the same way `cmd.exec`'s `timeout:` does
 - [time_diff_seconds_between_two_timestamps.mh](time_diff_seconds_between_two_timestamps.mh)

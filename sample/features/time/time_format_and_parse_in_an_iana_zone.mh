@@ -1,0 +1,28 @@
+// `zone:` on time.format / time.parse names an IANA time zone. format
+// renders the instant as that zone's wall clock (daylight saving included);
+// parse reads a text without an offset as that zone's wall clock and
+// normalizes it to UTC. The zone database is embedded in mhl, so neither
+// the host's tzdata nor its TZ changes the result. An unknown zone raises
+// an error naming it.
+test time_format_and_parse_in_an_iana_zone {
+    describe format_in_zone {
+        are_equal(time.format("2026-12-03T13:00:00Z", "HH:mm", zone: "America/Sao_Paulo"), "10:00")
+        are_equal(time.format("2026-12-03T13:00:00Z", "HH:mm", zone: "America/New_York"), "08:00")
+        are_equal(time.format("2026-07-03T13:00:00Z", "HH:mm", zone: "America/New_York"), "09:00")
+        are_equal(time.format("2026-12-03T13:00:00Z", zone: "America/Sao_Paulo"), "2026-12-03T10:00:00-03:00")
+        are_equal(time.format("2026-12-03T13:00:00Z", "yyyy-MM-dd HH:mm MST", zone: "America/New_York"), "2026-12-03 08:00 EST")
+    }
+
+    describe parse_in_zone {
+        are_equal(time.parse("2026-12-03 08:00", "yyyy-MM-dd HH:mm", zone: "America/Sao_Paulo"), "2026-12-03T11:00:00Z")
+    }
+
+    describe unknown_zone_errors {
+        try {
+            time.format("2026-12-03T13:00:00Z", "HH:mm", zone: "America/Nao_Existe")
+            is_true(false)
+        } catch (e) {
+            is_true(e.contains("America/Nao_Existe"))
+        }
+    }
+}

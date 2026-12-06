@@ -441,14 +441,22 @@ func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int)
 			return nil, fmt.Errorf("time.parse requires a string as its first argument")
 		}
 		layout, _ := args.stringNamedOrAt("layout", 1)
-		return nativeops.TimeParse(text, layout)
+		zone, err := args.zone("time.parse")
+		if err != nil {
+			return nil, err
+		}
+		return nativeops.TimeParseIn(text, layout, zone)
 	case "time.format":
 		value, ok := args.stringAt(0)
 		if !ok {
 			return nil, fmt.Errorf("time.format requires a string value as its first argument")
 		}
 		layout, _ := args.stringNamedOrAt("layout", 1)
-		return nativeops.TimeFormat(value, layout)
+		zone, err := args.zone("time.format")
+		if err != nil {
+			return nil, err
+		}
+		return nativeops.TimeFormatIn(value, layout, zone)
 	case "time.add":
 		value, ok := args.stringAt(0)
 		if !ok {
@@ -978,6 +986,27 @@ func (a callArgs) stringNamed(name string) string {
 		}
 	}
 	return ""
+}
+
+// zone reads time.format/time.parse's optional `zone:` — an IANA time zone
+// name, named or third positional. Absent or null means none (UTC); any
+// other non-string, or "", is an error rather than a silent UTC.
+func (a callArgs) zone(op string) (string, error) {
+	v, ok := a.named["zone"]
+	if !ok && len(a.positional) > 2 {
+		v, ok = a.positional[2], true
+	}
+	if !ok || v == nil {
+		return "", nil
+	}
+	s, isStr := v.(string)
+	if !isStr {
+		return "", fmt.Errorf("%s: zone must be a string, got %s", op, typeName(v))
+	}
+	if s == "" {
+		return "", fmt.Errorf("%s: zone is empty; name an IANA zone such as \"America/Sao_Paulo\" or \"UTC\"", op)
+	}
+	return s, nil
 }
 
 // cmdDir reads cmd.exec/cmd.exec_all's optional named `cwd:` — the working

@@ -110,7 +110,7 @@ Returns `{status, body, headers, ok, json}`. A non-2xx status is a **value** (ch
 | `json.stringify(value)` | string | keys sorted |
 | `log.info`, `log.warn`, `log.error` `(...values)` | null | prefixed; `log.error` does not raise |
 | `time.now()` | string | RFC3339 UTC. Datetimes are plain strings |
-| `time.parse(text, layout?)`, `time.format(value, layout?)` | string | `yyyy-MM-dd HH:mm:ss` tokens or Go layouts |
+| `time.parse(text, layout?, zone?)`, `time.format(value, layout?, zone?)` | string | `yyyy-MM-dd HH:mm:ss` tokens or Go layouts; `zone: "America/Sao_Paulo"` = that IANA zone's wall clock (embedded tzdata, unknown zone raises) |
 | `time.add(value, duration)` | string | `time.add(time.now(), 7d)` |
 | `time.diff(a, b)` | number | seconds in `a - b` |
 | `time.compare(a, b)` | number | `-1`, `0`, `1` |

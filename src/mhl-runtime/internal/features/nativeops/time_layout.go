@@ -21,7 +21,8 @@ import (
 //
 // A layout built entirely of digits/punctuation (e.g. mhl's own default,
 // Go's "2006-01-02") contains none of these letters and passes through
-// unchanged. A raw Go layout that spells out a month/weekday *name*
+// unchanged — so do Go's offset tokens "-07:00", "-0700" and "Z07:00", and
+// "MST" (the zone abbreviation) is passed through as a token of its own. A raw Go layout that spells out a month/weekday *name*
 // (e.g. "Jan 2, 2006", "Monday") is NOT supported here — its letters
 // collide with these tokens (e.g. the "a" in "Jan" would be read as the
 // am/pm token) — pass such a layout through fs/log formatting yourself
@@ -30,6 +31,9 @@ var friendlyLayoutTokens = []struct {
 	pattern  string
 	goLayout string
 }{
+	// Go's own zone-abbreviation token, passed through whole so its "M" is
+	// not read as the month ("15:04 MST" → "10:00 -03", not "10:00 12ST").
+	{"MST", "MST"},
 	{"yyyy", "2006"},
 	{"YYYY", "2006"},
 	{"yy", "06"},
