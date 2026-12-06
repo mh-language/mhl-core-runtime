@@ -83,10 +83,43 @@ func TestEnvSensitiveMasksAnyNameAndLength(t *testing.T) {
 	}
 }
 
+// env's arguments bind by its documented signature, env(name, default?,
+// sensitive?): name and default by position or by name, as v3.0.0 accepted
+// them (it read every argument by position, whatever its name).
+func TestEnvBindsArgumentsBySignature(t *testing.T) {
+	t.Setenv("MHL_ENV_SET", "set-value")
+	for src, want := range map[string]string{
+		`env("MHL_ENV_UNSET_9f", default: "fb-named")`:            "got:fb-named",
+		`env("MHL_ENV_UNSET_9f", "fb-positional")`:                "got:fb-positional",
+		`env(name: "MHL_ENV_SET")`:                                "got:set-value",
+		`env(name: "MHL_ENV_UNSET_9f", default: "fb-both")`:       "got:fb-both",
+		`env(default: "fb-first", name: "MHL_ENV_UNSET_9f")`:      "got:fb-first",
+		`env("MHL_ENV_SET", default: "unused", sensitive: false)`: "got:set-value",
+	} {
+		chdirTemp(t)
+		prog := "workflow W {\n    step S {\n        log(\"got:\" + " + src + ")\n    }\n}\n"
+		if err := os.WriteFile("w.mh", []byte(prog), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		if err := cli.Run([]string{"run", "w.mh"}, &buf); err != nil {
+			t.Errorf("%s: %v\n%s", src, err, buf.String())
+			continue
+		}
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("%s: output = %s, want %q", src, buf.String(), want)
+		}
+	}
+}
+
 func TestEnvSensitiveRejectsBadArguments(t *testing.T) {
 	for src, want := range map[string]string{
-		`env("HOME", sensitive: "yes")`: "sensitive must be a bool",
-		`env("HOME", secret: true)`:     `unknown argument "secret"`,
+		`env("HOME", sensitive: "yes")`:                 "sensitive must be a bool",
+		`env("HOME", secret: true)`:                     `unknown argument "secret"`,
+		`env("HOME", "a", default: "b")`:                "default is given twice",
+		`env("HOME", name: "PATH")`:                     "name is given twice",
+		`env(default: "x")`:                             "requires the variable name",
+		`env("HOME", sensitive: true, sensitive: true)`: "sensitive is given twice",
 	} {
 		chdirTemp(t)
 		prog := "workflow W {\n    step S {\n        log(" + src + ")\n    }\n}\n"

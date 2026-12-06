@@ -13,7 +13,7 @@ table is `src/mhl-runtime/internal/lsp/signatures.go` in the mhl repository.
 | `pause(reason?)` | never | Suspends the run at this step |
 | `pause(reason?, decision: T)` | `T` | A gate: suspends until a resume passes a decision of `T`, then returns it — once |
 | `complete()` | never | Ends the run as completed |
-| `env(name, default?)` | string | `""` when unset and no default; see `mhl-tools` for fail-closed positions |
+| `env(name, default?, sensitive?)` | string | `""` when unset and no default; `default:` by name too, `sensitive: true` masks the value; see `mhl-tools` for fail-closed positions and masking |
 | `nameof(Name)` | string | A declared top-level name, validated by lint |
 | `type_of(value)` | string | `string`, `number`, `bool`, `array`, `object`, `null`, `enum` |
 | `is_string`, `is_number`, `is_bool`, `is_array`, `is_object`, `is_null`, `is_enum` | bool | `is_null` is also a test assertion inside `describe` |

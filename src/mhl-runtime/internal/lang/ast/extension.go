@@ -1,6 +1,10 @@
 package ast
 
-import "github.com/alecthomas/participle/v2/lexer"
+import (
+	"fmt"
+
+	"github.com/alecthomas/participle/v2/lexer"
+)
 
 // Extension declares a use of a runtime extension: a capability (an MCP
 // server, an A2A agent, or a third-party provider) resolved by `Kind` at run
@@ -127,11 +131,8 @@ func CredentialRefs(e *Expr) []string {
 		p := pf.Primary
 		// env("KEY") / vault("KEY") as `Primary Ident` + a single Call trailer.
 		if (p.Ident == "env" || p.Ident == "vault") && len(pf.Ops) >= 1 && pf.Ops[0].Call != nil {
-			args := pf.Ops[0].Call.Args
-			if len(args) == 1 {
-				if key, ok := StringValue(args[0].Value); ok {
-					add(p.Ident + `("` + key + `")`)
-				}
+			if key, ok := credentialKey(p.Ident, pf.Ops[0].Call.Args); ok {
+				add(p.Ident + `("` + key + `")`)
 			}
 		}
 		// Recurse into every trailer's call arguments and index expressions.
@@ -214,4 +215,79 @@ func AsExtension(decl *Declaration) (kind, name string, props []*Property, ok bo
 		return "", "", nil, false
 	}
 	return decl.Extension.Kind, decl.Extension.Name, decl.Extension.Props, true
+}
+
+// credentialKey reports the variable a call to env or vault requires: the
+// literal name of a call without a default. env's default, by position or as
+// `default:`, opts the call out of credential treatment on purpose; its
+// `sensitive:` only widens masking, so `env("K", sensitive: true)` is still
+// required.
+func credentialKey(fn string, args []*Argument) (string, bool) {
+	if fn != "env" {
+		if len(args) != 1 {
+			return "", false
+		}
+		return StringValue(args[0].Value)
+	}
+	slots, _, err := EnvCallArgs(args)
+	if err != nil || len(slots) != 1 {
+		return "", false
+	}
+	return StringValue(slots[0].Value)
+}
+
+// EnvCallArgs binds an env() call's arguments to its signature, env(name,
+// default?, sensitive?): name and default by position or by name, sensitive
+// by name only. slots holds name and, when given, default, in that order;
+// sensitive is nil when absent. The interpreter and CredentialRefs both read
+// a call through it, so they agree on which calls have a default.
+func EnvCallArgs(args []*Argument) (slots []*Argument, sensitive *Argument, err error) {
+	var named [2]*Argument // name, default
+	var positional []*Argument
+	for _, a := range args {
+		switch a.Name {
+		case "":
+			positional = append(positional, a)
+		case "name", "default":
+			i := 0
+			if a.Name == "default" {
+				i = 1
+			}
+			if named[i] != nil {
+				return nil, nil, fmt.Errorf("env(): %s is given twice", a.Name)
+			}
+			named[i] = a
+		case "sensitive":
+			if sensitive != nil {
+				return nil, nil, fmt.Errorf("env(): sensitive is given twice")
+			}
+			sensitive = a
+		default:
+			return nil, nil, fmt.Errorf("env(): unknown argument %q — env takes name, an optional default (each by position or by name) and sensitive:", a.Name)
+		}
+	}
+	if len(positional) > 2 {
+		return nil, nil, fmt.Errorf("env() requires the variable name and, optionally, a default value")
+	}
+	var bound [2]*Argument
+	for i, a := range positional {
+		bound[i] = a
+	}
+	for i, a := range named {
+		if a == nil {
+			continue
+		}
+		if bound[i] != nil {
+			return nil, nil, fmt.Errorf("env(): %s is given twice, by position and by name", a.Name)
+		}
+		bound[i] = a
+	}
+	if bound[0] == nil {
+		return nil, nil, fmt.Errorf("env() requires the variable name and, optionally, a default value")
+	}
+	slots = []*Argument{bound[0]}
+	if bound[1] != nil {
+		slots = append(slots, bound[1])
+	}
+	return slots, sensitive, nil
 }

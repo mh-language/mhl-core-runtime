@@ -48,6 +48,16 @@ func TestCredentialRefs(t *testing.T) {
 		// literal's own field — the same "any branch counts" reasoning as
 		// if/match above.
 		{`{ url: "x" } with { token: env("WITH_TOKEN") }`, []string{`env("WITH_TOKEN")`}},
+		// env's arguments bind by its signature (EnvCallArgs): a default
+		// given by name opts out like a positional one, the name may be
+		// named too, and sensitive: only widens masking — the call is still
+		// a required credential.
+		{`env("WITH_DEFAULT", default: "fallback")`, nil},
+		{`env(name: "NAMED")`, []string{`env("NAMED")`}},
+		{`env(name: "NAMED", default: "x")`, nil},
+		{`env("SENS", sensitive: true)`, []string{`env("SENS")`}},
+		{`env("SENS", "fallback", sensitive: true)`, nil},
+		{`env("BAD", secret: true)`, nil},
 	}
 	for _, c := range cases {
 		got := credRefsOf(t, c.src)

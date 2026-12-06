@@ -52,8 +52,12 @@ Per-tag release notes are also generated automatically on the
     the 6-character minimum and the values ignored. A variable read with
     `env(name, default)` is masked like one read with `env(name)` when it is set; only the
     default is not.
-  - Without `sensitive:` nothing changes. A named argument other than `sensitive:` now
-    raises; it used to be taken as the default.
+  - `env("KEY", sensitive: true)` in agent `command`/`args`/`env` or an extension property
+    fails closed like `env("KEY")`; a default, by position or by name, still opts out.
+  - Without `sensitive:` nothing changes. `name` and `default` may be passed by name, as the
+    reference shows them: `env("PORT", default: "8080")`. Any other named argument now
+    raises: it used to be read by its position, so a misspelt `sensitve: true` became the
+    default. Pass those values by position, or as `name:` and `default:`.
 
 ### Fixed
 

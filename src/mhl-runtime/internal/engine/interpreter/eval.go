@@ -1017,28 +1017,15 @@ func evalTypeBuiltinCall(ctx *evalCtx, name string, args []*ast.Argument, depth 
 }
 
 // evalEnvCall reads an environment variable: env(name) or env(name,
-// default), plus the named `sensitive: true` (see envSensitive). The value
-// read is masked in output when the variable's name looks like a credential
-// (auth.LooksSecretName) and is plausibly one, or whenever sensitive is
-// true; a default comes from the program's own source and is never masked.
+// default), each by position or by name, plus the named `sensitive: true`
+// (see envSensitive). The value read is masked in output when the
+// variable's name looks like a credential (auth.LooksSecretName) and is
+// plausibly one, or whenever sensitive is true; a default comes from the
+// program's own source and is never masked.
 func evalEnvCall(ctx *evalCtx, args []*ast.Argument, depth int) (any, error) {
-	var positional []*ast.Argument
-	var sensitiveArg *ast.Argument
-	for _, a := range args {
-		switch a.Name {
-		case "":
-			positional = append(positional, a)
-		case "sensitive":
-			if sensitiveArg != nil {
-				return nil, fmt.Errorf("env(): sensitive is given twice")
-			}
-			sensitiveArg = a
-		default:
-			return nil, fmt.Errorf("env(): unknown argument %q — env takes the variable name, optionally a default value, and sensitive:", a.Name)
-		}
-	}
-	if len(positional) < 1 || len(positional) > 2 {
-		return nil, fmt.Errorf("env() requires the variable name and, optionally, a default value")
+	positional, sensitiveArg, err := ast.EnvCallArgs(args)
+	if err != nil {
+		return nil, err
 	}
 	v, err := evalExprAt(ctx, positional[0].Value, depth)
 	if err != nil {
@@ -1059,9 +1046,10 @@ func evalEnvCall(ctx *evalCtx, args []*ast.Argument, depth int) (any, error) {
 	// to be the only option and (before ast.CredentialRefs learned to walk
 	// if/match) had the unintended side effect of hiding a real credential
 	// from fail-closed resolution and redaction just as effectively as a
-	// deliberately optional value. This form is recognized by its own
-	// arity — ast.CredentialRefs only ever treats the 1-argument shape as a
-	// credential reference — so command:/args:/an extension property using
+	// deliberately optional value. This form is recognized by its default —
+	// ast.CredentialRefs only treats a call without one (by position or
+	// `default:`, ast.EnvCallArgs) as a credential reference — so
+	// command:/args:/an extension property using
 	// it is exempt from that declaration-level fail-closed requirement, on
 	// purpose, by being explicit about it. It is not exempt from the
 	// name-heuristic redaction below: if the resolved value's *name* still

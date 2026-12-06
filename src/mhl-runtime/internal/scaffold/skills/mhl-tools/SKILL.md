@@ -251,7 +251,7 @@ one-shot calls.
 |---|---|
 | Agent `command`/`args`/`env`, extension properties | fails closed |
 | Anywhere in a step or tool | returns `""` silently |
-| `env("KEY", "default")`, anywhere | returns the default, no fail-closed |
+| `env("KEY", "default")` or `env("KEY", default: "x")`, anywhere | returns the default, no fail-closed |
 
 Masking (`[REDACTED]` in every later output and error, a reference or mask in checkpoints)
 applies to a value read from the environment, never to a default:
@@ -262,7 +262,8 @@ applies to a value read from the environment, never to a default:
   `true`/`false`/`yes`/`no`/`null`/`none`. `GITHUB_TOKEN`, `OPENAI_API_KEY` are masked;
   `DB_SENHA`, `GITHUB_PAT`, `SORT_KEY` are not, nor a 5-character token.
 - **Explicit** with `env("DB_SENHA", sensitive: true)`: any name, any length.
-- **Always** for `env("KEY")` in agent `command`/`args`/`env` and extension properties.
+- **Always** for `env("KEY")` in agent `command`/`args`/`env` and extension properties,
+  with or without `sensitive: true`.
 
 Read every credential whose name falls outside the rule with `sensitive: true`.
 
