@@ -47,11 +47,13 @@ must inspect, **raises** means it fails the step unless caught.
 
 | Call | Returns | Error |
 |---|---|---|
-| `cmd.exec(command, timeout?, encoding?, cwd?)` | `{stdout, stderr, exit_code}` | value: non-zero exit is returned |
-| `cmd.exec_all(commands, timeout?, encoding?, cwd?)` | array of the above, input order | value; runs concurrently |
+| `cmd.exec(command, timeout?, encoding?, cwd?, on_timeout?)` | `{stdout, stderr, exit_code}` | value: non-zero exit is returned |
+| `cmd.exec_all(commands, timeout?, encoding?, cwd?, on_timeout?)` | array of the above, input order | value; runs concurrently |
 
 `command` is an argv array (preferred) or a shell string. `cwd:` starts it in that
 directory, like `cd cwd && command`; a missing directory raises before anything runs.
+Outliving `timeout:` raises (for the whole `exec_all` batch) unless `on_timeout: "result"`:
+that command is still killed, and comes back with `timed_out: true` and `exit_code: -1`.
 
 ### fs and dir
 

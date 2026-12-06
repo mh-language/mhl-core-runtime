@@ -183,19 +183,19 @@ func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int)
 		if err := nativeops.ValidateEncoding(enc); err != nil {
 			return nil, fmt.Errorf("cmd.exec: %w", err)
 		}
-		dir, err := args.cmdDir("cmd.exec")
+		opts, err := args.execOptions("cmd.exec", timeout)
 		if err != nil {
 			return nil, err
 		}
 		var result map[string]any
 		if argv, ok := args.stringSliceAt(0); ok {
-			result, err = nativeops.ExecArgs(goctxOf(ctx), argv, dir, timeout)
+			result, err = nativeops.ExecArgs(goctxOf(ctx), argv, opts)
 		} else {
 			command, ok := args.stringAt(0)
 			if !ok {
 				return nil, fmt.Errorf("cmd.exec requires a string command, or an array of argv strings, as its first argument")
 			}
-			result, err = nativeops.Exec(goctxOf(ctx), command, dir, timeout)
+			result, err = nativeops.Exec(goctxOf(ctx), command, opts)
 		}
 		if err != nil {
 			return nil, err
@@ -217,11 +217,11 @@ func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int)
 		if err := nativeops.ValidateEncoding(enc); err != nil {
 			return nil, fmt.Errorf("cmd.exec_all: %w", err)
 		}
-		dir, err := args.cmdDir("cmd.exec_all")
+		opts, err := args.execOptions("cmd.exec_all", timeout)
 		if err != nil {
 			return nil, err
 		}
-		results, err := nativeops.ExecAll(goctxOf(ctx), commands, dir, timeout)
+		results, err := nativeops.ExecAll(goctxOf(ctx), commands, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -1007,6 +1007,42 @@ func (a callArgs) zone(op string) (string, error) {
 		return "", fmt.Errorf("%s: zone is empty; name an IANA zone such as \"America/Sao_Paulo\" or \"UTC\"", op)
 	}
 	return s, nil
+}
+
+// execOptions reads cmd.exec/cmd.exec_all's named options besides
+// `timeout:` and `encoding:` — `cwd:` (cmdDir) and `on_timeout:` — into
+// the nativeops.ExecOptions every command of the call runs with.
+func (a callArgs) execOptions(op string, timeout time.Duration) (nativeops.ExecOptions, error) {
+	dir, err := a.cmdDir(op)
+	if err != nil {
+		return nativeops.ExecOptions{}, err
+	}
+	timeoutResult, err := a.onTimeout(op)
+	if err != nil {
+		return nativeops.ExecOptions{}, err
+	}
+	return nativeops.ExecOptions{Dir: dir, Timeout: timeout, TimeoutResult: timeoutResult}, nil
+}
+
+// onTimeout reads cmd.exec/cmd.exec_all's optional named `on_timeout:`:
+// "error" (the default — absent or null too) raises when a command outlives
+// its `timeout:`; "result" returns that command's result with
+// `timed_out: true` instead. Anything else is an error, never ignored.
+func (a callArgs) onTimeout(op string) (bool, error) {
+	v, ok := a.named["on_timeout"]
+	if !ok || v == nil {
+		return false, nil
+	}
+	switch v {
+	case "error":
+		return false, nil
+	case "result":
+		return true, nil
+	}
+	if s, isStr := v.(string); isStr {
+		return false, fmt.Errorf("%s: on_timeout must be \"error\" or \"result\", got %q", op, s)
+	}
+	return false, fmt.Errorf("%s: on_timeout must be \"error\" or \"result\", got %s", op, typeName(v))
 }
 
 // cmdDir reads cmd.exec/cmd.exec_all's optional named `cwd:` — the working

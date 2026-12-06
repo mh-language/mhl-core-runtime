@@ -12,7 +12,7 @@ import (
 )
 
 func TestExecCapturesOutputAndExitCode(t *testing.T) {
-	result, err := nativeops.Exec(context.Background(), "echo hello", "", 0)
+	result, err := nativeops.Exec(context.Background(), "echo hello", nativeops.ExecOptions{})
 	if err != nil {
 		t.Fatalf("Exec: %v", err)
 	}
@@ -29,7 +29,7 @@ func TestExecCapturesOutputAndExitCode(t *testing.T) {
 // not a Go error — matching how an agent.run caller never sees a raw
 // exec.ExitError either.
 func TestExecNonZeroExitIsNotAnError(t *testing.T) {
-	result, err := nativeops.Exec(context.Background(), "false", "", 0)
+	result, err := nativeops.Exec(context.Background(), "false", nativeops.ExecOptions{})
 	if err != nil {
 		t.Fatalf("Exec: %v", err)
 	}
@@ -39,14 +39,14 @@ func TestExecNonZeroExitIsNotAnError(t *testing.T) {
 }
 
 func TestExecBadBinaryErrors(t *testing.T) {
-	_, err := nativeops.Exec(context.Background(), "definitely-not-a-real-binary-xyz", "", 0)
+	_, err := nativeops.Exec(context.Background(), "definitely-not-a-real-binary-xyz", nativeops.ExecOptions{})
 	if err == nil {
 		t.Fatal("expected an error for a binary that does not exist")
 	}
 }
 
 func TestExecEmptyCommandErrors(t *testing.T) {
-	_, err := nativeops.Exec(context.Background(), "   ", "", 0)
+	_, err := nativeops.Exec(context.Background(), "   ", nativeops.ExecOptions{})
 	if err == nil || !strings.Contains(err.Error(), "command must not be empty") {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestExecEmptyCommandErrors(t *testing.T) {
 
 func TestExecTimeoutErrors(t *testing.T) {
 	started := time.Now()
-	_, err := nativeops.Exec(context.Background(), "sleep 30", "", 20*time.Millisecond)
+	_, err := nativeops.Exec(context.Background(), "sleep 30", nativeops.ExecOptions{Timeout: 20 * time.Millisecond})
 	if err == nil {
 		t.Fatal("expected a timeout error")
 	}
@@ -67,7 +67,7 @@ func TestExecTimeoutErrors(t *testing.T) {
 // whitespace-splitting cannot handle: a single argument (e.g. a git commit
 // message) containing spaces must survive as one argv element.
 func TestExecArgsPreservesSpacesInASingleArgument(t *testing.T) {
-	result, err := nativeops.ExecArgs(context.Background(), []string{"echo", "-n", "hello world"}, "", 0)
+	result, err := nativeops.ExecArgs(context.Background(), []string{"echo", "-n", "hello world"}, nativeops.ExecOptions{})
 	if err != nil {
 		t.Fatalf("ExecArgs: %v", err)
 	}
@@ -80,7 +80,7 @@ func TestExecArgsPreservesSpacesInASingleArgument(t *testing.T) {
 }
 
 func TestExecArgsNonZeroExitIsNotAnError(t *testing.T) {
-	result, err := nativeops.ExecArgs(context.Background(), []string{"false"}, "", 0)
+	result, err := nativeops.ExecArgs(context.Background(), []string{"false"}, nativeops.ExecOptions{})
 	if err != nil {
 		t.Fatalf("ExecArgs: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestExecArgsNonZeroExitIsNotAnError(t *testing.T) {
 }
 
 func TestExecArgsEmptyArgvErrors(t *testing.T) {
-	_, err := nativeops.ExecArgs(context.Background(), nil, "", 0)
+	_, err := nativeops.ExecArgs(context.Background(), nil, nativeops.ExecOptions{})
 	if err == nil || !strings.Contains(err.Error(), "argv must not be empty") {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestExecArgsEmptyArgvErrors(t *testing.T) {
 
 func TestExecArgsTimeoutErrors(t *testing.T) {
 	started := time.Now()
-	_, err := nativeops.ExecArgs(context.Background(), []string{"sleep", "30"}, "", 20*time.Millisecond)
+	_, err := nativeops.ExecArgs(context.Background(), []string{"sleep", "30"}, nativeops.ExecOptions{Timeout: 20 * time.Millisecond})
 	if err == nil {
 		t.Fatal("expected a timeout error")
 	}
@@ -117,7 +117,7 @@ func TestExecAllRunsCommandsConcurrently(t *testing.T) {
 		{"sleep", "0.3"},
 		{"sleep", "0.3"},
 		{"sleep", "0.3"},
-	}, "", 0)
+	}, nativeops.ExecOptions{})
 	if err != nil {
 		t.Fatalf("ExecAll: %v", err)
 	}
@@ -142,7 +142,7 @@ func TestExecAllPreservesInputOrderNotCompletionOrder(t *testing.T) {
 	results, err := nativeops.ExecAll(context.Background(), [][]string{
 		{"sh", "-c", "sleep 0.2; echo first"},
 		{"echo", "second"},
-	}, "", 0)
+	}, nativeops.ExecOptions{})
 	if err != nil {
 		t.Fatalf("ExecAll: %v", err)
 	}
@@ -158,7 +158,7 @@ func TestExecAllNonZeroExitIsNotAnError(t *testing.T) {
 	results, err := nativeops.ExecAll(context.Background(), [][]string{
 		{"true"},
 		{"false"},
-	}, "", 0)
+	}, nativeops.ExecOptions{})
 	if err != nil {
 		t.Fatalf("ExecAll: %v", err)
 	}
@@ -174,7 +174,7 @@ func TestExecAllBadBinaryAbortsTheWholeBatch(t *testing.T) {
 	_, err := nativeops.ExecAll(context.Background(), [][]string{
 		{"echo", "ok"},
 		{"definitely-not-a-real-binary-xyz"},
-	}, "", 0)
+	}, nativeops.ExecOptions{})
 	if err == nil {
 		t.Fatal("expected an error for a binary that does not exist")
 	}
@@ -184,7 +184,7 @@ func TestExecAllBadBinaryAbortsTheWholeBatch(t *testing.T) {
 }
 
 func TestExecAllEmptyCommandsReturnsEmptyResults(t *testing.T) {
-	results, err := nativeops.ExecAll(context.Background(), nil, "", 0)
+	results, err := nativeops.ExecAll(context.Background(), nil, nativeops.ExecOptions{})
 	if err != nil {
 		t.Fatalf("ExecAll: %v", err)
 	}
@@ -218,11 +218,77 @@ func TestExecArgsRunsInDir(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "marker.txt"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	result, err := nativeops.ExecArgs(context.Background(), []string{"ls"}, dir, 0)
+	result, err := nativeops.ExecArgs(context.Background(), []string{"ls"}, nativeops.ExecOptions{Dir: dir})
 	if err != nil {
 		t.Fatalf("ExecArgs: %v", err)
 	}
 	if !strings.Contains(result["stdout"].(string), "marker.txt") {
 		t.Errorf("stdout = %q, want marker.txt listed", result["stdout"])
+	}
+}
+
+// With TimeoutResult a command that outlives its timeout becomes a result
+// (timed_out, exit_code -1, output so far) and the other commands' results
+// survive, in input order.
+func TestExecAllTimeoutResultKeepsEveryItem(t *testing.T) {
+	started := time.Now()
+	results, err := nativeops.ExecAll(context.Background(), [][]string{
+		{"sh", "-c", "echo rapido"},
+		{"sh", "-c", "echo antes; sleep 30; echo lento"},
+		{"sh", "-c", "exit 4"},
+	}, nativeops.ExecOptions{Timeout: 300 * time.Millisecond, TimeoutResult: true})
+	if err != nil {
+		t.Fatalf("ExecAll: %v", err)
+	}
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
+		t.Errorf("ExecAll took %v: the timed-out command was not killed", elapsed)
+	}
+	if len(results) != 3 {
+		t.Fatalf("got %d results, want 3", len(results))
+	}
+	if r := results[0]; r["stdout"] != "rapido\n" || r["exit_code"] != 0.0 || r["timed_out"] != false {
+		t.Errorf("results[0] = %v, want rapido / exit 0 / timed_out false", r)
+	}
+	if r := results[1]; r["timed_out"] != true || r["exit_code"] != -1.0 || r["stdout"] != "antes\n" {
+		t.Errorf("results[1] = %v, want timed_out true / exit -1 / the output before the kill", r)
+	}
+	if r := results[2]; r["exit_code"] != 4.0 || r["timed_out"] != false {
+		t.Errorf("results[2] = %v, want exit 4 / timed_out false", r)
+	}
+}
+
+// Without TimeoutResult the timeout still aborts the batch, and no result
+// carries timed_out.
+func TestExecAllTimeoutWithoutOptionAborts(t *testing.T) {
+	_, err := nativeops.ExecAll(context.Background(), [][]string{
+		{"echo", "ok"},
+		{"sleep", "30"},
+	}, nativeops.ExecOptions{Timeout: 100 * time.Millisecond})
+	if err == nil || !strings.Contains(err.Error(), "cmd.exec_all[1]") {
+		t.Fatalf("err = %v, want the timeout of item 1", err)
+	}
+
+	results, err := nativeops.ExecAll(context.Background(), [][]string{{"echo", "ok"}}, nativeops.ExecOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := results[0]["timed_out"]; ok {
+		t.Errorf("results[0] = %v: timed_out only appears with TimeoutResult", results[0])
+	}
+}
+
+// TimeoutResult covers only the command's own deadline: the caller's
+// context ending (run cancel, step timeout) still raises.
+func TestExecTimeoutResultParentCancelStillRaises(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	_, err := nativeops.ExecArgs(ctx, []string{"sleep", "30"}, nativeops.ExecOptions{Timeout: 10 * time.Second, TimeoutResult: true})
+	if err == nil {
+		t.Fatal("expected the parent context's deadline to raise")
+	}
+
+	r, err := nativeops.Exec(context.Background(), "sleep 30", nativeops.ExecOptions{Timeout: 100 * time.Millisecond, TimeoutResult: true})
+	if err != nil || r["timed_out"] != true {
+		t.Fatalf("cmd.exec own timeout: r = %v, err = %v, want timed_out true", r, err)
 	}
 }

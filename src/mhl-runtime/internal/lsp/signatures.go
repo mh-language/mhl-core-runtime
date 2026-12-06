@@ -55,14 +55,14 @@ var htmlElementParamDocs = map[string]string{
 
 var nativeSigs = map[string]sig{
 	"cmd.exec": {
-		Label:  "cmd.exec(command: string | string[], timeout?: duration, encoding?: string, cwd?: string) -> {stdout: string, stderr: string, exit_code: number}",
-		Params: []string{"command", "timeout", "encoding", "cwd"},
-		Doc:    "Runs a subprocess. A non-zero `exit_code` is returned, not raised. Prefer the argv-array form. `timeout` is a duration literal, a duration string (`\"30s\"`, e.g. from `env(...)`) or a number of seconds; any other value raises. `encoding` (e.g. `\"ibm850\"`, `\"windows-1252\"`) decodes `stdout`/`stderr` to UTF-8. `cwd` is the directory the command starts in, as `cd cwd && command` (a relative command path such as `./gradlew` resolves there; a relative `cwd` against mhl's working directory); a missing or non-directory `cwd` raises before anything runs.",
+		Label:  "cmd.exec(command: string | string[], timeout?: duration, encoding?: string, cwd?: string, on_timeout?: string) -> {stdout: string, stderr: string, exit_code: number}",
+		Params: []string{"command", "timeout", "encoding", "cwd", "on_timeout"},
+		Doc:    "Runs a subprocess. A non-zero `exit_code` is returned, not raised. Prefer the argv-array form. `timeout` is a duration literal, a duration string (`\"30s\"`, e.g. from `env(...)`) or a number of seconds; any other value raises. `encoding` (e.g. `\"ibm850\"`, `\"windows-1252\"`) decodes `stdout`/`stderr` to UTF-8. `cwd` is the directory the command starts in, as `cd cwd && command` (a relative command path such as `./gradlew` resolves there; a relative `cwd` against mhl's working directory); a missing or non-directory `cwd` raises before anything runs. `on_timeout` is `\"error\"` (default: outliving `timeout` raises) or `\"result\"`: the killed command returns `{stdout, stderr, exit_code: -1, timed_out: true}` (output up to the kill) and any other result carries `timed_out: false`.",
 	},
 	"cmd.exec_all": {
-		Label:  "cmd.exec_all(commands: (string | string[])[], timeout?: duration, encoding?: string, cwd?: string) -> {stdout, stderr, exit_code}[]",
-		Params: []string{"commands", "timeout", "encoding", "cwd"},
-		Doc:    "Runs each command concurrently; results come back in input order. `timeout` applies per command and takes the same values as in `cmd.exec`; `encoding` decodes every `stdout`/`stderr` to UTF-8; `cwd` (as in `cmd.exec`) is shared by every command.",
+		Label:  "cmd.exec_all(commands: (string | string[])[], timeout?: duration, encoding?: string, cwd?: string, on_timeout?: string) -> {stdout, stderr, exit_code}[]",
+		Params: []string{"commands", "timeout", "encoding", "cwd", "on_timeout"},
+		Doc:    "Runs each command concurrently; results come back in input order. `timeout` applies per command and takes the same values as in `cmd.exec`; `encoding` decodes every `stdout`/`stderr` to UTF-8; `cwd` (as in `cmd.exec`) is shared by every command. A command that outlives `timeout` raises for the whole batch unless `on_timeout: \"result\"`, which makes it that command's result (`timed_out: true`, `exit_code: -1`) and keeps the others.",
 	},
 	"git.diff": {
 		Label:  "git.diff(target?: string, dir?: string) -> string",

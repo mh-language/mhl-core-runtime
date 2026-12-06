@@ -21,6 +21,15 @@ Per-tag release notes are also generated automatically on the
     Windows. Neither the host's tzdata nor `TZ` changes it.
   - An unknown zone raises an error that names it. `""` and `"Local"` are refused.
   - Without `zone:`, both functions work in UTC as before.
+- **`on_timeout: "result"` on `cmd.exec` and `cmd.exec_all`.** A command that outlives its
+  `timeout:` is still killed with its process tree, but comes back as a result instead of
+  raising: `{stdout, stderr, exit_code: -1, timed_out: true}`, with the output it wrote
+  before the kill.
+  - In `cmd.exec_all` the other commands' results are kept, in input order. Each of them
+    carries `timed_out: false`.
+  - A run cancel or the step's `timeout` still raises.
+  - Without the option, or with `on_timeout: "error"`, a timeout raises as before. Any other
+    value raises.
 
 ### Fixed
 

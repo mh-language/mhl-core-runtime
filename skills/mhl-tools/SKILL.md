@@ -82,7 +82,9 @@ test shell {
 - Pass argv arrays: `cmd.exec(["git", "log", "-1"])`. Each element stays one argument, so
   caller input cannot inject shell syntax. Use a string only when you need a pipe or
   redirect, and never build it from caller input.
-- Set `timeout:` on every `cmd` and `http` call.
+- Set `timeout:` on every `cmd` and `http` call. A `cmd` timeout raises; to keep the rest
+  of a `cmd.exec_all` batch when one command hangs, add `on_timeout: "result"` and check
+  each result's `timed_out`.
 - `fs.write` truncates, `fs.append` creates, and `dir.clear` empties recursively. Relative
   paths resolve against the process working directory, not the `.mh` file.
 - Strings are UTF-8 inside mhl. Read legacy files with `encoding:`, for example

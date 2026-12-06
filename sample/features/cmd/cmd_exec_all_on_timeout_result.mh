@@ -1,0 +1,49 @@
+// cmd.exec_all(..., timeout: d) raises when any command outlives d, losing
+// every other command's result. With on_timeout: "result" the command that
+// timed out is killed (its whole process tree, as before) and becomes a
+// result of its own: timed_out true, exit_code -1, and the output it wrote
+// before the kill. Every other result carries timed_out false. cmd.exec
+// takes the same option.
+test cmd_exec_all_on_timeout_result {
+    describe each_command_keeps_its_result {
+        var rs = cmd.exec_all([
+            ["sh", "-c", "echo rapido"],
+            ["sh", "-c", "sleep 5; echo lento"],
+            ["sh", "-c", "exit 4"]
+        ], timeout: 1s, on_timeout: "result")
+
+        are_equal(rs.size(), 3)
+        are_equal(rs[0].stdout, "rapido\n")
+        are_equal(rs[0].exit_code, 0)
+        is_false(rs[0].timed_out)
+        is_true(rs[1].timed_out)
+        are_equal(rs[1].exit_code, -1)
+        are_equal(rs[2].exit_code, 4)
+        is_false(rs[2].timed_out)
+    }
+
+    describe cmd_exec_takes_it_too {
+        var r = cmd.exec(["sh", "-c", "sleep 5"], timeout: 200ms, on_timeout: "result")
+        is_true(r.timed_out)
+    }
+
+    describe without_the_option_a_timeout_raises {
+        var message = ""
+        try {
+            cmd.exec_all([["sh", "-c", "sleep 5"]], timeout: 200ms)
+        } catch (e) {
+            message = "${e}"
+        }
+        is_true(message.contains("cmd.exec_all[0]"))
+    }
+
+    describe an_unknown_value_raises {
+        var message = ""
+        try {
+            cmd.exec(["true"], on_timeout: "value")
+        } catch (e) {
+            message = "${e}"
+        }
+        is_true(message.contains("on_timeout"))
+    }
+}
