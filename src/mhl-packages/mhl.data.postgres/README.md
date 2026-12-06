@@ -92,6 +92,7 @@ matter), `statement_timeout`, and `max_rows`.
 |---|---|
 | `src/main.go` | JSON-RPC loop, dispatch, concurrent (goroutine per call) |
 | `src/sql.go` | `pgxpool`, `query`/`queryRow`/`queryValue`/`exec`, row→JSON normalization |
+| `src/conns.go` | one pool per distinct declaration configuration (opened once, LRU-closed when idle) |
 | `src/sql_test.go` | pure-fn tests always; live test gated on `MHL_SQL_PG_TEST_DSN` |
 | `initdb/seed.sql` | a `people` table for the smoke test / CENARIO scenarios |
 | `docker-compose.yml` | seeded Postgres 16 on host `:5434` |
@@ -150,7 +151,10 @@ codec or become a string.
 
 - Autocommit per call — no transaction spanning steps in v1.
 - `query` buffers all rows in memory (bounded by `max_rows`); not a stream.
-- One long-lived pool shared by every `sql` declaration; config pinned from the
-  first call. `mhl` refuses two extensions serving the same kind, but two
-  *declarations* of this one share the pool + first-call config.
+- One pool per distinct declaration configuration: every call carries its
+  declaration's resolved properties, and two declarations (different `dsn`,
+  `read_only`, `max_rows`, ...) each get their own pool; declarations that
+  resolve to the same configuration share one. At most 16 pools stay open —
+  past that the least recently used idle one is closed (and reopened on its
+  next call). A failed connect is not kept: the next call tries again.
 - `mhl extension test .` needs a reachable database — run `make up` first.

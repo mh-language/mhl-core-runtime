@@ -20,6 +20,15 @@ release in `release.json`. A version's section here becomes its GitHub Release n
     never writing to the previous one.
   - At most 32 connections stay open; the least recently used one closes to make room.
   - A failed open is retried on the next call instead of failing every later call.
+- **`mhl.data.postgres` 1.0.1: each declaration uses its own pool.** The sidecar opened one
+  pool, with the configuration of the first call, and used it for every declaration of the
+  process. Two `extension data` declarations with different `dsn`s ran against the first
+  database, and a `read_only: true` declaration could write through a read-write one's pool.
+  - A pool now belongs to the declaration's resolved connection (`dsn` or host/port/dbname/
+    user/password/sslmode), `read_only`, `max_rows`, `max_conns` and `statement_timeout`.
+    Declarations that resolve to the same configuration share one pool.
+  - At most 16 pools stay open; the least recently used idle one closes to make room.
+  - A failed connect is retried on the next call instead of failing every later call.
 
 ## 1.1.0 — 2026-12-05
 

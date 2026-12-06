@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"os"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -184,4 +186,114 @@ func TestLiveDQL(t *testing.T) {
 	if _, err := rw.exec(ctx, "DROP TABLE IF EXISTS ddl_probe", nil); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// Two declarations with different settings never share a pool key.
+func TestDeclConfigKey(t *testing.T) {
+	decl := func(props map[string]any) callParams {
+		var p callParams
+		for k, v := range props {
+			p.Declaration.Props = append(p.Declaration.Props, struct {
+				Name  string `json:"name"`
+				Value any    `json:"value"`
+			}{k, v})
+		}
+		return p
+	}
+	key := func(props map[string]any) string {
+		cfg, _, err := declConfig(decl(props))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg.key()
+	}
+	um := key(map[string]any{"dsn": "postgres://h/um"})
+	if um != key(map[string]any{"dsn": "postgres://h/um", "log": "x.jsonl"}) {
+		t.Error("the wire-trace path must not split a pool")
+	}
+	for _, other := range []map[string]any{
+		{"dsn": "postgres://h/dois"},
+		{"dsn": "postgres://h/um", "read_only": false},
+		{"dsn": "postgres://h/um", "max_rows": 5.0},
+		{"dsn": "postgres://h/um", "statement_timeout": "2s"},
+	} {
+		if key(other) == um {
+			t.Errorf("%v shares a pool key with {dsn: um}", other)
+		}
+	}
+	if _, _, err := declConfig(decl(map[string]any{"statement_timeout": "soon"})); err == nil {
+		t.Error("a bad statement_timeout was accepted")
+	}
+}
+
+// TestLiveDeclarationsKeepTheirOwnPool is the issue's reproduction against a
+// real server (MHL_SQL_PG_TEST_DSN, as TestLiveDQL): two declarations on two
+// databases write to their own, and a read-only declaration of a database
+// another one writes keeps refusing writes.
+func TestLiveDeclarationsKeepTheirOwnPool(t *testing.T) {
+	dsn := os.Getenv("MHL_SQL_PG_TEST_DSN")
+	if dsn == "" {
+		t.Skip("set MHL_SQL_PG_TEST_DSN to run the live test")
+	}
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := *u
+	other.Path = "/mhl_conns_probe"
+
+	s := newServer()
+	n := 0
+	call := func(name string, props map[string]any, op, sql string) rpc {
+		n++
+		var p struct {
+			Declaration map[string]any `json:"declaration"`
+			Operation   string         `json:"operation"`
+			Args        []any          `json:"args"`
+		}
+		var list []map[string]any
+		for k, v := range props {
+			list = append(list, map[string]any{"name": k, "value": v})
+		}
+		p.Declaration = map[string]any{"kind": "data", "name": name, "props": list}
+		p.Operation, p.Args = op, []any{sql}
+		params, _ := json.Marshal(p)
+		return s.handleCall(rpc{ID: json.RawMessage(strconv.Itoa(n)), Params: params})
+	}
+	must := func(r rpc) any {
+		t.Helper()
+		if r.Error != nil {
+			t.Fatal(r.Error.Message)
+		}
+		return r.Result
+	}
+	admin := map[string]any{"dsn": dsn, "read_only": false}
+	must(call("Admin", admin, "exec", "DROP DATABASE IF EXISTS mhl_conns_probe"))
+	must(call("Admin", admin, "exec", "CREATE DATABASE mhl_conns_probe"))
+	t.Cleanup(func() {
+		call("Admin", admin, "exec", "DROP TABLE IF EXISTS conns_probe")
+		s.pools.closeAll() // DROP DATABASE refuses while a pool is connected
+		bg := context.Background()
+		if db, err := newSQLDB(bg, sqlConfig{DSN: dsn}); err == nil {
+			_, _ = db.pool.Exec(bg, "DROP DATABASE IF EXISTS mhl_conns_probe")
+			db.close()
+		}
+	})
+
+	um := map[string]any{"dsn": dsn, "read_only": false}
+	dois := map[string]any{"dsn": other.String(), "read_only": false}
+	must(call("Um", um, "execScript", "CREATE TABLE conns_probe (x int); INSERT INTO conns_probe VALUES (1);"))
+	must(call("Dois", dois, "execScript", "CREATE TABLE conns_probe (x int); INSERT INTO conns_probe VALUES (1), (2);"))
+	if got := must(call("Um", um, "queryValue", "SELECT count(*) FROM conns_probe")); got != int64(1) {
+		t.Errorf("Um counts %v rows, want 1", got)
+	}
+	if got := must(call("Dois", dois, "queryValue", "SELECT count(*) FROM conns_probe")); got != int64(2) {
+		t.Errorf("Dois counts %v rows, want 2", got)
+	}
+
+	ro := map[string]any{"dsn": dsn} // read_only defaults to true
+	if r := call("Ro", ro, "query", "INSERT INTO conns_probe VALUES (9) RETURNING x"); r.Error == nil {
+		t.Error("the read-only declaration wrote through another declaration's pool")
+	}
+	must(call("Um", um, "exec", "INSERT INTO conns_probe VALUES (3)"))
 }

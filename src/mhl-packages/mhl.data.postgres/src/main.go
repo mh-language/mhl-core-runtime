@@ -27,11 +27,18 @@
 // execScript(sql) -> int (multi-statement DDL/DML in one transaction). exec and
 // execScript work only when read_only is false. The first arg is the SQL; the
 // rest bind to $1, $2, … — a value is never interpolated into the SQL text.
+//
+// The runtime runs one sidecar for every declaration of this kind and sends
+// each call the declaration's resolved properties. Each distinct connection
+// configuration gets its own pool (see conns), so two declarations never
+// share a database, a role or a read-only mode.
 package main
 
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -44,7 +51,7 @@ import (
 
 const (
 	extID      = "mhl.data.postgres"
-	extVersion = "1.0.0"
+	extVersion = "1.0.1"
 	apiVersion = "1"
 )
 
@@ -92,8 +99,13 @@ func (p callParams) sqlAndArgs() (string, []any, error) {
 	return s, p.Args[1:], nil
 }
 
+// maxPools bounds the pools the sidecar keeps open, each up to its
+// declaration's max_conns. One per declaration is the normal case; past it the
+// least recently used idle pool is closed.
+const maxPools = 16
+
 func main() {
-	s := &server{}
+	s := newServer()
 
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 0, 64*1024), 8<<20)
@@ -119,10 +131,6 @@ func main() {
 				"extension":   map[string]string{"id": extID, "version": extVersion},
 			}})
 		case "call":
-			var p callParams
-			_ = json.Unmarshal(msg.Params, &p)
-			s.config(p)
-
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -139,12 +147,17 @@ func main() {
 }
 
 type server struct {
-	once   sync.Once
-	logMu  sync.Mutex
-	db     *sqlDB
-	cfgErr error
-	logF   *os.File
-	calls  atomic.Int64
+	pools *conns[*sqlDB]
+	logMu sync.Mutex
+	logs  map[string]*os.File
+	calls atomic.Int64
+}
+
+func newServer() *server {
+	return &server{
+		pools: newConns(maxPools, func(d *sqlDB) { d.close() }),
+		logs:  map[string]*os.File{},
+	}
 }
 
 func (s *server) handleCall(msg rpc) rpc {
@@ -154,9 +167,23 @@ func (s *server) handleCall(msg rpc) rpc {
 	if err := json.Unmarshal(msg.Params, &p); err != nil {
 		return fail("bad params: " + err.Error())
 	}
-	if s.cfgErr != nil {
-		return fail(s.cfgErr.Error())
+	cfg, logPath, err := declConfig(p)
+	if err != nil {
+		s.logEvent(logPath, map[string]any{"ev": "init", "pid": os.Getpid(), "decl": p.Declaration.Name, "err": errStr(err)})
+		return fail(err.Error())
 	}
+	db, release, err := s.pools.acquire(cfg.key(), func() (*sqlDB, error) {
+		db, err := newSQLDB(context.Background(), cfg)
+		s.logEvent(logPath, map[string]any{
+			"ev": "init", "pid": os.Getpid(), "decl": p.Declaration.Name, "target": dsnTarget(cfg),
+			"read_only": cfg.ReadOnly, "err": errStr(err),
+		})
+		return db, err
+	})
+	if err != nil {
+		return fail(err.Error())
+	}
+	defer release()
 
 	sqlText, args, err := p.sqlAndArgs()
 	if err != nil {
@@ -170,35 +197,35 @@ func (s *server) handleCall(msg rpc) rpc {
 	var res rpc
 	switch p.Operation {
 	case "query":
-		rows, err := s.db.query(ctx, sqlText, args)
+		rows, err := db.query(ctx, sqlText, args)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
 			res = rpc{ID: msg.ID, Result: rows}
 		}
 	case "queryRow":
-		row, err := s.db.queryRow(ctx, sqlText, args)
+		row, err := db.queryRow(ctx, sqlText, args)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
 			res = rpc{ID: msg.ID, Result: row}
 		}
 	case "queryValue":
-		v, err := s.db.queryValue(ctx, sqlText, args)
+		v, err := db.queryValue(ctx, sqlText, args)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
 			res = rpc{ID: msg.ID, Result: v}
 		}
 	case "exec":
-		affected, err := s.db.exec(ctx, sqlText, args)
+		affected, err := db.exec(ctx, sqlText, args)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
 			res = rpc{ID: msg.ID, Result: affected}
 		}
 	case "execScript":
-		affected, err := s.db.execScript(ctx, sqlText)
+		affected, err := db.execScript(ctx, sqlText)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
@@ -208,7 +235,7 @@ func (s *server) handleCall(msg rpc) rpc {
 		res = fail("sql-postgres: unknown operation " + p.Operation)
 	}
 
-	s.logEvent(map[string]any{
+	s.logEvent(logPath, map[string]any{
 		"ev": "call", "seq": n, "decl": p.Declaration.Name, "op": p.Operation,
 		"sql_head": head(sqlText), "nargs": len(args),
 		"dur_us": time.Since(start).Microseconds(), "err": res.Error != nil,
@@ -216,73 +243,84 @@ func (s *server) handleCall(msg rpc) rpc {
 	return res
 }
 
-func (s *server) config(p callParams) {
-	s.once.Do(func() {
-		props := map[string]any{}
-		for _, pr := range p.Declaration.Props {
-			props[pr.Name] = pr.Value
-		}
-		gets := func(k string) string { v, _ := props[k].(string); return v }
+// declConfig reads a call's declaration properties into the pool
+// configuration it needs, plus its wire-trace path ("" = none). It runs on
+// every call: the properties are resolved per call and may differ.
+func declConfig(p callParams) (sqlConfig, string, error) {
+	props := map[string]any{}
+	for _, pr := range p.Declaration.Props {
+		props[pr.Name] = pr.Value
+	}
+	gets := func(k string) string { v, _ := props[k].(string); return v }
+	logPath := gets("log")
 
-		if lp := gets("log"); lp != "" {
-			if f, err := os.OpenFile(lp, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
-				s.logF = f
-			}
+	readOnly := true
+	if b, ok := props["read_only"].(bool); ok {
+		readOnly = b
+	}
+	var stmtTimeout time.Duration
+	if v := gets("statement_timeout"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return sqlConfig{}, logPath, fmt.Errorf("sql-postgres: bad `statement_timeout` %q: %v", v, err)
 		}
+		stmtTimeout = d
+	}
+	return sqlConfig{
+		DSN:              gets("dsn"),
+		Host:             gets("host"),
+		Port:             portString(props["port"]),
+		DBName:           gets("dbname"),
+		User:             gets("user"),
+		Password:         gets("password"),
+		SSLMode:          gets("sslmode"),
+		ReadOnly:         readOnly,
+		MaxRows:          int(numProp(props["max_rows"])),
+		MaxConns:         int32(numProp(props["max_conns"])),
+		StatementTimeout: stmtTimeout,
+	}, logPath, nil
+}
 
-		readOnly := true
-		if b, ok := props["read_only"].(bool); ok {
-			readOnly = b
-		}
-		var stmtTimeout time.Duration
-		if v := gets("statement_timeout"); v != "" {
-			d, err := time.ParseDuration(v)
-			if err != nil {
-				s.cfgErr = fmt.Errorf("sql-postgres: bad `statement_timeout` %q: %v", v, err)
-				s.logEvent(map[string]any{"ev": "init", "pid": os.Getpid(), "err": errStr(s.cfgErr)})
-				return
-			}
-			stmtTimeout = d
-		}
-
-		cfg := sqlConfig{
-			DSN:              gets("dsn"),
-			Host:             gets("host"),
-			Port:             portString(props["port"]),
-			DBName:           gets("dbname"),
-			User:             gets("user"),
-			Password:         gets("password"),
-			SSLMode:          gets("sslmode"),
-			ReadOnly:         readOnly,
-			MaxRows:          int(numProp(props["max_rows"])),
-			MaxConns:         int32(numProp(props["max_conns"])),
-			StatementTimeout: stmtTimeout,
-		}
-		s.db, s.cfgErr = newSQLDB(context.Background(), cfg)
-
-		s.logEvent(map[string]any{
-			"ev": "init", "pid": os.Getpid(), "target": dsnTarget(cfg),
-			"read_only": readOnly, "err": errStr(s.cfgErr),
-		})
-	})
+// key identifies the pool cfg needs: two declarations share one only when
+// every field is equal. Hashed so the credentials it covers are not kept in
+// a second readable copy.
+func (cfg sqlConfig) key() string {
+	b, _ := json.Marshal(cfg)
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 func (s *server) shutdown(via string) {
-	if s.db != nil {
-		s.db.close()
+	s.pools.closeAll()
+	s.logMu.Lock()
+	paths := make([]string, 0, len(s.logs))
+	for p := range s.logs {
+		paths = append(paths, p)
 	}
-	s.logEvent(map[string]any{"ev": "shutdown", "calls": s.calls.Load(), "via": via})
+	s.logMu.Unlock()
+	for _, p := range paths {
+		s.logEvent(p, map[string]any{"ev": "shutdown", "calls": s.calls.Load(), "via": via})
+	}
 }
 
-func (s *server) logEvent(m map[string]any) {
+// logEvent appends m to the wire trace at path ("" = none), opening it once.
+func (s *server) logEvent(path string, m map[string]any) {
+	if path == "" {
+		return
+	}
 	s.logMu.Lock()
 	defer s.logMu.Unlock()
-	if s.logF == nil {
-		return
+	f, ok := s.logs[path]
+	if !ok {
+		var err error
+		if f, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err != nil {
+			return
+		}
+		s.logs[path] = f
 	}
 	m["t"] = time.Now().UnixNano()
 	b, _ := json.Marshal(m)
-	_, _ = s.logF.Write(append(b, '\n'))
+	_, _ = f.Write(append(b, '\n'))
 }
 
 func head(sql string) string {
