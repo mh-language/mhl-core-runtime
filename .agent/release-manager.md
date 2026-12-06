@@ -158,14 +158,17 @@ python3 .agent/actions.py run <workflow>.yml <ref>     # ref: the tag, or main f
 It resolves `<ref>` to its commit with git, finds that commit's push run of the workflow
 (retrying for up to 3 minutes while it has not appeared), and polls it. Give the Bash call the
 longest timeout it allows (10 minutes). The script returns before that, after `--max-wait`
-(default 540s). The exit code says what happened:
+(default 540s). It paces its polls to the API quota (`--interval` is only the minimum): without
+a token that is about one poll a minute, because GitHub counts every unauthenticated request,
+even a 304. So the studio's 15–20 minute build takes a few calls, each ending in exit 3. The
+exit code says what happened:
 
 | Exit | Meaning | What you do |
 |---|---|---|
 | 0 | the run succeeded | go on |
 | 1 | the run failed or was cancelled; the failing jobs and steps are printed | stop the release |
 | 2 | no run found for that commit | report; never push again to "trigger" it |
-| 3 | still running | call it again with the same arguments, until it is not 3 |
+| 3 | still running, run not found yet, or waiting for the quota to reset | call it again with the same arguments, until it is not 3 |
 | 4 | API or rate-limit error | wait the printed reset time once, then retry; still failing → stop |
 
 `actions.py run ci.yml main` watches the commit `main` points to *locally*, so run it right

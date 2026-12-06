@@ -3,8 +3,15 @@
 
 Talks to the public GitHub REST API with the standard library only. The repo
 is public, so no token is needed; GITHUB_TOKEN, when set, is sent to raise
-the rate limit (60 requests/hour without it) and is never printed. Polling
-uses conditional requests (ETag): a 304 does not count against the limit.
+the rate limit (60 requests/hour without it) and is never printed.
+
+Without a token every request counts against those 60, even a conditional
+one (ETag) that answers 304: GitHub only waives a 304 for an authenticated
+request. So `run` paces its polls to the quota left: it reads it first from
+/rate_limit (free), then from each response's X-RateLimit-* headers, and waits
+long enough between polls that the requests left last until the reset, keeping
+a few for a failure report and a release check. Without a token that is about
+one poll a minute; a long run (the studio's) then takes several calls (exit 3).
 
     actions.py run <workflow.yml> <ref> [--max-wait SECONDS] [--interval SECONDS]
         Wait for the push run of <workflow.yml> for <ref>, a tag (v1.16.0) or
@@ -17,8 +24,9 @@ uses conditional requests (ETag): a 304 does not count against the limit.
         Show a published release: draft/prerelease flags and asset names.
 
 Exit codes: 0 success (run succeeded / release found), 1 the run did not
-succeed, 2 no run or release found, 3 still running when --max-wait elapsed
-(call again), 4 API error (rate limit, network).
+succeed, 2 no run or release found, 3 still running, not found yet or waiting
+for the quota when --max-wait elapsed (call again), 4 API error (rate limit,
+network).
 """
 
 import argparse
@@ -55,6 +63,60 @@ def commit_of(ref):
 
 
 _etags = {}
+_rate = {}  # "remaining" and "reset" (epoch seconds) of the core quota, when known
+
+# Requests `run` never spends on polling: a failure report (jobs) and a
+# follow-up `release` check must still fit in the quota.
+RESERVE = 3
+
+
+def _note_rate(headers):
+    if headers is not None and headers.get("X-RateLimit-Remaining") is not None:
+        _rate["remaining"] = int(headers["X-RateLimit-Remaining"])
+        _rate["reset"] = int(headers.get("X-RateLimit-Reset", "0"))
+
+
+def refresh_rate():
+    """Reads the core quota from /rate_limit, which does not count against it."""
+    req = urllib.request.Request(API + "/rate_limit", headers={"User-Agent": "release-manager-agent"})
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            core = json.load(resp)["resources"]["core"]
+            _rate["remaining"], _rate["reset"] = int(core["remaining"]), int(core["reset"])
+    except (urllib.error.URLError, KeyError, ValueError):
+        pass  # unknown: pace by --interval alone until a response says
+
+
+def exhausted():
+    """True when the quota is known to have no request to spare."""
+    remaining = _rate.get("remaining")
+    return remaining is not None and remaining - RESERVE <= 0
+
+
+def pause(interval, now=None):
+    """Seconds to wait before the next request: at least interval, and long
+    enough that the requests left, less RESERVE, last until the quota resets
+    (until the reset itself when none are spare)."""
+    remaining, reset = _rate.get("remaining"), _rate.get("reset")
+    if remaining is None or not reset:
+        return interval
+    window = max(0, reset - (time.time() if now is None else now))
+    spare = remaining - RESERVE
+    if spare <= 0:
+        return window + 1
+    return max(interval, window / spare)
+
+
+def wait_until(seconds, deadline):
+    """Sleeps seconds, or until deadline if sooner; False when it hit the deadline."""
+    if time.time() + seconds >= deadline:
+        time.sleep(max(0, deadline - time.time()))
+        return False
+    time.sleep(seconds)
+    return True
 
 
 def get(path):
@@ -71,11 +133,13 @@ def get(path):
         req.add_header("If-None-Match", _etags[path][0])
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
+            _note_rate(resp.headers)
             body = json.load(resp)
             if resp.headers.get("ETag"):
                 _etags[path] = (resp.headers["ETag"], body)
             return resp.status, body
     except urllib.error.HTTPError as e:
+        _note_rate(e.headers)
         if e.code == 304:
             return 200, _etags[path][1]
         if e.code == 404:
@@ -93,16 +157,24 @@ def get(path):
         sys.exit(4)
 
 
+LATER = "later"  # find_run: the deadline came before the run or the 3-minute verdict
+
+
 def find_run(repo, workflow, ref, sha, deadline, interval):
+    """The newest push run of workflow for sha; None when none appeared after
+    at least 3 tries over 3 minutes; LATER when deadline came first."""
     path = f"/repos/{repo}/actions/workflows/{workflow}/runs?event=push&head_sha={sha}&per_page=20"
+    start, tries = time.time(), 0
     while True:
         _, body = get(path)
+        tries += 1
         runs = [r for r in (body or {}).get("workflow_runs", []) if r.get("head_branch") == ref]
         if runs:
             return max(runs, key=lambda r: r["id"])  # newest
-        if time.time() >= deadline:
+        if tries >= 3 and time.time() - start >= 180:
             return None
-        time.sleep(min(15, interval))
+        if not wait_until(pause(min(15, interval)), deadline):
+            return LATER
 
 
 def report_failure(repo, run_id):
@@ -117,8 +189,16 @@ def cmd_run(args):
     repo = slug()
     sha = commit_of(args.ref)
     deadline = time.time() + args.max_wait
+    refresh_rate()
+    if exhausted():
+        if not wait_until(pause(0), deadline):
+            print(f"waiting for the API quota to reset (in {int(pause(0))}s); call again")
+            return 3
     # A just-pushed ref's run can take a while to be created.
-    run = find_run(repo, args.workflow, args.ref, sha, min(deadline, time.time() + 180), args.interval)
+    run = find_run(repo, args.workflow, args.ref, sha, deadline, args.interval)
+    if run is LATER:
+        print(f"no {args.workflow} push run for {args.ref} ({sha[:7]}) found yet; call again")
+        return 3
     if run is None:
         print(f"no {args.workflow} push run for {args.ref} ({sha[:7]}) yet")
         return 2
@@ -136,10 +216,9 @@ def cmd_run(args):
                 return 0
             report_failure(repo, run_id)
             return 1
-        if time.time() >= deadline:
+        if not wait_until(pause(args.interval), deadline):
             print("still running; call again to keep waiting")
             return 3
-        time.sleep(args.interval)
 
 
 def cmd_release(args):
