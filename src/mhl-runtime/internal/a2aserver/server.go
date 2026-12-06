@@ -206,7 +206,8 @@ func (s *server) handleRPC(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "POST JSON-RPC only", http.StatusMethodNotAllowed)
 		return
 	}
-	if _, ok := s.guard.check(w, r); !ok {
+	principal, ok := s.guard.check(w, r)
+	if !ok {
 		return
 	}
 	var req rpcReq
@@ -216,7 +217,7 @@ func (s *server) handleRPC(w http.ResponseWriter, r *http.Request) {
 	}
 	switch req.Method {
 	case "message/send":
-		s.rpcMessageSend(w, r, req)
+		s.rpcMessageSend(w, r, req, principal)
 	case "tasks/get":
 		s.rpcTasksGet(w, req)
 	case "tasks/cancel":
@@ -226,7 +227,10 @@ func (s *server) handleRPC(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *server) rpcMessageSend(w http.ResponseWriter, r *http.Request, req rpcReq) {
+// rpcMessageSend starts a task for the named skill. principal is the caller
+// identity the guard extracted from the trusted principal header ("" without
+// one); the run sees it as `context.principal`, as under `serve mcp --http`.
+func (s *server) rpcMessageSend(w http.ResponseWriter, r *http.Request, req rpcReq, principal string) {
 	s.sweep()
 
 	var p struct {
@@ -294,7 +298,7 @@ func (s *server) rpcMessageSend(w http.ResponseWriter, r *http.Request, req rpcR
 	s.tasks[t.id] = t
 	s.mu.Unlock()
 
-	go s.runTask(runCtx, t, wf, inputs)
+	go s.runTask(runCtx, t, wf, inputs, principal)
 
 	// configuration.blocking: hold the response until the task reaches a
 	// terminal state, bounded by blockingWait and the client's own
@@ -310,7 +314,7 @@ func (s *server) rpcMessageSend(w http.ResponseWriter, r *http.Request, req rpcR
 	writeJSON(w, http.StatusOK, rpcOK(req.ID, s.taskView(t)))
 }
 
-func (s *server) runTask(ctx context.Context, t *task, wf execsvc.Workflow, inputs map[string]any) {
+func (s *server) runTask(ctx context.Context, t *task, wf execsvc.Workflow, inputs map[string]any, principal string) {
 	defer t.cancel()
 	s.setState(t, "working", "")
 
@@ -322,12 +326,13 @@ func (s *server) runTask(ctx context.Context, t *task, wf execsvc.Workflow, inpu
 	defer os.RemoveAll(base)
 
 	res, runErr := execsvc.Run(execsvc.Request{
-		Context:  ctx,
-		Program:  wf.Program,
-		File:     wf.File,
-		Workflow: wf.Name,
-		Inputs:   inputs,
-		BaseDir:  base,
+		Context:   ctx,
+		Program:   wf.Program,
+		File:      wf.File,
+		Workflow:  wf.Name,
+		Inputs:    inputs,
+		BaseDir:   base,
+		Principal: principal,
 	})
 	if runErr != nil {
 		if ctx.Err() != nil {

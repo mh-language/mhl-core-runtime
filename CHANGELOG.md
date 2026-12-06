@@ -10,6 +10,13 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Fixed
+
+- `mhl serve a2a --principal-header` passes the caller's identity to the workflow. A task now
+  sees the header's value in `context.principal`, as under `mhl serve mcp --http`; it was
+  always `""`. Without the flag, or without the header on the call, it stays `""`, and a call
+  without the token is still refused with 401.
+
 ## 3.0.0 — 2026-12-05
 
 ### Removed
