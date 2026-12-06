@@ -49,6 +49,25 @@
       ? '<span class="tok-' + token.kind + '">' + escapeHtml(token.value) + "</span>"
       : escapeHtml(token.value)).join("");
   }
+  // One entry per source line, each with its own markup and its indentation
+  // in columns, so a page can wrap a long line under that indentation instead
+  // of scrolling. A token spanning lines (a """ string) is closed and reopened
+  // at each line break, so every line's markup is balanced on its own.
+  function highlightLines(source) {
+    const lines = [""];
+    for (const token of tokenize(source)) {
+      token.value.split("\n").forEach((part, index) => {
+        if (index) lines.push("");
+        if (part) lines[lines.length - 1] += token.kind
+          ? '<span class="tok-' + token.kind + '">' + escapeHtml(part) + "</span>"
+          : escapeHtml(part);
+      });
+    }
+    return source.split("\n").map((line, index) => ({
+      html: lines[index],
+      indent: line.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length,
+    }));
+  }
   function diagnostics(source, locale = "pt-BR") {
     const t = (pt, en) => locale === "en" ? en : pt;
     const errors = [], stack = [], pairs = { "}": "{", "]": "[", ")": "(" };
@@ -83,7 +102,7 @@
     } catch { /* Private mode, blocked storage or damaged state must not block editing. */ }
     return clean;
   }
-  const api = { escapeHtml, tokenize, highlight, diagnostics, readState };
+  const api = { escapeHtml, tokenize, highlight, highlightLines, diagnostics, readState };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MhlPlayground = api;
 })(globalThis);

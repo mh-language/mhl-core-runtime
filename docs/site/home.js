@@ -61,9 +61,18 @@
     applyTheme();
   });
 
+  // One block per line (home.css .code-line): a line too long for its panel
+  // wraps under its own indentation instead of scrolling the panel sideways.
   document.querySelectorAll('code.language-mhl').forEach(code => {
     code.dataset.raw = code.textContent;
-    if (window.MhlPlayground) code.innerHTML = window.MhlPlayground.highlight(code.dataset.raw);
+    if (!window.MhlPlayground) return;
+    code.replaceChildren(...window.MhlPlayground.highlightLines(code.dataset.raw).map(({ html, indent }) => {
+      const line = document.createElement('span');
+      line.className = 'code-line';
+      line.style.setProperty('--indent', indent + 'ch');
+      line.innerHTML = html || '\n'; // a blank line keeps its height and its place in copied text
+      return line;
+    }));
   });
 
   document.querySelectorAll('[data-copy]').forEach(button => {

@@ -150,6 +150,21 @@ test("highlight preserves source and isolates comments, strings, durations and m
   assert.equal((html.match(/<span/g) || []).length, (html.match(/<\/span>/g) || []).length);
 });
 
+test("highlightLines gives each line balanced markup and its indentation", () => {
+  const source = 'step S {\n    var p = """\n  two & <three>\n"""\n\n\tlog(p) // done\n}';
+  const lines = core.highlightLines(source);
+  assert.deepEqual(lines.map(line => line.indent), [0, 4, 2, 0, 0, 4, 0]);
+  assert.equal(lines.length, source.split("\n").length);
+  for (const { html } of lines) {
+    assert.equal((html.match(/<span/g) || []).length, (html.match(/<\/span>/g) || []).length, html);
+    assert.ok(!html.includes("\n"), html);
+  }
+  assert.equal(lines[2].html, '<span class="tok-string">  two &amp; &lt;three&gt;</span>');
+  assert.equal(lines[4].html, "");
+  const text = html => html.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  assert.equal(lines.map(line => text(line.html)).join("\n"), source);
+});
+
 test("multiline and escaped strings do not produce false bracket diagnostics", () => {
   const source = 'prompt P() { """\nstring { [ "quoted"\n""" }\nvar s = "escaped \\" [ }" // (';
   assert.deepEqual(core.diagnostics(source), []);

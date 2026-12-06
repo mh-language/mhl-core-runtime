@@ -195,7 +195,9 @@ pipeline ReviewFiles {
     step FanOut timeout 5s {
         const files = ["api.go", "auth.go", "cli.go"]
 
-        spawn checks concurrency 2 = Echo.run(prompt: "check ${file}") for file in files
+        spawn checks concurrency 2 = Echo.run(
+            prompt: "check ${file}"
+        ) for file in files
         wait checks timeout 2s collect
 
         for (var check in checks) {
@@ -417,7 +419,9 @@ loop pipeline Refine max 3 {
     output: { draft }
 
     step Improve timeout 45s {
-        self.draft = Writer.run(prompt: Revise(draft: draft, feedback: feedback))
+        self.draft = Writer.run(
+            prompt: Revise(draft: draft, feedback: feedback)
+        )
     }
 
     step Review timeout 45s {
