@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.1.0 — 2026-12-06
+
 ### Added
 
 - **Time zones in `time.*`.** `time.format(value, layout, zone: "America/Sao_Paulo")` renders an
