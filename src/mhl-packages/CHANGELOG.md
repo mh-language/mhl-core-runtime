@@ -7,6 +7,26 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+### Fixed
+
+- **`mhl.state.postgres`, `mhl.state.redis` and `mhl.state.sqlite` 1.0.1: each declaration
+  uses its own store.** Like the `data` packages fixed in 1.1.1, each sidecar configured
+  itself from its first call and served every `extension state` declaration of the process
+  with that store. `mhl serve` accepts only one, but a program calling two declarations
+  (`A.put(...)`, `B.get(...)`) read and wrote the first one's file, database, table or key
+  prefix.
+  - A store now belongs to the declaration's resolved properties: postgres `dsn` (or
+    host/port/dbname/user/password/sslmode), `table`, `prefix`, `max_conns`,
+    `statement_timeout`, `auto_migrate`; redis `url` (or addr/username/password/db/tls),
+    `tls_skip_verify`, `pool_size`, timeouts, `key_prefix`; sqlite `path`, `table`,
+    `prefix`, `busy_timeout_ms`, `journal_mode`, `auto_migrate`. Declarations that resolve
+    to the same configuration share one.
+  - At most 16 postgres pools, 16 redis clients or 32 sqlite handles stay open; the least
+    recently used idle one closes to make room.
+  - A store that fails to open is retried on the next call instead of failing every later
+    call. `mhl.state.postgres` no longer exits on it: the exit took down the other
+    declarations' pools, and after the host's 3 restarts the store stayed down for good.
+
 ## 1.1.1 — 2026-12-06
 
 ### Fixed

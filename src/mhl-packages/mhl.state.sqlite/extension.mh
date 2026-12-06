@@ -9,7 +9,7 @@ between machines (use mhl-store-postgres or mhl-store-redis for that).
 extensible state {
     manifest: {
         id: "mhl.state.sqlite",
-        version: "1.0.0",
+        version: "1.0.1",
         api_version: "1",
         executable: "bin/mhl-store-sqlite",
         permissions: {

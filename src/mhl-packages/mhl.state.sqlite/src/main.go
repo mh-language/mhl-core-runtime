@@ -26,11 +26,18 @@
 //	    auto_migrate:    true                   // CREATE TABLE IF NOT EXISTS on first use
 //	    log:            "/tmp/store-sqlite.jsonl"
 //	}
+//
+// The runtime runs one sidecar for every declaration of this kind and sends
+// each call the declaration's resolved properties. Each distinct
+// configuration gets its own database handle (see conns), so two
+// declarations never share a file, a table or a key prefix.
 package main
 
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -42,7 +49,7 @@ import (
 
 const (
 	extID      = "mhl.state.sqlite"
-	extVersion = "1.0.0"
+	extVersion = "1.0.1"
 	apiVersion = "1"
 )
 
@@ -90,8 +97,13 @@ func (p callParams) strArg(name string, pos int) string {
 	return s
 }
 
+// maxStores bounds the database handles the sidecar keeps open, one
+// connection each. One per declaration is the normal case; past it the least
+// recently used idle handle is closed.
+const maxStores = 32
+
 func main() {
-	s := &store{}
+	s := newStore()
 
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 0, 64*1024), 8<<20)
@@ -121,14 +133,6 @@ func main() {
 				"capabilities": []string{"cas"},
 			}})
 		case "call":
-			// Pin the database from the first call's props synchronously, in
-			// the read loop, before choosing concurrent dispatch — a lazy
-			// config inside the goroutine races the loop reading the next
-			// line.
-			var p callParams
-			_ = json.Unmarshal(msg.Params, &p)
-			s.config(p)
-
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -147,12 +151,17 @@ func main() {
 }
 
 type store struct {
-	once   sync.Once
+	stores *conns[*sqliteStore]
 	logMu  sync.Mutex
-	sq     *sqliteStore
-	cfgErr error
-	logF   *os.File
+	logs   map[string]*os.File
 	calls  atomic.Int64
+}
+
+func newStore() *store {
+	return &store{
+		stores: newConns(maxStores, func(sq *sqliteStore) { sq.close() }),
+		logs:   map[string]*os.File{},
+	}
 }
 
 func (s *store) handleCall(msg rpc) rpc {
@@ -162,9 +171,21 @@ func (s *store) handleCall(msg rpc) rpc {
 	if err := json.Unmarshal(msg.Params, &p); err != nil {
 		return fail("bad params: " + err.Error())
 	}
-	if s.cfgErr != nil {
-		return fail(s.cfgErr.Error())
+	cfg, logPath := declConfig(p)
+	sq, release, err := s.stores.acquire(cfg.key(), func() (*sqliteStore, error) {
+		sq, err := newSQLiteStore(context.Background(), cfg)
+		s.logEvent(logPath, map[string]any{
+			"ev": "init", "pid": os.Getpid(), "decl": p.Declaration.Name,
+			"table": firstNonEmpty(cfg.Table, defaultTable),
+			"path":  cfg.Path,
+			"err":   errStr(err),
+		})
+		return sq, err
+	})
+	if err != nil {
+		return fail(err.Error())
 	}
+	defer release()
 
 	ctx := context.Background()
 	n := s.calls.Add(1)
@@ -175,7 +196,7 @@ func (s *store) handleCall(msg rpc) rpc {
 	var res rpc
 	switch p.Operation {
 	case "get":
-		raw, ok, err := s.sq.get(ctx, key)
+		raw, ok, err := sq.get(ctx, key)
 		switch {
 		case err != nil:
 			res = fail(err.Error())
@@ -196,7 +217,7 @@ func (s *store) handleCall(msg rpc) rpc {
 			res = fail(err.Error())
 			break
 		}
-		if err := s.sq.put(ctx, key, b); err != nil {
+		if err := sq.put(ctx, key, b); err != nil {
 			res = fail(err.Error())
 		} else {
 			res = rpc{ID: msg.ID, Result: nil}
@@ -208,7 +229,7 @@ func (s *store) handleCall(msg rpc) rpc {
 			res = fail(err.Error())
 			break
 		}
-		acquired, err := s.sq.putIfAbsent(ctx, key, b)
+		acquired, err := sq.putIfAbsent(ctx, key, b)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
@@ -222,7 +243,7 @@ func (s *store) handleCall(msg rpc) rpc {
 			res = fail(err.Error())
 			break
 		}
-		swapped, err := s.sq.compareAndSwap(ctx, key, exp, b)
+		swapped, err := sq.compareAndSwap(ctx, key, exp, b)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
@@ -230,14 +251,14 @@ func (s *store) handleCall(msg rpc) rpc {
 		}
 
 	case "delete":
-		if err := s.sq.del(ctx, key); err != nil {
+		if err := sq.del(ctx, key); err != nil {
 			res = fail(err.Error())
 		} else {
 			res = rpc{ID: msg.ID, Result: nil}
 		}
 
 	case "list":
-		keys, err := s.sq.list(ctx, prefix)
+		keys, err := sq.list(ctx, prefix)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
@@ -248,7 +269,7 @@ func (s *store) handleCall(msg rpc) rpc {
 		res = fail("unknown operation " + p.Operation)
 	}
 
-	s.logEvent(map[string]any{
+	s.logEvent(logPath, map[string]any{
 		"ev": "call", "seq": n, "decl": p.Declaration.Name, "op": p.Operation,
 		"key": firstNonEmpty(key, prefix), "dur_us": time.Since(start).Microseconds(),
 		"err": res.Error != nil,
@@ -256,63 +277,70 @@ func (s *store) handleCall(msg rpc) rpc {
 	return res
 }
 
-// config pins the database from the declaration's props on the first call.
-// Idempotent; a bad config is remembered in cfgErr and fails every call with
-// a single clear message.
-func (s *store) config(p callParams) {
-	s.once.Do(func() {
-		props := map[string]any{}
-		for _, pr := range p.Declaration.Props {
-			props[pr.Name] = pr.Value
-		}
-		gets := func(k string) string { v, _ := props[k].(string); return v }
+// declConfig reads a call's declaration properties into the database
+// configuration it needs, plus its wire-trace path ("" = none). It runs on
+// every call: the properties are resolved per call and may differ.
+func declConfig(p callParams) (sqliteConfig, string) {
+	props := map[string]any{}
+	for _, pr := range p.Declaration.Props {
+		props[pr.Name] = pr.Value
+	}
+	gets := func(k string) string { v, _ := props[k].(string); return v }
 
-		if lp := gets("log"); lp != "" {
-			if f, err := os.OpenFile(lp, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
-				s.logF = f
-			}
-		}
+	autoMigrate := true
+	if b, ok := props["auto_migrate"].(bool); ok {
+		autoMigrate = b
+	}
+	return sqliteConfig{
+		Path:          gets("path"),
+		Table:         gets("table"),
+		Prefix:        gets("prefix"),
+		BusyTimeoutMS: int(numProp(props["busy_timeout_ms"])),
+		JournalMode:   gets("journal_mode"),
+		AutoMigrate:   autoMigrate,
+	}, gets("log")
+}
 
-		autoMigrate := true
-		if b, ok := props["auto_migrate"].(bool); ok {
-			autoMigrate = b
-		}
-
-		cfg := sqliteConfig{
-			Path:          gets("path"),
-			Table:         gets("table"),
-			Prefix:        gets("prefix"),
-			BusyTimeoutMS: int(numProp(props["busy_timeout_ms"])),
-			JournalMode:   gets("journal_mode"),
-			AutoMigrate:   autoMigrate,
-		}
-		s.sq, s.cfgErr = newSQLiteStore(context.Background(), cfg)
-
-		s.logEvent(map[string]any{
-			"ev": "init", "pid": os.Getpid(),
-			"table": firstNonEmpty(cfg.Table, defaultTable),
-			"path":  cfg.Path,
-			"err":   errStr(s.cfgErr),
-		})
-	})
+// key identifies the database handle cfg needs: two declarations share one
+// only when every field is equal.
+func (cfg sqliteConfig) key() string {
+	b, _ := json.Marshal(cfg)
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 func (s *store) shutdown(via string) {
-	if s.sq != nil {
-		s.sq.close()
+	s.stores.closeAll()
+	s.logMu.Lock()
+	paths := make([]string, 0, len(s.logs))
+	for path := range s.logs {
+		paths = append(paths, path)
 	}
-	s.logEvent(map[string]any{"ev": "shutdown", "calls": s.calls.Load(), "via": via})
+	s.logMu.Unlock()
+	for _, path := range paths {
+		s.logEvent(path, map[string]any{"ev": "shutdown", "calls": s.calls.Load(), "via": via})
+	}
 }
 
-func (s *store) logEvent(m map[string]any) {
+// logEvent appends m to the wire trace at path ("" = none), opening it once.
+// Declarations may name different files.
+func (s *store) logEvent(path string, m map[string]any) {
+	if path == "" {
+		return
+	}
 	s.logMu.Lock()
 	defer s.logMu.Unlock()
-	if s.logF == nil {
-		return
+	f, ok := s.logs[path]
+	if !ok {
+		var err error
+		if f, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err != nil {
+			return
+		}
+		s.logs[path] = f
 	}
 	m["t"] = time.Now().UnixNano()
 	b, _ := json.Marshal(m)
-	_, _ = s.logF.Write(append(b, '\n'))
+	_, _ = f.Write(append(b, '\n'))
 }
 
 func firstNonEmpty(a, b string) string {

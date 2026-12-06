@@ -60,7 +60,9 @@ extension state S {
 |---|---|
 | `src/main.go` | JSON-RPC loop, dispatch, concurrent (goroutine per call) |
 | `src/sqlite.go` | `database/sql` + `modernc.org/sqlite`, `auto_migrate`, `get`/`put`/`delete`/`list` + `put_if_absent`/`compare_and_swap` |
+| `src/conns.go` | one database handle per distinct declaration configuration (opened once, LRU-closed when idle) |
 | `src/sqlite_test.go` | full suite against a temp database file — no external service needed |
+| `src/decl_test.go` | per-declaration config key; two declarations on two files and on one file — no external service needed |
 | `extension.mh` | manifest + declarations, single file |
 | `smoke.sh` | end-to-end check against a temp database file |
 
@@ -148,9 +150,15 @@ and avoid `SQLITE_BUSY` under concurrent calls.
   effect. `mhl serve` uses them for a per-run execution lock (`run/<id>/lock`).
   There is **no TTL in the store** — the lock's expiry lives in the JSON value
   and is enforced by the runtime; and there is **no fencing token yet**.
-- One long-lived connection is shared by every declaration of kind `state`;
-  config is pinned from the first call. `mhl serve` refuses more than one
-  `extension state` declaration in a workflow directory.
+- One database handle (one connection) per distinct declaration configuration:
+  every call carries its declaration's resolved properties, and two declarations
+  (different `path`, `table`, `prefix`, ...) each get their own; declarations
+  that resolve to the same configuration share one. Two handles on the same file
+  serialise through SQLite's own locking (`busy_timeout_ms`). At most 32 stay
+  open — past that the least recently used idle one is closed (and reopened on
+  its next call). A failed open is not kept: the next call tries again.
+  `mhl serve` still refuses more than one `extension state` declaration in a
+  workflow directory; several matter to a program that calls them itself.
 - Each operation has a 30 s client-side context guard.
 - **Single-host**: the file is local — state is not shared between machines.
   For multi-host deployments use `mhl-store-postgres` or `mhl-store-redis`.

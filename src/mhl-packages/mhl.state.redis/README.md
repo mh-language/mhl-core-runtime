@@ -55,7 +55,9 @@ files.
 | `src/main.go` | JSON-RPC loop, dispatch, concurrent (goroutine per call) |
 | `src/store.go` | `redisStore` — `get`/`put`/`delete`/`list` + `put_if_absent`/`compare_and_swap` |
 | `src/resp.go` | tiny RESP2 client (encode/parse, pool, GET/SET/DEL/SCAN/EVAL) |
+| `src/conns.go` | one client per distinct declaration configuration (opened once, LRU-closed when idle) |
 | `src/resp_test.go` | pure-function tests always; live round-trip gated on `MHL_REDIS_TEST_ADDR` |
+| `src/decl_test.go` | per-declaration config key always; two declarations against a live Redis gated on `MHL_REDIS_TEST_ADDR` |
 | `extension.mh` | manifest + declarations, single file |
 | `docker-compose.yml` | local Redis 7 on host `:6381` |
 | `smoke.sh` | end-to-end check against local Redis |
@@ -96,8 +98,14 @@ make down       # stop and wipe
   store** — the lock's expiry lives in the JSON value and the runtime enforces
   it — and **no fencing token yet** (a resurrected holder that lost the lock
   could still write a checkpoint; a later addition).
-- One long-lived pool; config pinned from the first call. `mhl serve` refuses
-  more than one `extension state` declaration per workflow directory.
+- One client (a small connection pool) per distinct declaration configuration:
+  every call carries its declaration's resolved properties, and two declarations
+  (different server, `db`, credentials, `key_prefix`, ...) each get their own;
+  declarations that resolve to the same configuration share one. At most 16
+  clients stay open — past that the least recently used idle one is closed (and
+  reopened on its next call). A failed connect is not kept: the next call tries
+  again. `mhl serve` still refuses more than one `extension state` declaration
+  per workflow directory; several matter to a program that calls them itself.
 - Each operation has a 3 s read/write timeout (`read_timeout`) plus a 5 s dial
   timeout (`dial_timeout`), both overridable.
 - `mhl extension test .` needs a reachable Redis — run `make up` first.

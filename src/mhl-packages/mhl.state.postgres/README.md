@@ -59,7 +59,9 @@ extension state S {
 |---|---|
 | `src/main.go` | JSON-RPC loop, dispatch, concurrent (goroutine per call) |
 | `src/pg.go` | `pgxpool` pool, `auto_migrate`, `get`/`put`/`delete`/`list` + `put_if_absent`/`compare_and_swap` |
+| `src/conns.go` | one pool per distinct declaration configuration (opened once, LRU-closed when idle) |
 | `src/pg_test.go` | pure-function tests always; live round-trip gated on `MHL_PG_TEST_DSN` |
+| `src/decl_test.go` | per-declaration config key always; two declarations against a live database gated on `MHL_PG_TEST_DSN` |
 | `extension.mh` | manifest + declarations, single file |
 | `docker-compose.yml` | local Postgres 16 |
 | `smoke.sh` | end-to-end check against local Postgres |
@@ -195,9 +197,17 @@ here instead of colliding on the catalog (`23505` is then treated as success).
   round-trip rather than a `list` followed by a `get` per run (the round-trip
   storm, not the scan, was the load-test cost). `count_pending(prefix)` is a
   `COUNT` the planner serves straight from `_pending_idx`. Both are pure reads.
-- One long-lived pool is shared by every declaration of kind `state`; config is
-  pinned from the first call. `mhl serve` refuses more than one `extension state`
-  declaration in a workflow directory.
+- One pool per distinct declaration configuration: every call carries its
+  declaration's resolved properties, and two declarations (different `dsn`,
+  `table`, `prefix`, ...) each get their own; declarations that resolve to the
+  same configuration share one. At most 16 pools stay open — past that the least
+  recently used idle one is closed (and reopened on its next call). `mhl serve`
+  still refuses more than one `extension state` declaration in a workflow
+  directory; several matter to a program that calls them itself (`S.put(...)`).
+- A pool that cannot initialise (bad config, unreachable database, a migration
+  that lost a race) fails that call and is not kept: the next call tries again.
+  The sidecar no longer exits on it, so it cannot take other declarations' pools
+  down with it nor run out of the host's restarts.
 - Each operation has a 30 s client-side context guard on top of any server-side
   `statement_timeout`.
 - `mhl extension test .` needs a reachable database — run `make up` first.

@@ -19,11 +19,18 @@
 // Methods: get(key) -> any|null · put(key, value) · delete(key) ·
 // list(prefix) -> [string] · put_if_absent(key, value) -> bool ·
 // compare_and_swap(key, expected, value) -> bool
+//
+// The runtime runs one sidecar for every declaration of this kind and sends
+// each call the declaration's resolved properties. Each distinct
+// configuration gets its own client (see conns), so two declarations never
+// share a server, a db or a key prefix.
 package main
 
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -37,7 +44,7 @@ import (
 
 const (
 	extID      = "mhl.state.redis"
-	extVersion = "1.0.0"
+	extVersion = "1.0.1"
 	apiVersion = "1"
 )
 
@@ -83,8 +90,13 @@ func (p callParams) strArg(name string, pos int) string {
 	return s
 }
 
+// maxClients bounds the clients the sidecar keeps open, each with up to its
+// declaration's pool_size connections. One per declaration is the normal
+// case; past it the least recently used idle client is closed.
+const maxClients = 16
+
 func main() {
-	s := &server{}
+	s := newServer()
 
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 0, 64*1024), 8<<20)
@@ -114,10 +126,6 @@ func main() {
 				"capabilities": []string{"cas"},
 			}})
 		case "call":
-			var p callParams
-			_ = json.Unmarshal(msg.Params, &p)
-			s.config(p)
-
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -134,12 +142,17 @@ func main() {
 }
 
 type server struct {
-	once   sync.Once
+	stores *conns[*redisStore]
 	logMu  sync.Mutex
-	store  *redisStore
-	cfgErr error
-	logF   *os.File
+	logs   map[string]*os.File
 	calls  atomic.Int64
+}
+
+func newServer() *server {
+	return &server{
+		stores: newConns(maxClients, func(st *redisStore) { st.close() }),
+		logs:   map[string]*os.File{},
+	}
 }
 
 func (s *server) handleCall(msg rpc) rpc {
@@ -149,9 +162,23 @@ func (s *server) handleCall(msg rpc) rpc {
 	if err := json.Unmarshal(msg.Params, &p); err != nil {
 		return fail("bad params: " + err.Error())
 	}
-	if s.cfgErr != nil {
-		return fail(s.cfgErr.Error())
+	cfg, logPath, err := declConfig(p)
+	if err != nil {
+		s.logEvent(logPath, map[string]any{"ev": "init", "pid": os.Getpid(), "decl": p.Declaration.Name, "err": errStr(err)})
+		return fail(err.Error())
 	}
+	st, release, err := s.stores.acquire(cfg.key(), func() (*redisStore, error) {
+		st, err := newRedisStore(context.Background(), cfg)
+		s.logEvent(logPath, map[string]any{
+			"ev": "init", "pid": os.Getpid(), "decl": p.Declaration.Name, "addr": redacted(cfg.Addr),
+			"db": cfg.DB, "tls": cfg.TLS, "prefix": cfg.KeyPrefix, "err": errStr(err),
+		})
+		return st, err
+	})
+	if err != nil {
+		return fail(err.Error())
+	}
+	defer release()
 
 	ctx := context.Background()
 	n := s.calls.Add(1)
@@ -161,7 +188,7 @@ func (s *server) handleCall(msg rpc) rpc {
 	var res rpc
 	switch p.Operation {
 	case "get":
-		raw, ok, err := s.store.get(ctx, key)
+		raw, ok, err := st.get(ctx, key)
 		switch {
 		case err != nil:
 			res = fail(err.Error())
@@ -182,13 +209,13 @@ func (s *server) handleCall(msg rpc) rpc {
 			res = fail(err.Error())
 			break
 		}
-		res = okOrFail(msg.ID, s.store.put(ctx, key, b), fail)
+		res = okOrFail(msg.ID, st.put(ctx, key, b), fail)
 
 	case "delete":
-		res = okOrFail(msg.ID, s.store.del(ctx, key), fail)
+		res = okOrFail(msg.ID, st.del(ctx, key), fail)
 
 	case "list":
-		keys, err := s.store.list(ctx, p.strArg("prefix", 0))
+		keys, err := st.list(ctx, p.strArg("prefix", 0))
 		if err != nil {
 			res = fail(err.Error())
 		} else {
@@ -201,7 +228,7 @@ func (s *server) handleCall(msg rpc) rpc {
 			res = fail(err.Error())
 			break
 		}
-		acquired, err := s.store.putIfAbsent(ctx, key, b)
+		acquired, err := st.putIfAbsent(ctx, key, b)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
@@ -215,7 +242,7 @@ func (s *server) handleCall(msg rpc) rpc {
 			res = fail(err.Error())
 			break
 		}
-		swapped, err := s.store.compareAndSwap(ctx, key, exp, b)
+		swapped, err := st.compareAndSwap(ctx, key, exp, b)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
@@ -226,7 +253,7 @@ func (s *server) handleCall(msg rpc) rpc {
 		res = fail("redis: unknown operation " + p.Operation)
 	}
 
-	s.logEvent(map[string]any{
+	s.logEvent(logPath, map[string]any{
 		"ev": "call", "seq": n, "decl": p.Declaration.Name, "op": p.Operation,
 		"key": key, "dur_us": time.Since(start).Microseconds(), "err": res.Error != nil,
 	})
@@ -252,77 +279,91 @@ func jsonBytes(v any) []byte {
 	return b
 }
 
-func (s *server) config(p callParams) {
-	s.once.Do(func() {
-		props := map[string]any{}
-		for _, pr := range p.Declaration.Props {
-			props[pr.Name] = pr.Value
-		}
-		gets := func(k string) string { v, _ := props[k].(string); return v }
-		boolp := func(k string) bool { v, _ := props[k].(bool); return v }
+// declConfig reads a call's declaration properties into the client
+// configuration it needs, plus its wire-trace path ("" = none). It runs on
+// every call: the properties are resolved per call and may differ.
+func declConfig(p callParams) (storeConfig, string, error) {
+	props := map[string]any{}
+	for _, pr := range p.Declaration.Props {
+		props[pr.Name] = pr.Value
+	}
+	gets := func(k string) string { v, _ := props[k].(string); return v }
+	boolp := func(k string) bool { v, _ := props[k].(bool); return v }
+	logPath := gets("log")
 
-		if lp := gets("log"); lp != "" {
-			if f, err := os.OpenFile(lp, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
-				s.logF = f
-			}
+	cc := clientConfig{
+		Addr:          gets("addr"),
+		Username:      gets("username"),
+		Password:      gets("password"),
+		DB:            int(numArg(props["db"])),
+		TLS:           boolp("tls"),
+		TLSSkipVerify: boolp("tls_skip_verify"),
+		PoolSize:      int(numArg(props["pool_size"])),
+	}
+	if u := gets("url"); u != "" {
+		if err := applyURL(&cc, u); err != nil {
+			return storeConfig{}, logPath, err
 		}
+	}
+	for _, name := range []string{"dial_timeout", "read_timeout"} {
+		v := gets(name)
+		if v == "" {
+			continue
+		}
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return storeConfig{}, logPath, fmt.Errorf("redis: bad `%s` %q: %v", name, v, err)
+		}
+		if name == "dial_timeout" {
+			cc.DialTimeout = d
+		} else {
+			cc.ReadTimeout = d
+		}
+	}
+	return storeConfig{clientConfig: cc, KeyPrefix: gets("key_prefix")}, logPath, nil
+}
 
-		cc := clientConfig{
-			Addr:          gets("addr"),
-			Username:      gets("username"),
-			Password:      gets("password"),
-			DB:            int(numArg(props["db"])),
-			TLS:           boolp("tls"),
-			TLSSkipVerify: boolp("tls_skip_verify"),
-			PoolSize:      int(numArg(props["pool_size"])),
-		}
-		if u := gets("url"); u != "" {
-			if err := applyURL(&cc, u); err != nil {
-				s.cfgErr = err
-				s.logEvent(map[string]any{"ev": "init", "pid": os.Getpid(), "err": errStr(err)})
-				return
-			}
-		}
-		for name, dst := range map[string]*time.Duration{"dial_timeout": &cc.DialTimeout, "read_timeout": &cc.ReadTimeout} {
-			if v := gets(name); v != "" {
-				d, err := time.ParseDuration(v)
-				if err != nil {
-					s.cfgErr = fmt.Errorf("redis: bad `%s` %q: %v", name, v, err)
-					s.logEvent(map[string]any{"ev": "init", "pid": os.Getpid(), "err": errStr(s.cfgErr)})
-					return
-				}
-				*dst = d
-			}
-		}
-
-		s.store, s.cfgErr = newRedisStore(context.Background(), storeConfig{
-			clientConfig: cc,
-			KeyPrefix:    gets("key_prefix"),
-		})
-		s.logEvent(map[string]any{
-			"ev": "init", "pid": os.Getpid(), "addr": redacted(cc.Addr),
-			"db": cc.DB, "tls": cc.TLS, "prefix": gets("key_prefix"),
-			"err": errStr(s.cfgErr),
-		})
-	})
+// key identifies the client cfg needs: two declarations share one only when
+// every field is equal. Hashed so the credentials it covers are not kept in
+// a second readable copy.
+func (cfg storeConfig) key() string {
+	b, _ := json.Marshal(cfg)
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 func (s *server) shutdown(via string) {
-	if s.store != nil {
-		s.store.close()
+	s.stores.closeAll()
+	s.logMu.Lock()
+	paths := make([]string, 0, len(s.logs))
+	for path := range s.logs {
+		paths = append(paths, path)
 	}
-	s.logEvent(map[string]any{"ev": "shutdown", "calls": s.calls.Load(), "via": via})
+	s.logMu.Unlock()
+	for _, path := range paths {
+		s.logEvent(path, map[string]any{"ev": "shutdown", "calls": s.calls.Load(), "via": via})
+	}
 }
 
-func (s *server) logEvent(m map[string]any) {
+// logEvent appends m to the wire trace at path ("" = none), opening it once.
+// Declarations may name different files.
+func (s *server) logEvent(path string, m map[string]any) {
+	if path == "" {
+		return
+	}
 	s.logMu.Lock()
 	defer s.logMu.Unlock()
-	if s.logF == nil {
-		return
+	f, ok := s.logs[path]
+	if !ok {
+		var err error
+		if f, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err != nil {
+			return
+		}
+		s.logs[path] = f
 	}
 	m["t"] = time.Now().UnixNano()
 	b, _ := json.Marshal(m)
-	_, _ = s.logF.Write(append(b, '\n'))
+	_, _ = f.Write(append(b, '\n'))
 }
 
 // applyURL fills cc from redis://[user:pass@]host:port/db (rediss:// => TLS).

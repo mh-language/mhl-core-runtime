@@ -8,7 +8,7 @@ coordinate run execution across replicas.
 extensible state {
     manifest: {
         id: "mhl.state.redis",
-        version: "1.0.0",
+        version: "1.0.1",
         api_version: "1",
         executable: "bin/mhl-store-redis",
         permissions: {

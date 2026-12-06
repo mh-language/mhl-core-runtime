@@ -27,11 +27,18 @@
 //	    auto_migrate:       true                    // CREATE TABLE/INDEX IF NOT EXISTS on first use
 //	    log:              "/tmp/store-postgres.jsonl"
 //	}
+//
+// The runtime runs one sidecar for every declaration of this kind and sends
+// each call the declaration's resolved properties. Each distinct
+// configuration gets its own pool (see conns), so two declarations never
+// share a database, a table or a key prefix.
 package main
 
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -44,7 +51,7 @@ import (
 
 const (
 	extID      = "mhl.state.postgres"
-	extVersion = "1.0.0"
+	extVersion = "1.0.1"
 	apiVersion = "1"
 )
 
@@ -92,8 +99,13 @@ func (p callParams) strArg(name string, pos int) string {
 	return s
 }
 
+// maxStores bounds the pools the sidecar keeps open, each up to its
+// declaration's max_conns. One per declaration is the normal case; past it the
+// least recently used idle pool is closed.
+const maxStores = 16
+
 func main() {
-	s := &store{}
+	s := newStore()
 
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 0, 64*1024), 8<<20)
@@ -133,25 +145,12 @@ func main() {
 				"capabilities": []string{"cas", "claim", "fence", "scan"},
 			}})
 		case "call":
-			// Pin the pool from the first call's props synchronously, in the
-			// read loop, before choosing concurrent dispatch — a lazy config
-			// inside the goroutine races the loop reading the next line.
-			var p callParams
-			_ = json.Unmarshal(msg.Params, &p)
-			s.config(p)
-
-			// A store that cannot initialise (bad config, unreachable DB, a
-			// migration that lost a race) is not something to serve errors from
-			// forever: answer this one call, then exit non-zero. The host then
-			// treats the store as unavailable and the orchestrator restarts us —
-			// e.g. against a database another replica has already migrated.
-			if s.cfgErr != nil {
-				send(rpc{ID: msg.ID, Error: &rpcErr{Message: s.cfgErr.Error()}})
-				fmt.Fprintf(os.Stderr, "mhl-store-postgres: init failed, exiting: %v\n", s.cfgErr)
-				s.shutdown("init-failed")
-				os.Exit(1)
-			}
-
+			// Each call opens or reuses the pool its own declaration needs
+			// (handleCall). A pool that cannot initialise (bad config,
+			// unreachable DB, a migration that lost a race) fails that call
+			// and is not kept, so the next call tries again — against a
+			// database another replica may have migrated by then — without
+			// taking down the pools other declarations use.
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -170,12 +169,17 @@ func main() {
 }
 
 type store struct {
-	once   sync.Once
+	stores *conns[*pgStore]
 	logMu  sync.Mutex
-	pg     *pgStore
-	cfgErr error
-	logF   *os.File
+	logs   map[string]*os.File
 	calls  atomic.Int64
+}
+
+func newStore() *store {
+	return &store{
+		stores: newConns(maxStores, func(pg *pgStore) { pg.close() }),
+		logs:   map[string]*os.File{},
+	}
 }
 
 func (s *store) handleCall(msg rpc) rpc {
@@ -185,9 +189,25 @@ func (s *store) handleCall(msg rpc) rpc {
 	if err := json.Unmarshal(msg.Params, &p); err != nil {
 		return fail("bad params: " + err.Error())
 	}
-	if s.cfgErr != nil {
-		return fail(s.cfgErr.Error())
+	cfg, logPath, err := declConfig(p)
+	if err != nil {
+		s.logEvent(logPath, map[string]any{"ev": "init", "pid": os.Getpid(), "decl": p.Declaration.Name, "err": errStr(err)})
+		return fail(err.Error())
 	}
+	pg, release, err := s.stores.acquire(cfg.key(), func() (*pgStore, error) {
+		pg, err := newPGStore(context.Background(), cfg)
+		s.logEvent(logPath, map[string]any{
+			"ev": "init", "pid": os.Getpid(), "decl": p.Declaration.Name,
+			"table":  firstNonEmpty(cfg.Table, defaultTable),
+			"target": dsnTarget(cfg),
+			"err":    errStr(err),
+		})
+		return pg, err
+	})
+	if err != nil {
+		return fail(err.Error())
+	}
+	defer release()
 
 	ctx := context.Background()
 	n := s.calls.Add(1)
@@ -198,7 +218,7 @@ func (s *store) handleCall(msg rpc) rpc {
 	var res rpc
 	switch p.Operation {
 	case "get":
-		raw, ok, err := s.pg.get(ctx, key)
+		raw, ok, err := pg.get(ctx, key)
 		switch {
 		case err != nil:
 			res = fail(err.Error())
@@ -219,7 +239,7 @@ func (s *store) handleCall(msg rpc) rpc {
 			res = fail(err.Error())
 			break
 		}
-		if err := s.pg.put(ctx, key, b); err != nil {
+		if err := pg.put(ctx, key, b); err != nil {
 			res = fail(err.Error())
 		} else {
 			res = rpc{ID: msg.ID, Result: nil}
@@ -231,7 +251,7 @@ func (s *store) handleCall(msg rpc) rpc {
 			res = fail(err.Error())
 			break
 		}
-		acquired, err := s.pg.putIfAbsent(ctx, key, b)
+		acquired, err := pg.putIfAbsent(ctx, key, b)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
@@ -245,7 +265,7 @@ func (s *store) handleCall(msg rpc) rpc {
 			res = fail(err.Error())
 			break
 		}
-		swapped, err := s.pg.compareAndSwap(ctx, key, exp, b)
+		swapped, err := pg.compareAndSwap(ctx, key, exp, b)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
@@ -253,14 +273,14 @@ func (s *store) handleCall(msg rpc) rpc {
 		}
 
 	case "delete":
-		if err := s.pg.del(ctx, key); err != nil {
+		if err := pg.del(ctx, key); err != nil {
 			res = fail(err.Error())
 		} else {
 			res = rpc{ID: msg.ID, Result: nil}
 		}
 
 	case "list":
-		keys, err := s.pg.list(ctx, prefix)
+		keys, err := pg.list(ctx, prefix)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
@@ -269,7 +289,7 @@ func (s *store) handleCall(msg rpc) rpc {
 
 	case "claim_next":
 		holder := p.strArg("holder", 1)
-		logicalKey, val, ok, err := s.pg.claimNext(ctx, prefix, holder)
+		logicalKey, val, ok, err := pg.claimNext(ctx, prefix, holder)
 		switch {
 		case err != nil:
 			res = fail(err.Error())
@@ -290,7 +310,7 @@ func (s *store) handleCall(msg rpc) rpc {
 			res = fail(err.Error())
 			break
 		}
-		written, err := s.pg.putFenced(ctx, key,
+		written, err := pg.putFenced(ctx, key,
 			b, p.strArg("lock_key", 2), p.strArg("holder", 3), p.strArg("token", 4))
 		if err != nil {
 			res = fail(err.Error())
@@ -299,7 +319,7 @@ func (s *store) handleCall(msg rpc) rpc {
 		}
 
 	case "delete_fenced":
-		deleted, err := s.pg.deleteFenced(ctx, key,
+		deleted, err := pg.deleteFenced(ctx, key,
 			p.strArg("lock_key", 1), p.strArg("holder", 2), p.strArg("token", 3))
 		if err != nil {
 			res = fail(err.Error())
@@ -308,7 +328,7 @@ func (s *store) handleCall(msg rpc) rpc {
 		}
 
 	case "list_statuses":
-		m, err := s.pg.listStatuses(ctx, prefix)
+		m, err := pg.listStatuses(ctx, prefix)
 		if err != nil {
 			res = fail(err.Error())
 			break
@@ -330,7 +350,7 @@ func (s *store) handleCall(msg rpc) rpc {
 		}
 
 	case "count_pending":
-		n, err := s.pg.countPending(ctx, prefix)
+		n, err := pg.countPending(ctx, prefix)
 		if err != nil {
 			res = fail(err.Error())
 		} else {
@@ -341,7 +361,7 @@ func (s *store) handleCall(msg rpc) rpc {
 		res = fail("unknown operation " + p.Operation)
 	}
 
-	s.logEvent(map[string]any{
+	s.logEvent(logPath, map[string]any{
 		"ev": "call", "seq": n, "decl": p.Declaration.Name, "op": p.Operation,
 		"key": firstNonEmpty(key, prefix), "dur_us": time.Since(start).Microseconds(),
 		"err": res.Error != nil,
@@ -349,79 +369,86 @@ func (s *store) handleCall(msg rpc) rpc {
 	return res
 }
 
-// config pins the pool from the declaration's props on the first call.
-// Idempotent; a bad config is remembered in cfgErr and fails every call with a
-// single clear message.
-func (s *store) config(p callParams) {
-	s.once.Do(func() {
-		props := map[string]any{}
-		for _, pr := range p.Declaration.Props {
-			props[pr.Name] = pr.Value
-		}
-		gets := func(k string) string { v, _ := props[k].(string); return v }
+// declConfig reads a call's declaration properties into the pool
+// configuration it needs, plus its wire-trace path ("" = none). It runs on
+// every call: the properties are resolved per call and may differ.
+func declConfig(p callParams) (pgConfig, string, error) {
+	props := map[string]any{}
+	for _, pr := range p.Declaration.Props {
+		props[pr.Name] = pr.Value
+	}
+	gets := func(k string) string { v, _ := props[k].(string); return v }
+	logPath := gets("log")
 
-		if lp := gets("log"); lp != "" {
-			if f, err := os.OpenFile(lp, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
-				s.logF = f
-			}
+	autoMigrate := true
+	if b, ok := props["auto_migrate"].(bool); ok {
+		autoMigrate = b
+	}
+	var stmtTimeout time.Duration
+	if v := gets("statement_timeout"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return pgConfig{}, logPath, fmt.Errorf("store-postgres: bad `statement_timeout` %q: %v", v, err)
 		}
+		stmtTimeout = d
+	}
+	return pgConfig{
+		DSN:              gets("dsn"),
+		Host:             gets("host"),
+		Port:             portString(props["port"]),
+		DBName:           gets("dbname"),
+		User:             gets("user"),
+		Password:         gets("password"),
+		SSLMode:          gets("sslmode"),
+		Table:            gets("table"),
+		Prefix:           gets("prefix"),
+		MaxConns:         int32(numProp(props["max_conns"])),
+		StatementTimeout: stmtTimeout,
+		AutoMigrate:      autoMigrate,
+	}, logPath, nil
+}
 
-		autoMigrate := true
-		if b, ok := props["auto_migrate"].(bool); ok {
-			autoMigrate = b
-		}
-		var stmtTimeout time.Duration
-		if v := gets("statement_timeout"); v != "" {
-			if d, err := time.ParseDuration(v); err == nil {
-				stmtTimeout = d
-			} else {
-				s.cfgErr = fmt.Errorf("store-postgres: bad `statement_timeout` %q: %v", v, err)
-				s.logEvent(map[string]any{"ev": "init", "pid": os.Getpid(), "err": errStr(s.cfgErr)})
-				return
-			}
-		}
-
-		cfg := pgConfig{
-			DSN:              gets("dsn"),
-			Host:             gets("host"),
-			Port:             portString(props["port"]),
-			DBName:           gets("dbname"),
-			User:             gets("user"),
-			Password:         gets("password"),
-			SSLMode:          gets("sslmode"),
-			Table:            gets("table"),
-			Prefix:           gets("prefix"),
-			MaxConns:         int32(numProp(props["max_conns"])),
-			StatementTimeout: stmtTimeout,
-			AutoMigrate:      autoMigrate,
-		}
-		s.pg, s.cfgErr = newPGStore(context.Background(), cfg)
-
-		s.logEvent(map[string]any{
-			"ev": "init", "pid": os.Getpid(),
-			"table":  firstNonEmpty(cfg.Table, defaultTable),
-			"target": dsnTarget(cfg),
-			"err":    errStr(s.cfgErr),
-		})
-	})
+// key identifies the pool cfg needs: two declarations share one only when
+// every field is equal. Hashed so the credentials it covers are not kept in
+// a second readable copy.
+func (cfg pgConfig) key() string {
+	b, _ := json.Marshal(cfg)
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 func (s *store) shutdown(via string) {
-	if s.pg != nil {
-		s.pg.close()
+	s.stores.closeAll()
+	s.logMu.Lock()
+	paths := make([]string, 0, len(s.logs))
+	for path := range s.logs {
+		paths = append(paths, path)
 	}
-	s.logEvent(map[string]any{"ev": "shutdown", "calls": s.calls.Load(), "via": via})
+	s.logMu.Unlock()
+	for _, path := range paths {
+		s.logEvent(path, map[string]any{"ev": "shutdown", "calls": s.calls.Load(), "via": via})
+	}
 }
 
-func (s *store) logEvent(m map[string]any) {
+// logEvent appends m to the wire trace at path ("" = none), opening it once.
+// Declarations may name different files.
+func (s *store) logEvent(path string, m map[string]any) {
+	if path == "" {
+		return
+	}
 	s.logMu.Lock()
 	defer s.logMu.Unlock()
-	if s.logF == nil {
-		return
+	f, ok := s.logs[path]
+	if !ok {
+		var err error
+		if f, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err != nil {
+			return
+		}
+		s.logs[path] = f
 	}
 	m["t"] = time.Now().UnixNano()
 	b, _ := json.Marshal(m)
-	_, _ = s.logF.Write(append(b, '\n'))
+	_, _ = f.Write(append(b, '\n'))
 }
 
 func firstNonEmpty(a, b string) string {
