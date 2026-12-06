@@ -15,6 +15,25 @@ const decode = text => text.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) =>
 const examples = new Map(newPages.flatMap(file => [...read(file).matchAll(/<code id="([^"]+)" class="language-mhl">([\s\S]*?)<\/code>/g)])
   .map(([, id, source]) => [id, decode(source)]));
 
+test('examples offer browser execution for the six local programs', () => {
+  const html = read('examples.html');
+  const panels = [...html.matchAll(/<article\b[\s\S]*?<\/article>/g)].map(([panel]) => panel);
+  for (const panel of panels) {
+    const code = panel.match(/data-example-code="([^"]+)"/)?.[1];
+    if (panel.includes('id="refine"')) {
+      assert.equal(code, undefined);
+      assert.doesNotMatch(panel, /data-example-run\b/);
+      continue;
+    }
+    assert.ok(examples.has(code), code);
+    assert.ok(panel.includes(`id="${code}" class="language-mhl"`));
+    const result = panel.match(/data-example-run aria-controls="([^"]+)"/)?.[1];
+    assert.ok(result && panel.includes(`id="${result}" data-example-runner`));
+    assert.match(panel, /<details class="example-run-result" hidden>[\s\S]*?<summary>[\s\S]*?<\/summary>[\s\S]*?class="example-run-output"[\s\S]*?<\/details>/);
+  }
+  assert.equal(panels.filter(panel => panel.includes('data-example-code')).length, 6);
+});
+
 test('page links, copy targets and example anchors point to existing content', () => {
   const lessonIds = lessons.map(lesson => lesson.id);
   for (const page of newPages) {

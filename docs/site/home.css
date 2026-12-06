@@ -117,6 +117,37 @@ dd { color: var(--muted); font-size: 12px; margin: 0; }
 .reference-output { padding: 12px 20px 17px; background: #ffffff05; border-top: 1px solid var(--code-line); }
 .reference-output > span { color: var(--code-muted); font: 8px var(--mono); letter-spacing: .08em; display: block; margin-bottom: 7px; }
 .reference-output samp { display: block; color: #bedba8; font-size: 11px; white-space: pre-wrap; }
+.example-runner { padding: 12px 16px; background: #ffffff05; border-bottom: 1px solid var(--code-line); }
+.example-run-options { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
+.example-run-options label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: .8125rem; }
+.example-run-options :is(input, select) {
+  max-width: 100%; min-height: 32px; padding: 4px 7px; border: 1px solid var(--code-line);
+  border-radius: 4px; background: var(--code); color: var(--code-ink); color-scheme: dark; font: .8125rem var(--mono);
+}
+.example-run-options input { width: 12ch; }
+.example-runner :is(input, select):focus-visible { outline: 2px solid #bedba8; outline-offset: 2px; }
+.example-run-button, .example-action {
+  border: 1px solid #8db68a; border-radius: 4px; padding: 5px 8px;
+  font: 700 .8125rem/1.45 Manrope, system-ui, sans-serif; white-space: nowrap;
+}
+.example-run-button { background: #bedba8; color: #19231e; }
+.example-run-button:hover:not(:disabled) { background: #d6e8c7; }
+.example-action { background: transparent; color: #bedba8; }
+.example-action:hover:not(:disabled) { background: var(--code-line); }
+.example-run-button:disabled, .example-action:disabled { opacity: .55; cursor: default; }
+.example-run-result > summary { width: fit-content; cursor: pointer; color: #bedba8; font-size: .8125rem; font-weight: 700; }
+.example-run-result .close-result, .example-run-result[open] .show-result { display: none; }
+.example-run-result[open] .close-result { display: inline; }
+.example-run-result[open] > summary { margin-block-end: 8px; }
+.example-run-options + .example-run-result:not([hidden]) { margin-block-start: 8px; }
+.example-run-status { margin: 0; color: var(--code-ink); font-size: .8125rem; }
+.example-run-status:empty { display: none; }
+.example-run-status + .example-run-options { margin-block-start: 9px; }
+.example-panel .example-run-output {
+  margin-block-start: 8px; padding: 9px 10px; max-height: 16rem;
+  border: 1px solid var(--code-line); border-radius: 4px; background: var(--code);
+  color: #d6e8c7; font-size: .8125rem; white-space: pre-wrap; overflow-wrap: anywhere;
+}
 .terminal-line code { white-space: pre-wrap; }
 .example-explanation .requirement { border-left: 2px solid var(--line); padding-left: 13px; font-size: 10px; line-height: 1.8; }
 .purpose-section { padding-block: 75px; border-block: 1px solid var(--line); background: var(--soft); }

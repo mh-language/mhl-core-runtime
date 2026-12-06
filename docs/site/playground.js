@@ -23,7 +23,7 @@
   let historyIndex = 0;
   let restoring = false;
   let previousValue = "";
-  let worker;
+  const runner = new window.MhlBrowserRunner();
   let pending;
   let paused;
   const runStatus = $("#run-status");
@@ -122,9 +122,8 @@
   }
   function resetExecution(message) {
     if (pending || paused) {
-      clearTimeout(pending?.timer);
-      worker?.terminate();
-      worker = pending = paused = undefined;
+      pending = paused = undefined;
+      runner.reset();
     }
     showFindings([]);
     runStatus.textContent = message;
@@ -132,23 +131,11 @@
     runOutput.hidden = true;
     updateRunControls();
   }
-  function stopTimedOutRun() {
-    resetExecution(t("Tempo limite atingido. A execução foi interrompida.", "Time limit reached. Execution stopped."));
-  }
   function receiveResult(result) {
-    if (!pending) return;
-    if (result.ready) {
-      clearTimeout(pending.timer);
-      pending.timer = setTimeout(stopTimedOutRun, 10000);
-      runStatus.textContent = pending.resume ? t("Retomando…", "Resuming…") : t("Executando…", "Running…");
-      return;
-    }
     const wasResume = pending.resume;
-    clearTimeout(pending.timer);
     pending = undefined;
     if (result.fatal) {
-      worker.terminate();
-      worker = paused = undefined;
+      paused = undefined;
     } else if (result.state === "paused") {
       paused = result;
       if (result.awaiting) {
@@ -183,7 +170,7 @@
     runOutput.textContent = [result.log?.trimEnd(), result.error, vars].filter(Boolean).join("\n\n");
     runOutput.hidden = !runOutput.textContent;
   }
-  function execute(resume = false) {
+  async function execute(resume = false) {
     if (pending || (resume && !paused)) return;
     if (!editor.value.trim()) {
       runStatus.textContent = t("Digite código MHL para executar.", "Enter MHL code to run.");
@@ -212,32 +199,25 @@
       }
     }
     if (!resume) paused = undefined;
+    const execution = { resume };
+    pending = execution;
+    const running = resume ? t("Retomando…", "Resuming…") : t("Executando…", "Running…");
+    runStatus.textContent = runner.loaded ? running : t("Carregando o runtime MHL…", "Loading the MHL runtime…");
+    runOutput.hidden = true;
+    showFindings([]);
+    updateRunControls();
     try {
-      const loaded = !!worker;
-      if (!worker) {
-        const instance = new Worker("playground-worker.js");
-        worker = instance;
-        instance.onmessage = ({data}) => {
-          if (worker === instance) receiveResult(data);
-        };
-        instance.onerror = event => {
-          if (worker === instance) receiveResult({state: "error", error: event.message, fatal: true});
-        };
-      }
-      const timer = setTimeout(stopTimedOutRun, loaded ? 10000 : 30000);
-      pending = {resume, timer};
-      runStatus.textContent = !loaded ? t("Carregando o runtime MHL…", "Loading the MHL runtime…")
-        : resume ? t("Retomando…", "Resuming…") : t("Executando…", "Running…");
-      runOutput.hidden = true;
-      showFindings([]);
-      updateRunControls();
-      worker.postMessage({source: editor.value, mode: runMode.value, inputs, resume, decision});
+      const result = await runner.run({source: editor.value, mode: runMode.value, inputs, resume, decision}, () => {
+        if (pending === execution) runStatus.textContent = running;
+      });
+      if (pending === execution) receiveResult(result);
     } catch (error) {
-      worker?.terminate();
-      clearTimeout(pending?.timer);
-      worker = pending = paused = undefined;
-      updateRunControls();
-      runStatus.textContent = t("Falha ao iniciar o runtime. Abra o playground por HTTP.", "Could not start the runtime. Open the playground over HTTP.");
+      if (pending !== execution) return;
+      if (error.code === "timeout") {
+        resetExecution(t("Tempo limite atingido. A execução foi interrompida.", "Time limit reached. Execution stopped."));
+      } else {
+        receiveResult({state: "error", error: error.message, fatal: true});
+      }
     }
   }
   function renderNav() {

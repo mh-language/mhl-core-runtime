@@ -319,7 +319,7 @@ func (r *Runner) Run(runCtx context.Context, p Pipeline, init InitFunc, exec Ste
 	// Opportunistic housekeeping: drop long-abandoned session directories
 	// left by runs that were hard-killed and never resumed. Best-effort and
 	// bounded (see PruneExpired) so it never slows a run down noticeably.
-	if r.SessionID != "" {
+	if r.SessionID != "" && r.Store != nil {
 		_ = PruneExpired(r.Store.base)
 	}
 	instanceID := p.InstanceID

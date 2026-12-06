@@ -27,7 +27,7 @@ test("English lessons preserve contracts and IDs while translating learning mate
 });
 
 test("browser worker runs edited MHL, reports failures, and resumes real checkpoints",
-  {skip: !process.env.MHL_WASM, timeout: 20000}, async () => {
+  {skip: !process.env.MHL_WASM, timeout: 20000}, async t => {
     // Translate the browser worker's asset loading and messages to Node.
     const worker = new Worker(`
       const {parentPort, workerData} = require("node:worker_threads");
@@ -95,6 +95,29 @@ test("browser worker runs edited MHL, reports failures, and resumes real checkpo
       const resumed = await run({source, resume: true, decision: true});
       assert.equal(resumed.state, "completed");
       assert.deepEqual(resumed.vars, {size: "Large", gift: true});
+
+      await t.test("the Examples page runs its visible code and both approval choices", async () => {
+        const page = fs.readFileSync(path.join(__dirname, "examples.html"), "utf8");
+        const scripts = new Map([...page.matchAll(/<code id="([^"]+)" class="language-mhl">([\s\S]*?)<\/code>/g)]
+          .map(([, id, code]) => [id, code.replace(/&(lt|gt|amp);/g, (_, entity) =>
+            ({lt: "<", gt: ">", amp: "&"})[entity])]));
+        const example = (id, request) => run({source: scripts.get(id + "-code"), ...request});
+        assert.match((await example("workflow", {inputs: {artifact: "Adr"}})).log, /adr ready/);
+        assert.equal((await example("limits")).state, "broke");
+        const fanout = await example("fanout");
+        for (const file of ["api.go", "auth.go", "cli.go"]) assert.ok(fanout.log.includes("check " + file));
+        assert.match((await example("parallel")).log, /docs ready; tests ready/);
+        assert.deepEqual((await example("contracts", {inputs: {name: "Jo"}})).vars, {message: "Hello, Jo!"});
+        const assertions = await example("contracts", {mode: "test"});
+        assert.equal(assertions.state, "completed", assertions.error);
+        assert.equal(assertions.log.match(/\bPASS\b/g)?.length, 3, assertions.log);
+        for (const [decision, outcome] of [[true, "approved"], [false, "rejected"]]) {
+          assert.equal((await example("approval")).state, "paused");
+          const resumed = await example("approval", {resume: true, decision});
+          assert.equal(resumed.state, "completed");
+          assert.ok(resumed.log.split("\n").includes(outcome));
+        }
+      });
     } finally {
       await worker.terminate();
     }

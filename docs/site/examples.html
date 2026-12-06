@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="home.css">
   <script src="playground-core.js" defer></script>
   <script src="home.js" defer></script>
+  <script src="playground-runner.js" defer></script>
+  <script src="examples-runner.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main" data-pt="Ir para o conteúdo">Skip to content</a>
@@ -50,7 +52,7 @@
   <main id="main">
     <section id="examples" class="container page-intro">
       <h1 data-pt="Exemplos de workflows">Workflow examples</h1>
-      <p class="hero-description" data-pt="Escolha o que quer fazer. Os seis primeiros exemplos rodam localmente com a CLI do MHL, sem chamadas a modelos.">Choose what you want to do. The first six examples run locally with the MHL CLI, without model calls.</p>
+      <p class="hero-description" data-pt="Execute os exemplos no navegador ou copie o código para rodá-lo com a CLI.">Run the examples in your browser or copy the code to use it with the CLI.</p>
       <nav class="task-links" aria-label="Examples by task" data-pt-aria-label="Exemplos por tarefa">
         <a id="tab-workflow" href="#panel-workflow" data-pt="Escolha a próxima etapa">Choose the next step</a>
         <a id="tab-limits" href="#panel-limits" data-pt="Limite o número de rodadas">Limit the number of rounds</a>
@@ -63,7 +65,7 @@
     <section class="container playground-entry" aria-labelledby="playground-title">
       <div>
         <h2 id="playground-title">Playground</h2>
-        <p data-pt="Edite e execute os exemplos no navegador. Baixe o arquivo .mh para continuar no terminal.">Edit and run examples in your browser. Download the .mh file to continue in your terminal.</p>
+        <p data-pt="Abra uma lição para editar o código e experimentar outras entradas.">Open a lesson to edit code and try other inputs.</p>
       </div>
       <a class="button primary" data-playground href="playground-en.html" data-pt="Abrir o playground">Open the playground</a>
     </section>
@@ -75,7 +77,20 @@
 <dl><div><dt>entry route</dt><dd data-pt="Inicia o workflow pela tabela de rotas.">Starts the workflow at the routing table.</dd></div><div><dt>goto</dt><dd data-pt="Salta para uma etapa cujo nome é validado pelo lint.">Jumps to a step whose name is checked by the linter.</dd></div><div><dt>complete()</dt><dd data-pt="Encerra o workflow no estado completed.">Ends the workflow in the completed state.</dd></div></dl>
 <a class="text-link" data-playground href="playground-en.html#retomada"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
 </div>
-<div class="code-window"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>workflow.mh</span><button class="copy-button" type="button" data-copy="workflow-code" data-pt="Copiar">Copy</button></div>
+<div class="code-window" data-example-code="workflow-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>workflow.mh</span><button class="copy-button" type="button" data-copy="workflow-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="workflow-result" data-pt="Executar" hidden>Run</button></div>
+<div class="example-runner" id="workflow-result" data-example-runner hidden>
+<div class="example-run-options"><label><span data-pt="Artefato">Artifact</span>
+    <select name="artifact" data-example-input><option>Brief</option><option>Adr</option></select>
+  </label></div>
+<details class="example-run-result" hidden>
+  <summary>
+    <span class="show-result" data-pt="Ver resultado">Show result</span>
+    <span class="close-result" data-pt="Fechar resultado">Close result</span>
+  </summary>
+  <p class="example-run-status" role="status"></p>
+  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
+</details>
+</div>
 <pre><code id="workflow-code" class="language-mhl">enum ArtifactKind { Brief, Adr }
 
 /// Choose a brief or an architecture decision record.
@@ -115,7 +130,17 @@ workflow CreateArtifact {
 <p class="requirement" data-pt="Para parar quando uma condição for atendida, use break num passo: if (pronto) break &quot;motivo&quot;. complete() só encerra a rodada atual.">To stop once a condition holds, use break in a step: if (ready) break "reason". complete() only ends the current round.</p>
 <a class="text-link" data-playground href="playground-en.html#loop-max"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
 </div>
-<div class="code-window"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>limits.mh</span><button class="copy-button" type="button" data-copy="limits-code" data-pt="Copiar">Copy</button></div>
+<div class="code-window" data-example-code="limits-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>limits.mh</span><button class="copy-button" type="button" data-copy="limits-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="limits-result" data-pt="Executar" hidden>Run</button></div>
+<div class="example-runner" id="limits-result" data-example-runner hidden>
+<details class="example-run-result" hidden>
+  <summary>
+    <span class="show-result" data-pt="Ver resultado">Show result</span>
+    <span class="close-result" data-pt="Fechar resultado">Close result</span>
+  </summary>
+  <p class="example-run-status" role="status"></p>
+  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
+</details>
+</div>
 <pre><code id="limits-code" class="language-mhl">/// Run up to three local revision rounds.
 loop pipeline RevisionRounds max 3 {
     mem round = 0
@@ -149,7 +174,17 @@ round 2</samp></div>
 <p class="requirement" data-pt="wait any checks retorna no primeiro sucesso; wait 2 of checks aguarda dois sucessos. Ambos cancelam as tarefas restantes: remova collect ao usar essas políticas. collect só se aplica ao wait simples; examine .ok e .error. Requer echo no PATH.">wait any checks returns on the first success; wait 2 of checks waits for two successes. Both cancel remaining tasks: remove collect when using these policies. collect applies only to plain wait; inspect .ok and .error. Requires echo on PATH.</p>
 <a class="text-link" data-playground href="playground-en.html#fan-out"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
 </div>
-<div class="code-window"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>fanout.mh</span><button class="copy-button" type="button" data-copy="fanout-code" data-pt="Copiar">Copy</button></div>
+<div class="code-window" data-example-code="fanout-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>fanout.mh</span><button class="copy-button" type="button" data-copy="fanout-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="fanout-result" data-pt="Executar" hidden>Run</button></div>
+<div class="example-runner" id="fanout-result" data-example-runner hidden>
+<details class="example-run-result" hidden>
+  <summary>
+    <span class="show-result" data-pt="Ver resultado">Show result</span>
+    <span class="close-result" data-pt="Fechar resultado">Close result</span>
+  </summary>
+  <p class="example-run-status" role="status"></p>
+  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
+</details>
+</div>
 <pre><code id="fanout-code" class="language-mhl">agent Echo {
     command: "echo"
     args: ["${prompt}"]
@@ -185,7 +220,17 @@ check cli.go</samp></div>
 <dl><div><dt>parallel</dt><dd data-pt="Executa etapas inteiras em paralelo.">Runs whole steps in parallel.</dd></div><div><dt>timeout 2s</dt><dd data-pt="Um prazo para o grupo inteiro.">A deadline for the entire group.</dd></div><div><dt>merge</dt><dd data-pt="Combina os resultados dos ramos antes da próxima etapa.">Combines branch results before the next step.</dd></div></dl>
 <a class="text-link" data-playground href="playground-en.html#parallel"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
 </div>
-<div class="code-window"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>parallel.mh</span><button class="copy-button" type="button" data-copy="parallel-code" data-pt="Copiar">Copy</button></div>
+<div class="code-window" data-example-code="parallel-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>parallel.mh</span><button class="copy-button" type="button" data-copy="parallel-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="parallel-result" data-pt="Executar" hidden>Run</button></div>
+<div class="example-runner" id="parallel-result" data-example-runner hidden>
+<details class="example-run-result" hidden>
+  <summary>
+    <span class="show-result" data-pt="Ver resultado">Show result</span>
+    <span class="close-result" data-pt="Fechar resultado">Close result</span>
+  </summary>
+  <p class="example-run-status" role="status"></p>
+  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
+</details>
+</div>
 <pre><code id="parallel-code" class="language-mhl">/// Gather documentation and test status in parallel.
 pipeline Enrich {
     var summary = ""
@@ -225,7 +270,21 @@ pipeline Enrich {
 <p class="requirement" data-pt="A retomada reexecuta Gate desde o início. Separe a aprovação de qualquer efeito externo e mantenha esses efeitos seguros para repetição.">Resuming re-executes Gate from the start. Put external effects in their own steps and keep those effects safe to repeat.</p>
 <a class="text-link" data-playground href="playground-en.html#retomada"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
 </div>
-<div class="code-window"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>approval.mh</span><button class="copy-button" type="button" data-copy="approval-code" data-pt="Copiar">Copy</button></div>
+<div class="code-window" data-example-code="approval-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>approval.mh</span><button class="copy-button" type="button" data-copy="approval-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="approval-result" data-pt="Executar" hidden>Run</button></div>
+<div class="example-runner" id="approval-result" data-example-runner hidden>
+<details class="example-run-result" hidden>
+  <summary>
+    <span class="show-result" data-pt="Ver resultado">Show result</span>
+    <span class="close-result" data-pt="Fechar resultado">Close result</span>
+  </summary>
+  <p class="example-run-status" role="status"></p>
+  <div class="example-run-options" data-example-decision hidden>
+    <button type="button" class="example-run-button" data-decision="true" data-pt="Aprovar e retomar">Approve and resume</button>
+    <button type="button" class="example-action" data-decision="false" data-pt="Rejeitar e retomar">Reject and resume</button>
+  </div>
+  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
+</details>
+</div>
 <pre><code id="approval-code" class="language-mhl">/// Wait for a decision and log the outcome.
 workflow Approval {
     step Gate {
@@ -264,7 +323,21 @@ After resume: approved</samp></div>
 <p class="requirement" data-pt="O resultado projetado é verificado ao concluir. Quando servido via MCP, os tipos de entrada e saída são anunciados como schemas para os clientes.">The projected result is checked at completion. When served over MCP, the input and output types are advertised as schemas for clients.</p>
 <a class="text-link" data-playground href="playground-en.html#ferramentas-testes"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
 </div>
-<div class="code-window"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>contract.mh</span><button class="copy-button" type="button" data-copy="contracts-code" data-pt="Copiar">Copy</button></div>
+<div class="code-window" data-example-code="contracts-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>contract.mh</span><button class="copy-button" type="button" data-copy="contracts-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="contracts-result" data-pt="Executar" hidden>Run</button></div>
+<div class="example-runner" id="contracts-result" data-example-runner hidden>
+<div class="example-run-options"><label><span data-pt="Nome">Name</span>
+    <input name="name" value="Ana" autocomplete="off" data-example-input>
+  </label>
+  <button type="button" class="example-action" data-example-test data-pt="Executar testes">Run tests</button></div>
+<details class="example-run-result" hidden>
+  <summary>
+    <span class="show-result" data-pt="Ver resultado">Show result</span>
+    <span class="close-result" data-pt="Fechar resultado">Close result</span>
+  </summary>
+  <p class="example-run-status" role="status"></p>
+  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
+</details>
+</div>
 <pre><code id="contracts-code" class="language-mhl">type GreetingInput = { name: string }
 type GreetingOutput = { message: string }
 
@@ -300,6 +373,7 @@ mhl test contract.mh</code></div>
         <div class="example-explanation">
           <h2 id="refine-title" data-pt="Refine um texto com um agente">Refine a draft with an agent</h2>
           <p data-pt="O agente melhora um rascunho e recebe comentários de duas revisões antes da próxima rodada.">The agent improves a draft and receives feedback from two reviews before the next round.</p>
+          <p class="requirement" data-pt="Execute este exemplo no terminal com o Claude CLI.">Run this example in a terminal with the Claude CLI.</p>
         </div>
       <div class="hero-example">
         <div class="code-window">

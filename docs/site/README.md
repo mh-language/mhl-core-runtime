@@ -7,7 +7,7 @@ playground runs the MHL runtime compiled to WebAssembly in a browser worker.
 | --- | --- |
 | `index.html` | Short introduction with an abstract workflow illustration and links to the first run and examples. |
 | `start.html` | CLI installation, a runnable `hello.mh`, and a follow-up example that branches based on input. |
-| `examples.html` | Task links to six local workflows, a model-backed refinement example, and the playground. |
+| `examples.html`, `examples-runner.js` | Six examples that run in the browser, including a resumable approval and contract tests. The model-backed refinement example runs in a terminal. |
 | `docs.html` | Index of task guides, the language reference, and advanced documentation. |
 | `why-mhl.html` | Comparison with framework-based orchestration. |
 | `home.css`, `home.js` | Responsive layout, light/dark themes, en/pt translation, and copy controls for the introductory pages. Reuses the playground tokenizer without its editor UI. |
@@ -17,7 +17,7 @@ playground runs the MHL runtime compiled to WebAssembly in a browser worker.
 | `playground-lessons.js` | Complete `.mh` programs and teaching notes, from values to loops, deadlines, concurrency, recovery, routing, and MCP/A2A. |
 | `playground-lessons.en.js` | English lesson text, comments, and program messages; preserves the original lesson IDs, filenames, and execution contracts. |
 | `playground-core.js`, `playground.js`, `playground.css` | Editor, syntax highlighting, lesson state, run controls, and responsive layout. |
-| `playground-worker.js` | Loads the compiled Go runtime on the first run and isolates editor execution from the page. |
+| `playground-runner.js`, `playground-worker.js` | Shared browser execution used by Examples and Playground. The worker loads the compiled Go runtime on the first run. |
 | `playground.test.cjs` | Node regression tests with optional integration against the CLI and WebAssembly builds. |
 | `download.html`, `download.css`, `download.js` | The download page: detects the visitor's system, then reads the latest `studio-v*` and `v*` releases from the GitHub API (cached 15 min in `sessionStorage`) to link the right studio installer, CLI archive and `.vsix` directly, beside the CLI one-liners and the VS Code Marketplace/Open VSX links. Without JavaScript, or when the API can't be reached, every button still leads to the matching releases page; while no `studio-v*` release exists it says so and offers build-from-source. |
 | `download.test.cjs` | Download-page link checks, and unit tests of `download.js`'s system detection and release/asset picking (against the real `v1.11.1` asset names and tauri-action's installer names). |

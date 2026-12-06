@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -100,11 +99,8 @@ func resolveInputsArg(ctx *evalCtx, call *ast.Call, depth int) (map[string]any, 
 }
 
 // runWorkflowForTest runs name's declared pipeline/workflow to completion —
-// or to a `break`/`pause`/failure — inside an isolated, throwaway sandbox: a
-// temp directory for any incidental on-disk state (a `mem` variable) and an
-// in-memory StateStore for checkpoints, both discarded when this returns, so
-// running the same test twice never collides with itself or leaves state
-// behind the way a real `mhl run` deliberately does. Reuses this package's
+// or to a `break`/`pause`/failure. Its checkpoint store and `mem` variables
+// belong to this test run and are discarded when it returns. Reuses this package's
 // own RunStep/EvalPipelineVars/PipelineMemInit — the same building blocks
 // internal/execsvc.Run wires together for a real `mhl run` — rather than
 // calling execsvc itself: execsvc already depends on this package (it wraps
@@ -158,12 +154,6 @@ func runWorkflowForTest(ctx *evalCtx, name string, inputs map[string]any, decisi
 	}
 	inputs = pipeline.WithBound(inputs)
 
-	tmpDir, err := os.MkdirTemp("", "mhl-test-run-*")
-	if err != nil {
-		return nil, fmt.Errorf("%s.run: %w", name, err)
-	}
-	defer os.RemoveAll(tmpDir)
-
 	memInit, err := PipelineMemInit(ctx.prog, pipeline.Decl)
 	if err != nil {
 		return nil, err
@@ -216,7 +206,7 @@ func runWorkflowForTest(ctx *evalCtx, name string, inputs map[string]any, decisi
 		}
 		return EvalGroupVars(goctx, ctx.prog, pipeline.Decl, group, ctx.file, out, ctx.store, ctx.jsonStore, rc.Vars, mem, contextView)
 	}
-	runner := runtime.NewRunner(tmpDir).Session(sessionID).WithStateStore(runtime.NewMemoryStateStore()).WithInputs(inputs)
+	runner := (&runtime.Runner{SessionID: sessionID}).WithStateStore(runtime.NewMemoryStateStore()).WithInputs(inputs)
 	runGoctx := WithPromptRegistry(goctxOf(ctx))
 	res, runErr := runner.Run(runGoctx, pipeline, init, exec, false)
 	executed := append([]string{}, res.Executed...)
