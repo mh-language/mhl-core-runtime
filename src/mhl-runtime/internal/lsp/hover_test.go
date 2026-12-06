@@ -149,7 +149,7 @@ pipeline P {
 	if h == nil {
 		t.Fatal("expected hover over env")
 	}
-	if !strings.Contains(h.Contents.Value, "env(name: string, default?: string)") {
+	if !strings.Contains(h.Contents.Value, "env(name: string, default?: string, sensitive?: bool)") {
 		t.Errorf("hover = %q, missing env's signature", h.Contents.Value)
 	}
 }

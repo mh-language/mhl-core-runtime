@@ -42,6 +42,18 @@ Per-tag release notes are also generated automatically on the
     inside `env:` is a credential reference there, as in `args:`. They join the agent's
     `cache:` key, and an ollama/* agent refuses them.
   - Without them a child inherits mhl's whole environment, as before.
+- **`env(name, sensitive: true)` marks a value as a secret.** It is masked as `[REDACTED]`
+  in every later output, whatever the variable's name and however short the value, and a
+  checkpoint stores `env("NAME")` instead of it, re-read on `--resume`. Use it for a
+  credential the automatic rule misses: a name like `DB_SENHA` or `GITHUB_PAT`, or a value
+  under 6 characters.
+  - The automatic rule is now documented, in the reference's security section and in the
+    `mhl-tools` skill: the words a variable's name must contain, the qualifiers `KEY` needs,
+    the 6-character minimum and the values ignored. A variable read with
+    `env(name, default)` is masked like one read with `env(name)` when it is set; only the
+    default is not.
+  - Without `sensitive:` nothing changes. A named argument other than `sensitive:` now
+    raises; it used to be taken as the default.
 
 ### Fixed
 

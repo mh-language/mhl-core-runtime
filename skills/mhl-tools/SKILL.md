@@ -249,9 +249,22 @@ one-shot calls.
 
 | Position | Unset value |
 |---|---|
-| Agent `command`/`args`, extension properties | fails closed, redacted from logs |
+| Agent `command`/`args`/`env`, extension properties | fails closed |
 | Anywhere in a step or tool | returns `""` silently |
-| `env("KEY", "default")`, anywhere | returns the default, no fail-closed, no redaction |
+| `env("KEY", "default")`, anywhere | returns the default, no fail-closed |
+
+Masking (`[REDACTED]` in every later output and error, a reference or mask in checkpoints)
+applies to a value read from the environment, never to a default:
+
+- **Automatic** when the name contains `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`,
+  `PASSPHRASE` or `CREDENTIAL`, or `KEY` with `API`, `ACCESS`, `PRIVATE`, `SECRET`,
+  `CLIENT`, `ENCRYPT` or `SIGNING`; and the value has 6+ characters and is not a number or
+  `true`/`false`/`yes`/`no`/`null`/`none`. `GITHUB_TOKEN`, `OPENAI_API_KEY` are masked;
+  `DB_SENHA`, `GITHUB_PAT`, `SORT_KEY` are not, nor a 5-character token.
+- **Explicit** with `env("DB_SENHA", sensitive: true)`: any name, any length.
+- **Always** for `env("KEY")` in agent `command`/`args`/`env` and extension properties.
+
+Read every credential whose name falls outside the rule with `sensitive: true`.
 
 So in a step, guard the value yourself before using it:
 `if (env("API_TOKEN").is_empty()) fail("API_TOKEN is required")`. Keep secrets in the

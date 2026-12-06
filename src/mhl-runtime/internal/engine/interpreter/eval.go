@@ -1016,17 +1016,41 @@ func evalTypeBuiltinCall(ctx *evalCtx, name string, args []*ast.Argument, depth 
 	return typeName(v) == want, true, nil
 }
 
+// evalEnvCall reads an environment variable: env(name) or env(name,
+// default), plus the named `sensitive: true` (see envSensitive). The value
+// read is masked in output when the variable's name looks like a credential
+// (auth.LooksSecretName) and is plausibly one, or whenever sensitive is
+// true; a default comes from the program's own source and is never masked.
 func evalEnvCall(ctx *evalCtx, args []*ast.Argument, depth int) (any, error) {
-	if len(args) < 1 || len(args) > 2 {
+	var positional []*ast.Argument
+	var sensitiveArg *ast.Argument
+	for _, a := range args {
+		switch a.Name {
+		case "":
+			positional = append(positional, a)
+		case "sensitive":
+			if sensitiveArg != nil {
+				return nil, fmt.Errorf("env(): sensitive is given twice")
+			}
+			sensitiveArg = a
+		default:
+			return nil, fmt.Errorf("env(): unknown argument %q — env takes the variable name, optionally a default value, and sensitive:", a.Name)
+		}
+	}
+	if len(positional) < 1 || len(positional) > 2 {
 		return nil, fmt.Errorf("env() requires the variable name and, optionally, a default value")
 	}
-	v, err := evalExprAt(ctx, args[0].Value, depth)
+	v, err := evalExprAt(ctx, positional[0].Value, depth)
 	if err != nil {
 		return nil, err
 	}
 	name, ok := v.(string)
 	if !ok {
 		return nil, fmt.Errorf("env() requires a string argument, got %s", typeName(v))
+	}
+	sensitive, err := envSensitive(ctx, sensitiveArg, depth)
+	if err != nil {
+		return nil, err
 	}
 	value, isSet := os.LookupEnv(name)
 	// The 2-argument form, env(name, default), is what MHL-Melhorias.md #1
@@ -1042,8 +1066,8 @@ func evalEnvCall(ctx *evalCtx, args []*ast.Argument, depth int) (any, error) {
 	// purpose, by being explicit about it. It is not exempt from the
 	// name-heuristic redaction below: if the resolved value's *name* still
 	// looks secret-shaped, it is still masked defensively.
-	if (!isSet || value == "") && len(args) == 2 {
-		dv, err := evalExprAt(ctx, args[1].Value, depth)
+	if (!isSet || value == "") && len(positional) == 2 {
+		dv, err := evalExprAt(ctx, positional[1].Value, depth)
 		if err != nil {
 			return nil, err
 		}
@@ -1053,17 +1077,43 @@ func evalEnvCall(ctx *evalCtx, args []*ast.Argument, depth int) (any, error) {
 		}
 		return def, nil
 	}
-	// A read through a credential-shaped name (…_TOKEN, …_SECRET, …API_KEY)
-	// is treated as a secret: register it so it is masked in logs, error
-	// output and persisted checkpoints even when the .mh author never went
-	// through a declared credential reference.
-	if value != "" && auth.LooksSecretName(name) {
-		// Record the reference, not just the value: checkpoint persistence can
-		// then store `env("NAME")` and re-resolve it on a fresh-process
-		// --resume instead of restoring a dead [REDACTED] mask.
+	switch {
+	case value == "":
+	case sensitive:
+		// Declared a secret by the program: mask it whatever its name or
+		// length (RememberRef skips the short/numeric false-positive
+		// guard), and record the reference so a checkpoint stores
+		// `env("NAME")` and a fresh-process --resume re-reads it.
+		auth.RememberRef(value, fmt.Sprintf("env(%q)", name))
+	case auth.LooksSecretName(name):
+		// A read through a credential-shaped name (…_TOKEN, …_SECRET,
+		// …API_KEY) is treated as a secret too, when the value is plausibly
+		// one: register it so it is masked in logs, error output and
+		// persisted checkpoints even when the .mh author never went through
+		// a declared credential reference. Record the reference, not just
+		// the value: checkpoint persistence can then store `env("NAME")` and
+		// re-resolve it on a fresh-process --resume instead of restoring a
+		// dead [REDACTED] mask.
 		auth.RememberInferredRef(value, fmt.Sprintf("env(%q)", name))
 	}
 	return value, nil
+}
+
+// envSensitive evaluates env()'s optional `sensitive:` argument: absent
+// means false; anything but a bool is an error, never a silent false.
+func envSensitive(ctx *evalCtx, arg *ast.Argument, depth int) (bool, error) {
+	if arg == nil {
+		return false, nil
+	}
+	v, err := evalExprAt(ctx, arg.Value, depth)
+	if err != nil {
+		return false, err
+	}
+	b, ok := v.(bool)
+	if !ok {
+		return false, fmt.Errorf("env(): sensitive must be a bool, got %s", typeName(v))
+	}
+	return b, nil
 }
 
 // applyTrailers applies a chain of member-access/call/index trailers
