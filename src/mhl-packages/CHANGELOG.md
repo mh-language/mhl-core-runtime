@@ -7,6 +7,8 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.1.1 — 2026-12-06
+
 ### Fixed
 
 - **`mhl.data.sqlite` 1.0.1: each declaration uses its own connection.** The sidecar opened
