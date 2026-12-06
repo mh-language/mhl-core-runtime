@@ -18,6 +18,7 @@ dotnet/
 /out/
 logs/
 logs-*/
+/issues
 
 # build artifacts (built by release.yml on tag push, not committed)
 *.vsix
