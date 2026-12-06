@@ -37,6 +37,7 @@ func (c Cmd) Exec(ctx context.Context, name string, args ...string) (Result, err
 	command := exec.Command(name, args...)
 	configureProcessGroup(command)
 	command.Dir = c.Dir
+	command.Env = c.Env.Environ(c.Dir)
 	if c.Stdin != "" {
 		command.Stdin = strings.NewReader(c.Stdin)
 	}

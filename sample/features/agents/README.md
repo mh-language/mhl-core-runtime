@@ -60,3 +60,6 @@ environment — they need real network access and credentials, not just `mhl tes
   splicing a string array into `args` (`[]` inserts nothing, `if` drops a flag pair);
   `flat_map` for a `--add-dir` per directory; `"${name}"` placeholders; the fallback receiving
   the same inputs
+- [agent_env_shapes_the_process_environment.mh](agent_env_shapes_the_process_environment.mh)
+  — `env:`, `env_remove:` and `env_clear:` on a `cli/*` agent: the process sees only the
+  variables it is meant to, with no wrapper or `env` command

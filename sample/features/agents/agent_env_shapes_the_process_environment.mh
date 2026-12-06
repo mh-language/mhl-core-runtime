@@ -1,0 +1,29 @@
+// A cli/* agent takes the same env / env_remove / env_clear as cmd.exec, as
+// properties, evaluated on every call like cwd. A build or AI CLI started by
+// the agent then sees only the credentials it is meant to: here HOME stands
+// in for a token the agent must not get. env("NAME") inside env: is a
+// credential reference, as in command/args: it must be set, and its value is
+// masked in logs whatever its length.
+agent NoHome {
+    command: "sh"
+    args: ["-c", "echo \"[$HOME][$TOOL_MODE]\""]
+    env_remove: ["HOME"]
+    env: {"TOOL_MODE": "offline"}
+}
+
+agent OnlyMode {
+    command: "/bin/sh"
+    args: ["-c", "echo \"[$HOME][$TOOL_MODE]\""]
+    env_clear: true
+    env: {"TOOL_MODE": "sealed"}
+}
+
+test agent_env {
+    describe env_remove_and_env {
+        are_equal(NoHome.run(prompt: "x"), "[][offline]")
+    }
+
+    describe env_clear {
+        are_equal(OnlyMode.run(prompt: "x"), "[][sealed]")
+    }
+}

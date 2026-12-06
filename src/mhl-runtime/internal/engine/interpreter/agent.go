@@ -291,6 +291,8 @@ type agentCacheParams struct {
 	// Cwd is last and omitempty so every key computed before `cwd:` existed
 	// (no cwd) is byte-identical to what it was.
 	Cwd string `json:"cwd,omitempty"`
+	// Env likewise: nil (an inherited environment) leaves the key unchanged.
+	Env *agentEnvCacheKey `json:"env,omitempty"`
 }
 
 // runAgentAttempt executes a single agent (primary or one fallback leg)
@@ -328,6 +330,7 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 	var endpoint, model string
 	var temperature *float64
 	var cwd string
+	var procEnv tools.Env
 	var stdinText string
 	var logCfg agentLog
 	var hasLog bool
@@ -349,6 +352,9 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 			return "", cfgErr
 		}
 		command = commandForCwd(command, cwd)
+		if procEnv, cfgErr = resolveAgentEnv(propCtx, agentName, agent, depth); cfgErr != nil {
+			return "", cfgErr
+		}
 		if logCfg, hasLog, cfgErr = resolveAgentLog(propCtx, agentName, agent, depth); cfgErr != nil {
 			return "", fmt.Errorf("agent %q: %w", agentName, cfgErr)
 		}
@@ -367,6 +373,9 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 			if p.Name == "cwd" {
 				return "", fmt.Errorf("agent %q: cwd applies only to a subprocess (cli/*) agent, not to %s", agentName, engine)
 			}
+		}
+		if name, ok := agentHasEnvProps(agent); ok {
+			return "", fmt.Errorf("agent %q: %s applies only to a subprocess (cli/*) agent, not to %s", agentName, name, engine)
 		}
 	default:
 		return "", fmt.Errorf("agent %q: engine %q is not supported yet", agentName, engine)
@@ -405,6 +414,7 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 			Temperature: temperature,
 			Schema:      schemaText,
 			Cwd:         cwd,
+			Env:         agentEnvKey(procEnv),
 		}
 		cacheKey = traffic.RequestKey(engine, promptText, params)
 		if !agentCacheBypassed(goctxOf(ctx)) {
@@ -467,7 +477,7 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 			// process group, the grace, then SIGKILL) rather than by a
 			// context deadline, which traffic.Retrier would refuse to
 			// retry and which would skip the grace.
-			cmd := tools.Cmd{Dir: cwd, Stdin: stdinText, Timeout: deadline.timeout, KillGrace: deadline.killGrace}
+			cmd := tools.Cmd{Dir: cwd, Env: procEnv, Stdin: stdinText, Timeout: deadline.timeout, KillGrace: deadline.killGrace}
 			// Under `spawn`, a literal `log:` path is deliberately ignored:
 			// several goroutines can be running the same agent at once, and
 			// they would all interleave into that one file. The subprocess

@@ -30,6 +30,18 @@ Per-tag release notes are also generated automatically on the
   - A run cancel or the step's `timeout` still raises.
   - Without the option, or with `on_timeout: "error"`, a timeout raises as before. Any other
     value raises.
+- **A child process's environment can be shaped.** `cmd.exec`, `cmd.exec_all` and a `cli/*`
+  agent take `env:`, `env_remove:` and `env_clear:`, so a build or a CLI started by a workflow
+  no longer sees every credential mhl holds.
+  - `env: {"DOTNET_CLI_HOME": "/tmp"}` sets variables, `env_remove: ["GITHUB_TOKEN"]` drops
+    inherited ones (including what `--env-file` loaded), and `env_clear: true` starts from an
+    empty environment. They apply in that order: clear, remove, set.
+  - The same on Linux, macOS and Windows, with no `env` or shell. Names compare
+    case-insensitively on Windows, where `env_clear` still passes `SYSTEMROOT`.
+  - On an agent they are properties, evaluated on every call like `cwd:`. An `env("NAME")`
+    inside `env:` is a credential reference there, as in `args:`. They join the agent's
+    `cache:` key, and an ollama/* agent refuses them.
+  - Without them a child inherits mhl's whole environment, as before.
 
 ### Fixed
 

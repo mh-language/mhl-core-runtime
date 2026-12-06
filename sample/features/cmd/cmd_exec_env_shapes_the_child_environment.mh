@@ -1,0 +1,49 @@
+// A child process inherits mhl's whole environment — including whatever
+// --env-file loaded — unless the call says otherwise:
+//
+//   env:        an object of strings set in the child (added or overridden);
+//   env_remove: names dropped from what it inherits;
+//   env_clear:  true starts it from an empty environment, so it sees only
+//               what env sets (Windows adds SYSTEMROOT, nothing else).
+//
+// They apply clear → remove → set, the same on Linux, macOS and Windows (no
+// `env` or shell involved; names are case-insensitive on Windows). A name
+// both set and removed raises. cmd.exec_all applies them to every command.
+test cmd_exec_env {
+    describe env_remove_hides_an_inherited_variable {
+        var seen = cmd.exec(["sh", "-c", "echo \"[$HOME]\""], timeout: 10s)
+        is_false(seen.stdout == "[]\n")
+
+        var hidden = cmd.exec(["sh", "-c", "echo \"[$HOME]\""], env_remove: ["HOME"], timeout: 10s)
+        are_equal(hidden.stdout, "[]\n")
+    }
+
+    describe env_clear_keeps_only_what_env_sets {
+        var r = cmd.exec(["/bin/sh", "-c", "echo \"[$HOME][$A]\""], env_clear: true, env: {"A": "1"}, timeout: 10s)
+        are_equal(r.stdout, "[][1]\n")
+    }
+
+    describe env_overrides_an_inherited_variable {
+        var r = cmd.exec(["sh", "-c", "echo \"$HOME\""], env: {"HOME": "/tmp/mhl-sample-home"}, timeout: 10s)
+        are_equal(r.stdout, "/tmp/mhl-sample-home\n")
+    }
+
+    describe exec_all_applies_it_to_every_command {
+        var rs = cmd.exec_all([
+            ["sh", "-c", "echo \"[$HOME][$A]\""],
+            ["sh", "-c", "echo \"[$HOME][$A]\""]
+        ], env_remove: ["HOME"], env: {"A": "2"}, timeout: 10s)
+        are_equal(rs[0].stdout, "[][2]\n")
+        are_equal(rs[1].stdout, "[][2]\n")
+    }
+
+    describe a_name_both_set_and_removed_raises {
+        var message = ""
+        try {
+            cmd.exec(["true"], env: {"A": "1"}, env_remove: ["A"], timeout: 10s)
+        } catch (e) {
+            message = "${e}"
+        }
+        is_true(message.contains("both set"))
+    }
+}

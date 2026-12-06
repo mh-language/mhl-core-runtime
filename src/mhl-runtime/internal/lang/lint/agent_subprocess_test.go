@@ -24,6 +24,15 @@ func TestAgentSubprocessProperties(t *testing.T) {
 		{"log_mode without log", `log_mode: "truncate"`, `log_mode has no effect without log`},
 		{"args expression", `args: env("FLAGS", "")`, ""},
 		{"args string literal", `args: "-c"`, `args must be an array of strings`},
+		{"env object", `env: {"DOTNET_CLI_HOME": "/tmp", "TOKEN": env("TOKEN")}`, ""},
+		{"env expression", `env: Config.vars()`, ""},
+		{"env number value", `env: {"PORT": 8080}`, `env: the value of "PORT" must be a string, got number`},
+		{"env array", `env: ["A=1"]`, `env must be an object of strings`},
+		{"env_remove names", `env_remove: ["GITHUB_TOKEN"]`, ""},
+		{"env_remove string", `env_remove: "GITHUB_TOKEN"`, `env_remove must be an array of variable names`},
+		{"env_remove number item", `env_remove: ["A", 1]`, `env_remove[1] must be a string`},
+		{"env_clear bool", "env_clear: true\n    env: {\"A\": \"1\"}", ""},
+		{"env_clear string", `env_clear: "yes"`, `env_clear must be a bool`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -125,5 +134,19 @@ pipeline P {
 `)
 	if findings := lint.File(main); !hasMessage(findings, `R.delegate: unknown argument "model"`) {
 		t.Fatalf("got %+v", findings)
+	}
+}
+
+func TestAgentEnvOnOllamaIsFlagged(t *testing.T) {
+	main := filepath.Join(t.TempDir(), "main.mh")
+	write(t, main, `
+agent Local {
+    engine: "ollama/qwen2.5-coder"
+    endpoint: "http://localhost:11434"
+    env_remove: ["GITHUB_TOKEN"]
+}
+`)
+	if findings := lint.File(main); !hasMessage(findings, `env_remove applies only to a subprocess (cli/*) agent`) {
+		t.Fatalf("expected the env_remove-on-ollama finding, got %+v", findings)
 	}
 }

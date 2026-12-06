@@ -64,6 +64,10 @@ type Cmd struct {
 	// kill after Timeout elapses. Zero kills immediately; callers that want
 	// the default pass DefaultKillGrace.
 	KillGrace time.Duration
+
+	// Env shapes the subprocess's environment (see Env); the zero value
+	// inherits mhl's. Callers Validate it first.
+	Env Env
 }
 
 // FormatDuration renders d the way a `.mh` duration literal is written

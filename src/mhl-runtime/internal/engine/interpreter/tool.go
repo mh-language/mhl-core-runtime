@@ -1010,8 +1010,9 @@ func (a callArgs) zone(op string) (string, error) {
 }
 
 // execOptions reads cmd.exec/cmd.exec_all's named options besides
-// `timeout:` and `encoding:` — `cwd:` (cmdDir) and `on_timeout:` — into
-// the nativeops.ExecOptions every command of the call runs with.
+// `timeout:` and `encoding:` — `cwd:` (cmdDir), `on_timeout:` and the
+// environment (`env:`, `env_remove:`, `env_clear:`) — into the
+// nativeops.ExecOptions every command of the call runs with.
 func (a callArgs) execOptions(op string, timeout time.Duration) (nativeops.ExecOptions, error) {
 	dir, err := a.cmdDir(op)
 	if err != nil {
@@ -1021,7 +1022,11 @@ func (a callArgs) execOptions(op string, timeout time.Duration) (nativeops.ExecO
 	if err != nil {
 		return nativeops.ExecOptions{}, err
 	}
-	return nativeops.ExecOptions{Dir: dir, Timeout: timeout, TimeoutResult: timeoutResult}, nil
+	env, err := a.processEnv(op)
+	if err != nil {
+		return nativeops.ExecOptions{}, err
+	}
+	return nativeops.ExecOptions{Dir: dir, Timeout: timeout, TimeoutResult: timeoutResult, Env: env}, nil
 }
 
 // onTimeout reads cmd.exec/cmd.exec_all's optional named `on_timeout:`:

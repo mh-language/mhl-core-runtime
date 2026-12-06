@@ -15,7 +15,8 @@ import (
 // IsAgentProperty/AgentPropertyList. Keep internal/lsp/properties.go's
 // agentPropertyItems in sync by hand.
 var agentPropertyNames = []string{
-	"engine", "command", "args", "stdin", "cwd", "endpoint", "temperature",
+	"engine", "command", "args", "stdin", "cwd", "env", "env_remove",
+	"env_clear", "endpoint", "temperature",
 	"log", "log_mode", "trace", "retry", "cache", "rate_limit", "fallback",
 	"timeout", "kill_grace", "skills", "system_prompt", "before", "after",
 	"description",

@@ -446,7 +446,7 @@ and (`agent_timeout.go`) `timeout`/`kill_grace` — a per-attempt deadline enfor
 Windows), not by a context deadline: it surfaces as `tools.ErrTimeout`, which deliberately does
 not wrap `context.DeadlineExceeded` (the retrier never repeats that), and the agent error's
 `traffic.RetryTexter` makes `retry_on` see only `"timeout"`, never the captured stderr.
-`agent_process.go` reads `cwd` (→ `tools.Cmd.Dir`; resolved/stat-ed once per leg, before
+`process_env.go` reads `env`/`env_remove`/`env_clear` (→ `tools.Cmd.Env`, a `tools.Env` applied clear → remove → set, names case-insensitive on Windows; shared with `cmd.exec`/`cmd.exec_all`'s named args of the same names; joins the cache key as an `omitempty` field). `agent_process.go` reads `cwd` (→ `tools.Cmd.Dir`; resolved/stat-ed once per leg, before
 the retrier, so a missing dir is never retried; it joins the cache key as an `omitempty`
 field so older keys are unchanged), `log`/`log_mode` (literal = interpolated, any other
 expression = per call; under `spawn` only a computed path is written), `args` given as one
