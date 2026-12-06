@@ -51,6 +51,7 @@ pipeline P {
 | `src/main.go` | JSON-RPC loop, dispatch, concurrent (goroutine per call) |
 | `src/resp.go` | dependency-free RESP2 client + connection pool (GET/SET/DEL/EXISTS/INCR/INCRBY/EXPIRE/TTL, AUTH/SELECT/PING) |
 | `src/cache.go` | JSON encoding, key prefix, default TTL, the 8 methods |
+| `src/conns.go` | one client per distinct declaration configuration (opened once, LRU-closed when idle) |
 | `src/resp_test.go` | RESP encode/decode, TTL/URL parsing; live test gated on `MHL_REDIS_TEST_ADDR` |
 | `docker-compose.yml` | Redis 7 on host `:6380` |
 
@@ -96,9 +97,14 @@ make release     # dist/mhl-cache-redis/ + bin/mhl-cache-redis-<goos>-<goarch> x
   scenarios). Use them for rate limits, dedup counters, fan-in tallies.
 - `set` uses `PX` (millisecond expiry) so `"500ms"` works; `expire` is
   second-granularity (rounded up, min 1s).
-- One small connection pool is shared by every `cache` declaration; config is
-  pinned from the first call. A dropped connection is retried once with a fresh
-  one; a Redis-level error (`-WRONGTYPE`, …) is returned, not retried.
+- One client (a small connection pool) per distinct declaration configuration:
+  every call carries its declaration's resolved properties, and two declarations
+  (different server, `db`, credentials, `key_prefix`, `ttl`, ...) each get their
+  own; declarations that resolve to the same configuration share one. At most 16
+  clients stay open — past that the least recently used idle one is closed (and
+  reopened on its next call). A failed connect is not kept: the next call tries
+  again. A dropped connection is retried once with a fresh one; a Redis-level
+  error (`-WRONGTYPE`, …) is returned, not retried.
 - `mhl extension test .` needs a reachable Redis — run `make up` first.
 - Not durable state: point run checkpoints at [`mhl-store-postgres`](../mhl.state.postgres/)
   or [`mhl-store-redis`](../mhl.state.redis/), not here.

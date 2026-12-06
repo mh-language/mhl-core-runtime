@@ -29,6 +29,15 @@ release in `release.json`. A version's section here becomes its GitHub Release n
     Declarations that resolve to the same configuration share one pool.
   - At most 16 pools stay open; the least recently used idle one closes to make room.
   - A failed connect is retried on the next call instead of failing every later call.
+- **`mhl.data.redis` 1.0.1: each declaration uses its own client.** The sidecar connected
+  once, with the configuration of the first call, and used that client for every declaration
+  of the process. Two `extension data` declarations with a different `db`, server or
+  `key_prefix` read and wrote the first one's keys, with its default `ttl`.
+  - A client now belongs to the declaration's resolved server (`url` or addr/username/
+    password/db/tls), `tls_skip_verify`, `pool_size`, timeouts, `key_prefix` and `ttl`.
+    Declarations that resolve to the same configuration share one client.
+  - At most 16 clients stay open; the least recently used idle one closes to make room.
+  - A failed connect is retried on the next call instead of failing every later call.
 
 ## 1.1.0 — 2026-12-05
 

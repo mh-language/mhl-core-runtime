@@ -7,7 +7,7 @@ this is a plain capability, not wired into `mhl serve`.
 extensible data {
     manifest: {
         id: "mhl.data.redis",
-        version: "1.0.0",
+        version: "1.0.1",
         api_version: "1",
         executable: "bin/mhl-cache-redis",
         permissions: {

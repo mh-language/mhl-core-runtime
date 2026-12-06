@@ -3,8 +3,10 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"os"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -135,4 +137,119 @@ func TestLiveRedis(t *testing.T) {
 		t.Fatal("has should be false after delete")
 	}
 	_ = c.del(ctx, "n")
+}
+
+func TestDeclConfigKey(t *testing.T) {
+	decl := func(props map[string]any) callParams {
+		var p callParams
+		for k, v := range props {
+			p.Declaration.Props = append(p.Declaration.Props, struct {
+				Name  string `json:"name"`
+				Value any    `json:"value"`
+			}{k, v})
+		}
+		return p
+	}
+	key := func(props map[string]any) string {
+		cfg, _, err := declConfig(decl(props))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg.key()
+	}
+	base := key(map[string]any{"url": "redis://h:6379/0"})
+	if base != key(map[string]any{"url": "redis://h:6379/0", "log": "x.jsonl"}) {
+		t.Error("the wire-trace path must not split a client")
+	}
+	if base != key(map[string]any{"addr": "h:6379", "db": 0.0}) {
+		t.Error("url and addr/db resolving to the same server must share a client")
+	}
+	for _, other := range []map[string]any{
+		{"url": "redis://h:6379/1"},
+		{"url": "redis://other:6379/0"},
+		{"url": "redis://u:pw@h:6379/0"},
+		{"url": "redis://h:6379/0", "key_prefix": "app:"},
+		{"url": "redis://h:6379/0", "ttl": "5m"},
+		{"url": "redis://h:6379/0", "read_timeout": "2s"},
+	} {
+		if key(other) == base {
+			t.Errorf("%v shares a client key with {url: redis://h:6379/0}", other)
+		}
+	}
+	for _, bad := range []map[string]any{
+		{"url": "http://h"},
+		{"dial_timeout": "soon"},
+		{"ttl": "forever"},
+	} {
+		if _, _, err := declConfig(decl(bad)); err == nil {
+			t.Errorf("%v was accepted", bad)
+		}
+	}
+}
+
+// TestLiveDeclarationsKeepTheirOwnClient runs only when MHL_REDIS_TEST_ADDR is
+// set, like TestLiveRedis: two declarations on two dbs, and two with different
+// key prefixes on one, each see only their own keys, through the same server
+// value the runtime would send.
+func TestLiveDeclarationsKeepTheirOwnClient(t *testing.T) {
+	addr := os.Getenv("MHL_REDIS_TEST_ADDR")
+	if addr == "" {
+		t.Skip("set MHL_REDIS_TEST_ADDR (host:port) to run the live Redis test")
+	}
+	s := newServer()
+	t.Cleanup(s.caches.closeAll)
+	n := 0
+	call := func(name string, props map[string]any, op string, args ...any) rpc {
+		n++
+		var list []map[string]any
+		for k, v := range props {
+			list = append(list, map[string]any{"name": k, "value": v})
+		}
+		params, _ := json.Marshal(map[string]any{
+			"declaration": map[string]any{"kind": "data", "name": name, "props": list},
+			"operation":   op, "args": args,
+		})
+		return s.handleCall(rpc{ID: json.RawMessage(strconv.Itoa(n)), Params: params})
+	}
+	must := func(r rpc) any {
+		t.Helper()
+		if r.Error != nil {
+			t.Fatal(r.Error.Message)
+		}
+		return r.Result
+	}
+	um := map[string]any{"addr": addr, "db": 1.0, "key_prefix": "conns:"}
+	dois := map[string]any{"addr": addr, "db": 2.0, "key_prefix": "conns:"}
+	tres := map[string]any{"addr": addr, "db": 1.0, "key_prefix": "conns:tres:"}
+	for _, d := range []map[string]any{um, dois, tres} {
+		must(call("Setup", d, "delete", "k"))
+	}
+	t.Cleanup(func() {
+		for _, d := range []map[string]any{um, dois, tres} {
+			call("Cleanup", d, "delete", "k")
+		}
+	})
+
+	must(call("Um", um, "set", "k", "um"))
+	must(call("Dois", dois, "set", "k", "dois"))
+	must(call("Tres", tres, "set", "k", "tres"))
+	for _, c := range []struct {
+		name  string
+		props map[string]any
+		want  string
+	}{{"Um", um, "um"}, {"Dois", dois, "dois"}, {"Tres", tres, "tres"}} {
+		if got := must(call(c.name, c.props, "get", "k")); got != c.want {
+			t.Errorf("%s reads %v, want %q", c.name, got, c.want)
+		}
+	}
+	if got := s.caches.size(); got != 3 {
+		t.Errorf("%d clients for 3 configurations", got)
+	}
+
+	if r := call("Bad", map[string]any{"addr": "127.0.0.1:1", "dial_timeout": "200ms"}, "get", "k"); r.Error == nil {
+		t.Error("an unreachable server answered")
+	}
+	if got := must(call("Um", um, "get", "k")); got != "um" {
+		t.Errorf("after a failed declaration, Um reads %v", got)
+	}
 }
