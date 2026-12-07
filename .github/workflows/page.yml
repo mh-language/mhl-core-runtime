@@ -3,6 +3,17 @@ name: Deploy Pages
 on:
   push:
     branches: [main]
+    # The site is docs/site plus the playground, which `make playground`
+    # compiles from src/mhl-runtime. Pushes that touch neither (packages,
+    # studio, extension, release chores) leave it as it is.
+    paths:
+      - "docs/site/**"
+      - "src/mhl-runtime/**"
+      - "!src/mhl-runtime/**/*_test.go"
+      - "!src/mhl-runtime/**/testdata/**"
+      - "!src/mhl-runtime/tools/**"
+      - "!src/mhl-runtime/**/*.md"
+      - ".github/workflows/page.yml"
   workflow_dispatch:
 
 permissions:
