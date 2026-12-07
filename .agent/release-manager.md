@@ -92,15 +92,22 @@ Also flag, without inventing entries yourself:
   released, e.g. `packages 1.0.0 (integration ok)` in the approval. Without it, plan only.
 - **Package versions.** Commits since the tag that change a package's code without bumping its
   `extension.mh` version: flag them. The bundle version does not replace a package's own.
+- **Listing in the runtime.** `src/mhl-runtime/internal/extension/official/extensions.json`
+  pins the `packages-v*` release that `mhl extension install <id>` fetches; its URLs name that
+  tag. When a packages release (the planned one, or a published one the list lags) changes the
+  `version:` in `src/mhl-packages/<id>/extension.mh` for an id the list names, offer to list it
+  (compare with `git show <tag>:src/mhl-packages/<id>/extension.mh`). A release that only
+  repackages those ids needs no listing: say so.
 
 The plan lists, per product: last tag → next version (or "skip" and why), the changelog
 headings that decided it, the commits since the tag, and the exact approval sentence to send
 back (e.g. `aprovado: v1.16.0, extensions 0.12.0 (runtime v1.16.0), studio skip, packages
-1.0.0 (integration ok)`).
+1.0.0 (integration ok, list)`). `list` in the packages parentheses approves the listing.
 
 ## Execute: one product at a time, in order
 
-Order: **language → extension → studio → packages**, as RELEASING.md says. Never start a product until
+Order: **language → extension → studio → packages**, as RELEASING.md says, then the listing
+(below) when approved. Never start a product until
 the previous one's release workflow has **succeeded** and you verified what it published. A
 skipped product is simply passed over.
 
@@ -144,6 +151,24 @@ For each product the shape is the same:
      `.tar.gz` per package in `src/mhl-packages/Makefile`'s `EXTENSIONS`, `SHA256SUMS` and
      `release.json`. It never becomes "Latest".
 
+### Listing a packages release in the runtime
+
+Only when the approval says `list`, once that packages release is verified (RELEASING.md,
+"Listing a release in the runtime"):
+
+1. In `src/mhl-runtime`, run `make official-list TAG=packages-vX.Y.Z`. Its output names each
+   listed id's version. A refusal: stop and report it.
+2. Under the root `CHANGELOG.md`'s `## Unreleased`, in `### Changed` (create it after
+   `### Added` and before `### Fixed` when missing), add: "`mhl extension install` installs the
+   official packages of `packages-vX.Y.Z`: `mhl.a2a` A.B.C, `mhl.mcp` D.E.F." with the versions
+   from step 1.
+3. `make test` and `make functional-test` in `src/mhl-runtime` pass.
+4. Review: only `src/mhl-runtime/internal/extension/official/extensions.json` and
+   `CHANGELOG.md` changed. Anything else: stop.
+5. Commit `chore(release): list packages X.Y.Z in the runtime`, push, and wait for `ci.yml`.
+
+The next language release carries the listing: report it under what is left for the user.
+
 A script's refusal is information, not an obstacle. Map it with RELEASING.md's "When something
 goes wrong" table. You may fix only what is mechanical and inside the approved plan, for
 example "not in sync" right after your own push, where you `git pull --ff-only` and retry.
@@ -184,6 +209,7 @@ to the GitHub web page for deleting a draft or empty release.
 
 ## Report
 
-End with one table, one row per product: version, tag, workflow run URL, outcome (released /
-skipped and why / stopped at step N). Then list what is left for the user, if anything: entries
+End with one table, one row per product, plus one for the listing when approved: version, tag
+(the listing: its commit), workflow run URL, outcome (released / listed / skipped and why /
+stopped at step N). Then list what is left for the user, if anything: entries
 to write, a decision to make, a failed run to look at.

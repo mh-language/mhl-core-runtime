@@ -194,8 +194,8 @@ mhl extension doctor
 
 `mhl extension install <id>` installs the packages the runtime lists in `src/mhl-runtime/internal/extension/official/extensions.json` (today `mhl.a2a` and `mhl.mcp`). Nothing ships them: the list only says which version `install` fetches. The runtime has no MCP or A2A client of its own, so its tests and samples also run against these versions. To list a new packages release:
 
-1. Point each entry under `extensions` at the new release's archive, with `#sha256=` from its `SHA256SUMS`. Leave `kinds` alone unless a package serves a new declaration kind.
-2. Run `make test` and `make functional-test` in `src/mhl-runtime`. They download the new archives into `dist/official-extensions`. The gate does the same: its cache key is the list's hash.
+1. In `src/mhl-runtime`, run `make official-list TAG=packages-vX.Y.Z`. It points each entry under `extensions` at that release's archive, with the `#sha256=` its `release.json` gives, after checking it against its `SHA256SUMS`. Then it downloads the archives into `dist/official-extensions`, which checks the bytes against those hashes. It leaves `kinds` alone: edit it by hand only when a package serves a new declaration kind. It refuses, and writes nothing, when the release lacks a listed package or its files disagree. A package the list does not name is not added.
+2. Run `make test` and `make functional-test` in `src/mhl-runtime`. They run against the new packages. The gate downloads them too: its cache key is the list's hash.
 3. Add an entry under the language's `## Unreleased`. Then the next language release lists the new version.
 
 A project that wants a version before that installs it by URL.

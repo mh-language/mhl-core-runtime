@@ -8,7 +8,7 @@ PLAYGROUND_DIR ?= ../../docs/site/assets/playground
 VERSION := $(shell git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X $(MODULE)/internal/cli.Version=$(VERSION)
 
-.PHONY: build bundle official-extensions playground test functional-test release clean verify-release redhat mac-apple-silicon linux-arm64 sync-skills
+.PHONY: build bundle official-extensions official-list playground test functional-test release clean verify-release redhat mac-apple-silicon linux-arm64 sync-skills
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/mhl $(CMD)
@@ -26,6 +26,18 @@ OFFICIAL_LIST := internal/extension/official/extensions.json
 OFFICIAL_EXTENSIONS := $(abspath $(DIST)/official-extensions)
 official-extensions: build
 	$(DIST)/mhl extension bundle $(OFFICIAL_LIST) --out $(OFFICIAL_EXTENSIONS)
+
+# points the official list at a packages-v* release: `make official-list
+# TAG=packages-vX.Y.Z` (docs/RELEASING.md, "Listing a release in the runtime").
+# Each listed id gets that release's archive URL and #sha256=, read from its
+# release.json and checked against its SHA256SUMS (tools/official-list);
+# "kinds" is left alone, and nothing is written when anything disagrees. Then
+# official-extensions downloads the archives, so a hash that does not match
+# the published bytes fails here rather than in the gate.
+official-list:
+	@test -n "$(TAG)" || { echo "usage: make official-list TAG=packages-vX.Y.Z" >&2; exit 2; }
+	go run ./tools/official-list -tag "$(TAG)" -list $(OFFICIAL_LIST)
+	$(MAKE) official-extensions
 
 # the same packages next to dist/mhl, where the binary looks for bundled
 # extensions (internal/extension/external BundledDir), so dist/mhl answers

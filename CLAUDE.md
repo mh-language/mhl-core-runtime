@@ -402,7 +402,8 @@ Key packages:
   `<exe>/extensions` or `<exe>/../lib/mhl/extensions`, each `<id>/` + `extensions.lock`;
   `MHL_BUNDLED_EXTENSIONS` overrides, empty = off), built by `mhl extension bundle` from
   a pin file (a packaging tool: nothing in this repo ships a bundle). The runtime's official list,
-  `internal/extension/official/extensions.json` (id → `packages-v*` archive `#sha256=`, embedded),
+  `internal/extension/official/extensions.json` (id → `packages-v*` archive `#sha256=`, embedded;
+  repoint it with `make official-list TAG=packages-vX.Y.Z`, `tools/official-list`),
   is what `mhl extension install <id>` installs (`cli.officialSource`; tests swap it with
   `export_test.go`'s `SetOfficialList`); its `kinds` map (`official.ForKind`/`InstallHint`: `mcp` →
   `mhl.mcp`) feeds the install hint appended to `Registry.Lookup`'s `unknown-extension-kind` error
