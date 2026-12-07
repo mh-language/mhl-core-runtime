@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/mh-language/mhl-core-runtime/internal/engine/value"
-	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
 	"github.com/mh-language/mhl-core-runtime/internal/features/tools"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 )
@@ -92,10 +91,8 @@ func resolveAgentEnv(ctx *evalCtx, agentName string, agent *ast.Agent, depth int
 			if ctx == nil {
 				return tools.Env{}, fmt.Errorf("%s: %s needs a run scope", owner, name)
 			}
-			for _, ref := range ast.CredentialRefs(p.Value) {
-				if _, err := auth.Resolve(ref); err != nil {
-					return tools.Env{}, fmt.Errorf("%s: %s: %w", owner, name, err)
-				}
+			if err := requireCredentials(p.Value); err != nil {
+				return tools.Env{}, fmt.Errorf("%s: %s: %w", owner, name, err)
 			}
 			v, err := evalExprAt(ctx, p.Value, depth)
 			if err != nil {

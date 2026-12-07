@@ -397,8 +397,14 @@ Key packages:
   without `from` (`Registry.servingLocked`), and an extension with a less explicit one's ID replaces it.
   The runtime registers **no** built-in (`extension.RegisterBuiltin` is only used by tests' fakes,
   e.g. `lsp/fakeext_test.go`'s `queue` kind): `mcp`/`a2a` are the official packages. `Registry.Resolve` applies the spec's
-  property rules before `Bind`: `PropertySpec.Values` (`CheckValues`) and `Sensitive`/`SensitiveKeys`
-  (registered via a host that is a `SecretRegistrar`). `external/` runs out-of-process extensions:
+  property rules before `Bind`: the property set itself (`CheckDeclared`: an undeclared property is an
+  error, worded by `UnknownPropertyMessage`, which lint's `checkExtensions` reports too),
+  `PropertySpec.Values` (`CheckValues`) and `Sensitive`/`SensitiveKeys`
+  (registered via a host that is a `SecretRegistrar`). Before that, `interpreter.requireCredentials`
+  (also an agent's `command`/`args`/`env`/`cwd`/`log`) fails closed on each `env("KEY")` without a
+  default (`ast.CredentialReferences`) and masks it (`auth.Resolve`), unless the call passes the
+  literal `sensitive: false` (`auth.ResolvePlain`: required, masked only by the name rule).
+  `external/` runs out-of-process extensions:
   `Discover` reads the project lock **and** the bundle next to the binary (`BundledDir`:
   `<exe>/extensions` or `<exe>/../lib/mhl/extensions`, each `<id>/` + `extensions.lock`;
   `MHL_BUNDLED_EXTENSIONS` overrides, empty = off), built by `mhl extension bundle` from

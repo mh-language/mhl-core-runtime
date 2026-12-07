@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
 	"github.com/mh-language/mhl-core-runtime/internal/features/nativeops"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 )
@@ -148,10 +147,8 @@ func resolveAgentPathProp(ctx *evalCtx, agentName, propName string, expr *ast.Ex
 		}
 		return "", fmt.Errorf("agent %q: %s must be a string literal here", agentName, propName)
 	}
-	for _, ref := range ast.CredentialRefs(expr) {
-		if _, err := auth.Resolve(ref); err != nil {
-			return "", fmt.Errorf("agent %q: %s: %w", agentName, propName, err)
-		}
+	if err := requireCredentials(expr); err != nil {
+		return "", fmt.Errorf("agent %q: %s: %w", agentName, propName, err)
 	}
 	v, err := evalExprAt(ctx, expr, depth)
 	if err != nil {
@@ -206,10 +203,8 @@ func resolveArgsExpr(ctx *evalCtx, agentName string, expr *ast.Expr, depth int) 
 	if ctx == nil {
 		return nil, fmt.Errorf("agent %q args must be an array of strings", agentName)
 	}
-	for _, ref := range ast.CredentialRefs(expr) {
-		if _, err := auth.Resolve(ref); err != nil {
-			return nil, fmt.Errorf("agent %q: args: %w", agentName, err)
-		}
+	if err := requireCredentials(expr); err != nil {
+		return nil, fmt.Errorf("agent %q: args: %w", agentName, err)
 	}
 	v, err := evalExprAt(ctx, expr, depth)
 	if err != nil {
@@ -232,10 +227,8 @@ func resolveArgsSpread(ctx *evalCtx, agentName string, item *ast.Expr, depth int
 	if ctx == nil {
 		return nil, fmt.Errorf("agent %q: args: a spread (...) needs a run scope", agentName)
 	}
-	for _, ref := range ast.CredentialRefs(item) {
-		if _, err := auth.Resolve(ref); err != nil {
-			return nil, fmt.Errorf("agent %q: args: %w", agentName, err)
-		}
+	if err := requireCredentials(item); err != nil {
+		return nil, fmt.Errorf("agent %q: args: %w", agentName, err)
 	}
 	items, err := evalSpread(ctx, item, depth)
 	if err != nil {

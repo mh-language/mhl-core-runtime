@@ -644,10 +644,8 @@ func resolveCommandLikeExpr(ctx *evalCtx, agentName, propName string, expr *ast.
 	if s, ok := ast.StringValue(expr); ok {
 		return s, nil
 	}
-	for _, ref := range ast.CredentialRefs(expr) {
-		if _, err := auth.Resolve(ref); err != nil {
-			return "", fmt.Errorf("agent %q: %s: %w", agentName, propName, err)
-		}
+	if err := requireCredentials(expr); err != nil {
+		return "", fmt.Errorf("agent %q: %s: %w", agentName, propName, err)
 	}
 	v, err := evalExprAt(ctx, expr, depth)
 	if err != nil {

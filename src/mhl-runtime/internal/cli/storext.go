@@ -177,10 +177,14 @@ func resolveStoreProps(props []*ast.Property) ([]extension.Property, error) {
 			out = append(out, extension.Property{Name: p.Name, Value: b})
 			continue
 		}
-		if refs := ast.CredentialRefs(p.Value); len(refs) == 1 {
-			v, err := auth.Resolve(refs[0])
+		if refs := ast.CredentialReferences(p.Value); len(refs) == 1 {
+			resolve := auth.Resolve
+			if !refs[0].Masked {
+				resolve = auth.ResolvePlain
+			}
+			v, err := resolve(refs[0].Ref)
 			if err != nil {
-				return nil, fmt.Errorf("resolving %s: %w", refs[0], err)
+				return nil, fmt.Errorf("resolving %s: %w", refs[0].Ref, err)
 			}
 			out = append(out, extension.Property{Name: p.Name, Value: v})
 			continue

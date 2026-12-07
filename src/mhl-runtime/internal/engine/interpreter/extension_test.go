@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/mh-language/mhl-core-runtime/internal/extension"
+	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/parser"
 )
 
@@ -134,5 +136,66 @@ extension a2a Remote { url: "y" }
 	}
 	if _, ok := findExtensionDecl(prog, "Remote"); !ok {
 		t.Fatal("findExtensionDecl should resolve an extension a2a node")
+	}
+}
+
+// A property the kind's spec does not declare fails the call instead of
+// being dropped: the extension would never read it.
+func TestExtensionUnknownPropertyFails(t *testing.T) {
+	reg := extension.NewRegistry(extension.NopHost{})
+	reg.Register(echoExtension{})
+
+	const program = `
+extension echo Greeter {
+    prefix: "hi "
+    prefx: "typo"
+}
+`
+	_, err := evalWithRegistry(t, program, `Greeter.say("world")`, reg)
+	want := `echo "Greeter": unknown property "prefx" — the echo extension declares only prefix`
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+}
+
+// env("KEY") without a default in an extension property is required and
+// masked; with `sensitive: false` it is still required but readable.
+func TestExtensionEnvSensitiveFalse(t *testing.T) {
+	reg := extension.NewRegistry(extension.NopHost{})
+	reg.Register(echoExtension{})
+	t.Setenv("MHL_EXT_PLAIN_URL", "http://127.0.0.1:18795/plain")
+	t.Setenv("MHL_EXT_MASKED_URL", "http://127.0.0.1:18795/masked")
+
+	got, err := evalWithRegistry(t, `
+extension echo Plain {
+    prefix: env("MHL_EXT_PLAIN_URL", sensitive: false)
+}
+`, `Plain.config_prefix()`, reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "http://127.0.0.1:18795/plain" || auth.Redact("calling "+got.(string)) != "calling "+got.(string) {
+		t.Fatalf("got %v, redacted %q: want the url readable", got, auth.Redact(fmt.Sprint(got)))
+	}
+
+	got, err = evalWithRegistry(t, `
+extension echo Masked {
+    prefix: env("MHL_EXT_MASKED_URL")
+}
+`, `Masked.config_prefix()`, reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if auth.Redact(got.(string)) == got {
+		t.Fatalf("env() without sensitive: false was not masked: %v", got)
+	}
+
+	_, err = evalWithRegistry(t, `
+extension echo Unset {
+    prefix: env("MHL_EXT_UNSET_URL", sensitive: false)
+}
+`, `Unset.config_prefix()`, reg)
+	if err == nil || !strings.Contains(err.Error(), `environment variable "MHL_EXT_UNSET_URL" is missing or empty`) {
+		t.Fatalf("err = %v, want it to fail closed", err)
 	}
 }

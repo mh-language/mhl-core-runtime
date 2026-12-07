@@ -50,8 +50,8 @@ func TestCredentialRefs(t *testing.T) {
 		{`{ url: "x" } with { token: env("WITH_TOKEN") }`, []string{`env("WITH_TOKEN")`}},
 		// env's arguments bind by its signature (EnvCallArgs): a default
 		// given by name opts out like a positional one, the name may be
-		// named too, and sensitive: only widens masking — the call is still
-		// a required credential.
+		// named too, and sensitive: changes only masking — the call is still
+		// a required credential (TestCredentialReferencesMasked).
 		{`env("WITH_DEFAULT", default: "fallback")`, nil},
 		{`env(name: "NAMED")`, []string{`env("NAMED")`}},
 		{`env(name: "NAMED", default: "x")`, nil},
@@ -66,6 +66,38 @@ func TestCredentialRefs(t *testing.T) {
 		}
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("CredentialRefs(%q) = %#v, want %#v", c.src, got, c.want)
+		}
+	}
+}
+
+// Masked is false only for env() with the literal `sensitive: false` at every
+// place it names the variable: the reference is still required.
+func TestCredentialReferencesMasked(t *testing.T) {
+	cases := []struct {
+		src  string
+		want []ast.CredentialRef
+	}{
+		{`env("URL")`, []ast.CredentialRef{{Ref: `env("URL")`, Masked: true}}},
+		{`env("URL", sensitive: false)`, []ast.CredentialRef{{Ref: `env("URL")`, Masked: false}}},
+		{`env(name: "URL", sensitive: false)`, []ast.CredentialRef{{Ref: `env("URL")`, Masked: false}}},
+		{`env("URL", sensitive: true)`, []ast.CredentialRef{{Ref: `env("URL")`, Masked: true}}},
+		{`env("URL", sensitive: flag)`, []ast.CredentialRef{{Ref: `env("URL")`, Masked: true}}},
+		{`env("URL", sensitive: false) + env("URL")`, []ast.CredentialRef{{Ref: `env("URL")`, Masked: true}}},
+		{`env("URL", sensitive: false) + "/" + env("TOKEN")`, []ast.CredentialRef{{Ref: `env("URL")`, Masked: false}, {Ref: `env("TOKEN")`, Masked: true}}},
+		{`env("URL", default: "", sensitive: false)`, nil},
+		{`vault("db/password")`, []ast.CredentialRef{{Ref: `vault("db/password")`, Masked: true}}},
+	}
+	for _, c := range cases {
+		e, err := parser.ParseExpr(c.src)
+		if err != nil {
+			t.Fatalf("ParseExpr(%q): %v", c.src, err)
+		}
+		got := ast.CredentialReferences(e)
+		if len(got) == 0 && len(c.want) == 0 {
+			continue
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("CredentialReferences(%q) = %+v, want %+v", c.src, got, c.want)
 		}
 	}
 }

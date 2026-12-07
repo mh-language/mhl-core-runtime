@@ -846,8 +846,9 @@ func collectPipelineMemNames(prog *ast.Program, p *ast.Pipeline) map[string]type
 // execution: it walks every declared `tool` method's Block (the same
 // checkStatements/collectVarNames machinery checkAgentCalls uses for
 // checkExtensions checks every `extension <kind> <Name>` declaration against
-// the spec of the extension serving it (extensionSpec): a literal given to a
-// property that declares Values must be one of them. The rule is the
+// the spec of the extension serving it (extensionSpec): every property must
+// be one the spec declares (extension.CheckDeclared at run time), and a
+// literal given to a property that declares Values must be one of them. The rule is the
 // extension's own data — an `mcp` server's accepted `protocol:` revisions come
 // from the mcp extension's spec, not from the language core — so a new kind,
 // or a new revision, needs no edit here. A non-literal value is left to the
@@ -872,8 +873,18 @@ func checkExtensions(file string, prog *ast.Program) []Finding {
 			continue
 		}
 		for _, p := range props {
+			if p == nil {
+				continue
+			}
 			ps, declared := spec.Property(p.Name)
-			if p == nil || !declared || len(ps.Values) == 0 {
+			if !declared {
+				findings = append(findings, Finding{
+					File: fileAt(file, p.Pos), Line: p.Pos.Line, Column: p.Pos.Column,
+					Message: extension.UnknownPropertyMessage(kind, name, p.Name, spec),
+				})
+				continue
+			}
+			if len(ps.Values) == 0 {
 				continue
 			}
 			var message string

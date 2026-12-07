@@ -52,6 +52,34 @@ func TestCheckExtensionValuesComeFromTheSpec(t *testing.T) {
 	}
 }
 
+// TestCheckExtensionUnknownProperty: a property the serving extension's spec
+// does not declare is an error at the property, whether its value is a
+// literal or an expression; the extension would never read it.
+func TestCheckExtensionUnknownProperty(t *testing.T) {
+	lint.SetExtensionSpecs(func(path, kind, provider string) (extension.DeclarationSpec, bool) {
+		return extension.DeclarationSpec{Kind: "a2a", Properties: []extension.PropertySpec{
+			{Name: "url", Type: "string"}, {Name: "poll_timeout", Type: "duration"},
+		}}, kind == "a2a"
+	})
+	t.Cleanup(func() { lint.SetExtensionSpecs(nil) })
+
+	main := filepath.Join(t.TempDir(), "main.mh")
+	write(t, main, "extension a2a Raven {\n    url: env(\"RAVEN_URL\", sensitive: false)\n    poll_timout: 5s\n    timeout: env(\"T\")\n}\n")
+	findings := lint.File(main)
+	want := []string{
+		`a2a "Raven": unknown property "poll_timout" — the a2a extension declares only url, poll_timeout`,
+		`a2a "Raven": unknown property "timeout" — the a2a extension declares only url, poll_timeout`,
+	}
+	if len(findings) != len(want) {
+		t.Fatalf("expected %d findings, got %+v", len(want), findings)
+	}
+	for i, f := range findings {
+		if f.Message != want[i] || f.Line != 3+i || f.Severity == lint.SeverityWarning {
+			t.Errorf("finding %d = %+v, want the error %q at line %d", i, f, want[i], 3+i)
+		}
+	}
+}
+
 // TestCheckExtensionUnknownKindIsSkipped: with no spec for the kind, lint has
 // no rule to apply (the runtime reports the unknown kind).
 func TestCheckExtensionUnknownKindIsSkipped(t *testing.T) {

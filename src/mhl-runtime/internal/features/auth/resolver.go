@@ -73,9 +73,19 @@ func RefFor(value string) (string, bool) {
 }
 
 // Resolve resolves an env("KEY") reference and fails closed when it is
-// missing, empty or blank (whitespace only). Vault references are reserved
-// for a future backend.
-func Resolve(ref string) (string, error) {
+// missing, empty or blank (whitespace only). The value is registered for
+// redaction whatever its name and length: the reference declares it a
+// credential. Vault references are reserved for a future backend.
+func Resolve(ref string) (string, error) { return resolve(ref, true) }
+
+// ResolvePlain resolves ref with Resolve's fail-closed rules, for a
+// reference the program declared not sensitive (`env("URL", sensitive:
+// false)`): the value is required but not a credential by declaration, so
+// it is registered for redaction only as any env() read is, when its name
+// looks like a credential (LooksSecretName) and the value plausibly is one.
+func ResolvePlain(ref string) (string, error) { return resolve(ref, false) }
+
+func resolve(ref string, declared bool) (string, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == ambiguousRef {
 		return "", fmt.Errorf("auth: ambiguous credential reference: distinct references resolved to the same value; start a new run with distinct credentials")
@@ -92,7 +102,12 @@ func Resolve(ref string) (string, error) {
 		if isBlank(value) {
 			return "", fmt.Errorf("auth: environment variable %q is blank (whitespace only)", key)
 		}
-		RememberRef(value, fmt.Sprintf("env(%q)", key))
+		switch {
+		case declared:
+			RememberRef(value, fmt.Sprintf("env(%q)", key))
+		case LooksSecretName(key):
+			RememberInferredRef(value, fmt.Sprintf("env(%q)", key))
+		}
 		return value, nil
 	}
 	if strings.HasPrefix(ref, "vault(") {

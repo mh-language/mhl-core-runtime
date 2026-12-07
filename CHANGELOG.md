@@ -10,10 +10,30 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **`env("KEY", sensitive: false)` keeps a required value readable.** In an extension property
+  or an agent's `command`/`args`/`env`/`cwd`/`log`, an `env()` without a default is required:
+  it fails closed when unset or blank. Its value used to be masked whatever it held, so
+  `url: env("RAVEN_URL")` made every error read `Post "[REDACTED]"`, and any later output
+  containing the url was masked too.
+  - With `sensitive: false` (the literal) the value is still required but masked only by the
+    automatic rule, as any `env()` read: `url: env("RAVEN_URL", sensitive: false)` stays
+    readable, while `env("API_TOKEN", sensitive: false)` is still masked.
+  - A property its package declares sensitive, such as the credential `headers` of `mhl.a2a`
+    and `mhl.mcp`, is masked whatever the call says.
+  - Without the argument nothing changes: the value is masked.
+
 ### Changed
 
 - `mhl extension install` installs the official packages of `packages-v1.2.0`: `mhl.a2a` 1.1.0,
   `mhl.state.postgres` 1.0.1, `mhl.state.redis` 1.0.1, `mhl.state.sqlite` 1.0.1.
+- **A property an extension does not declare is an error.** It used to be dropped without a
+  word: `poll_timout: 5s` (a typo) or `timeout:` on a package version without it did nothing.
+  `mhl lint` now reports it at the property, and the run fails before the extension binds:
+  `a2a "Raven": unknown property "poll_timout" — the a2a extension declares only url, headers,
+  timeout, poll_interval, poll_timeout`. A third-party package whose manifest leaves out a
+  property it reads must declare it.
 
 ## 3.2.0 — 2026-12-07
 

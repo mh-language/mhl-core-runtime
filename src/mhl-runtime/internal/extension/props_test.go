@@ -45,6 +45,23 @@ func TestCheckValues(t *testing.T) {
 	}
 }
 
+func TestCheckDeclared(t *testing.T) {
+	ok := Declaration{Kind: "svc", Name: "S", Props: []Property{{Name: "mode", Value: "a"}, {Name: "url", Value: "u"}}}
+	if err := CheckDeclared(rulesSpec(), ok); err != nil {
+		t.Fatalf("declared properties: %v", err)
+	}
+	typo := Declaration{Kind: "svc", Name: "S", Props: []Property{{Name: "url", Value: "u"}, {Name: "mdoe", Value: "a"}}}
+	want := `svc "S": unknown property "mdoe" — the svc extension declares only mode, password, headers, url`
+	if err := CheckDeclared(rulesSpec(), typo); err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+	none := DeclarationSpec{Kind: "svc"}
+	want = `svc "S": unknown property "url" — the svc extension declares no properties`
+	if err := CheckDeclared(none, ok); err == nil || !strings.Contains(err.Error(), "declares no properties") {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+}
+
 func TestValuesMessageListsEveryCount(t *testing.T) {
 	for n, want := range map[int]string{
 		1: `use "v0"`,
@@ -122,6 +139,10 @@ func TestRegistryResolveAppliesPropertyRules(t *testing.T) {
 	_, err := reg.Resolve(Declaration{Kind: "svc", Name: "S", Props: []Property{{Name: "mode", Value: "z"}}})
 	if err == nil || !strings.Contains(err.Error(), `mode "z" is not supported`) {
 		t.Fatalf("err = %v, want the values error", err)
+	}
+	_, err = reg.Resolve(Declaration{Kind: "svc", Name: "S", Props: []Property{{Name: "timeout", Value: "2s"}}})
+	if err == nil || !strings.Contains(err.Error(), `unknown property "timeout"`) {
+		t.Fatalf("err = %v, want the unknown-property error", err)
 	}
 	if ext.binds != 0 {
 		t.Fatalf("Bind ran %d times for a rejected declaration", ext.binds)

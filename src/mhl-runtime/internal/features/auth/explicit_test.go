@@ -131,3 +131,35 @@ func TestRedactionDoesNotRewriteInsertedMask(t *testing.T) {
 		t.Fatal("inserted mask was rewritten")
 	}
 }
+
+// ResolvePlain (env("KEY", sensitive: false)) fails closed like Resolve but
+// does not declare the value a secret: a url stays readable, while a name
+// that looks like a credential is still masked, as any env() read is.
+func TestResolvePlainFailsClosedWithoutMasking(t *testing.T) {
+	isolatedRegistry(t)
+	t.Setenv("MHL_PLAIN_URL", "http://127.0.0.1:18793/")
+	t.Setenv("MHL_PLAIN_TIMEOUT", "2s")
+	t.Setenv("MHL_PLAIN_API_TOKEN", "tok-plain-4c2e")
+	t.Setenv("MHL_PLAIN_BLANK", "  ")
+
+	for _, key := range []string{"MHL_PLAIN_URL", "MHL_PLAIN_TIMEOUT"} {
+		value, err := ResolvePlain(`env("` + key + `")`)
+		if err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		if got := Redact("calling " + value); got != "calling "+value {
+			t.Fatalf("%s was masked: %q", key, got)
+		}
+	}
+	if _, err := ResolvePlain(`env("MHL_PLAIN_API_TOKEN")`); err != nil {
+		t.Fatal(err)
+	}
+	if got := Redact("tok-plain-4c2e"); got == "tok-plain-4c2e" {
+		t.Fatal("a credential-shaped name was not masked")
+	}
+	for _, key := range []string{"MHL_PLAIN_UNSET", "MHL_PLAIN_BLANK"} {
+		if _, err := ResolvePlain(`env("` + key + `")`); err == nil {
+			t.Fatalf("%s: expected it to fail closed", key)
+		}
+	}
+}

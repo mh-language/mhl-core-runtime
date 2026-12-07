@@ -6,7 +6,6 @@ import (
 	"github.com/alecthomas/participle/v2/lexer"
 
 	"github.com/mh-language/mhl-core-runtime/internal/extension"
-	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 )
 
@@ -74,16 +73,17 @@ func evalExtensionCall(ctx *evalCtx, decl *ast.Declaration, member string, call 
 // (`env("KEY")`, including `"Bearer " + env("KEY")`) is resolved through
 // internal/features/auth and fails closed on a missing value — reproducing
 // the old BuildRegistryWithError guarantee, now uniformly for every
-// extension kind and also registering the resolved secret for redaction.
+// extension kind and also registering the resolved secret for redaction
+// (requireCredentials) — except an `env("KEY", sensitive: false)`, whose value
+// is masked only as any env() read is. The spec's sensitive properties are
+// registered after evaluation, by the Registry, whatever the program wrote.
 func resolveExtensionDeclaration(ctx *evalCtx, decl *ast.Declaration, member string, depth int) (extension.Declaration, error) {
 	kind, name, props, _ := ast.AsExtension(decl)
 
 	out := make([]extension.Property, 0, len(props))
 	for _, p := range props {
-		for _, ref := range ast.CredentialRefs(p.Value) {
-			if _, err := auth.Resolve(ref); err != nil {
-				return extension.Declaration{}, fmt.Errorf("%s.%s: %w", name, member, err)
-			}
+		if err := requireCredentials(p.Value); err != nil {
+			return extension.Declaration{}, fmt.Errorf("%s.%s: %w", name, member, err)
 		}
 
 		var v any

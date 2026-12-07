@@ -409,6 +409,8 @@ workflow FindCustomer {
             <h3 id="property-rules" data-pt="Validar valores e mascarar credenciais">Validate values and redact credentials</h3>
             <p>Use <code>in [...]</code> for a closed set of strings. Lint catches invalid literals and the runtime checks evaluated values before binding. Put <code>in</code> before <code>sensitive</code> when combining them.</p>
             <p><code>sensitive</code> registers strings for redaction before binding. On an object, <code>sensitive [keys]</code> targets the values of those case-insensitive keys. The host masks registered values in errors, logs and captured stderr.</p>
+            <p>The <code>properties</code> block is the complete set. A declaration that gives a property the kind does not declare, such as a typo, is an error in <code>mhl lint</code> and before binding, so declare every property the extension reads.</p>
+            <p>A program may still read a property with <code>env("KEY")</code>, which is masked too. With <code>env("KEY", sensitive: false)</code> it is not, so do not rely on <code>env()</code> to mask a secret: mark every property that can carry one <code>sensitive</code>, a password or a connection string included.</p>
             <div class="code-examples" data-label="Property rule formats" data-pt-label="Formatos das regras de propriedades">
               <div>
                 <span>extension.mh</span>

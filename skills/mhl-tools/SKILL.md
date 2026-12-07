@@ -287,7 +287,10 @@ applies to a value read from the environment, never to a default:
   in output and in the string variables a checkpoint saves (a `--resume` reads them back
   masked), so keep `sensitive: true` for real secrets.
 - **Always** for `env("KEY")` in agent `command`/`args`/`env` and extension properties,
-  with or without `sensitive: true`.
+  with or without `sensitive: true`. A required value that is not a secret, such as a url,
+  takes `sensitive: false`: `url: env("A2A_URL", sensitive: false)` still fails when unset,
+  but is masked only by the automatic rule. Properties the package declares sensitive (the
+  credential `headers` of `mcp`/`a2a`) are masked anyway.
 
 Read every credential whose name falls outside the rule with `sensitive: true`.
 

@@ -242,7 +242,8 @@ func (r *Registry) Validate(decl Declaration) []Diagnostic {
 // declaration's kind, provider, name, and the content of its resolved properties, so a
 // re-resolve with identical config hits the cache while a changed config does
 // not. Before a first Bind, the owning spec's property rules are applied: a
-// value outside a property's Values fails the resolve (CheckValues), and the
+// property the spec does not declare fails the resolve (CheckDeclared), so
+// does a value outside a property's Values (CheckValues), and the
 // values it marks sensitive are registered with the host for redaction
 // (SensitiveValues, when the host is a SecretRegistrar).
 func (r *Registry) Resolve(decl Declaration) (Instance, error) {
@@ -259,6 +260,9 @@ func (r *Registry) Resolve(decl Declaration) (Instance, error) {
 		return inst, nil
 	}
 	if spec, ok := specFor(ext, decl.Kind); ok {
+		if err := CheckDeclared(spec, decl); err != nil {
+			return nil, err
+		}
 		if err := CheckValues(spec, decl); err != nil {
 			return nil, err
 		}

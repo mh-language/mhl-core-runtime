@@ -41,13 +41,40 @@ type Extension struct {
 // uses it to fail closed on an unset credential in an extension declaration's
 // properties before the extension is bound.
 func CredentialRefs(e *Expr) []string {
-	seen := map[string]bool{}
-	var out []string
-	add := func(ref string) {
-		if ref != "" && !seen[ref] {
-			seen[ref] = true
-			out = append(out, ref)
+	refs := CredentialReferences(e)
+	out := make([]string, len(refs))
+	for i, r := range refs {
+		out[i] = r.Ref
+	}
+	return out
+}
+
+// CredentialRef is one credential reference CredentialReferences found.
+type CredentialRef struct {
+	// Ref is the reference in its canonical form: env("KEY") or vault("KEY").
+	Ref string
+	// Masked is false only for an env() call the program declared
+	// `sensitive: false` (the literal) at every place it names KEY: the
+	// reference is still required (it fails closed when unset or blank),
+	// but its value is not a secret by declaration, only by the rule any
+	// env() read follows. Every other reference is masked.
+	Masked bool
+}
+
+// CredentialReferences is CredentialRefs with each reference's Masked flag.
+func CredentialReferences(e *Expr) []CredentialRef {
+	index := map[string]int{}
+	var out []CredentialRef
+	add := func(ref string, masked bool) {
+		if ref == "" {
+			return
 		}
+		if i, seen := index[ref]; seen {
+			out[i].Masked = out[i].Masked || masked
+			return
+		}
+		index[ref] = len(out)
+		out = append(out, CredentialRef{Ref: ref, Masked: masked})
 	}
 
 	var walkExpr func(*Expr)
@@ -132,7 +159,7 @@ func CredentialRefs(e *Expr) []string {
 		// env("KEY") / vault("KEY") as `Primary Ident` + a single Call trailer.
 		if (p.Ident == "env" || p.Ident == "vault") && len(pf.Ops) >= 1 && pf.Ops[0].Call != nil {
 			if key, ok := credentialKey(p.Ident, pf.Ops[0].Call.Args); ok {
-				add(p.Ident + `("` + key + `")`)
+				add(p.Ident+`("`+key+`")`, p.Ident != "env" || !declaredNotSensitive(pf.Ops[0].Call.Args))
 			}
 		}
 		// Recurse into every trailer's call arguments and index expressions.
@@ -217,10 +244,22 @@ func AsExtension(decl *Declaration) (kind, name string, props []*Property, ok bo
 	return decl.Extension.Kind, decl.Extension.Name, decl.Extension.Props, true
 }
 
+// declaredNotSensitive reports whether an env() call passes the literal
+// `sensitive: false`. Any other value, or none, leaves the reference masked.
+func declaredNotSensitive(args []*Argument) bool {
+	_, sensitive, err := EnvCallArgs(args)
+	if err != nil || sensitive == nil {
+		return false
+	}
+	b, literal := BoolValue(sensitive.Value)
+	return literal && !b
+}
+
 // credentialKey reports the variable a call to env or vault requires: the
 // literal name of a call without a default. env's default, by position or as
 // `default:`, opts the call out of credential treatment on purpose; its
-// `sensitive:` only widens masking, so `env("K", sensitive: true)` is still
+// `sensitive:` changes only masking (declaredNotSensitive), so
+// `env("K", sensitive: true)` and `env("K", sensitive: false)` are both still
 // required.
 func credentialKey(fn string, args []*Argument) (string, bool) {
 	if fn != "env" {

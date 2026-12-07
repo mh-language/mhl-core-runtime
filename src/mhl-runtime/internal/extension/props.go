@@ -5,10 +5,11 @@ import (
 	"strings"
 )
 
-// This file applies a DeclarationSpec's per-property rules (PropertySpec's
-// Values, Sensitive and SensitiveKeys) to a declaration. They are host-side
-// rules: the Registry applies them before Bind whatever the extension is
-// (built-in or external), and lint reuses the same wording for literals.
+// This file applies a DeclarationSpec's per-property rules (the property set
+// itself, then PropertySpec's Values, Sensitive and SensitiveKeys) to a
+// declaration. They are host-side rules: the Registry applies them before
+// Bind whatever the extension is (built-in or external), and lint reuses the
+// same wording for literals.
 
 // ValuesMessage is the one wording for a value outside a property's Values,
 // shared by lint (a literal) and the Registry (an evaluated value): e.g.
@@ -39,6 +40,33 @@ func quotedList(values []string) string {
 	default:
 		return strings.Join(quoted[:len(quoted)-1], ", ") + ", or " + quoted[len(quoted)-1]
 	}
+}
+
+// UnknownPropertyMessage is the one wording for a property the kind's spec
+// does not declare, shared by lint and the Registry (CheckDeclared): e.g.
+// `a2a "Raven": unknown property "poll_timout" — the a2a extension declares
+// only url, headers, timeout, poll_interval, poll_timeout`.
+func UnknownPropertyMessage(kind, name, prop string, spec DeclarationSpec) string {
+	if len(spec.Properties) == 0 {
+		return fmt.Sprintf("%s %q: unknown property %q — the %s extension declares no properties", kind, name, prop, kind)
+	}
+	names := make([]string, len(spec.Properties))
+	for i, p := range spec.Properties {
+		names[i] = p.Name
+	}
+	return fmt.Sprintf("%s %q: unknown property %q — the %s extension declares only %s", kind, name, prop, kind, strings.Join(names, ", "))
+}
+
+// CheckDeclared returns an error for the first property of decl its spec
+// does not declare. The extension never reads one, so a typo (`poll_timout:`)
+// or a property of a newer version would otherwise be dropped in silence.
+func CheckDeclared(spec DeclarationSpec, decl Declaration) error {
+	for _, p := range decl.Props {
+		if _, ok := spec.Property(p.Name); !ok {
+			return fmt.Errorf("%s", UnknownPropertyMessage(decl.Kind, decl.Name, p.Name, spec))
+		}
+	}
+	return nil
 }
 
 // CheckValues returns an error for the first property of decl whose spec

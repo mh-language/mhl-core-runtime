@@ -229,3 +229,59 @@ workflow W {
 		t.Fatalf("a blank credential was masked:\n%s", all)
 	}
 }
+
+// env("NAME", sensitive: false) in a declaration property (here an agent's
+// args; an extension property works the same) is still required, but its
+// value is not masked: a url stays readable in the reply and in any later
+// output that contains it. Without the argument it is masked.
+func TestCredentialReferenceSensitiveFalseStaysReadable(t *testing.T) {
+	chdirTemp(t)
+	t.Setenv("MHL_ARGS_PLAIN_URL", "http://127.0.0.1:18797/plain")
+	t.Setenv("MHL_ARGS_MASKED_URL", "http://127.0.0.1:18797/masked")
+	prog := func(ref string) string {
+		return `
+agent Echo {
+    command: "sh"
+    args: ["-c", "echo \"url=$0\"", ` + ref + `]
+}
+
+workflow W {
+    step S {
+        log("reply: " + Echo.run(prompt: "p"))
+        log("calling " + env("` + strings.Split(ref, `"`)[1] + `", "") + " again")
+    }
+}
+`
+	}
+	run := func(src string) (string, error) {
+		if err := os.WriteFile("w.mh", []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		err := cli.Run([]string{"run", "w.mh"}, &buf)
+		return buf.String(), err
+	}
+
+	out, err := run(prog(`env("MHL_ARGS_PLAIN_URL", sensitive: false)`))
+	if err != nil {
+		t.Fatalf("run: %v\n%s", err, out)
+	}
+	for _, want := range []string{"reply: url=http://127.0.0.1:18797/plain", "calling http://127.0.0.1:18797/plain again"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("output is missing %q:\n%s", want, out)
+		}
+	}
+
+	out, err = run(prog(`env("MHL_ARGS_MASKED_URL")`))
+	if err != nil {
+		t.Fatalf("run: %v\n%s", err, out)
+	}
+	if strings.Contains(out, "18797/masked") || !strings.Contains(out, "reply: url=[REDACTED]") {
+		t.Fatalf("env() without sensitive: false was not masked:\n%s", out)
+	}
+
+	out, err = run(prog(`env("MHL_ARGS_UNSET_URL", sensitive: false)`))
+	if err == nil || !strings.Contains(out+err.Error(), `environment variable "MHL_ARGS_UNSET_URL" is missing or empty`) {
+		t.Fatalf("err = %v, output = %s; want it to fail closed", err, out)
+	}
+}

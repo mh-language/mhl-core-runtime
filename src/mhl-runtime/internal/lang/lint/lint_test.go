@@ -2584,7 +2584,7 @@ func TestCheckExtensionOfficialKindNotInstalled(t *testing.T) {
 
 	// Installed, the kind's spec answers and the warning goes away.
 	lint.SetExtensionSpecs(func(path, kind, provider string) (extension.DeclarationSpec, bool) {
-		return extension.DeclarationSpec{Kind: kind}, kind == "mcp"
+		return extension.DeclarationSpec{Kind: kind, Properties: []extension.PropertySpec{{Name: "transport", Type: "string"}}}, kind == "mcp"
 	})
 	t.Cleanup(func() { lint.SetExtensionSpecs(nil) })
 	main := filepath.Join(t.TempDir(), "main.mh")
