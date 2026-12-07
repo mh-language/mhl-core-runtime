@@ -406,7 +406,12 @@ Key packages:
   `internal/extension/official/extensions.json` (id → `packages-v*` archive `#sha256=`, embedded;
   every package of one release — repoint it with `make official-list TAG=packages-vX.Y.Z`,
   `tools/official-list`), is what `mhl extension install <id>` installs (`cli.officialSource`;
-  tests swap it with `export_test.go`'s `SetOfficialList`). `official.InstallHint(kind, provider)`
+  tests swap it with `export_test.go`'s `SetOfficialList`). The `mhl.*` ids are reserved
+  (`cli/extension_reserved.go`, `checkReservedID`, shared by install and bundle): from a URL only
+  the archive whose `#sha256=` the list pins, else refused unless `--allow-unofficial`; a local
+  directory with a warning; both marked `LockEntry.Unofficial` (`bundleCurrent` rebuilds a bundle
+  marked otherwise). The packages' `smoke.sh` pass the flag after the source, which runtimes
+  before the reservation ignore (`install` read only `args[0]`). `official.InstallHint(kind, provider)`
   feeds the install hint appended to `Registry.Lookup`'s `unknown-extension-kind` /
   `unknown-extension-provider` errors and lint's warning on an unserved declaration
   (`missingOfficialPackage` in `lint/checks.go`; `lint.SetExtensionProviders` tells an absent

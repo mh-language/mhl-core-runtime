@@ -23,7 +23,7 @@ type bundlePin struct {
 	Extensions map[string]string `json:"extensions"`
 }
 
-const bundleUsage = "usage: mhl extension bundle <pin.json> --out <dir> [--target <goos>/<goarch>] [--only <id> ...]"
+const bundleUsage = "usage: mhl extension bundle <pin.json> --out <dir> [--target <goos>/<goarch>] [--only <id> ...] [--allow-unofficial]"
 
 // extensionBundle materializes a pin file into a bundled-extensions directory
 // for one platform: <out>/<id>/ per extension (its manifest, README and only
@@ -39,10 +39,14 @@ const bundleUsage = "usage: mhl extension bundle <pin.json> --out <dir> [--targe
 // (bundleCurrent). An empty pin removes the bundle: the runtime then ships
 // none. Each --only names one of the pin's ids, and the bundle then holds
 // those alone: `make test` bundles the official list's mhl.mcp and mhl.a2a,
-// the packages its tests run, out of the eight it pins.
+// the packages its tests run, out of the eight it pins. An `mhl.*` id
+// follows install's rule (checkReservedID): from an archive, only the one the
+// official list pins, unless --allow-unofficial; from a directory, with a
+// warning; either exception is marked unofficial in the bundle lock.
 func extensionBundle(args []string, out io.Writer) error {
 	var pinPath, outDir string
 	var only []string
+	allowUnofficial := false
 	goos, goarch := runtime.GOOS, runtime.GOARCH
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
@@ -52,6 +56,8 @@ func extensionBundle(args []string, out io.Writer) error {
 		case a == "--only" && i+1 < len(args):
 			i++
 			only = append(only, args[i])
+		case a == allowUnofficialFlag:
+			allowUnofficial = true
 		case a == "--target" && i+1 < len(args):
 			i++
 			var ok bool
@@ -88,6 +94,15 @@ func extensionBundle(args []string, out io.Writer) error {
 			picked[id] = source
 		}
 		pin.Extensions = picked
+	}
+	// The `mhl.*` reservation comes first, so a current bundle (bundleCurrent)
+	// cannot skip it; bundleOne repeats it for the warning.
+	for id, source := range pin.Extensions {
+		if as, ok := parseArchiveSource(source); ok {
+			if _, err := checkReservedID(id, reservedSource{remote: true, sha256: as.SHA256}, allowUnofficial, io.Discard); err != nil {
+				return fmt.Errorf("bundling %s: %w", id, err)
+			}
+		}
 	}
 	if err := checkBundleTarget(outDir); err != nil {
 		return err
@@ -127,7 +142,7 @@ func extensionBundle(args []string, out io.Writer) error {
 
 	lock := &external.Lock{Extensions: map[string]external.LockEntry{}}
 	for _, id := range ids {
-		entry, err := bundleOne(id, pin.Extensions[id], filepath.Dir(pinPath), stage, goos, goarch, out)
+		entry, err := bundleOne(id, pin.Extensions[id], filepath.Dir(pinPath), stage, goos, goarch, allowUnofficial, out)
 		if err != nil {
 			return fmt.Errorf("bundling %s: %w", id, err)
 		}
@@ -175,11 +190,17 @@ func bundleCurrent(pin bundlePin, outDir, goos, goarch string) bool {
 		return false
 	}
 	for id, source := range pin.Extensions {
-		if as, ok := parseArchiveSource(source); !ok || as.SHA256 == "" {
+		as, ok := parseArchiveSource(source)
+		if !ok || as.SHA256 == "" {
 			return false
 		}
 		entry, ok := lock.Extensions[id]
 		if !ok || entry.Source != source {
+			return false
+		}
+		// A lock that marks the package otherwise than the `mhl.*` rule does
+		// (one written before the rule) is rebuilt.
+		if want := strings.HasPrefix(id, officialPrefix) && !isOfficialArchive(id, as.SHA256); entry.Unofficial != want {
 			return false
 		}
 		dir := filepath.Join(outDir, id)
@@ -207,11 +228,18 @@ func bundleCurrent(pin bundlePin, outDir, goos, goarch string) bool {
 
 // bundleOne fetches one pinned extension and vendors it, for goos/goarch,
 // into stage/<id>, returning its lock entry.
-func bundleOne(id, source, pinDir, stage, goos, goarch string, out io.Writer) (external.LockEntry, error) {
+func bundleOne(id, source, pinDir, stage, goos, goarch string, allowUnofficial bool, out io.Writer) (external.LockEntry, error) {
 	src := source
+	var unofficial bool
 	if as, ok := parseArchiveSource(source); ok {
 		if as.SHA256 == "" {
 			return external.LockEntry{}, fmt.Errorf("%s: a bundled archive must be pinned with #sha256=<hex>", source)
+		}
+		// The pinned id is the package's (checked below), so the reservation
+		// applies before anything is downloaded.
+		var err error
+		if unofficial, err = checkReservedID(id, reservedSource{remote: true, sha256: as.SHA256}, allowUnofficial, out); err != nil {
+			return external.LockEntry{}, err
 		}
 		dir, cleanup, err := fetchArchiveSource(context.Background(), as, out)
 		if err != nil {
@@ -226,6 +254,7 @@ func bundleOne(id, source, pinDir, stage, goos, goarch string, out io.Writer) (e
 		if fi, err := os.Stat(src); err != nil || !fi.IsDir() {
 			return external.LockEntry{}, fmt.Errorf("%q is neither an archive URL (….tar.gz / .zip#sha256=hex) nor a package directory", source)
 		}
+		unofficial, _ = checkReservedID(id, reservedSource{}, allowUnofficial, out) // a directory is never refused
 	}
 
 	manifestPath, ok := external.FindManifestFile(src)
@@ -261,5 +290,5 @@ func bundleOne(id, source, pinDir, stage, goos, goarch string, out io.Writer) (e
 		return external.LockEntry{}, err
 	}
 	fmt.Fprintf(out, "%s %s: %s\n", id, m.Version, filepath.ToSlash(exeRel))
-	return external.LockEntry{Version: m.Version, SHA256: sum, PackageSHA256: packageSum, Source: source}, nil
+	return external.LockEntry{Version: m.Version, SHA256: sum, PackageSHA256: packageSum, Source: source, Unofficial: unofficial}, nil
 }

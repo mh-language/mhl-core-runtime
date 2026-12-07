@@ -65,7 +65,10 @@ pipeline W {
 EOF
 
 echo "==> project: $PROJ"
-( cd "$PROJ" && "$MHL" extension install "$EXTENSION_SOURCE" )
+# The package under test is not the archive the runtime's official list pins:
+# a runtime that reserves the mhl.* ids takes a URL only with --allow-unofficial
+# (a directory with a warning), and an older one ignores the flag after the source.
+( cd "$PROJ" && "$MHL" extension install "$EXTENSION_SOURCE" --allow-unofficial )
 ( cd "$PROJ" && "$MHL" extension doctor )
 
 diagnose() {

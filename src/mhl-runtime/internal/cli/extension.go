@@ -212,11 +212,29 @@ var (
 	officialIDs    = official.IDs
 )
 
+func installUsage() string {
+	return fmt.Sprintf("usage: mhl extension install <dir | official id (%s) | git-url[//subdir][#ref] | archive-url(.tar.gz|.zip)[#sha256=hex]> [%s]",
+		strings.Join(officialIDs(), ", "), allowUnofficialFlag)
+}
+
 func extensionInstall(args []string, out io.Writer) error {
-	if len(args) == 0 {
-		return fmt.Errorf("usage: mhl extension install <dir | official id (%s) | git-url[//subdir][#ref] | archive-url(.tar.gz|.zip)[#sha256=hex]>", strings.Join(officialIDs(), ", "))
+	var spec string
+	allowUnofficial := false
+	for _, a := range args {
+		switch {
+		case a == allowUnofficialFlag:
+			allowUnofficial = true
+		case strings.HasPrefix(a, "-"):
+			return fmt.Errorf("unknown flag %q\n%s", a, installUsage())
+		case spec == "":
+			spec = a
+		default:
+			return fmt.Errorf("unexpected argument %q\n%s", a, installUsage())
+		}
 	}
-	spec := args[0]
+	if spec == "" {
+		return fmt.Errorf("%s", installUsage())
+	}
 
 	// A local directory always wins. Otherwise the spec is an official
 	// package id (mhl.mcp), which installs the archive this runtime's list
@@ -225,6 +243,7 @@ func extensionInstall(args []string, out io.Writer) error {
 	// also satisfies the git-URL shape.
 	src := spec
 	var srcRef, srcCommit, officialID string
+	var origin reservedSource // a local directory unless set below
 	if fi, err := os.Stat(spec); err != nil || !fi.IsDir() {
 		if source, ok := officialSource(spec); ok {
 			fmt.Fprintf(out, "%s: the official package, from %s\n", spec, source)
@@ -238,6 +257,7 @@ func extensionInstall(args []string, out io.Writer) error {
 			}
 			defer cleanup()
 			src, srcRef = dir, as.Raw
+			origin = reservedSource{remote: true, sha256: as.SHA256}
 		default:
 			gs, gok := parseGitSource(spec)
 			if !gok {
@@ -249,6 +269,7 @@ func extensionInstall(args []string, out io.Writer) error {
 			}
 			defer cleanup()
 			src, srcRef, srcCommit = dir, gs.Raw, commit
+			origin = reservedSource{remote: true}
 		}
 	}
 
@@ -262,6 +283,10 @@ func extensionInstall(args []string, out io.Writer) error {
 	}
 	if officialID != "" && m.ID != officialID {
 		return fmt.Errorf("the package's id is %q, not the official %q", m.ID, officialID)
+	}
+	unofficial, err := checkReservedID(m.ID, origin, allowUnofficial, out)
+	if err != nil {
+		return err
 	}
 
 	// Resolve the binary for this host up front: it fails clearly ("no
@@ -319,6 +344,7 @@ func extensionInstall(args []string, out io.Writer) error {
 	}
 	lock.Extensions[m.ID] = external.LockEntry{
 		Version: m.Version, SHA256: sum, PackageSHA256: packageSum, Source: srcRef, Commit: srcCommit,
+		Unofficial: unofficial,
 	}
 	lock.NormalizeVersion()
 	backup := dest + ".previous"

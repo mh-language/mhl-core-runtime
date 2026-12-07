@@ -37,6 +37,19 @@ Per-tag release notes are also generated automatically on the
 - **`mhl extension bundle --only <id>`.** Bundles just the named packages of the pin file.
   Repeat it to name several.
 
+### Changed
+
+- **The `mhl.*` ids are reserved for the official packages.** `mhl extension install` and
+  `mhl extension bundle` take such a package from an archive or git URL only when it is the
+  archive the official list pins: same `#sha256=`, from any URL. Anything else is refused, so
+  a package cannot pass for an official one.
+  - `--allow-unofficial`, after the source, lets it through with a warning.
+  - A local directory is allowed with a warning, for a development build.
+  - The project or bundle lock marks either exception as `"unofficial": true`.
+  - Other ids are unaffected.
+  - `mhl extension install` now refuses an unknown flag or a second source instead of ignoring
+    it.
+
 ### Fixed
 
 - **A blank secret no longer masks every space.** `env(name, sensitive: true)` and a credential

@@ -31,12 +31,17 @@ type Lock struct {
 // given, Commit is the 40-hex commit it resolved to — together they make a
 // git install auditable and reproducible. A local-directory install leaves
 // both empty, and an older lock without them still loads unchanged.
+// Unofficial marks a package whose id is in the official packages' `mhl.*`
+// namespace but which is not the archive the runtime's official list pins: a
+// local development build, or a remote one installed with
+// --allow-unofficial.
 type LockEntry struct {
 	Version       string `json:"version"`
 	SHA256        string `json:"sha256"`
 	PackageSHA256 string `json:"package_sha256,omitempty"`
 	Source        string `json:"source,omitempty"`
 	Commit        string `json:"commit,omitempty"`
+	Unofficial    bool   `json:"unofficial,omitempty"`
 }
 
 // LoadLock reads path. A missing file is not an error — it means "this

@@ -204,6 +204,12 @@ workflow Calculate {
               <summary id="lock-discovery" data-pt="Onde o MHL procura a extensão">Where MHL finds a locked extension</summary>
               <p>For a project pin, MHL looks under <code>.mhl/extensions/&lt;id&gt;</code> first, then <code>~/.mhl/extensions/&lt;id&gt;</code>. The lock is the allow-list. A file copied into either directory still needs a matching pin. MHL verifies the executable hash before loading it.</p>
             </details>
+
+            <details class="doc-note">
+              <summary id="reserved-ids" data-pt="Ids reservados mhl.*">Reserved <code>mhl.*</code> ids</summary>
+              <p>Ids starting with <code>mhl.</code> belong to the official packages. From an archive or git URL, <code>mhl extension install</code> takes such a package only when it is the archive the runtime's official list pins: its <code>#sha256=</code> is the listed one, whatever URL serves it. <code>mhl extension install mhl.data.sqlite</code> always is. Anything else is refused, unless you pass <code>--allow-unofficial</code> after the source.</p>
+              <p>A local directory is allowed with a warning, for a development build of an official package. Both exceptions are recorded in <code>.mhl/extensions.lock</code> as <code>"unofficial": true</code>. Pick another prefix for your own packages, such as <code>com.acme.</code>.</p>
+            </details>
           </section>
 
           <section class="doc-section" id="model" data-title="external process host first use lifecycle start request id shutdown cli runtime">
@@ -617,7 +623,7 @@ mhl extension install "${url}#sha256=${SHA256}"</code></pre>
             </div>
             <details class="doc-note">
               <summary id="bundle-validation" data-pt="Como o bundle valida cada pacote">How a bundle validates each package</summary>
-              <p>The bundle command accepts a local directory or a remote archive with a SHA-256 pin. It checks the package id, vendors the target's binary, and writes the bundle lock. The runtime verifies the selected executable on discovery. A project pin for the same id takes precedence. Repeat <code>--only &lt;id&gt;</code> to bundle just those packages of the pin.</p>
+              <p>The bundle command accepts a local directory or a remote archive with a SHA-256 pin. It checks the package id, vendors the target's binary, and writes the bundle lock. The runtime verifies the selected executable on discovery. A project pin for the same id takes precedence. Repeat <code>--only &lt;id&gt;</code> to bundle just those packages of the pin. A <a href="#reserved-ids">reserved <code>mhl.*</code> id</a> follows the install rule: from an archive, only the one the official list pins unless <code>--allow-unofficial</code>; from a directory, with a warning; the bundle lock marks both exceptions.</p>
             </details>
           </section>
 

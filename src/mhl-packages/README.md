@@ -175,13 +175,20 @@ mhl extension install mhl.mcp
 mhl extension install mhl.state.postgres
 ```
 
+The `mhl.*` ids are reserved for these packages. A runtime that enforces the reservation takes
+an `mhl.*` package from a URL only as the archive its official list pins. A build of your own,
+such as `dist/release/<name>.tar.gz` or a release your runtime does not list, needs
+`--allow-unofficial` after the source. A package directory installs with a warning. The lock
+marks either as `"unofficial": true`. Each `smoke.sh` passes the flag, and a runtime from
+before the reservation ignores it.
+
 For a package your runtime does not list, or another version, choose an extension bundle from the repository's
 [`packages-v*` releases](https://github.com/mh-language/mhl-core-runtime/releases?q=packages-v&expanded=true),
 copy the package hash from that release's `SHA256SUMS`, and run, replacing
 `<bundle-tag>` and `<sha256>`:
 
 ```sh
-mhl extension install 'https://github.com/mh-language/mhl-core-runtime/releases/download/<bundle-tag>/mhl-store-postgres.tar.gz#sha256=<sha256>'
+mhl extension install 'https://github.com/mh-language/mhl-core-runtime/releases/download/<bundle-tag>/mhl-store-postgres.tar.gz#sha256=<sha256>' --allow-unofficial
 mhl extension doctor
 ```
 
