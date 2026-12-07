@@ -26,7 +26,7 @@ Per-tag release notes are also generated automatically on the
 
 ### Changed
 
-- `mhl extension install` installs the official packages of `packages-v1.2.0`: `mhl.a2a` 1.1.0,
+- `mhl extension install` installs the official packages of `packages-v1.3.0`: `mhl.a2a` 1.2.0,
   `mhl.state.postgres` 1.0.1, `mhl.state.redis` 1.0.1, `mhl.state.sqlite` 1.0.1.
 - **A property an extension does not declare is an error.** It used to be dropped without a
   word: `poll_timout: 5s` (a typo) or `timeout:` on a package version without it did nothing.
