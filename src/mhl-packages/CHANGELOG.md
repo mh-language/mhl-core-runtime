@@ -7,6 +7,8 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.3.0 — 2026-12-07
+
 ### Added
 
 - **`mhl.a2a` 1.2.0: a deadline for each request.**
