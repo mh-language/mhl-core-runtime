@@ -447,14 +447,21 @@ func (s *server) taskView(t *task) map[string]any {
 	if t.state == "completed" && t.result != nil {
 		// Redact resolved credentials before the result artifact leaves the
 		// process (recurses into nested objects/arrays).
-		text, _ := json.MarshalIndent(runtime.RedactVars(t.result.Vars), "", "  ")
-		if t.result.Vars == nil {
-			text = []byte("{}")
+		data := runtime.RedactVars(t.result.Vars)
+		if data == nil {
+			data = map[string]any{}
 		}
+		text, _ := json.MarshalIndent(data, "", "  ")
+		// The result twice: as JSON text, first (what a caller reading
+		// parts[0].text has always found), then as a data part, the typed
+		// form A2A has for the application/json the Agent Card advertises.
 		view["artifacts"] = []map[string]any{{
 			"artifactId": "result",
 			"name":       "result",
-			"parts":      []map[string]any{{"kind": "text", "text": string(text)}},
+			"parts": []map[string]any{
+				{"kind": "text", "text": string(text)},
+				{"kind": "data", "data": data},
+			},
 		}}
 	}
 	return view

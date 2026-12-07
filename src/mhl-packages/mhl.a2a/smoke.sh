@@ -9,7 +9,8 @@
 # a2a_test.go) — send polling a task to completion with an env() credential,
 # agent_card, a literal Authorization header redacted from output, an
 # input-required task rejected — and that the locked package, not the
-# built-in, served the calls. Override the runtime with: MHL=/path/to/mhl
+# built-in, served the calls. Since 1.1.0 also: send's skill:/input: as
+# message metadata, wait: false, a task's data part, and on_error: "result". Override the runtime with: MHL=/path/to/mhl
 # EXTENSION_SOURCE can select a release archive URL (including #sha256=...).
 #
 # Exit 77 means "skipped": the runtime predates the extension precedence that
@@ -46,10 +47,11 @@ cleanup() { [[ -n "$AGENT_PID" ]] && kill "$AGENT_PID" 2>/dev/null || true; rm -
 trap cleanup EXIT
 
 # The fake agent. /a2a: message/send returns a working task, the second
-# tasks/get completes it. /input: the task stops in input-required. GET
-# /.well-known/agent-card.json: the card. Every request is appended to
-# requests.jsonl (method, path, Authorization, User-Agent) for the assertions
-# below.
+# tasks/get completes it. /input: the task stops in input-required. /typed:
+# message/send returns a submitted task, tasks/get of it a completed one with
+# a data part, of any other id error -32001. GET /.well-known/agent-card.json:
+# the card. Every request is appended to requests.jsonl (method, path,
+# Authorization, User-Agent, params) for the assertions below.
 cat > "$PROJ/agent.py" <<'PY'
 import http.server, json, sys, threading
 
@@ -61,11 +63,12 @@ class Agent(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def record(self, method):
+    def record(self, method, params=None):
         with lock, open(log_path, "a") as f:
             f.write(json.dumps({"method": method, "path": self.path,
                                 "authorization": self.headers.get("Authorization"),
-                                "user_agent": self.headers.get("User-Agent")}) + "\n")
+                                "user_agent": self.headers.get("User-Agent"),
+                                "params": params}) + "\n")
 
     def reply(self, body):
         data = json.dumps(body).encode()
@@ -85,7 +88,19 @@ class Agent(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         method = req["method"]
-        self.record(method)
+        self.record(method, req.get("params"))
+        if self.path == "/typed":
+            if method == "message/send":
+                result = {"kind": "task", "id": "task-2", "status": {"state": "submitted"}}
+            elif req["params"].get("id") == "task-2":
+                result = {"kind": "task", "id": "task-2", "status": {"state": "completed"},
+                          "artifacts": [{"parts": [{"kind": "text", "text": "{\"issue\": 42}"},
+                                                   {"kind": "data", "data": {"status": "registered", "issue": 42}}]}]}
+            else:
+                self.reply({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32001, "message": "task not found"}})
+                return
+            self.reply({"jsonrpc": "2.0", "id": req["id"], "result": result})
+            return
         task = {"kind": "task", "id": "task-1", "status": {"state": "working"}}
         if self.path == "/input":
             task["status"]["state"] = "input-required"
@@ -163,6 +178,23 @@ pipeline NeedsInput {
 }
 EOF
 
+cat > "$PROJ/typed.mh" <<EOF
+extension a2a Typed {
+    url: "$URL/typed"
+}
+
+pipeline TypedSkill {
+    step submit {
+        var t = Typed.send(skill: "Register", input: {notification_id: "n-1", issue_number: 42}, wait: false)
+        log("submitted: \${t.state} \${t.task_id}")
+        var done = Typed.get_task(t.task_id)
+        log("data: \${done.data.status} \${done.data.issue}")
+        var e = Typed.get_task("nope", on_error: "result")
+        log("error: \${e.kind} \${e.reason} \${e.code} \${e.method}")
+    }
+}
+EOF
+
 echo "==> project: $PROJ"
 echo "==> mhl:     $MHL"
 ( cd "$PROJ" && "$MHL" extension install "$EXTENSION_SOURCE" )
@@ -176,11 +208,17 @@ if ! ( cd "$PROJ" && A2A_TOKEN=sk-test-1 "$MHL" run main.mh ) >"$OUT" 2>&1; then
   echo "--- $REQS ---"; cat "$REQS" 2>/dev/null || true
   exit 1
 fi
+TYPED_OUT="$PROJ/typed.out"
+if ! ( cd "$PROJ" && "$MHL" run typed.mh ) >"$TYPED_OUT" 2>&1; then
+  echo "--- mhl run typed.mh failed ---"; cat "$TYPED_OUT"
+  exit 1
+fi
 INPUT_OUT="$PROJ/input.out"
 input_status=0
 ( cd "$PROJ" && "$MHL" run input.mh ) >"$INPUT_OUT" 2>&1 || input_status=$?
 
 echo "--- run output ---"; cat "$OUT"
+echo "--- typed-skill run ---"; cat "$TYPED_OUT"
 echo "--- input-required run (must fail) ---"; cat "$INPUT_OUT"
 echo "--- requests seen by the fake agent ---"; cat "$REQS"
 
@@ -203,8 +241,20 @@ grep -q '"authorization": "Bearer literal-tok-123456"' "$REQS" || fails+=("the l
 grep -q 'Helper.send: remote agent is waiting on additional input (task state "input-required")' "$INPUT_OUT" \
   || fails+=("the input-required error does not read as the built-in's")
 
+for want in "submitted: submitted task-2" "data: registered 42" "error: error rpc -32001 tasks/get"; do
+  grep -qF "$want" "$TYPED_OUT" || fails+=("typed-skill output is missing \"$want\"")
+done
+TYPED_SEND="$(grep '"method": "message/send", "path": "/typed"' "$REQS" || true)"
+grep -qF '"skill": "Register"' <<<"$TYPED_SEND" && grep -qF '"notification_id": "n-1"' <<<"$TYPED_SEND" \
+  && grep -qF '"issue_number": 42' <<<"$TYPED_SEND" && grep -qF '"metadata": {' <<<"$TYPED_SEND" \
+  || fails+=("send did not carry skill: and input: as message metadata")
+grep -qF '"blocking": false' <<<"$TYPED_SEND" \
+  || fails+=("wait: false did not send configuration.blocking false")
+[[ $(grep -c '"method": "tasks/get", "path": "/typed"' "$REQS") -eq 2 ]] \
+  || fails+=("wait: false polled tasks/get (want only the two explicit get_task calls)")
+
 if [[ ${#fails[@]} -eq 0 ]]; then
-  echo "PASS — send/poll, agent_card, header redaction and input-required through the mhl.a2a package"
+  echo "PASS — send/poll, agent_card, header redaction, input-required, typed skill, wait: false and on_error through the mhl.a2a package"
 else
   printf 'FAIL:\n'; printf '  - %s\n' "${fails[@]}"
   exit 1

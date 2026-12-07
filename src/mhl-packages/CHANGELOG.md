@@ -7,6 +7,26 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+### Added
+
+- **`mhl.a2a` 1.1.0: typed skills, sending without waiting, and errors as values.**
+  - `send(skill: "Register", input: {...})` sends `message.metadata.skill` and
+    `message.metadata.input`, which `mhl serve a2a` reads to pick the skill and its inputs.
+    The message text is then optional. `metadata: {...}` adds other keys for other agents.
+  - `send(..., wait: false)` returns the task right after `message/send`, usually `submitted`
+    or `working`, without polling. Follow it with `get_task(task_id)`.
+  - `on_error: "result"` on every method returns a failure the agent or the network caused as
+    `{kind: "error", method, reason, code, http_status, message, task_id, state}` instead of
+    raising. `reason` is `rpc`, `http`, `transport`, `invalid_response`, `poll_timeout` or
+    `interrupted`, so a poll timeout (the task is still running) is no longer mistaken for a
+    transport failure. `code` is the JSON-RPC code, the HTTP status, or 0. Argument mistakes
+    and a cancelled call still raise.
+  - Results have a `data` field: the object of the first data part, or `null`. It carries the
+    typed output `mhl serve a2a` now adds to a completed task.
+  - An unknown named argument, or too many positional ones, is now an error instead of being
+    ignored, so a typo such as `wiat: false` cannot make a call wait.
+  - A plain `send("text")` is unchanged.
+
 ### Fixed
 
 - **`mhl.state.postgres`, `mhl.state.redis` and `mhl.state.sqlite` 1.0.1: each declaration

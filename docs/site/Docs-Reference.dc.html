@@ -2173,7 +2173,7 @@ var info = IssueTracker.discover()</code></pre></div>
 <details class="doc-note"><summary id="protocol">Protocol</summary><p>A stateless <code>2026-07-28</code> call keeps no session between calls — each is fully independent, self-identifying with its protocol version, capabilities, and a <code>{name: "mhl", version}</code> <code>clientInfo</code>. <code>"auto"</code> (the default) may fall back to a short <code>initialize</code>/<code>notifications/initialized</code> handshake for a server on the <code>2025-11-25</code> or <code>2025-06-18</code> revisions; that handshake session lives only for the one call. A credential that fails to resolve aborts the call instead of sending a request with an empty header.</p></details>
 </section>
 
-<section class="feature doc-section" id="a2a" data-title="a2a agent2agent protocol remote agent send agent_card get_task cancel task message json-rpc message/send tasks/get tasks/cancel well-known agent-card poll blocking context">
+<section class="feature doc-section" id="a2a" data-title="a2a agent2agent protocol remote agent send agent_card get_task cancel task message json-rpc message/send tasks/get tasks/cancel well-known agent-card poll blocking context skill input metadata wait on_error error code data typed">
 <h2><code>extension a2a</code></h2>
 
 <p class="feature-lede">Declares a stateless connection to a remote agent that speaks the <a href="https://a2a-protocol.org/latest/specification/">Agent2Agent (A2A)</a> protocol, revision 0.2.x: JSON-RPC 2.0 over HTTP(S) with header-based auth. Send it a message with <code>Agent.send("...")</code>, read its published capabilities with <code>Agent.agent_card()</code>, and poll or abort a running task with <code>Agent.get_task(id)</code> / <code>Agent.cancel(id)</code>. Served by the official package <code>mhl.a2a</code>: run <code>mhl extension install mhl.a2a</code> once in the project.</p>
@@ -2195,22 +2195,33 @@ var card = Translator.agent_card()    // /.well-known/agent-card.json
 var again = Translator.send("and to German?", context: reply.context_id)
 
 var status = Translator.get_task(reply.task_id)
-var stopped = Translator.cancel(reply.task_id)</code></pre></div>
+var stopped = Translator.cancel(reply.task_id)
+
+// a typed skill of `mhl serve a2a`, without waiting
+var t = Registry.send(skill: "Register", input: {issue_number: 42}, wait: false)
+var done = Registry.get_task(t.task_id, on_error: "result")
+if (done.kind == "error" &amp;&amp; done.code == -32001) { /* the server lost it */ }
+log(done.data)                        // the workflow's output, an object</code></pre></div>
           </div>
 
 <span id="a2a-client" class="doc-anchor" aria-hidden="true"></span>
 
 <div class="table-scroll"><table class="doc-table signature-table"><thead><tr><th scope="col">Signature</th><th scope="col">Semantics</th></tr></thead><tbody>
-<tr><th scope="row" class="signature">Name.send(message: string, context?: string) → object</th><td>Issues <code>message/send</code>. A non-terminal task is polled with <code>tasks/get</code>. Message results are normalized to <code>{kind, text, parts, message_id, context_id}</code>; tasks include id, state, artifacts, history, and status.</td></tr>
-<tr><th scope="row" class="signature">Name.agent_card() → object</th><td>GETs <code>/.well-known/agent-card.json</code> from the endpoint origin.</td></tr>
-<tr><th scope="row" class="signature">Name.get_task(id: string, history_length?: number) → object</th><td>Issues <code>tasks/get</code>.</td></tr>
-<tr><th scope="row" class="signature">Name.cancel(id: string) → object</th><td>Issues <code>tasks/cancel</code>.</td></tr>
+<tr><th scope="row" class="signature">Name.send(message?: string, context?: string, skill?: string, input?: object, metadata?: object, wait?: bool, on_error?: string) → object</th><td>Issues <code>message/send</code>. A non-terminal task is polled with <code>tasks/get</code>. Message results are normalized to <code>{kind, text, data, parts, message_id, context_id}</code>; tasks include id, state, data, artifacts, history, and status. <code>skill</code>, <code>input</code>, <code>metadata</code>, <code>wait</code> and <code>on_error</code> are passed by name; see below.</td></tr>
+<tr><th scope="row" class="signature">Name.agent_card(on_error?: string) → object</th><td>GETs <code>/.well-known/agent-card.json</code> from the endpoint origin.</td></tr>
+<tr><th scope="row" class="signature">Name.get_task(id: string, history_length?: number, on_error?: string) → object</th><td>Issues <code>tasks/get</code>. An unknown task is JSON-RPC error -32001.</td></tr>
+<tr><th scope="row" class="signature">Name.cancel(id: string, on_error?: string) → object</th><td>Issues <code>tasks/cancel</code>.</td></tr>
 </tbody></table></div>
 
 <ul class="plain-list">
             <li><code>url</code> is the remote agent's JSON-RPC endpoint; <code>headers</code> carry auth, with <code>env("NAME")</code> resolving a credential only when needed and keeping it out of source.</li>
-            <li>The result is a normalized object: a message is <code>{kind: "message", text, parts, message_id, context_id}</code>; a task is <code>{kind: "task", task_id, context_id, state, text, artifacts, history, status}</code>. <code>text</code> is the concatenation of every text part — a convenience; the raw <code>parts</code>/<code>artifacts</code> are still there.</li>
+            <li>The result is a normalized object: a message is <code>{kind: "message", text, data, parts, message_id, context_id}</code>; a task is <code>{kind: "task", task_id, context_id, state, text, data, artifacts, history, status}</code>. <code>text</code> is the concatenation of every text part — a convenience; the raw <code>parts</code>/<code>artifacts</code> are still there. <code>data</code> is the object of the first data part, or <code>null</code>: a skill served by <code>mhl serve a2a</code> puts its output there.</li>
             <li>A task that stops in <code>input-required</code> or <code>auth-required</code> is rejected with a clear error — mhl's A2A client cannot gather and resubmit that input.</li>
+            <li><code>skill:</code> and <code>input:</code> send <code>message.metadata.skill</code> and <code>message.metadata.input</code>, which <code>mhl serve a2a</code> reads to pick the skill and its inputs; the message text is then optional and defaults to the skill's name. <code>metadata:</code> adds other keys for other agents; a key given both ways is an error.</li>
+            <li><code>wait: false</code> returns the task right after <code>message/send</code>, usually <code>submitted</code> or <code>working</code>, without polling. Keep its <code>task_id</code> and follow it with <code>get_task</code>.</li>
+            <li><code>on_error: "result"</code>, on any method, returns a failure the agent or the network caused as <code>{kind: "error", method, reason, code, http_status, message, task_id, state}</code> instead of raising, since <code>catch (e)</code> only binds text. <code>reason</code> is <code>"rpc"</code> (<code>code</code> = the JSON-RPC code), <code>"http"</code> (<code>code</code> = the status), <code>"transport"</code> (no response, <code>code</code> 0), <code>"invalid_response"</code>, <code>"poll_timeout"</code> (the task is still running remotely: follow <code>task_id</code> rather than sending again) or <code>"interrupted"</code>. An argument mistake and a cancelled call still raise. The default is <code>"error"</code>.</li>
+            <li>An unknown named argument, or more positional ones than the method takes, is an error.</li>
+            <li><code>skill:</code>, <code>input:</code>, <code>metadata:</code>, <code>wait:</code>, <code>on_error:</code> and <code>data</code> need <code>mhl.a2a</code> 1.1.0 or newer.</li>
           </ul>
 
 <details class="doc-note"><summary id="stateless">Stateless</summary><p>Every method is one or more independent requests with no session between them; a blocking <code>.send</code> that polls keeps no state beyond the task id. A credential that fails to resolve aborts the call before any request. Streaming (<code>message/stream</code>) and push notifications are not implemented yet.</p></details>

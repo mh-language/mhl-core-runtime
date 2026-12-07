@@ -98,12 +98,23 @@ type rpcResponse struct {
 
 // a2aError is any transport- or protocol-level failure, worded as the
 // built-in words it so a program's error text does not change with the move.
+//
+// Reason classifies a failure the remote agent or the network caused, which
+// `on_error: "result"` hands back as a value (errorResult): "rpc" (a JSON-RPC
+// error), "http" (a non-2xx status), "transport" (no usable response),
+// "invalid_response" (a reply that is not JSON-RPC) or "poll_timeout". An
+// empty Reason is a mistake in the declaration or the call (no url, an url
+// that does not parse): it always raises.
 type a2aError struct {
-	Agent   string // declared agent name
-	Method  string // A2A method, or "agent_card"
-	Code    int    // JSON-RPC error code, HTTP status, or 0 for a transport failure
-	Message string
-	Err     error
+	Agent      string // declared agent name
+	Method     string // A2A method, or "agent_card"
+	Reason     string
+	Code       int // JSON-RPC error code, HTTP status, or 0 for a transport failure
+	HTTPStatus int // status of the response that failed; 0 when none was read
+	TaskID     string
+	State      string // poll_timeout: the task's last state
+	Message    string
+	Err        error
 }
 
 func (e *a2aError) Error() string {
@@ -186,6 +197,7 @@ func (c *client) sendAndWait(ctx context.Context, cfg config, params any) (json.
 	for {
 		select {
 		case <-ctx.Done():
+			// No Reason: a cancelled call always raises.
 			return nil, &a2aError{Agent: cfg.Name, Method: "tasks/get", Message: fmt.Sprintf("stopped polling task %s", id), Err: ctx.Err()}
 		case <-tick.C:
 		}
@@ -200,6 +212,9 @@ func (c *client) sendAndWait(ctx context.Context, cfg config, params any) (json.
 			return nil, &a2aError{
 				Agent:   cfg.Name,
 				Method:  "tasks/get",
+				Reason:  "poll_timeout",
+				TaskID:  id,
+				State:   state,
 				Message: fmt.Sprintf("task %s did not reach a terminal state within %s (last state %q)", id, cfg.pollTimeout(), state),
 			}
 		}
@@ -225,12 +240,12 @@ func (c *client) cancelTask(ctx context.Context, cfg config, id string) (json.Ra
 // the agent's origin, so the configured URL's own path (e.g. "/a2a") is
 // replaced with /.well-known/agent-card.json.
 func (c *client) agentCard(ctx context.Context, cfg config) (json.RawMessage, error) {
-	fail := func(msg string, code int, err error) error {
-		return &a2aError{Agent: cfg.Name, Method: "agent_card", Code: code, Message: msg, Err: err}
+	fail := func(reason, msg string, code, status int, err error) error {
+		return &a2aError{Agent: cfg.Name, Method: "agent_card", Reason: reason, Code: code, HTTPStatus: status, Message: msg, Err: err}
 	}
 	base, err := url.Parse(cfg.URL)
 	if err != nil {
-		return nil, fail("invalid url", 0, err)
+		return nil, fail("", "invalid url", 0, 0, err)
 	}
 	base.Path = wellKnownCardPath
 	base.RawPath = ""
@@ -241,79 +256,79 @@ func (c *client) agentCard(ctx context.Context, cfg config) (json.RawMessage, er
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base.String(), nil)
 	if err != nil {
-		return nil, fail("building request", 0, err)
+		return nil, fail("", "building request", 0, 0, err)
 	}
 	setHeaders(req, cfg)
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fail("request failed", 0, err)
+		return nil, fail("transport", "request failed", 0, 0, err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fail("reading response body", 0, err)
+		return nil, fail("transport", "reading response body", 0, resp.StatusCode, err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fail("HTTP "+resp.Status, resp.StatusCode, nil)
+		return nil, fail("http", "HTTP "+resp.Status, resp.StatusCode, resp.StatusCode, nil)
 	}
 	body = bytes.TrimSpace(body)
 	if !json.Valid(body) {
-		return nil, fail("response body is not valid JSON", 0, nil)
+		return nil, fail("invalid_response", "response body is not valid JSON", 0, resp.StatusCode, nil)
 	}
 	return json.RawMessage(body), nil
 }
 
 // rpcCall issues one stateless JSON-RPC 2.0 POST and returns its result.
 func (c *client) rpcCall(ctx context.Context, cfg config, method string, params any) (json.RawMessage, error) {
-	fail := func(msg string, code int, err error) error {
-		return &a2aError{Agent: cfg.Name, Method: method, Code: code, Message: msg, Err: err}
+	fail := func(reason, msg string, code, status int, err error) error {
+		return &a2aError{Agent: cfg.Name, Method: method, Reason: reason, Code: code, HTTPStatus: status, Message: msg, Err: err}
 	}
 	if cfg.URL == "" {
-		return nil, fail("no url configured", 0, nil)
+		return nil, fail("", "no url configured", 0, 0, nil)
 	}
 
 	var rawParams json.RawMessage
 	if params != nil {
 		p, err := json.Marshal(params)
 		if err != nil {
-			return nil, fail("encoding params", 0, err)
+			return nil, fail("", "encoding params", 0, 0, err)
 		}
 		rawParams = p
 	}
 	body, err := json.Marshal(rpcRequest{JSONRPC: jsonRPCVersion, ID: 1, Method: method, Params: rawParams})
 	if err != nil {
-		return nil, fail("encoding request", 0, err)
+		return nil, fail("", "encoding request", 0, 0, err)
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.URL, bytes.NewReader(body))
 	if err != nil {
-		return nil, fail("building request", 0, err)
+		return nil, fail("", "building request", 0, 0, err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	setHeaders(req, cfg)
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fail("request failed", 0, err)
+		return nil, fail("transport", "request failed", 0, 0, err)
 	}
 	defer resp.Body.Close()
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fail("reading response body", 0, err)
+		return nil, fail("transport", "reading response body", 0, resp.StatusCode, err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fail("HTTP "+resp.Status, resp.StatusCode, nil)
+		return nil, fail("http", "HTTP "+resp.Status, resp.StatusCode, resp.StatusCode, nil)
 	}
 
 	var rpcResp rpcResponse
 	if err := json.Unmarshal(respBody, &rpcResp); err != nil {
-		return nil, fail("malformed JSON-RPC response", 0, err)
+		return nil, fail("invalid_response", "malformed JSON-RPC response", 0, resp.StatusCode, err)
 	}
 	if rpcResp.Error != nil {
-		return nil, fail(rpcResp.Error.Message, rpcResp.Error.Code, nil)
+		return nil, fail("rpc", rpcResp.Error.Message, rpcResp.Error.Code, resp.StatusCode, nil)
 	}
 	return rpcResp.Result, nil
 }

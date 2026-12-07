@@ -9,7 +9,7 @@ runtime that bundles it, takes precedence over the built-in.
 extensible a2a {
     manifest: {
         id: "mhl.a2a",
-        version: "1.0.0",
+        version: "1.1.0",
         api_version: "1",
         executable: "bin/mhl-a2a",
         permissions: {
@@ -26,16 +26,25 @@ extensible a2a {
         poll_timeout: duration /// Give up polling a sent task after this. Default 120s.
     }
 
-    send( /// message/send, then tasks/get until the task is completed, canceled, failed or rejected. Returns {kind: "message", text, parts, message_id, context_id} or {kind: "task", task_id, context_id, state, text, artifacts, history, status}. A task waiting on input (input-required, auth-required) is an error.
-        message: string, /// The message text to send to the remote agent.
-        context: string = "" /// A task or context id from a prior send(), to continue that conversation. Omit to start a new one.
+    send( /// message/send, then tasks/get until the task is completed, canceled, failed or rejected. Returns {kind: "message", text, data, parts, message_id, context_id} or {kind: "task", task_id, context_id, state, text, data, artifacts, history, status}; data is the first data part's object (a typed result), or null. A task waiting on input (input-required, auth-required) is an error.
+        message: string = "", /// The message text to send to the remote agent. Optional with skill:, whose name is then the text.
+        context: string = "", /// A task or context id from a prior send(), to continue that conversation. Omit to start a new one.
+        skill: string = "", /// By name. Sent as message.metadata.skill: the skill an agent served by `mhl serve a2a` runs.
+        input: object = {}, /// By name. Sent as message.metadata.input: the skill's inputs, e.g. {issue_number: 42}.
+        metadata: object = {}, /// By name. More message.metadata keys, for any A2A agent. A key also given as skill: or input: is an error.
+        wait: bool = true, /// By name. false: return the task right after message/send (usually submitted or working), without polling; follow it with get_task(task_id).
+        on_error: string = "error" /// By name. "result": return a failure the agent or the network caused as {kind: "error", method, reason, code, http_status, message, task_id, state} instead of raising.
     ): object
-    agent_card(): object /// GET /.well-known/agent-card.json — the agent's advertised capabilities.
+    agent_card( /// GET /.well-known/agent-card.json — the agent's advertised capabilities.
+        on_error: string = "error" /// By name. "result": return a failure as {kind: "error", ...}, as send() does.
+    ): object
     get_task( /// tasks/get for one task id, normalized as send() returns it.
         id: string, /// Task id, as send() (or a prior get_task()) returned it.
-        history_length: number = 0 /// The most past messages to include in the task's history. Omit for the server's default.
+        history_length: number = 0, /// The most past messages to include in the task's history. Omit for the server's default.
+        on_error: string = "error" /// By name. "result": return a failure as {kind: "error", ...}, as send() does; an unknown task is code -32001.
     ): object
     cancel( /// tasks/cancel for one task id, normalized as send() returns it.
-        id: string /// Task id to cancel, as send() returned it.
+        id: string, /// Task id to cancel, as send() returned it.
+        on_error: string = "error" /// By name. "result": return a failure as {kind: "error", ...}, as send() does.
     ): object
 }

@@ -237,7 +237,22 @@ var catalog = Tracker.list_tools()
 var reply = Translator.send("Translate 'hello' to French")
 
 log(reply.text, reply.context_id)
+
+// A typed skill of `mhl serve a2a`: its inputs go as metadata, its output
+// comes back as `data`. wait: false returns the task without polling.
+var task = Translator.send(skill: "Register", input: {issue_number: 42}, wait: false)
+var later = Translator.get_task(task.task_id, on_error: "result")
+if (later.kind == "error") {
+    log(later.reason, later.code)    // "rpc" -32001: the server lost the task
+} else {
+    log(later.data)
+}
 ```
+
+`catch (e)` binds an extension failure as text only. To act on an A2A error code, pass
+`on_error: "result"`: the failure comes back as `{kind: "error", method, reason, code,
+http_status, message, task_id, state}` (`reason`: `rpc`, `http`, `transport`,
+`invalid_response`, `poll_timeout`, `interrupted`). These options need `mhl.a2a` 1.1.0.
 
 Each call is stateless. `.call` on MCP takes the tool name and an arguments object. A
 server asking for interactive input (`input_required`) is rejected, so design around

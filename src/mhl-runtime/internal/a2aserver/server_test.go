@@ -195,6 +195,51 @@ func TestMessageSendBlocking(t *testing.T) {
 	}
 }
 
+// A completed task's result artifact carries the run's output twice: as JSON
+// text (parts[0], unchanged) and as a data part, both redacted the same way.
+func TestCompletedTaskCarriesResultAsData(t *testing.T) {
+	t.Setenv("MHL_A2A_DATA_TOKEN", "s3cret-data-token-7f3a")
+	ts := newTestServer(t, map[string]string{"r.mh": `
+workflow Register {
+    input notification_id: string
+    input issue_number: number
+    var answer = {status: ""}
+    step Answer {
+        answer = {status: "registered", issue: issue_number, token: env("MHL_A2A_DATA_TOKEN", sensitive: true)}
+    }
+    output: answer
+}
+`})
+	r := rpc(t, ts.URL+"/", "message/send", map[string]any{
+		"message":       map[string]any{"metadata": map[string]any{"skill": "Register", "input": map[string]any{"notification_id": "n-1", "issue_number": 42}}},
+		"configuration": map[string]any{"blocking": true},
+	})
+	task := r["result"].(map[string]any)
+	if s := task["status"].(map[string]any)["state"]; s != "completed" {
+		t.Fatalf("state = %v (%v)", s, task)
+	}
+	parts := task["artifacts"].([]any)[0].(map[string]any)["parts"].([]any)
+	if len(parts) != 2 {
+		t.Fatalf("parts = %v, want a text part and a data part", parts)
+	}
+	textPart, dataPart := parts[0].(map[string]any), parts[1].(map[string]any)
+	if textPart["kind"] != "text" || dataPart["kind"] != "data" {
+		t.Fatalf("part kinds = %v, %v; want text, then data", textPart["kind"], dataPart["kind"])
+	}
+	want := map[string]any{"status": "registered", "issue": 42.0, "token": "[REDACTED]"}
+	data, _ := dataPart["data"].(map[string]any)
+	if len(data) != len(want) || data["status"] != want["status"] || data["issue"] != want["issue"] || data["token"] != want["token"] {
+		t.Fatalf("data = %v, want %v", dataPart["data"], want)
+	}
+	var fromText map[string]any
+	if err := json.Unmarshal([]byte(textPart["text"].(string)), &fromText); err != nil {
+		t.Fatalf("text part is not JSON: %v", err)
+	}
+	if fromText["token"] != "[REDACTED]" || fromText["issue"] != 42.0 {
+		t.Fatalf("text part = %v", fromText)
+	}
+}
+
 // tasks/cancel on an already-terminal task is -32002 (TaskNotCancelableError).
 func TestTasksCancelTerminal(t *testing.T) {
 	ts := newTestServer(t, map[string]string{"g.mh": greet})

@@ -21,6 +21,10 @@ Per-tag release notes are also generated automatically on the
     UUIDs pass.
   - A value that is not a string, `null` included, gives `false`. A missing value or a `version`
     outside 1 to 8 raises.
+- **`mhl serve a2a` returns a completed task's output as data too.** The `result` artifact keeps
+  its JSON text part first and adds a data part, `{kind: "data", data: {...}}`, with the same
+  output, redacted the same way. A caller reads the object without parsing text; `mhl.a2a`
+  1.1.0 exposes it as the result's `data`.
 
 ### Fixed
 

@@ -578,7 +578,7 @@ curl -fsS http://127.0.0.1:8710/ -H 'Content-Type: application/json' \
             </div>
             <details class="doc-note">
               <summary id="a2a-task-status" data-pt="Estado e resultado de uma tarefa A2A">A2A task status and result</summary>
-              <p>Read <code>status.state</code> for <code>submitted</code>, <code>working</code>, <code>completed</code>, <code>failed</code> or <code>canceled</code>. For a completed task, <code>artifacts[0].parts[0].text</code> carries the result as JSON text. Use <a href="#async">MCP HTTP</a> for per-step progress and resumable checkpoints.</p>
+              <p>Read <code>status.state</code> for <code>submitted</code>, <code>working</code>, <code>completed</code>, <code>failed</code> or <code>canceled</code>. For a completed task, <code>artifacts[0].parts[0].text</code> carries the result as JSON text, and <code>artifacts[0].parts[1].data</code> the same result as an object. Use <a href="#async">MCP HTTP</a> for per-step progress and resumable checkpoints.</p>
             </details>
           </section>
 

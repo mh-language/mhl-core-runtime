@@ -50,21 +50,66 @@ example from `env(...)`) is accepted too.
 
 | method | |
 |---|---|
-| `send(message, context?)` | `message/send` (blocking), then `tasks/get` until the task is `completed`, `canceled`, `failed` or `rejected`. Pass `context` (a context id) to continue a prior conversation. |
-| `agent_card()` | `GET /.well-known/agent-card.json`: the agent's advertised capabilities, as an object. |
-| `get_task(id, history_length?)` | `tasks/get` for one task id. `history_length` caps the messages in its history. |
-| `cancel(id)` | `tasks/cancel` for one task id. |
+| `send(message, context?, skill:, input:, metadata:, wait:, on_error:)` | `message/send` (blocking), then `tasks/get` until the task is `completed`, `canceled`, `failed` or `rejected`. Pass `context` (a context id) to continue a prior conversation. The options are by name; see below. |
+| `agent_card(on_error:)` | `GET /.well-known/agent-card.json`: the agent's advertised capabilities, as an object. |
+| `get_task(id, history_length?, on_error:)` | `tasks/get` for one task id. `history_length` caps the messages in its history. |
+| `cancel(id, on_error:)` | `tasks/cancel` for one task id. |
 
 `send`, `get_task` and `cancel` return one of two shapes:
 
 ```text
-{kind: "message", text, parts, message_id, context_id}
-{kind: "task", task_id, context_id, state, text, artifacts, history, status}
+{kind: "message", text, data, parts, message_id, context_id}
+{kind: "task", task_id, context_id, state, text, data, artifacts, history, status}
 ```
 
 A task's `text` is the text parts of its artifacts, then of its status message, one per line.
-A task that stops in `input-required` or `auth-required` is an error: the client cannot
-supply that input.
+`data` is the object of the first data part, in the same order, or `null`: the typed result of
+a skill served by `mhl serve a2a`, for example. A task that stops in `input-required` or
+`auth-required` is an error: the client cannot supply that input.
+
+An unknown named argument, or more positional arguments than the method takes, is an error.
+
+### Typed skills: `skill:`, `input:`, `metadata:`
+
+`mhl serve a2a` picks the skill to run from `message.metadata.skill` and reads its inputs from
+`message.metadata.input`. `skill:` and `input:` send them; the message text is then optional
+and defaults to the skill's name. `metadata:` adds any other keys, for other A2A agents; a key
+given both ways is an error.
+
+```mhl
+var r = Raven.send(skill: "RegisterIssue", input: {notification_id: "n-1", issue_number: 42})
+log(r.data.status)    # the workflow's output, as an object
+```
+
+### Without waiting: `wait: false`
+
+`send(..., wait: false)` sends `configuration.blocking: false` and returns the task as
+`message/send` left it, usually `submitted` or `working`, without polling. Keep its `task_id`
+and follow it later with `get_task`. The server keeps the task; `mhl serve a2a` keeps it for an
+hour, in memory, so a restart of the server loses it (`get_task` then fails with -32001).
+
+### Errors as values: `on_error: "result"`
+
+Every method takes `on_error:`. The default, `"error"`, raises a failure, and `catch (e)` binds
+its text. `"result"` returns a failure the agent or the network caused as a value instead, so the
+program can read its code:
+
+```text
+{kind: "error", method, reason, code, http_status, message, task_id, state}
+```
+
+| `reason` | `code` | |
+|---|---|---|
+| `"rpc"` | the JSON-RPC error code | The agent answered with an error, e.g. -32001 for an unknown task, -32602 for invalid params. `http_status` is the response's, usually 200. |
+| `"http"` | the HTTP status | A non-2xx response, e.g. 401 for a wrong token. |
+| `"transport"` | 0 | No usable response: refused connection, DNS, TLS, the 60 s request timeout. `http_status` is 0. |
+| `"invalid_response"` | 0 | The response is not JSON-RPC (or the card is not JSON). |
+| `"poll_timeout"` | 0 | A waiting `send` gave up after `poll_timeout`. The task is still running remotely: `task_id` and `state` say which and where. Follow it with `get_task` rather than sending again. |
+| `"interrupted"` | 0 | The task stopped in `input-required` or `auth-required`; `task_id` and `state` say which. |
+
+`message` is the text the raised error would carry. `task_id` and `state` are `null` unless the
+reason names a task. An argument or declaration mistake (no `url`, a missing task id) and a
+call the run cancelled still raise.
 
 ## Differences from the built-in client
 
@@ -96,7 +141,7 @@ project installs, and not for one bundled with the runtime.
 | File | |
 |---|---|
 | `src/main.go` | JSON-RPC loop: concurrent calls, `$/cancel`, shutdown, the 8 MiB reply cap |
-| `src/ops.go` | the four operations, declaration → config, result normalization |
+| `src/ops.go` | the four operations and their arguments, declaration → config, result normalization, errors as values |
 | `src/client.go` | the A2A 0.2.x client (JSON-RPC over HTTP, Agent Card, polling) |
 | `src/*_test.go` | unit tests against `httptest` agents, and the wire protocol through pipes |
 | `extension.mh` | manifest and declaration, in a single file |
