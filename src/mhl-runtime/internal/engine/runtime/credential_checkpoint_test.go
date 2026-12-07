@@ -16,7 +16,9 @@ import (
 // Separate writer/reader processes prove references survive an empty registry;
 // they also isolate tiny explicit secrets from other tests in this package.
 func TestExplicitCredentialCheckpointAcrossProcesses(t *testing.T) {
-	for _, value := range []string{"x9!", "12345678", "true", "  padded-checkpoint-secret  ", " "} {
+	// A blank value is not here: Resolve refuses it (auth's
+	// TestBlankCredentialFailsClosedUnregistered).
+	for _, value := range []string{"x9!", "12345678", "true", "  padded-checkpoint-secret  ", " a "} {
 		t.Run(value, func(t *testing.T) {
 			root := t.TempDir()
 			for _, phase := range []string{"write", "read"} {

@@ -22,6 +22,20 @@ Per-tag release notes are also generated automatically on the
   - A value that is not a string, `null` included, gives `false`. A missing value or a `version`
     outside 1 to 8 raises.
 
+### Fixed
+
+- **A blank secret no longer masks every space.** `env(name, sensitive: true)` and a credential
+  reference used to register a whitespace-only value, so every space in later output became
+  `[REDACTED]`, including the error that explained the mistake. The string variables saved in a
+  checkpoint were masked the same way, and `--resume` read them back corrupted.
+  - A blank value (empty or whitespace only) is never registered. `env(name, sensitive: true)`
+    still returns it to the program.
+  - `env("NAME")` in an agent's `command`/`args`/`env` or an extension property now fails closed
+    on a blank value, as it already did on an unset or empty one:
+    `environment variable "NAME" is blank (whitespace only)`.
+  - A short value marked sensitive still masks every occurrence of that text. The reference and
+    the `mhl-tools` skill now say that this includes the variables a checkpoint saves.
+
 ## 3.1.0 — 2026-12-06
 
 ### Added

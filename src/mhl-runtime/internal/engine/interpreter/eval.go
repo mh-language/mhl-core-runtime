@@ -1070,8 +1070,9 @@ func evalEnvCall(ctx *evalCtx, args []*ast.Argument, depth int) (any, error) {
 	case sensitive:
 		// Declared a secret by the program: mask it whatever its name or
 		// length (RememberRef skips the short/numeric false-positive
-		// guard), and record the reference so a checkpoint stores
-		// `env("NAME")` and a fresh-process --resume re-reads it.
+		// guard, though never a blank value), and record the reference so a
+		// checkpoint stores `env("NAME")` and a fresh-process --resume
+		// re-reads it.
 		auth.RememberRef(value, fmt.Sprintf("env(%q)", name))
 	case auth.LooksSecretName(name):
 		// A read through a credential-shaped name (…_TOKEN, …_SECRET,

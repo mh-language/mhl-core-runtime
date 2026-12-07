@@ -253,6 +253,8 @@ one-shot calls.
 | Anywhere in a step or tool | returns `""` silently |
 | `env("KEY", "default")` or `env("KEY", default: "x")`, anywhere | returns the default, no fail-closed |
 
+A blank value (whitespace only) fails closed like an unset one in the fail-closed positions.
+
 Masking (`[REDACTED]` in every later output and error, a reference or mask in checkpoints)
 applies to a value read from the environment, never to a default:
 
@@ -261,7 +263,10 @@ applies to a value read from the environment, never to a default:
   `CLIENT`, `ENCRYPT` or `SIGNING`; and the value has 6+ characters and is not a number or
   `true`/`false`/`yes`/`no`/`null`/`none`. `GITHUB_TOKEN`, `OPENAI_API_KEY` are masked;
   `DB_SENHA`, `GITHUB_PAT`, `SORT_KEY` are not, nor a 5-character token.
-- **Explicit** with `env("DB_SENHA", sensitive: true)`: any name, any length.
+- **Explicit** with `env("DB_SENHA", sensitive: true)`: any name, any length, except a
+  blank value, which is never masked. A short value masks every occurrence of that text,
+  in output and in the string variables a checkpoint saves (a `--resume` reads them back
+  masked), so keep `sensitive: true` for real secrets.
 - **Always** for `env("KEY")` in agent `command`/`args`/`env` and extension properties,
   with or without `sensitive: true`.
 

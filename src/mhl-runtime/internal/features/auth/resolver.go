@@ -32,10 +32,13 @@ var refs = struct {
 const ambiguousRef = "ambiguous()"
 
 // RememberRef records an explicitly identified credential, preserving its
-// exact nonempty value regardless of length, whitespace or numeric shape.
-// Distinct references for the same value remain ambiguous for this process.
+// exact value regardless of length, surrounding whitespace or numeric shape.
+// A blank value (empty or whitespace only) is never recorded: it cannot be a
+// credential, and masking it would replace every space in later output and
+// in checkpointed state. Distinct references for the same value remain
+// ambiguous for this process.
 func RememberRef(value, ref string) {
-	if value == "" {
+	if isBlank(value) {
 		return
 	}
 	remember(value)
@@ -70,7 +73,8 @@ func RefFor(value string) (string, bool) {
 }
 
 // Resolve resolves an env("KEY") reference and fails closed when it is
-// missing or empty. Vault references are reserved for a future backend.
+// missing, empty or blank (whitespace only). Vault references are reserved
+// for a future backend.
 func Resolve(ref string) (string, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == ambiguousRef {
@@ -84,6 +88,9 @@ func Resolve(ref string) (string, error) {
 		value, ok := os.LookupEnv(key)
 		if !ok || value == "" {
 			return "", fmt.Errorf("auth: environment variable %q is missing or empty", key)
+		}
+		if isBlank(value) {
+			return "", fmt.Errorf("auth: environment variable %q is blank (whitespace only)", key)
 		}
 		RememberRef(value, fmt.Sprintf("env(%q)", key))
 		return value, nil
@@ -116,6 +123,11 @@ func Register(value string) {
 	if plausibleSecret(value) {
 		remember(value)
 	}
+}
+
+// isBlank reports whether value is empty or whitespace only.
+func isBlank(value string) bool {
+	return strings.TrimSpace(value) == ""
 }
 
 func plausibleSecret(value string) bool {

@@ -441,5 +441,5 @@ when the call passes `skills:`. There is no `${skills}` placeholder.
 ## Security
 
 Keep secrets out of `args`, `stdin` and prompts; let the agent CLI read its own
-environment. `env("KEY")` inside `command`/`args` fails closed when unset and is redacted;
+environment. `env("KEY")` inside `command`/`args` fails closed when unset or blank and is redacted;
 `env("KEY", "default")` opts out of both, so reserve it for non-secrets.

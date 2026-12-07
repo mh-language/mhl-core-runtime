@@ -133,3 +133,99 @@ func TestEnvSensitiveRejectsBadArguments(t *testing.T) {
 		}
 	}
 }
+
+const envBlankFile = `
+workflow Blank {
+    var msg = ""
+
+    step A {
+        var v = env("MHL_BLANK_SENS", sensitive: true)
+        msg = "hello world"
+        log("value size: ${v.size()}")
+    }
+
+    step B {
+        log("msg = ${msg}")
+        fail("stop here")
+    }
+}
+`
+
+// A blank value marked sensitive is a misconfiguration, not a secret: it is
+// returned to the program but never registered, so later output, the error
+// and checkpointed state keep their spaces, and a --resume sees them intact.
+func TestEnvSensitiveBlankValueIsNotMasked(t *testing.T) {
+	dir := chdirTemp(t)
+	t.Setenv("MHL_BLANK_SENS", " ")
+	if err := os.WriteFile("w.mh", []byte(envBlankFile), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var first bytes.Buffer
+	err := cli.Run([]string{"run", "w.mh"}, &first)
+	if err == nil {
+		t.Fatalf("expected the run to fail at step B:\n%s", first.String())
+	}
+	all := first.String() + err.Error()
+	if strings.Contains(all, "[REDACTED]") {
+		t.Fatalf("a blank sensitive value was masked:\n%s", all)
+	}
+	for _, want := range []string{"value size: 1", "msg = hello world", `step "B" failed`} {
+		if !strings.Contains(all, want) {
+			t.Fatalf("output = %s, want %q", all, want)
+		}
+	}
+
+	var data []byte
+	_ = filepath.WalkDir(filepath.Join(dir, ".mhl", "state"), func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(p, "Blank.json") {
+			b, _ := os.ReadFile(p)
+			data = append(data, b...)
+		}
+		return nil
+	})
+	if !strings.Contains(string(data), `"hello world"`) {
+		t.Fatalf("checkpoint did not keep the variable intact:\n%s", data)
+	}
+
+	var second bytes.Buffer
+	_ = cli.Run([]string{"run", "w.mh", "--resume"}, &second)
+	if !strings.Contains(second.String(), "msg = hello world") {
+		t.Fatalf("resumed step did not see the variable intact:\n%s", second.String())
+	}
+}
+
+// env("NAME") as a credential reference (here an agent's args) fails closed
+// on a blank value as on an unset one, with an error that names the
+// variable and is not masked at every space.
+func TestCredentialReferenceBlankFailsClosed(t *testing.T) {
+	chdirTemp(t)
+	t.Setenv("MHL_BLANK_CRED", " ")
+	prog := `
+agent Echo {
+    command: "sh"
+    args: ["-c", "echo \"a b c\"", env("MHL_BLANK_CRED")]
+}
+
+workflow W {
+    step S {
+        log("reply: " + Echo.run(prompt: "two words"))
+    }
+}
+`
+	if err := os.WriteFile("w.mh", []byte(prog), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	err := cli.Run([]string{"run", "w.mh"}, &buf)
+	if err == nil {
+		t.Fatalf("expected a blank credential to fail closed:\n%s", buf.String())
+	}
+	all := buf.String() + err.Error()
+	if !strings.Contains(all, `environment variable "MHL_BLANK_CRED" is blank`) {
+		t.Fatalf("err = %v, output = %s; want the blank-credential error", err, buf.String())
+	}
+	if strings.Contains(all, "[REDACTED]") {
+		t.Fatalf("a blank credential was masked:\n%s", all)
+	}
+}

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -28,7 +29,7 @@ func isolatedRegistry(t *testing.T) {
 }
 
 func TestExplicitCredentialsPreserveExactValues(t *testing.T) {
-	for _, value := range []string{"x9!", "12345678", "true", "  padded-secret  ", " "} {
+	for _, value := range []string{"x9!", "12345678", "true", "  padded-secret  ", " a "} {
 		t.Run(value, func(t *testing.T) {
 			isolatedRegistry(t)
 			t.Setenv("MHL_EXPLICIT", value)
@@ -43,6 +44,46 @@ func TestExplicitCredentialsPreserveExactValues(t *testing.T) {
 				t.Fatal("exact credential reference lost")
 			}
 		})
+	}
+}
+
+// A blank credential is a misconfiguration, not a secret: Resolve fails
+// closed as for an unset one, and nothing is registered, so the error that
+// names the variable is not itself masked at every space.
+func TestBlankCredentialFailsClosedUnregistered(t *testing.T) {
+	for _, value := range []string{" ", "   ", "\t", "\n", " \t\n "} {
+		t.Run(strconv.Quote(value), func(t *testing.T) {
+			isolatedRegistry(t)
+			t.Setenv("MHL_BLANK", value)
+			_, err := Resolve(`env("MHL_BLANK")`)
+			if err == nil || !strings.Contains(err.Error(), `"MHL_BLANK" is blank`) {
+				t.Fatalf("want blank-credential error, got %v", err)
+			}
+			if got := Redact("a b\tc\nd"); got != "a b\tc\nd" {
+				t.Fatalf("blank value was registered: Redact = %q", got)
+			}
+			if _, ok := RefFor(value); ok {
+				t.Fatal("blank value recorded as a reference")
+			}
+		})
+	}
+}
+
+// RememberRef is also reached by env(name, sensitive: true), which never
+// fails: a blank value is returned to the program but not registered.
+func TestRememberRefSkipsBlank(t *testing.T) {
+	isolatedRegistry(t)
+	for _, value := range []string{"", " ", "\t\n"} {
+		RememberRef(value, `env("SENSITIVE")`)
+		if _, ok := RefFor(value); ok {
+			t.Fatalf("blank %q recorded as a reference", value)
+		}
+	}
+	if got := Redact("value size: 1"); got != "value size: 1" {
+		t.Fatalf("blank value was registered: Redact = %q", got)
+	}
+	if MaxLen() != 0 {
+		t.Fatalf("MaxLen = %d, want 0 (nothing registered)", MaxLen())
 	}
 }
 
