@@ -75,6 +75,12 @@ Then shape the surface:
 | `mhl serve mcp --http [--addr h:p] <dir>` | Streamable HTTP at `/mcp`, default `127.0.0.1:8711`; also `/healthz`, `/readyz`, `/metrics` |
 | `mhl serve a2a [--addr h:p] <dir>` | A2A at `/.well-known/agent-card.json`, default `127.0.0.1:8710` |
 
+A served workflow's `log()` and `log.*` lines reach the server's own output, redacted as
+under `mhl run`, along with its `session:`/`step:` lines. `serve a2a` writes them to
+stdout, each prefixed with the skill and the A2A task id: `[Echo task=858a…] via-log one`.
+`serve mcp` writes them to stderr, without a prefix; over HTTP, `mhl_run_logs` also returns
+an async run's lines.
+
 Smoke-test a directory without any client:
 
 ```sh

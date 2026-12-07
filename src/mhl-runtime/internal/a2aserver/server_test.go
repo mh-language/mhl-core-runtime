@@ -1,6 +1,7 @@
 package a2aserver_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,13 +18,19 @@ import (
 
 func newTestServer(t *testing.T, files map[string]string) *httptest.Server {
 	t.Helper()
+	return newTestServerLog(t, files, io.Discard)
+}
+
+// newTestServerLog is newTestServer with the server's output going to logw.
+func newTestServerLog(t *testing.T, files map[string]string, logw io.Writer) *httptest.Server {
+	t.Helper()
 	dir := t.TempDir()
 	for name, body := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	h, err := a2aserver.Handler(dir, "http://test/", io.Discard)
+	h, err := a2aserver.Handler(dir, "http://test/", logw)
 	if err != nil {
 		t.Fatalf("Handler: %v", err)
 	}
@@ -237,6 +245,121 @@ workflow Register {
 	}
 	if fromText["token"] != "[REDACTED]" || fromText["issue"] != 42.0 {
 		t.Fatalf("text part = %v", fromText)
+	}
+}
+
+// lockedBuffer is a bytes.Buffer safe to read while the server writes to it.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+const echo = `
+type EchoInput = { label: string }
+type EchoOutput = { label: string }
+
+workflow Echo(req: EchoInput): EchoOutput {
+    output: {
+        label: req.label
+    }
+
+    step Answer {
+        log("via-log ${req.label}")
+        log.info("via-log-info ${req.label}")
+        log("token ${env("MHL_A2A_PROBE_TOKEN", sensitive: true)}")
+    }
+}
+`
+
+// A served skill's log() and log.* lines reach the server's log writer, each
+// prefixed with the skill and the task id, and redacted as under `mhl run`.
+func TestTaskOutputReachesServerLog(t *testing.T) {
+	t.Setenv("MHL_A2A_PROBE_TOKEN", "probe-s3cret-91c4")
+	logw := &lockedBuffer{}
+	ts := newTestServerLog(t, map[string]string{"echo.mh": echo}, logw)
+
+	r := rpc(t, ts.URL+"/", "message/send", map[string]any{
+		"message":       map[string]any{"metadata": map[string]any{"skill": "Echo", "input": map[string]any{"label": "one"}}},
+		"configuration": map[string]any{"blocking": true},
+	})
+	task := r["result"].(map[string]any)
+	if s := task["status"].(map[string]any)["state"]; s != "completed" {
+		t.Fatalf("state = %v (%v)", s, task)
+	}
+	prefix := "[Echo task=" + task["id"].(string) + "] "
+
+	got := logw.String()
+	for _, want := range []string{
+		prefix + "via-log one\n",
+		prefix + "[INFO] via-log-info one\n",
+		prefix + "token [REDACTED]\n",
+		prefix + "step: Answer\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("server log lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "probe-s3cret-91c4") {
+		t.Errorf("server log leaks the sensitive value:\n%s", got)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
+		if !strings.HasPrefix(line, prefix) {
+			t.Errorf("line without the task prefix: %q", line)
+		}
+	}
+}
+
+// The lines of two tasks running at once each name their own task.
+func TestConcurrentTaskOutputNamesEachTask(t *testing.T) {
+	t.Setenv("MHL_A2A_PROBE_TOKEN", "unused")
+	logw := &lockedBuffer{}
+	ts := newTestServerLog(t, map[string]string{"echo.mh": echo}, logw)
+
+	ids := map[string]string{} // label → task id
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, label := range []string{"one", "two"} {
+		wg.Go(func() {
+			r := rpc(t, ts.URL+"/", "message/send", map[string]any{
+				"message":       map[string]any{"metadata": map[string]any{"skill": "Echo", "input": map[string]any{"label": label}}},
+				"configuration": map[string]any{"blocking": true},
+			})
+			task := r["result"].(map[string]any)
+			if s := task["status"].(map[string]any)["state"]; s != "completed" {
+				t.Errorf("%s: state = %v", label, s)
+			}
+			mu.Lock()
+			ids[label] = task["id"].(string)
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	if ids["one"] == ids["two"] {
+		t.Fatalf("both tasks have id %q", ids["one"])
+	}
+
+	got := logw.String()
+	for label, id := range ids {
+		for _, want := range []string{
+			"[Echo task=" + id + "] via-log " + label + "\n",
+			"[Echo task=" + id + "] [INFO] via-log-info " + label + "\n",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("server log lacks %q:\n%s", want, got)
+			}
+		}
 	}
 }
 

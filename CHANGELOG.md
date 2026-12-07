@@ -10,6 +10,15 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Fixed
+
+- **`mhl serve a2a` no longer discards a task's output.** Whatever a served skill wrote with
+  `log()` or `log.*` appeared nowhere, so a container's logs showed only the server's startup
+  line. Those lines, with the run's `session:`/`step:` lines, now go to the server's stdout,
+  redacted as under `mhl run`. Each starts with the skill and the A2A task id, so the lines of
+  concurrent tasks can be told apart: `[Echo task=858a24eac63bb2098679aaa8881fa406] via-log one`.
+  `mhl serve mcp` is unchanged: it already wrote them to stderr.
+
 ## 3.3.0 — 2026-12-07
 
 ### Added

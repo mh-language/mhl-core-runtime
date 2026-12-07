@@ -63,8 +63,10 @@ func Serve(ctx context.Context, addr, dir string, logw io.Writer) error {
 
 // ServeConfig is Serve with the operational hardening in cfg applied — a
 // shared bearer token, an optional trusted principal header, and a body cap
-// (see Config). logw receives startup and per-request diagnostics. The caller
-// registers session extensions (interpreter.SetSessionExtensions) beforehand.
+// (see Config). logw receives the startup line and each task's run output
+// (its log() lines, its session/step progress), every line prefixed with
+// "[<skill> task=<id>] ". The caller registers session extensions
+// (interpreter.SetSessionExtensions) beforehand.
 func ServeConfig(ctx context.Context, addr, dir string, cfg Config, logw io.Writer) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -96,6 +98,9 @@ type server struct {
 	baseURL   string
 	logw      io.Writer
 	guard     guard
+
+	// outMu serializes every task's writes to logw (see taskLog).
+	outMu sync.Mutex
 
 	mu    sync.Mutex
 	tasks map[string]*task
@@ -325,6 +330,7 @@ func (s *server) runTask(ctx context.Context, t *task, wf execsvc.Workflow, inpu
 	}
 	defer os.RemoveAll(base)
 
+	out := newTaskLog(&s.outMu, s.logw, t.skill, t.id)
 	res, runErr := execsvc.Run(execsvc.Request{
 		Context:   ctx,
 		Program:   wf.Program,
@@ -333,7 +339,9 @@ func (s *server) runTask(ctx context.Context, t *task, wf execsvc.Workflow, inpu
 		Inputs:    inputs,
 		BaseDir:   base,
 		Principal: principal,
+		Out:       out,
 	})
+	out.Flush()
 	if runErr != nil {
 		if ctx.Err() != nil {
 			s.setState(t, "canceled", runErr.Error())
