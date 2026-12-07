@@ -22,7 +22,10 @@ import (
 // lint checks an extension declaration against the spec of whatever serves its
 // kind from the file's project — locked, bundled or built-in, the runtime's
 // own precedence — not the built-ins alone.
-func init() { lint.SetExtensionSpecs(external.SpecFor) }
+func init() {
+	lint.SetExtensionSpecs(external.SpecFor)
+	lint.SetExtensionProviders(external.HasProvider)
+}
 
 // runExtension implements the `mhl extension` sub-surface:
 //

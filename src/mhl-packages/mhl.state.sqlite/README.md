@@ -84,8 +84,8 @@ make release    # dist/mhl-store-sqlite/ + bin/mhl-store-sqlite-<goos>-<goarch> 
 ## Use from a project
 
 ```sh
-mhl extension install /path/to/mhl-store-sqlite
-# or a release archive: mhl extension install https://.../mhl-store-sqlite.tar.gz#sha256=<hex>
+mhl extension install mhl.state.sqlite   # the release the runtime lists
+# or a local build: mhl extension install /path/to/mhl-store-sqlite
 mhl extension doctor
 ```
 

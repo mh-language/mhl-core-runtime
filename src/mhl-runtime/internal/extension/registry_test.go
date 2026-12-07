@@ -229,6 +229,10 @@ func TestRegistryLookupByKindAndProvider(t *testing.T) {
 		{name: "two providers, from picks redis", exts: []Extension{redis, pg}, kind: "data", provider: "mhl.data.redis", wantID: "mhl.data.redis"},
 		{name: "two providers, from picks postgres", exts: []Extension{redis, pg}, kind: "data", provider: "mhl.data.postgres", wantID: "mhl.data.postgres"},
 		{name: "unknown provider", exts: []Extension{redis}, kind: "data", provider: "mhl.data.missing", wantCode: "unknown-extension-provider"},
+		{name: "official provider not installed", exts: []Extension{redis}, kind: "data", provider: "mhl.data.sqlite", wantCode: "unknown-extension-provider",
+			wantInMsg: "no extension registered with id \"mhl.data.sqlite\"; install the official package with `mhl extension install mhl.data.sqlite`"},
+		{name: "official kind not installed", kind: "mcp", wantCode: "unknown-extension-kind",
+			wantInMsg: "install the official package with `mhl extension install mhl.mcp`"},
 		{name: "provider serves another kind", exts: []Extension{redis, sqlite}, kind: "data", provider: "mhl.state.sqlite", wantCode: "extension-provider-kind-mismatch"},
 	}
 	for _, tt := range tests {

@@ -1,7 +1,13 @@
 {
   "extensions": {
-    "mhl.a2a": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.0/mhl-a2a.tar.gz#sha256=7a3deb8456189f06ff24e3f9cd7879efa7b6367cfd5d3657d69c38b96c580dda",
-    "mhl.mcp": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.0/mhl-mcp.tar.gz#sha256=80e3c4c518fa4f617e90f2e9bc4f008736c32a3a2df974f7426eccef8aafad61"
+    "mhl.a2a": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-a2a.tar.gz#sha256=336046faa0f56542c9e7954f9c897ef73295ee192f5c22fdaf9f674ea1ff7bec",
+    "mhl.data.postgres": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-sql-postgres.tar.gz#sha256=29452bcf5c08527f5920125d173ee92c567084f14e76e10eabbf7dee55bf88eb",
+    "mhl.data.redis": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-cache-redis.tar.gz#sha256=bac95c83569b8be9a7196f390c8ad14537169c899d38c562513dafd61b289ea8",
+    "mhl.data.sqlite": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-sql-sqlite.tar.gz#sha256=fd50dfc293de380b151d6f5a837fa0673baa44763d5b34efe3a31d45228dc03b",
+    "mhl.mcp": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-mcp.tar.gz#sha256=39f92077573d20592c386a22a1e3c31df93354531c40cfe6a7928cc13fab5c3d",
+    "mhl.state.postgres": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-store-postgres.tar.gz#sha256=3f95ad2b973d5bee99b03fa7c1f9f5ec70648562a7ba634e0fce9b6bb5468095",
+    "mhl.state.redis": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-store-redis.tar.gz#sha256=eaef8f97420e48409990c9bcb53298e8d715705bebc6e953779f1c1dad1bbcaf",
+    "mhl.state.sqlite": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-store-sqlite.tar.gz#sha256=39b92dd3641f0c32f0e567c1985ded58a0dc0c1f1de872c7007ce5251b51fe76"
   },
   "kinds": {
     "a2a": "mhl.a2a",

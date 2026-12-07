@@ -14,36 +14,41 @@ build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/mhl $(CMD)
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(SAMPLE)/mhl $(CMD)
 
-# the official packages this runtime lists (internal/extension/official:
-# id → archive URL#sha256, what `mhl extension install <id>` installs), built
-# for this host. The runtime has no MCP or A2A client of its own, so the tests
-# and samples that run `extension mcp` / `extension a2a` need mhl.mcp /
-# mhl.a2a: `test` and `functional-test` point MHL_BUNDLED_EXTENSIONS here.
-# Downloaded once — an unchanged bundle is kept (`mhl extension bundle` checks
-# it against the list) — so only the first run, or a new list, needs the
-# network; CI caches the directory by the list's hash (gate.yml).
+# the official packages the tests run, out of the eight this runtime lists
+# (internal/extension/official: id → archive URL#sha256, what `mhl extension
+# install <id>` installs), built for this host. The runtime has no MCP or A2A
+# client of its own, so the tests and samples that run `extension mcp` /
+# `extension a2a` need mhl.mcp / mhl.a2a: `test` and `functional-test` point
+# MHL_BUNDLED_EXTENSIONS here. Only those two: a bundled mhl.state.* or
+# mhl.data.* would answer every `extension state` / `extension data` the tests
+# declare without `from`, three packages to a kind. Downloaded once — an
+# unchanged bundle is kept (`mhl extension bundle` checks it against the list)
+# — so only the first run, or a new list, needs the network; CI caches the
+# directory by the list's hash (gate.yml).
 OFFICIAL_LIST := internal/extension/official/extensions.json
+OFFICIAL_TEST_IDS := mhl.a2a mhl.mcp
 OFFICIAL_EXTENSIONS := $(abspath $(DIST)/official-extensions)
 official-extensions: build
-	$(DIST)/mhl extension bundle $(OFFICIAL_LIST) --out $(OFFICIAL_EXTENSIONS)
+	$(DIST)/mhl extension bundle $(OFFICIAL_LIST) --out $(OFFICIAL_EXTENSIONS) $(foreach id,$(OFFICIAL_TEST_IDS),--only $(id))
 
 # points the official list at a packages-v* release: `make official-list
 # TAG=packages-vX.Y.Z` (docs/RELEASING.md, "Listing a release in the runtime").
-# Each listed id gets that release's archive URL and #sha256=, read from its
-# release.json and checked against its SHA256SUMS (tools/official-list);
-# "kinds" is left alone, and nothing is written when anything disagrees. Then
-# official-extensions downloads the archives, so a hash that does not match
-# the published bytes fails here rather than in the gate.
+# Every package of that release is listed with its archive URL and #sha256=,
+# read from its release.json and checked against its SHA256SUMS
+# (tools/official-list); a listed id the release lacks is refused, "kinds" is
+# left alone, and nothing is written when anything disagrees. Then
+# official-extensions downloads the tests' archives, so a hash that does not
+# match the published bytes fails here rather than in the gate.
 official-list:
 	@test -n "$(TAG)" || { echo "usage: make official-list TAG=packages-vX.Y.Z" >&2; exit 2; }
 	go run ./tools/official-list -tag "$(TAG)" -list $(OFFICIAL_LIST)
 	$(MAKE) official-extensions
 
-# the same packages next to dist/mhl, where the binary looks for bundled
+# every listed package next to dist/mhl, where the binary looks for bundled
 # extensions (internal/extension/external BundledDir), so dist/mhl answers
-# `extension mcp` / `extension a2a` without a project install. A local
-# convenience, not a distribution: nothing ships them. Remove dist/extensions
-# to see what a fresh install does.
+# `extension mcp` / `extension a2a`, and a `from` naming any official package,
+# without a project install. A local convenience, not a distribution: nothing
+# ships them. Remove dist/extensions to see what a fresh install does.
 bundle: build
 	$(DIST)/mhl extension bundle $(OFFICIAL_LIST) --out $(DIST)/extensions
 

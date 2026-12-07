@@ -163,15 +163,19 @@ before publication. It cannot publish a branch or replace a release.
 
 ## Install
 
-`mhl.a2a` and `mhl.mcp` install by id: the runtime lists the version it was tested with, and
-`install` downloads that archive and checks its sha256. A project that declares
-`extension mcp` or `extension a2a` needs this: the runtime has no client of its own.
+Every package installs by id: the runtime lists one `packages-v*` release, and `install`
+downloads that release's archive and checks its sha256. A project that declares
+`extension mcp` or `extension a2a` needs `mhl.mcp` or `mhl.a2a`, since the runtime has no
+client of its own; one that declares `extension data Db from "mhl.data.sqlite"` installs the
+id its `from` names. `mhl extension install` with no argument lists the ids your runtime has
+(a runtime from before the eight were listed has only `mhl.a2a` and `mhl.mcp`).
 
 ```sh
 mhl extension install mhl.mcp
+mhl extension install mhl.state.postgres
 ```
 
-For any other package, or another version, choose an extension bundle from the repository's
+For a package your runtime does not list, or another version, choose an extension bundle from the repository's
 [`packages-v*` releases](https://github.com/mh-language/mhl-core-runtime/releases?q=packages-v&expanded=true),
 copy the package hash from that release's `SHA256SUMS`, and run, replacing
 `<bundle-tag>` and `<sha256>`:

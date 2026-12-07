@@ -35,10 +35,37 @@ func TestKindsNameListedPackages(t *testing.T) {
 			t.Errorf("kind %q maps to %q, which the list does not pin", kind, id)
 		}
 	}
-	if got, want := InstallHint("mcp"), "install the official package with `mhl extension install mhl.mcp`"; got != want {
-		t.Errorf("InstallHint(mcp) = %q, want %q", got, want)
+}
+
+// TestInstallHint: a declaration's `from` id decides the hint when it has one,
+// its kind otherwise; a package the list does not have gets none.
+func TestInstallHint(t *testing.T) {
+	cases := []struct{ kind, provider, want string }{
+		{"mcp", "", "install the official package with `mhl extension install mhl.mcp`"},
+		{"state", "mhl.state.redis", "install the official package with `mhl extension install mhl.state.redis`"},
+		{"data", "mhl.data.sqlite", "install the official package with `mhl extension install mhl.data.sqlite`"},
+		{"mcp", "acme.mcp", ""}, // not official: the runtime cannot say where it comes from
+		{"state", "", ""},       // three official packages serve it: the declaration names one
+		{"zzz", "", ""},
 	}
-	if got := InstallHint("zzz"); got != "" {
-		t.Errorf("InstallHint(zzz) = %q, want empty", got)
+	for _, c := range cases {
+		if got := InstallHint(c.kind, c.provider); got != c.want {
+			t.Errorf("InstallHint(%q, %q) = %q, want %q", c.kind, c.provider, got, c.want)
+		}
+	}
+}
+
+// TestListIsOneRelease: every id points into the same packages-v* release,
+// as `make official-list` writes it (tools/official-list lists the whole of
+// one release).
+func TestListIsOneRelease(t *testing.T) {
+	tag := regexp.MustCompile(`/(packages-v[^/]+)/`)
+	tags := map[string]bool{}
+	for _, id := range IDs() {
+		source, _ := Source(id)
+		tags[tag.FindStringSubmatch(source)[1]] = true
+	}
+	if len(tags) != 1 {
+		t.Errorf("the list mixes releases: %v", tags)
 	}
 }

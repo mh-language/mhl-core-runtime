@@ -863,7 +863,7 @@ func checkExtensions(file string, prog *ast.Program) []Finding {
 		}
 		spec, ok := extensionSpec(fileAt(file, decl.Extension.Pos), kind, decl.Extension.Provider)
 		if !ok {
-			if message := missingOfficialPackage(kind, name, decl.Extension.Provider); message != "" {
+			if message := missingOfficialPackage(fileAt(file, decl.Extension.Pos), kind, name, decl.Extension.Provider); message != "" {
 				pos := decl.Extension.Pos
 				findings = append(findings, Finding{
 					File: fileAt(file, pos), Line: pos.Line, Column: pos.Column, Severity: SeverityWarning, Message: message,
@@ -894,20 +894,29 @@ func checkExtensions(file string, prog *ast.Program) []Finding {
 	return findings
 }
 
-// missingOfficialPackage is the warning for an `extension <kind> <name>`
-// declaration no installed extension serves, when an official package does
-// (official.ForKind: `mcp` → mhl.mcp): the runtime has no client of its own
-// for those kinds, so the declaration only works once the project runs the
-// install the message names. A warning, not an error: lint sees what is
-// installed where it runs, and the program may run where it is. "" when the
-// declaration names a provider other than the official one, or no official
-// package serves kind (lint stays silent on an unknown kind, as before).
-func missingOfficialPackage(kind, name, provider string) string {
-	id, ok := official.ForKind(kind)
-	if !ok || (provider != "" && provider != id) {
+// missingOfficialPackage is the warning for a declaration no installed
+// extension serves when the runtime's official list says what to install
+// (official.InstallHint): its `from` id when that is an official package, or
+// the official package for its kind (`mcp` → mhl.mcp) when it has no `from`.
+// The runtime has no client of its own for any of them, so the declaration
+// only works once the project runs the install the message names. A warning,
+// not an error: lint sees what is installed where it runs, and the program may
+// run where it is. "" when the list has nothing to suggest (a `from` naming
+// another package, a kind no single official package serves), and for a
+// `from` naming an installed package that serves another kind: the runtime
+// reports that mismatch.
+func missingOfficialPackage(path, kind, name, provider string) string {
+	hint := official.InstallHint(kind, provider)
+	switch {
+	case hint == "":
 		return ""
+	case provider == "":
+		return fmt.Sprintf("extension %s %s: no installed extension serves kind %q; %s", kind, name, kind, hint)
+	case extensionProvider(path, provider):
+		return ""
+	default:
+		return fmt.Sprintf("extension %s %s: no installed extension has id %q; %s", kind, name, provider, hint)
 	}
-	return fmt.Sprintf("extension %s %s: no installed extension serves kind %q; %s", kind, name, kind, official.InstallHint(kind))
 }
 
 // propertyPos returns the position of the named property, or the zero position

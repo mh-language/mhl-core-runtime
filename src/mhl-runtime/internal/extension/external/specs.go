@@ -165,6 +165,17 @@ func SpecFor(filePath, kind, provider string) (extension.DeclarationSpec, bool) 
 	return extension.DeclarationSpec{}, false
 }
 
+// HasProvider reports whether an extension with id is visible from filePath
+// — locked, bundled or built-in — whatever kind it serves.
+func HasProvider(filePath, id string) bool {
+	for _, c := range candidates(filePath) {
+		if c.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 // Providers lists, sorted by id, every extension visible from filePath that
 // serves kind — locked, bundled or built-in: what `from "<id>"` may name.
 func Providers(filePath, kind string) []Provider {

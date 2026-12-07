@@ -1,17 +1,18 @@
 // Command official-list points the runtime's official package list,
-// internal/extension/official/extensions.json, at a packages-v* release: each
-// id the list names gets that release's archive URL and `#sha256=`. It is
+// internal/extension/official/extensions.json, at a packages-v* release: every
+// package of that release is listed, with its archive URL and `#sha256=`. It is
 // what `make official-list TAG=packages-vX.Y.Z` runs (docs/RELEASING.md,
 // "Listing a release in the runtime").
 //
 // The release's release.json says which archive and digest each package id
 // has; its SHA256SUMS must cover release.json itself and agree with every
-// digest used. Only the list's "extensions" change: an id the release lacks is
-// an error (nothing is dropped or kept stale silently), a package the list
-// does not name is left out, and "kinds" is kept as is. On any error the file
-// is not touched. It never downloads an archive: `make official-list` runs
-// `make official-extensions` next, which does, and checks each against the
-// hash written here.
+// digest used. Only the list's "extensions" change: a package new in the
+// release is added, an id the list has and the release lacks is an error (a
+// project that installs it by id would lose it, so nothing is dropped
+// silently), and "kinds" is kept as is. On any error the file is not touched.
+// It never downloads an archive: `make official-list` runs `make
+// official-extensions` next, which downloads the ones the tests use and checks
+// each against the hash written here.
 package main
 
 import (
@@ -126,8 +127,8 @@ func run(ctx context.Context, tag, listPath, base string, hc *http.Client, out i
 	return nil
 }
 
-// relist returns the list with each of its extensions pointed at rel's
-// archive under relBase, and one note per id.
+// relist returns the list with "extensions" holding every package of rel,
+// each pointed at its archive under relBase, and one note per package.
 func relist(list []byte, rel release, sums map[string]string, relBase string) ([]byte, []string, error) {
 	dec := json.NewDecoder(bytes.NewReader(list))
 	dec.UseNumber()
@@ -136,35 +137,33 @@ func relist(list []byte, rel release, sums map[string]string, relBase string) ([
 		return nil, nil, fmt.Errorf("reading the list: %w", err)
 	}
 	listed, ok := top["extensions"].(map[string]any)
-	if !ok || len(listed) == 0 {
-		return nil, nil, errors.New(`the list has no "extensions" to update`)
+	if !ok {
+		return nil, nil, errors.New(`the list has no "extensions" object`)
 	}
-	ids := make([]string, 0, len(listed))
-	for id := range listed {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
 
-	var available []string
-	for _, ext := range rel.Extensions {
+	byID := make(map[string]int, len(rel.Extensions))
+	available := make([]string, 0, len(rel.Extensions))
+	for i, ext := range rel.Extensions {
+		if _, dup := byID[ext.ID]; dup {
+			return nil, nil, fmt.Errorf("%s: release.json lists %q twice", rel.Tag, ext.ID)
+		}
+		byID[ext.ID] = i
 		available = append(available, ext.ID)
 	}
 	sort.Strings(available)
-
-	extensions := make(map[string]string, len(ids))
-	notes := make([]string, 0, len(ids))
-	for _, id := range ids {
-		i := -1
-		for j, ext := range rel.Extensions {
-			if ext.ID == id {
-				i = j
-				break
-			}
-		}
-		if i < 0 {
+	if len(available) == 0 {
+		return nil, nil, fmt.Errorf("%s: release.json lists no package", rel.Tag)
+	}
+	for id := range listed {
+		if _, ok := byID[id]; !ok {
 			return nil, nil, fmt.Errorf("%s has no package %q (it has %s)", rel.Tag, id, strings.Join(available, ", "))
 		}
-		ext := rel.Extensions[i]
+	}
+
+	extensions := make(map[string]string, len(available))
+	notes := make([]string, 0, len(available))
+	for _, id := range available {
+		ext := rel.Extensions[byID[id]]
 		if !assetName.MatchString(ext.Archive) || !hexDigest.MatchString(ext.SHA256) {
 			return nil, nil, fmt.Errorf("%s: release.json has an invalid archive or sha256 for %q", rel.Tag, id)
 		}
@@ -173,9 +172,12 @@ func relist(list []byte, rel release, sums map[string]string, relBase string) ([
 		}
 		source := relBase + "/" + ext.Archive + "#sha256=" + ext.SHA256
 		extensions[id] = source
-		if listed[id] == source {
+		switch prev, had := listed[id]; {
+		case !had:
+			notes = append(notes, fmt.Sprintf("%s %s: added, %s", id, ext.Version, source))
+		case prev == source:
 			notes = append(notes, fmt.Sprintf("%s %s: unchanged", id, ext.Version))
-		} else {
+		default:
 			notes = append(notes, fmt.Sprintf("%s %s: %s", id, ext.Version, source))
 		}
 	}

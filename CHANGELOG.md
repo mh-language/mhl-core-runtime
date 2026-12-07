@@ -25,6 +25,17 @@ Per-tag release notes are also generated automatically on the
   its JSON text part first and adds a data part, `{kind: "data", data: {...}}`, with the same
   output, redacted the same way. A caller reads the object without parsing text; `mhl.a2a`
   1.1.0 exposes it as the result's `data`.
+- **Every official package installs by id.** `mhl extension install mhl.data.sqlite` downloads
+  the package from `packages-v1.1.1` and checks its sha256, as `mhl.mcp` and `mhl.a2a` already
+  did. The same works for `mhl.data.postgres`, `mhl.data.redis`, `mhl.state.sqlite`,
+  `mhl.state.postgres` and `mhl.state.redis`.
+  - `mhl.mcp` and `mhl.a2a` now come from that release too, at the same version, 1.0.0.
+  - A declaration whose `from` names an official package that is not installed is told how
+    to install it. `mhl lint` and the editor warn on the declaration, and a call fails with
+    `no extension registered with id "mhl.data.sqlite"; install the official package with
+    mhl extension install mhl.data.sqlite`.
+- **`mhl extension bundle --only <id>`.** Bundles just the named packages of the pin file.
+  Repeat it to name several.
 
 ### Fixed
 

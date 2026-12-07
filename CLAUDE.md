@@ -30,7 +30,7 @@ prompts, and the pipelines that wire them together. It has six tracked parts:
   `mhl.data.*`), one Go module or Cargo crate each, consumed by the runtime only
   through `mhl extension install` (or `mhl extension bundle`) of a `<name>.tar.gz`. `mhl.a2a`
   and `mhl.mcp` are the only MCP/A2A clients — the runtime's built-ins were removed (Fase 4 of
-  `docs/MHL-EXTENSIONS-MCP-A2A.md`) — and install by id (`mhl extension install mhl.mcp`) from
+  `docs/MHL-EXTENSIONS-MCP-A2A.md`). Every package installs by id (`mhl extension install mhl.mcp`) from
   the runtime's official list; `make test`/`functional-test` in `src/mhl-runtime` run the
   runtime's MCP/A2A tests and samples against the listed release of them. The root `Makefile` (`EXTENSIONS` is the
   distribution list) and `scripts/package_release.py` build the six-platform archives,
@@ -67,7 +67,8 @@ All Go commands run from `src/mhl-runtime`:
 make build            # builds dist/mhl and sample/mhl
 make test             # go test ./... with the official packages (MHL_BUNDLED_EXTENSIONS=dist/official-extensions)
 make functional-test  # runs `mhl test` against sample/syntax and sample/features, same packages
-make official-extensions  # downloads the official list's packages into dist/official-extensions (once; kept while the list is unchanged)
+make official-extensions  # downloads the official list's mhl.mcp/mhl.a2a (OFFICIAL_TEST_IDS) into dist/official-extensions (once; kept while the list is unchanged)
+make official-list TAG=packages-vX.Y.Z  # repoints the official list at that release, every package of it (tools/official-list)
 go vet ./...
 make release          # cross-compiles linux-amd64, darwin-arm64, windows-amd64
 make verify-release   # release + asserts each binary is non-empty
@@ -403,16 +404,19 @@ Key packages:
   `MHL_BUNDLED_EXTENSIONS` overrides, empty = off), built by `mhl extension bundle` from
   a pin file (a packaging tool: nothing in this repo ships a bundle). The runtime's official list,
   `internal/extension/official/extensions.json` (id → `packages-v*` archive `#sha256=`, embedded;
-  repoint it with `make official-list TAG=packages-vX.Y.Z`, `tools/official-list`),
-  is what `mhl extension install <id>` installs (`cli.officialSource`; tests swap it with
-  `export_test.go`'s `SetOfficialList`); its `kinds` map (`official.ForKind`/`InstallHint`: `mcp` →
-  `mhl.mcp`) feeds the install hint appended to `Registry.Lookup`'s `unknown-extension-kind` error
-  and lint's warning on an unserved `extension mcp|a2a` declaration (`missingOfficialPackage` in
-  `lint/checks.go`). `make test`/`functional-test` bundle that list into
-  `dist/official-extensions` and set `MHL_BUNDLED_EXTENSIONS` (the gate caches the dir by the
+  every package of one release — repoint it with `make official-list TAG=packages-vX.Y.Z`,
+  `tools/official-list`), is what `mhl extension install <id>` installs (`cli.officialSource`;
+  tests swap it with `export_test.go`'s `SetOfficialList`). `official.InstallHint(kind, provider)`
+  feeds the install hint appended to `Registry.Lookup`'s `unknown-extension-kind` /
+  `unknown-extension-provider` errors and lint's warning on an unserved declaration
+  (`missingOfficialPackage` in `lint/checks.go`; `lint.SetExtensionProviders` tells an absent
+  `from` id from one of another kind): a listed `from` id, else the `kinds` map (`mcp` → `mhl.mcp`;
+  only kinds exactly one official package serves — `state`/`data` have three and none). `make
+  test`/`functional-test` bundle the list's `OFFICIAL_TEST_IDS` (mhl.mcp, mhl.a2a: `mhl extension
+  bundle --only`) into `dist/official-extensions` and set `MHL_BUNDLED_EXTENSIONS` (the gate caches the dir by the
   list's hash); `internal/cli`'s MCP/A2A tests call `requireKind` (`official_kinds_test.go`):
   skip under a bare `go test`, **fail** when `MHL_BUNDLED_EXTENSIONS` is set but lacks the
-  package. `make bundle` builds the list into `dist/extensions`, beside `dist/mhl`. A bundle lock's `package_sha256`
+  package. `make bundle` builds the whole list into `dist/extensions`, beside `dist/mhl`. A bundle lock's `package_sha256`
   is `HashPackageContent` (no permission bits), a project lock's `HashPackage`; `executableMode`
   skips the execute-bit check on Windows; `SpecFor`/`Providers` are the read-only,
   file-relative view with the same precedence, used by the LSP and installed into lint with

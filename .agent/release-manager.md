@@ -93,11 +93,11 @@ Also flag, without inventing entries yourself:
 - **Package versions.** Commits since the tag that change a package's code without bumping its
   `extension.mh` version: flag them. The bundle version does not replace a package's own.
 - **Listing in the runtime.** `src/mhl-runtime/internal/extension/official/extensions.json`
-  pins the `packages-v*` release that `mhl extension install <id>` fetches; its URLs name that
-  tag. When a packages release (the planned one, or a published one the list lags) changes the
-  `version:` in `src/mhl-packages/<id>/extension.mh` for an id the list names, offer to list it
-  (compare with `git show <tag>:src/mhl-packages/<id>/extension.mh`). A release that only
-  repackages those ids needs no listing: say so.
+  pins every package of the `packages-v*` release that `mhl extension install <id>` fetches;
+  its URLs name that tag. When a packages release (the planned one, or a published one the
+  list lags) changes the `version:` in any `src/mhl-packages/<id>/extension.mh`, or adds a
+  package, offer to list it (compare with `git show <tag>:src/mhl-packages/<id>/extension.mh`).
+  A release that only repackages needs no listing: say so.
 
 The plan lists, per product: last tag → next version (or "skip" and why), the changelog
 headings that decided it, the commits since the tag, and the exact approval sentence to send
@@ -157,11 +157,11 @@ Only when the approval says `list`, once that packages release is verified (RELE
 "Listing a release in the runtime"):
 
 1. In `src/mhl-runtime`, run `make official-list TAG=packages-vX.Y.Z`. Its output names each
-   listed id's version. A refusal: stop and report it.
+   package's version, and says `added` for one new to the list. A refusal: stop and report it.
 2. Under the root `CHANGELOG.md`'s `## Unreleased`, in `### Changed` (create it after
    `### Added` and before `### Fixed` when missing), add: "`mhl extension install` installs the
-   official packages of `packages-vX.Y.Z`: `mhl.a2a` A.B.C, `mhl.mcp` D.E.F." with the versions
-   from step 1.
+   official packages of `packages-vX.Y.Z`: `mhl.a2a` A.B.C, `mhl.state.redis` D.E.F." Name
+   each package whose version changed or that was added, with its version from step 1.
 3. `make test` and `make functional-test` in `src/mhl-runtime` pass.
 4. Review: only `src/mhl-runtime/internal/extension/official/extensions.json` and
    `CHANGELOG.md` changed. Anything else: stop.

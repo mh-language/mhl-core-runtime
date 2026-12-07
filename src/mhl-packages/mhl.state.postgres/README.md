@@ -101,8 +101,8 @@ Dev credentials baked into `docker-compose.yml` (never reuse anywhere real):
 ## Use from a project
 
 ```sh
-mhl extension install /path/to/mhl-store-postgres
-# or a release archive: mhl extension install https://.../mhl-store-postgres.tar.gz#sha256=<hex>
+mhl extension install mhl.state.postgres   # the release the runtime lists
+# or a local build: mhl extension install /path/to/mhl-store-postgres
 mhl extension doctor
 ```
 

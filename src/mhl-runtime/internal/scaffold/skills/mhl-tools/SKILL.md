@@ -190,8 +190,9 @@ mhl extension install mhl.a2a
 ```
 
 Without the package, `mhl lint` warns on the declaration and every call fails, naming that
-command. Other kinds come from installed adapters the same way
-(`extension data Cache from "mhl.data.redis" {...}`).
+command. The database and state packages are official too and install by the id their
+`from` names (`extension data Cache from "mhl.data.redis" {...}` needs
+`mhl extension install mhl.data.redis`); other kinds come from installed adapters the same way.
 
 ```mh
 extension mcp Issues {

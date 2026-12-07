@@ -23,7 +23,7 @@ type bundlePin struct {
 	Extensions map[string]string `json:"extensions"`
 }
 
-const bundleUsage = "usage: mhl extension bundle <pin.json> --out <dir> [--target <goos>/<goarch>]"
+const bundleUsage = "usage: mhl extension bundle <pin.json> --out <dir> [--target <goos>/<goarch>] [--only <id> ...]"
 
 // extensionBundle materializes a pin file into a bundled-extensions directory
 // for one platform: <out>/<id>/ per extension (its manifest, README and only
@@ -37,15 +37,21 @@ const bundleUsage = "usage: mhl extension bundle <pin.json> --out <dir> [--targe
 // isn't a bundle (no extensions.lock) is refused rather than replaced, and one
 // that already is this pin's bundle for the target is left as is
 // (bundleCurrent). An empty pin removes the bundle: the runtime then ships
-// none.
+// none. Each --only names one of the pin's ids, and the bundle then holds
+// those alone: `make test` bundles the official list's mhl.mcp and mhl.a2a,
+// the packages its tests run, out of the eight it pins.
 func extensionBundle(args []string, out io.Writer) error {
 	var pinPath, outDir string
+	var only []string
 	goos, goarch := runtime.GOOS, runtime.GOARCH
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
 		case a == "--out" && i+1 < len(args):
 			i++
 			outDir = args[i]
+		case a == "--only" && i+1 < len(args):
+			i++
+			only = append(only, args[i])
 		case a == "--target" && i+1 < len(args):
 			i++
 			var ok bool
@@ -71,6 +77,17 @@ func extensionBundle(args []string, out io.Writer) error {
 	var pin bundlePin
 	if err := json.Unmarshal(raw, &pin); err != nil {
 		return fmt.Errorf("%s: %w", pinPath, err)
+	}
+	if len(only) > 0 {
+		picked := make(map[string]string, len(only))
+		for _, id := range only {
+			source, ok := pin.Extensions[id]
+			if !ok {
+				return fmt.Errorf("--only %s: %s does not pin it", id, pinPath)
+			}
+			picked[id] = source
+		}
+		pin.Extensions = picked
 	}
 	if err := checkBundleTarget(outDir); err != nil {
 		return err

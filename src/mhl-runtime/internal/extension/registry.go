@@ -146,8 +146,11 @@ func (r *Registry) Lookup(kind, provider string) (Extension, error) {
 	if provider != "" {
 		ext, ok := r.byID[provider]
 		if !ok {
-			return nil, &LookupError{Code: "unknown-extension-provider",
-				Message: fmt.Sprintf("no extension registered with id %q", provider)}
+			msg := fmt.Sprintf("no extension registered with id %q", provider)
+			if hint := official.InstallHint(kind, provider); hint != "" {
+				msg += "; " + hint
+			}
+			return nil, &LookupError{Code: "unknown-extension-provider", Message: msg}
 		}
 		for _, spec := range ext.Declarations() {
 			if spec.Kind == kind {
@@ -161,7 +164,7 @@ func (r *Registry) Lookup(kind, provider string) (Extension, error) {
 	switch exts := r.servingLocked(kind); len(exts) {
 	case 0:
 		msg := fmt.Sprintf("no extension registered for kind %q", kind)
-		if hint := official.InstallHint(kind); hint != "" {
+		if hint := official.InstallHint(kind, ""); hint != "" {
 			msg += "; " + hint
 		}
 		return nil, &LookupError{Code: "unknown-extension-kind", Message: msg}

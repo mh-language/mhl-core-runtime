@@ -244,3 +244,67 @@ func TestExtensionBundleSkipsACurrentBundle(t *testing.T) {
 		t.Fatalf("a changed pin reused the bundle (fetches = %d)", fetches)
 	}
 }
+
+// TestExtensionBundleOnly: each --only names one of the pin's ids and the
+// bundle holds those alone; the others are never downloaded. An id the pin
+// lacks is refused before anything is written.
+func TestExtensionBundleOnly(t *testing.T) {
+	host := runtime.GOOS + "/" + runtime.GOARCH
+	bodyX, sumX := multiPlatformArchive(t, "dev.demo.x", host)
+	bodyY, sumY := multiPlatformArchive(t, "dev.demo.y", host)
+	fetched := map[string]bool{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fetched[r.URL.Path] = true
+		if r.URL.Path == "/y.tar.gz" {
+			_, _ = w.Write(bodyY)
+			return
+		}
+		_, _ = w.Write(bodyX)
+	}))
+	defer srv.Close()
+
+	work := t.TempDir()
+	pin := writePin(t, work, map[string]string{
+		"dev.demo.x": srv.URL + "/x.tar.gz#sha256=" + sumX,
+		"dev.demo.y": srv.URL + "/y.tar.gz#sha256=" + sumY,
+	})
+	out := filepath.Join(work, "extensions")
+
+	var buf bytes.Buffer
+	err := cli.Run([]string{"extension", "bundle", pin, "--out", out, "--only", "dev.demo.z"}, &buf)
+	if err == nil || !strings.Contains(err.Error(), "--only dev.demo.z: "+pin+" does not pin it") {
+		t.Fatalf("err = %v, want the unknown id refused", err)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatalf("a refused bundle wrote %s (stat err = %v)", out, err)
+	}
+
+	if err := cli.Run([]string{"extension", "bundle", pin, "--out", out, "--only", "dev.demo.x"}, &buf); err != nil {
+		t.Fatalf("bundle: %v\n%s", err, buf.String())
+	}
+	if _, err := os.Stat(filepath.Join(out, "dev.demo.x", "extension.json")); err != nil {
+		t.Errorf("dev.demo.x is not bundled: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "dev.demo.y")); !os.IsNotExist(err) {
+		t.Errorf("dev.demo.y is bundled without --only naming it (stat err = %v)", err)
+	}
+	if fetched["/y.tar.gz"] {
+		t.Error("dev.demo.y was downloaded")
+	}
+	lock, err := os.ReadFile(filepath.Join(out, "extensions.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(lock), "dev.demo.y") {
+		t.Errorf("the lock pins dev.demo.y:\n%s", lock)
+	}
+
+	// The same --only again finds the bundle current.
+	buf.Reset()
+	if err := cli.Run([]string{"extension", "bundle", pin, "--out", out, "--only", "dev.demo.x"}, &buf); err != nil {
+		t.Fatalf("second bundle: %v", err)
+	}
+	if !strings.Contains(buf.String(), "is up to date") {
+		t.Errorf("second bundle said %q, want it up to date", buf.String())
+	}
+}

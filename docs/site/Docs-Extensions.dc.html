@@ -165,11 +165,11 @@
             <p class="feature-lede">Install from the project where you run MHL. The CLI copies the package under <code>.mhl/extensions/</code> and pins its executable in <code>.mhl/extensions.lock</code>.</p>
 
             <h3 id="sqlite-example" data-pt="Consultar SQLite em um workflow">Query SQLite from a workflow</h3>
-            <p>Use a built <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages/mhl.data.sqlite">SQLite extension package</a>. Run the install commands in a fresh project and save the MHL tab as <code>query.mh</code>. The workflow creates a local database and prints <code>42</code>.</p>
+            <p>Use the official <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages/mhl.data.sqlite">SQLite package</a>, <code>mhl.data.sqlite</code>, which installs by id. Run the install commands in a fresh project and save the MHL tab as <code>query.mh</code>. The workflow creates a local database and prints <code>42</code>.</p>
             <div class="code-examples" data-label="SQLite example" data-pt-label="Exemplo com SQLite">
               <div>
                 <span data-pt="Instalar e executar">Install and run</span>
-                <pre><code class="language-sh">mhl extension install /path/to/mhl.data.sqlite
+                <pre><code class="language-sh">mhl extension install mhl.data.sqlite
 mhl extension doctor
 mhl run query.mh</code></pre>
               </div>
@@ -195,7 +195,8 @@ workflow Calculate {
     └── extensions/
         └── mhl.data.sqlite/
             ├── extension.mh
-            └── bin/mhl-sql-sqlite</code></pre>
+            ├── README.md
+            └── bin/mhl-sql-sqlite-&lt;os&gt;-&lt;arch&gt;</code></pre>
               </div>
             </div>
 
@@ -209,7 +210,7 @@ workflow Calculate {
             <h2 data-pt="Como o runtime chama extensões">How the runtime calls extensions</h2>
             <p class="feature-lede">An external extension is an executable with a manifest. MHL evaluates a workflow's properties and arguments, then sends those values to the executable over stdin and stdout.</p>
             <p>The host starts a process per extension on first use and reuses it for the run. Requests can overlap and responses can arrive out of order. Match each response to its unsigned request <code>id</code>.</p>
-            <p>The MCP and A2A clients are extensions too: the official packages <code>mhl.mcp</code> and <code>mhl.a2a</code>, which install by id (<code>mhl extension install mhl.mcp</code>) at the version the runtime lists. For their declarations and methods, see the <a href="Docs-Reference.dc.html#mcp">MCP client</a> and <a href="Docs-Reference.dc.html#a2a">A2A client</a> sections of the language reference.</p>
+            <p>The MCP and A2A clients are extensions too, like the database and state backends: every official package (<code>mhl.mcp</code>, <code>mhl.a2a</code>, <code>mhl.data.*</code>, <code>mhl.state.*</code>) installs by id (<code>mhl extension install mhl.mcp</code>) at the version the runtime lists. For their declarations and methods, see the <a href="Docs-Reference.dc.html#mcp">MCP client</a> and <a href="Docs-Reference.dc.html#a2a">A2A client</a> sections of the language reference.</p>
 
             <h3 id="provider" data-pt="Escolher um provedor">Choose a provider</h3>
             <p>Without <code>from</code>, MHL looks for the kind in the project lock first, then in the runtime bundle. If the highest-priority origin has multiple providers, choose the manifest <code>id</code> with <code>from</code>.</p>
@@ -616,7 +617,7 @@ mhl extension install "${url}#sha256=${SHA256}"</code></pre>
             </div>
             <details class="doc-note">
               <summary id="bundle-validation" data-pt="Como o bundle valida cada pacote">How a bundle validates each package</summary>
-              <p>The bundle command accepts a local directory or a remote archive with a SHA-256 pin. It checks the package id, vendors the target's binary, and writes the bundle lock. The runtime verifies the selected executable on discovery. A project pin for the same id takes precedence.</p>
+              <p>The bundle command accepts a local directory or a remote archive with a SHA-256 pin. It checks the package id, vendors the target's binary, and writes the bundle lock. The runtime verifies the selected executable on discovery. A project pin for the same id takes precedence. Repeat <code>--only &lt;id&gt;</code> to bundle just those packages of the pin.</p>
             </details>
           </section>
 

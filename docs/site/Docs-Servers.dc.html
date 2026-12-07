@@ -639,7 +639,7 @@ mhl serve mcp --http --principal-header X-Caller ./workflows</code></pre>
 }</code></pre>
               </div>
             </div>
-            <p>With the adapter <a href="Docs-Extensions.dc.html#layout">installed</a>, put one <code>extension state</code> declaration in the workflow directory to route durable run and session state through it. The legacy kind name <code>store</code> is still accepted.</p>
+            <p>With the adapter <a href="Docs-Extensions.dc.html#layout">installed</a> (<code>mhl extension install mhl.state.postgres</code> here: the official packages install by the id <code>from</code> names), put one <code>extension state</code> declaration in the workflow directory to route durable run and session state through it. The legacy kind name <code>store</code> is still accepted.</p>
             <details class="doc-note">
               <summary id="stored-state" data-pt="O que o armazenamento de estado contém">What the state backend stores</summary>
               <p>It keeps sessions, run status and owner, execution leases, and checkpoints. Per-step checkpoints roll back both <code>var</code> and <code>mem</code> to the last completed step. A loop's iteration checkpoint lives under <code>run/&lt;id&gt;/loop/&lt;name&gt;</code>.</p>

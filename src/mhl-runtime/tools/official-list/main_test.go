@@ -110,19 +110,19 @@ func TestRelistsAtTheRelease(t *testing.T) {
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatal(err)
 	}
-	for _, e := range v120[:2] {
+	for _, e := range v120 {
 		want := base + "/packages-v1.2.0/" + e.archive + "#sha256=" + digest([]byte("archive of "+e.id+" "+e.version))
 		if got.Extensions[e.id] != want {
 			t.Errorf("%s = %q, want %q", e.id, got.Extensions[e.id], want)
 		}
 	}
-	if len(got.Extensions) != 2 {
-		t.Errorf("extensions = %v: a package the list does not name must not be added", got.Extensions)
+	if len(got.Extensions) != len(v120) {
+		t.Errorf("extensions = %v: want every package of the release", got.Extensions)
 	}
 	if got.Kinds["a2a"] != "mhl.a2a" || got.Kinds["mcp"] != "mhl.mcp" || len(got.Kinds) != 2 {
 		t.Errorf("kinds changed: %v", got.Kinds)
 	}
-	for _, want := range []string{"mhl.a2a 1.1.0: " + base, "mhl.mcp 1.0.2: " + base, "now lists packages-v1.2.0"} {
+	for _, want := range []string{"mhl.a2a 1.1.0: " + base, "mhl.mcp 1.0.2: " + base, "mhl.data.sqlite 1.0.1: added, " + base, "now lists packages-v1.2.0"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output = %q, want %q", out.String(), want)
 		}
@@ -198,6 +198,9 @@ func TestRefusesAndLeavesTheListAlone(t *testing.T) {
 		{"a listed package is missing", "packages-v1.2.0", func() map[string][]byte {
 			return fakeRelease(t, "packages-v1.2.0", v120[0], v120[2])
 		}, `packages-v1.2.0 has no package "mhl.mcp" (it has mhl.a2a, mhl.data.sqlite)`},
+		{"a package listed twice in release.json", "packages-v1.2.0", func() map[string][]byte {
+			return fakeRelease(t, "packages-v1.2.0", append(v120, fakeExt{"mhl.mcp", "1.0.3", "mhl-mcp-2.tar.gz"})...)
+		}, `release.json lists "mhl.mcp" twice`},
 		{"archive digest disagrees", "packages-v1.2.0", func() map[string][]byte {
 			f := fakeRelease(t, "packages-v1.2.0", v120...)
 			sums := strings.Replace(string(f["SHA256SUMS"]), digest([]byte("archive of mhl.mcp 1.0.2")), strings.Repeat("0", 64), 1)

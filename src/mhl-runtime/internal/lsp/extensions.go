@@ -8,7 +8,10 @@ import (
 
 // The diagnostics the LSP publishes (lint.Source) check an extension
 // declaration against the same spec completion shows.
-func init() { lint.SetExtensionSpecs(external.SpecFor) }
+func init() {
+	lint.SetExtensionSpecs(external.SpecFor)
+	lint.SetExtensionProviders(external.HasProvider)
+}
 
 // This file makes the LSP's knowledge of `extension` declarations
 // metadata-driven: property lists, dot-callable method names, and signature

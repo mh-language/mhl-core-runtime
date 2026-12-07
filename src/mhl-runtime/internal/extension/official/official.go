@@ -1,16 +1,20 @@
 // Package official is the list of the official extension packages this
-// runtime release vouches for: each id with the archive of a packages-v*
-// release, pinned by `#sha256=`. `mhl extension install <id>` installs from
-// it, so a project opts into a package without pasting its URL. Nothing is
-// installed or shipped otherwise: the runtime has no MCP or A2A client of
-// its own, so a project that declares `extension mcp` / `extension a2a`
-// installs `mhl.mcp` / `mhl.a2a` once.
+// runtime release vouches for: every package of one packages-v* release, each
+// id with its archive, pinned by `#sha256=`. `mhl extension install <id>`
+// installs from it, so a project opts into a package without pasting its URL.
+// Nothing is installed or shipped otherwise: the runtime has no MCP or A2A
+// client of its own, so a project that declares `extension mcp` / `extension
+// a2a` installs `mhl.mcp` / `mhl.a2a` once, and one that declares `extension
+// state S from "mhl.state.redis"` installs that package.
 //
-// The list is extensions.json beside this file, embedded at build time. Its
-// format is the pin `mhl extension bundle` reads (which ignores "kinds"), so
-// `make official-extensions` builds the same packages for the test suite.
-// "kinds" names, for a declaration kind, the official package that serves it:
-// what the "no extension serves kind" error and lint's warning suggest.
+// The list is extensions.json beside this file, embedded at build time, and
+// rewritten by `make official-list TAG=packages-vX.Y.Z`. Its format is the pin
+// `mhl extension bundle` reads (which ignores "kinds"); `make
+// official-extensions` bundles the packages the test suite runs from it.
+// "kinds" names, for a declaration kind exactly one official package serves,
+// that package: what a declaration without `from` is told to install. A kind
+// several packages serve (`state`, `data`) has no entry; its declarations name
+// the package with `from`, and the hint comes from that id.
 package official
 
 import (
@@ -76,10 +80,17 @@ func Kinds() []string {
 	return ks
 }
 
-// InstallHint is the sentence that tells a project how to get the kind
-// served, or "" when no official package serves it.
-func InstallHint(kind string) string {
-	id, ok := ForKind(kind)
+// InstallHint is the sentence that tells a project how to get the
+// declaration `extension <kind> <Name> [from "<provider>"]` served: with a
+// provider, that id when the list has it; without one, the official package
+// for kind. It is "" when the list has no such package.
+func InstallHint(kind, provider string) string {
+	id, ok := provider, false
+	if provider != "" {
+		_, ok = Source(provider)
+	} else {
+		id, ok = ForKind(kind)
+	}
 	if !ok {
 		return ""
 	}

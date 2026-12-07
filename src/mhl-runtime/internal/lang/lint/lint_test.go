@@ -2519,12 +2519,26 @@ pipeline P {
 	}
 }
 
+// TestCheckExtensionOfficialProviderOfAnotherKind: a `from` naming an
+// official package that is installed but serves another kind is not told to
+// install it; the runtime reports the mismatch.
+func TestCheckExtensionOfficialProviderOfAnotherKind(t *testing.T) {
+	lint.SetExtensionProviders(func(_, id string) bool { return id == "mhl.state.redis" })
+	t.Cleanup(func() { lint.SetExtensionProviders(nil) })
+	main := filepath.Join(t.TempDir(), "main.mh")
+	write(t, main, "extension data D from \"mhl.state.redis\" {\n}\n")
+	if findings := lint.File(main); len(findings) != 0 {
+		t.Fatalf("expected no findings, got %+v", findings)
+	}
+}
+
 // TestCheckExtensionOfficialKindNotInstalled: the runtime has no client of
-// its own for `mcp` / `a2a`, so a declaration of one no installed extension
-// serves gets a warning (not an error) at the declaration naming the install
-// that fixes it. A provider other than the official one, or a kind no
-// official package serves, stays silent, as before; the `protocol:` values
-// an installed mhl.mcp accepts are its spec's data (see
+// its own for `mcp` / `a2a`, nor for `state` / `data`, so a declaration no
+// installed extension serves gets a warning (not an error) at the declaration
+// naming the install that fixes it: the `from` id when it is official, else
+// the kind's official package. A provider that is not official, a kind no
+// single official package serves, or a kind none serves stays silent; the
+// `protocol:` values an installed mhl.mcp accepts are its spec's data (see
 // TestCheckExtensionValuesComeFromTheSpec).
 func TestCheckExtensionOfficialKindNotInstalled(t *testing.T) {
 	cases := []struct {
@@ -2535,7 +2549,12 @@ func TestCheckExtensionOfficialKindNotInstalled(t *testing.T) {
 		{"a2a", "\nextension a2a Translator {\n    url: \"http://x\"\n}\n",
 			"extension a2a Translator: no installed extension serves kind \"a2a\"; install the official package with `mhl extension install mhl.a2a`"},
 		{"official provider named", "extension mcp Wiki from \"mhl.mcp\" {\n}\n",
-			"`mhl extension install mhl.mcp`"},
+			"extension mcp Wiki: no installed extension has id \"mhl.mcp\"; install the official package with `mhl extension install mhl.mcp`"},
+		{"official state provider", "extension state S from \"mhl.state.redis\" {\n}\n",
+			"extension state S: no installed extension has id \"mhl.state.redis\"; install the official package with `mhl extension install mhl.state.redis`"},
+		{"official data provider", "extension data Db from \"mhl.data.sqlite\" {\n}\n",
+			"`mhl extension install mhl.data.sqlite`"},
+		{"several official packages, no from", "extension state S {\n}\n", ""},
 		{"another provider", "extension mcp Wiki from \"acme.mcp\" {\n}\n", ""},
 		{"no official package", "extension nosuchkind X {\n}\n", ""},
 	}
