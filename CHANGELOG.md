@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.2.0 — 2026-12-07
+
 ### Added
 
 - **`uuid.is_valid(value, version?)`.** Returns `true` when `value` is a string in the canonical
