@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.20.0
+
+### Changed
+
+- Bundles the mhl runtime v3.2.0. The editor then knows `uuid.is_valid`. It also warns when a
+  declaration's `from` names an official package that is not installed, such as
+  `from "mhl.data.sqlite"`, and names the `mhl extension install` command that fixes it.
 
 ## 0.19.0
 
