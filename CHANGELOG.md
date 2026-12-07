@@ -10,6 +10,11 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Changed
+
+- `mhl extension install` installs the official packages of `packages-v1.2.0`: `mhl.a2a` 1.1.0,
+  `mhl.state.postgres` 1.0.1, `mhl.state.redis` 1.0.1, `mhl.state.sqlite` 1.0.1.
+
 ## 3.2.0 — 2026-12-07
 
 ### Added

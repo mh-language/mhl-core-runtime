@@ -1,13 +1,13 @@
 {
   "extensions": {
-    "mhl.a2a": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-a2a.tar.gz#sha256=336046faa0f56542c9e7954f9c897ef73295ee192f5c22fdaf9f674ea1ff7bec",
-    "mhl.data.postgres": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-sql-postgres.tar.gz#sha256=29452bcf5c08527f5920125d173ee92c567084f14e76e10eabbf7dee55bf88eb",
-    "mhl.data.redis": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-cache-redis.tar.gz#sha256=bac95c83569b8be9a7196f390c8ad14537169c899d38c562513dafd61b289ea8",
-    "mhl.data.sqlite": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-sql-sqlite.tar.gz#sha256=fd50dfc293de380b151d6f5a837fa0673baa44763d5b34efe3a31d45228dc03b",
-    "mhl.mcp": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-mcp.tar.gz#sha256=39f92077573d20592c386a22a1e3c31df93354531c40cfe6a7928cc13fab5c3d",
-    "mhl.state.postgres": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-store-postgres.tar.gz#sha256=3f95ad2b973d5bee99b03fa7c1f9f5ec70648562a7ba634e0fce9b6bb5468095",
-    "mhl.state.redis": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-store-redis.tar.gz#sha256=eaef8f97420e48409990c9bcb53298e8d715705bebc6e953779f1c1dad1bbcaf",
-    "mhl.state.sqlite": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.1.1/mhl-store-sqlite.tar.gz#sha256=39b92dd3641f0c32f0e567c1985ded58a0dc0c1f1de872c7007ce5251b51fe76"
+    "mhl.a2a": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.2.0/mhl-a2a.tar.gz#sha256=052e0b8a73b6ef6b6ecea0ed9717cddedd5692c305d3dbccdf0a052ce761bcfe",
+    "mhl.data.postgres": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.2.0/mhl-sql-postgres.tar.gz#sha256=347a760e287a26f6f003ee30153e04ce8c06bd6f4b59e0f07a5e39cd41e59fbc",
+    "mhl.data.redis": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.2.0/mhl-cache-redis.tar.gz#sha256=5e176e38198e9ff2e04c6019d06a0ae2580aea3f276e3cb313f58128c5f22161",
+    "mhl.data.sqlite": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.2.0/mhl-sql-sqlite.tar.gz#sha256=55e29a98ba19de512615d5ce1baa8a0e30fc0bbe05066fe86787db0bdfba587f",
+    "mhl.mcp": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.2.0/mhl-mcp.tar.gz#sha256=80a35d3c4ed2c5397db6eaa5263da3e8b726b37d61325605f95b94e179c9327b",
+    "mhl.state.postgres": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.2.0/mhl-store-postgres.tar.gz#sha256=dd5bf4eaeda1cdd98f7727ae3b8c0cf6afc756720734bf4f43711fe835cda9b5",
+    "mhl.state.redis": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.2.0/mhl-store-redis.tar.gz#sha256=9fdf84d42ebd81cf0ea370b40d1b337bf7fc93aebc21ddb515195f7c75e84ddd",
+    "mhl.state.sqlite": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.2.0/mhl-store-sqlite.tar.gz#sha256=bf90ca1cb3d17bb8312762a4ca5d4e0c25c729da1bbdcfebffa2c4012db13cbb"
   },
   "kinds": {
     "a2a": "mhl.a2a",
