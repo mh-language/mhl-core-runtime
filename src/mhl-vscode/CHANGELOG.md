@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.22.0
+
+### Changed
+
+- Bundles the mhl runtime v3.3.1.
 
 ## 0.21.0
 
