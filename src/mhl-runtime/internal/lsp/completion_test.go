@@ -48,7 +48,7 @@ func TestCompletionNativeNamespaceMembers(t *testing.T) {
 		{"http", []string{"get", "post", "put", "patch", "delete", "head", "options", "download"}},
 		{"json", []string{"parse", "parse_lines", "stringify"}},
 		{"time", []string{"now", "parse", "format", "add", "diff", "compare"}},
-		{"uuid", []string{"v4", "v7"}},
+		{"uuid", []string{"v4", "v7", "is_valid"}},
 	}
 	for _, c := range cases {
 		text := c.namespace + "."

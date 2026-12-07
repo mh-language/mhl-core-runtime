@@ -576,7 +576,7 @@ var nativeSymbols = []symbol{
 	{Name: "json", Kind: symNative, Methods: []string{"parse", "parse_lines", "stringify"}},
 	{Name: "log", Kind: symNative, Methods: []string{"info", "warn", "error"}},
 	{Name: "time", Kind: symNative, Methods: []string{"now", "parse", "format", "add", "diff", "compare", "sleep"}},
-	{Name: "uuid", Kind: symNative, Methods: []string{"v4", "v7"}},
+	{Name: "uuid", Kind: symNative, Methods: []string{"v4", "v7", "is_valid"}},
 	{Name: "html", Kind: symNative, Methods: []string{"parse", "get_element", "get_elements", "get_element_by_id", "get_attribute", "get_text", "to_html", "escape", "attr_escape"}},
 	{Name: "os", Kind: symNative, Methods: []string{"user", "home_dir", "hostname", "platform", "arch", "cwd", "pid", "executable"}},
 }

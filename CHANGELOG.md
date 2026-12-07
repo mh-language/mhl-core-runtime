@@ -10,6 +10,18 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **`uuid.is_valid(value, version?)`.** Returns `true` when `value` is a string in the canonical
+  36-character 8-4-4-4-12 hex form, so input can be checked before it is used as an id.
+  - Hex digits match in either case. Braces, a `urn:uuid:` prefix and the 32-digit form without
+    hyphens are rejected.
+  - With `version:` (1 to 8), the version digit must match and the variant must be RFC 9562's:
+    `uuid.is_valid(id, version: 7)`. Without it only the form is checked, so the Nil and Max
+    UUIDs pass.
+  - A value that is not a string, `null` included, gives `false`. A missing value or a `version`
+    outside 1 to 8 raises.
+
 ## 3.1.0 — 2026-12-06
 
 ### Added

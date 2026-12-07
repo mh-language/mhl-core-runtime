@@ -500,6 +500,8 @@ func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int)
 		return nativeops.UUIDv4()
 	case "uuid.v7":
 		return nativeops.UUIDv7()
+	case "uuid.is_valid":
+		return uuidIsValid(args)
 	case "os.user":
 		return nativeops.User()
 	case "os.home_dir":
@@ -593,6 +595,41 @@ func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int)
 	default:
 		return nil, fmt.Errorf("%s.%s is not a supported native operation", namespace, op)
 	}
+}
+
+// uuidIsValid implements uuid.is_valid(value, version?). A value that is not
+// a string (null included) is simply not a UUID, so it answers false rather
+// than raising: the op exists to vet untrusted input. A missing value, or a
+// version that is not an integer 1..8, is a mistake in the program and raises.
+func uuidIsValid(args callArgs) (any, error) {
+	v, ok := args.named["value"]
+	if !ok {
+		if len(args.positional) == 0 {
+			return nil, fmt.Errorf("uuid.is_valid requires the value to check as its first argument")
+		}
+		v = args.positional[0]
+	}
+	version := 0
+	raw, ok := args.named["version"]
+	if !ok && len(args.positional) > 1 {
+		raw = args.positional[1]
+	}
+	if raw != nil { // absent or null: any version
+		n, ok := args.intNamedOrAt("version", 1)
+		if !ok || n < 1 || n > 8 {
+			got := typeName(raw)
+			if f, isNum := raw.(float64); isNum {
+				got = fmt.Sprint(f)
+			}
+			return nil, fmt.Errorf("uuid.is_valid: version must be an integer from 1 to 8, got %s", got)
+		}
+		version = n
+	}
+	s, ok := v.(string)
+	if !ok {
+		return false, nil
+	}
+	return nativeops.UUIDIsValid(s, version), nil
 }
 
 // htmlNodeArg reads args.positional[i] as an html.parse()-shaped node

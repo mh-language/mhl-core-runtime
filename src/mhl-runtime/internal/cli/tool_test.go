@@ -1139,6 +1139,39 @@ func TestToolTimeSleepRequiresDurationArgument(t *testing.T) {
 	}
 }
 
+func TestToolUUIDIsValid(t *testing.T) {
+	out, err := run(t, wrapStep(`
+        log(uuid.is_valid(uuid.v4()))
+        log(uuid.is_valid(uuid.v7(), version: 7))
+        log(uuid.is_valid(uuid.v4(), 7))
+        log(uuid.is_valid("6BA7B810-9DAD-11D1-80B4-00C04FD430C8"))
+        log(uuid.is_valid("nao-e-uuid"))
+        log(uuid.is_valid(null))
+        log(uuid.is_valid(42))
+        log(uuid.is_valid(value: uuid.v4(), version: null))
+    `))
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if !strings.Contains(out, "true\ntrue\nfalse\ntrue\nfalse\nfalse\nfalse\ntrue\n") {
+		t.Errorf("unexpected output: %s", out)
+	}
+}
+
+func TestToolUUIDIsValidRejectsBadArguments(t *testing.T) {
+	for _, c := range []struct{ call, want string }{
+		{`uuid.is_valid()`, "uuid.is_valid requires the value to check"},
+		{`uuid.is_valid(uuid.v4(), version: 9)`, "version must be an integer from 1 to 8, got 9"},
+		{`uuid.is_valid(uuid.v4(), 4.5)`, "got 4.5"},
+		{`uuid.is_valid(uuid.v4(), "4")`, "got string"},
+	} {
+		_, err := run(t, wrapStep(`log(`+c.call+`)`))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: error = %v, want it to contain %q", c.call, err, c.want)
+		}
+	}
+}
+
 func TestToolTimeSleepNonPositiveIsNoOp(t *testing.T) {
 	start := time.Now()
 	if _, err := run(t, wrapStep(`time.sleep(0s)`)); err != nil {

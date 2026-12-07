@@ -46,6 +46,52 @@ func UUIDv7() (string, error) {
 	return format(b), nil
 }
 
+// UUIDIsValid reports whether s is a UUID in the canonical 36-character
+// 8-4-4-4-12 hex form (RFC 9562 §4). Hex digits match in either case, as the
+// RFC requires of a reader; braces, a "urn:uuid:" prefix and the unhyphenated
+// 32-digit form are rejected. version 0 checks the form alone, so the Nil and
+// Max UUIDs pass; a version 1..8 also requires that version nibble and the
+// RFC 9562 variant (10xx), which is what UUIDv4/UUIDv7 produce. Callers
+// validate the version range: any other value is reported as invalid.
+func UUIDIsValid(s string, version int) bool {
+	if len(s) != 36 || version < 0 || version > 8 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			if !isHexDigit(c) {
+				return false
+			}
+		}
+	}
+	if version == 0 {
+		return true
+	}
+	return hexValue(s[14]) == byte(version) && hexValue(s[19])&0xc == 0x8
+}
+
+func isHexDigit(c byte) bool {
+	return '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
+}
+
+// hexValue decodes one hex digit already checked by isHexDigit.
+func hexValue(c byte) byte {
+	switch {
+	case c <= '9':
+		return c - '0'
+	case c >= 'a':
+		return c - 'a' + 10
+	default:
+		return c - 'A' + 10
+	}
+}
+
 // format renders 16 bytes as the canonical 8-4-4-4-12 lowercase hex form.
 func format(b [16]byte) string {
 	var buf [36]byte

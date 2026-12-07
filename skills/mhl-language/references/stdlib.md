@@ -122,6 +122,7 @@ Returns `{status, body, headers, ok, json}`. A non-2xx status is a **value** (ch
 | `time.compare(a, b)` | number | `-1`, `0`, `1` |
 | `time.sleep(duration)` | null | cancellation-aware |
 | `uuid.v4()`, `uuid.v7()` | string | v7 sorts by creation time |
+| `uuid.is_valid(value, version?)` | bool | canonical 8-4-4-4-12 hex, either case; `version: 7` also checks version + RFC 9562 variant; non-string → `false` |
 | `os.user`, `home_dir`, `hostname`, `platform`, `arch`, `cwd`, `pid`, `executable` `()` | string or number | the host running mhl, never the caller |
 | `html.parse(text)` | object | fragment into `{tag, attrs, text, children}` |
 | `html.get_element(node, tag?, attrs?)`, `html.get_elements(...)`, `html.get_element_by_id(node, id)` | node, nodes | `null` on a miss |

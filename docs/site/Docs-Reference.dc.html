@@ -1739,7 +1739,7 @@ Audit.append("pipeline started")</code></pre>
           </ul>
 </section>
 
-<section class="feature doc-section" id="tool" data-title="tool methods native operations cmd git fs dir directory create exists delete list http json log time uuid v4 v7 html parse get_element get_attribute get_text to_html return types os user home_dir hostname platform arch cwd pid executable">
+<section class="feature doc-section" id="tool" data-title="tool methods native operations cmd git fs dir directory create exists delete list http json log time uuid v4 v7 is_valid validate html parse get_element get_attribute get_text to_html return types os user home_dir hostname platform arch cwd pid executable">
 <h2 data-pt="Ferramentas">Tools</h2>
 
 <p class="feature-lede">A tool creates a small, reusable API over native operations. Declare <code>const</code> or <code>var</code> in the tool body for values shared by its methods during a call. Methods take positional arguments, may declare types, and use either an expression body (<code>name(p): T -&gt; expression</code>) or a statement block (<code>name(p): T { ... }</code>). The <code>-&gt;</code> is needed only before an expression; before a block it is optional, since the <code>{</code> already opens the body.</p>
@@ -1903,7 +1903,7 @@ var next = ready.find((f) -> f.id == 20)</code></pre>
 <div class="table-scroll"><table class="doc-table signature-table"><thead><tr><th scope="col">Signature</th><th scope="col">Semantics</th></tr></thead><tbody><tr><th scope="row" class="signature">keys() → string[]</th><td>Returns keys in stable sorted order.</td></tr><tr><th scope="row" class="signature">values() → any[]</th><td>Returns values in the same order as <code>keys()</code>.</td></tr><tr><th scope="row" class="signature">get(key: string, default?: any) → any</th><td>Returns a field or default/null without raising for a missing key.</td></tr></tbody></table></div>
 </section>
 
-<section class="feature doc-section" id="native" data-title="native operations cmd exec fs read write dir directory create exists delete list git diff commit http get post json parse stringify log info warn error time now parse format add diff compare sleep uuid v4 v7 html get_element get_attribute get_text to_html os user home_dir hostname platform arch cwd pid executable">
+<section class="feature doc-section" id="native" data-title="native operations cmd exec fs read write dir directory create exists delete list git diff commit http get post json parse stringify log info warn error time now parse format add diff compare sleep uuid v4 v7 is_valid validate html get_element get_attribute get_text to_html os user home_dir hostname platform arch cwd pid executable">
 <span id="signatures-2" class="doc-anchor" aria-hidden="true"></span>
 <h2 data-pt="Operações nativas">Native operations</h2>
 
@@ -2029,7 +2029,7 @@ var recent = git.log(5, dir: target)             // --oneline text, newest first
 
 <h3 id="identifiers-uuid">Identifiers: <code>uuid</code></h3>
 
-<div class="table-scroll"><table class="doc-table signature-table"><thead><tr><th scope="col">Signature</th><th scope="col">Semantics</th></tr></thead><tbody><tr><th scope="row" class="signature">uuid.v4() → string</th><td>Random (version 4) UUID as a canonical 36-character lower-case string. An entropy failure raises.</td></tr><tr><th scope="row" class="signature">uuid.v7() → string</th><td>Time-ordered (version 7) UUID — a 48-bit millisecond timestamp followed by random bits — as a canonical 36-character lower-case string. Values sort in creation order. An entropy failure raises.</td></tr></tbody></table></div>
+<div class="table-scroll"><table class="doc-table signature-table"><thead><tr><th scope="col">Signature</th><th scope="col">Semantics</th></tr></thead><tbody><tr><th scope="row" class="signature">uuid.v4() → string</th><td>Random (version 4) UUID as a canonical 36-character lower-case string. An entropy failure raises.</td></tr><tr><th scope="row" class="signature">uuid.v7() → string</th><td>Time-ordered (version 7) UUID — a 48-bit millisecond timestamp followed by random bits — as a canonical 36-character lower-case string. Values sort in creation order. An entropy failure raises.</td></tr><tr><th scope="row" class="signature">uuid.is_valid(value: any, version?: number) → bool</th><td><code>true</code> when <code>value</code> is a string in the canonical 36-character 8-4-4-4-12 hex form. Hex digits match in either case; braces, a <code>urn:uuid:</code> prefix and the 32-digit form without hyphens do not. With <code>version:</code> (1 to 8), the version digit must match and the variant must be RFC 9562's: <code>uuid.is_valid(id, version: 7)</code>. Without it only the form is checked, so the Nil and Max UUIDs pass. A non-string <code>value</code>, <code>null</code> included, is <code>false</code>; a missing value or a <code>version</code> outside 1 to 8 raises.</td></tr></tbody></table></div>
 
 <span id="html" class="doc-anchor" aria-hidden="true"></span>
 

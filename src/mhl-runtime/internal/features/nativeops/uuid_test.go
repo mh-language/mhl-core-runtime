@@ -75,3 +75,60 @@ func TestUUIDv7IsTimeOrdered(t *testing.T) {
 		t.Errorf("expected %q < %q (time-ordered)", first, second)
 	}
 }
+
+func TestUUIDIsValid(t *testing.T) {
+	cases := []struct {
+		name    string
+		s       string
+		version int
+		want    bool
+	}{
+		{"lowercase v4", "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", 0, true},
+		{"uppercase", "6BA7B810-9DAD-11D1-80B4-00C04FD430C8", 0, true},
+		{"mixed case", "6ba7B810-9dad-11D1-80b4-00c04FD430c8", 0, true},
+		{"nil uuid", "00000000-0000-0000-0000-000000000000", 0, true},
+		{"max uuid", "ffffffff-ffff-ffff-ffff-ffffffffffff", 0, true},
+		{"non-RFC variant, any version", "9b1deb4d-3b7d-4bad-cbdd-2b0d7b3dcb6d", 0, true},
+		{"empty", "", 0, false},
+		{"not a uuid", "nao-e-uuid", 0, false},
+		{"unhyphenated", "9b1deb4d3b7d4bad9bdd2b0d7b3dcb6d", 0, false},
+		{"braces", "{9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d}", 0, false},
+		{"urn prefix", "urn:uuid:9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", 0, false},
+		{"non-hex digit", "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6g", 0, false},
+		{"hyphen misplaced", "9b1deb4-d3b7d-4bad-9bdd-2b0d7b3dcb6d", 0, false},
+		{"trailing space", "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d ", 0, false},
+		{"too short", "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6", 0, false},
+		{"v4 as v4", "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", 4, true},
+		{"v4 as v7", "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", 7, false},
+		{"v1 uppercase as v1", "6BA7B810-9DAD-11D1-80B4-00C04FD430C8", 1, true},
+		{"v7 as v7", "018f3c4e-7a2b-7c3d-a4e5-f60718293a4b", 7, true},
+		{"v4 wrong variant", "9b1deb4d-3b7d-4bad-cbdd-2b0d7b3dcb6d", 4, false},
+		{"v4 variant uppercase B", "9B1DEB4D-3B7D-4BAD-BBDD-2B0D7B3DCB6D", 4, true},
+		{"nil uuid has no version", "00000000-0000-0000-0000-000000000000", 4, false},
+		{"version out of range", "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", 9, false},
+	}
+	for _, c := range cases {
+		if got := nativeops.UUIDIsValid(c.s, c.version); got != c.want {
+			t.Errorf("%s: UUIDIsValid(%q, %d) = %v, want %v", c.name, c.s, c.version, got, c.want)
+		}
+	}
+}
+
+// TestUUIDIsValidAcceptsGenerated checks the validator against the
+// generators, version included.
+func TestUUIDIsValidAcceptsGenerated(t *testing.T) {
+	for _, g := range []struct {
+		version int
+		gen     func() (string, error)
+	}{{4, nativeops.UUIDv4}, {7, nativeops.UUIDv7}} {
+		for i := 0; i < 100; i++ {
+			id, err := g.gen()
+			if err != nil {
+				t.Fatalf("v%d: %v", g.version, err)
+			}
+			if !nativeops.UUIDIsValid(id, 0) || !nativeops.UUIDIsValid(id, g.version) {
+				t.Fatalf("UUIDIsValid rejects generated v%d %q", g.version, id)
+			}
+		}
+	}
+}
