@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.3.0 — 2026-12-07
+
 ### Added
 
 - **`env("KEY", sensitive: false)` keeps a required value readable.** In an extension property
