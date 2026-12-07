@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.21.0
+
+### Changed
+
+- Bundles the mhl runtime v3.3.0. The editor then reports, as an error, a property that an
+  installed extension does not declare, and knows `env("KEY", sensitive: false)`.
 
 ## 0.20.0
 
