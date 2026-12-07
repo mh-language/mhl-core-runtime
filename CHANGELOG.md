@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.3.1 — 2026-12-07
+
 ### Fixed
 
 - **`mhl serve a2a` no longer discards a task's output.** Whatever a served skill wrote with
