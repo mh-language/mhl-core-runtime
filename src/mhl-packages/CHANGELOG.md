@@ -7,6 +7,8 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.2.0 — 2026-12-07
+
 ### Added
 
 - **`mhl.a2a` 1.1.0: typed skills, sending without waiting, and errors as values.**
