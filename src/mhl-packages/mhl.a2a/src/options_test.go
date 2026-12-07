@@ -224,8 +224,8 @@ func TestOptionArgumentErrors(t *testing.T) {
 		args  []any
 		want  string
 	}{
-		{"send", map[string]any{"wiat": false}, []any{"hi"}, `unknown argument "wiat"; it takes message, context, skill, input, metadata, wait, on_error`},
-		{"send", nil, []any{"hi", "ctx", "Register"}, "takes at most 2 positional argument(s) (message, context); pass skill, input, metadata, wait, on_error by name"},
+		{"send", map[string]any{"wiat": false}, []any{"hi"}, `unknown argument "wiat"; it takes message, context, skill, input, metadata, wait, timeout, on_error`},
+		{"send", nil, []any{"hi", "ctx", "Register"}, "takes at most 2 positional argument(s) (message, context); pass skill, input, metadata, wait, timeout, on_error by name"},
 		{"get_task", map[string]any{"wait": false}, []any{"t"}, `unknown argument "wait"`},
 		{"agent_card", map[string]any{"history_length": 1.0}, nil, `unknown argument "history_length"`},
 		{"send", map[string]any{"on_error": "ignore"}, []any{"hi"}, `on_error must be "error" or "result", got "ignore"`},

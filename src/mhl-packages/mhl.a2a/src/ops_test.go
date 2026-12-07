@@ -44,7 +44,10 @@ func TestConfigFromProperties(t *testing.T) {
 		"poll_timeout":  "2s",                        // a string, e.g. from env(...)
 	}, "send", "hi")
 
-	cfg := configFrom(p)
+	cfg, err := configFrom(p)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if cfg.Name != "Agent" || cfg.URL != "http://agent/a2a" {
 		t.Fatalf("cfg = %+v", cfg)
 	}
@@ -57,14 +60,49 @@ func TestConfigFromProperties(t *testing.T) {
 }
 
 func TestDurationDefaults(t *testing.T) {
-	for _, v := range []any{nil, float64(0), float64(-1), "soon", "-1s", true} {
-		if d := durationOf(v); d != 0 {
-			t.Errorf("durationOf(%#v) = %s, want 0 (the default)", v, d)
+	// Unset, zero and blank (an env("X", default: "") left unset) keep the default.
+	for _, v := range []any{nil, float64(0), "", "  "} {
+		if d, err := durationOf("timeout", v); err != nil || d != 0 {
+			t.Errorf("durationOf(%#v) = %s, %v; want 0 (the default)", v, d, err)
 		}
 	}
-	cfg := configFrom(declared(t, "A", map[string]any{"url": "u"}, "send"))
-	if cfg.pollInterval() != defaultPollInterval || cfg.pollTimeout() != defaultPollTimeout {
-		t.Fatalf("defaults = %s / %s", cfg.pollInterval(), cfg.pollTimeout())
+	cfg, err := configFrom(declared(t, "A", map[string]any{"url": "u"}, "send"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.requestTimeout() != defaultTimeout || cfg.pollInterval() != defaultPollInterval || cfg.pollTimeout() != defaultPollTimeout {
+		t.Fatalf("defaults = %s / %s / %s", cfg.requestTimeout(), cfg.pollInterval(), cfg.pollTimeout())
+	}
+}
+
+func TestInvalidDurationIsAnError(t *testing.T) {
+	cases := map[string]any{
+		`"soon" is not a duration`:     "soon",
+		"must not be negative":         "-1s",
+		"must not be negative, got":    float64(-1),
+		"must be a duration, got bool": true,
+	}
+	for want, v := range cases {
+		if _, err := durationOf("timeout", v); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("durationOf(%#v) = %v, want an error containing %q", v, err, want)
+		}
+	}
+	// A declaration's bad duration fails the call; it no longer falls back.
+	for _, prop := range []string{"timeout", "poll_interval", "poll_timeout"} {
+		_, err := operation(context.Background(), newClient(nil),
+			declared(t, "A", map[string]any{"url": "http://agent", prop: "soon"}, "agent_card"))
+		if err == nil || !strings.Contains(err.Error(), "property "+prop+`: "soon" is not a duration`) {
+			t.Errorf("%s: soon → %v", prop, err)
+		}
+	}
+}
+
+func TestConfigFromTimeout(t *testing.T) {
+	for _, v := range []any{float64(2 * time.Second), "2s", " 2s "} {
+		cfg, err := configFrom(declared(t, "A", map[string]any{"url": "u", "timeout": v}, "send"))
+		if err != nil || cfg.requestTimeout() != 2*time.Second {
+			t.Errorf("timeout %#v → %s, %v; want 2s", v, cfg.requestTimeout(), err)
+		}
 	}
 }
 

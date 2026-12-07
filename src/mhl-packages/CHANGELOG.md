@@ -7,6 +7,28 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+### Added
+
+- **`mhl.a2a` 1.2.0: a deadline for each request.**
+  - `timeout:` on the declaration sets the deadline of each HTTP request the package makes:
+    the Agent Card, `message/send`, every `tasks/get` of a waiting `send`, and `tasks/cancel`.
+    It takes a literal (`timeout: 10s`) or a string, for example from `env(...)`. Without it
+    the deadline stays 60 s. It bounds one request, not a waiting `send`: `poll_timeout`
+    still bounds that.
+  - Every method also takes `timeout:` by name, which replaces the declaration's for that call.
+  - With a timeout, a waiting `send` sends `configuration.blocking: false` and polls
+    `tasks/get`, so no request outlasts the deadline: an agent that holds a blocking
+    `message/send` until the task ends (`mhl serve a2a` holds it up to 30 s) would otherwise
+    exceed it. Without a timeout a waiting `send` still asks to block.
+  - A request past its deadline fails with reason `transport`, code 0, as before.
+
+### Changed
+
+- **`mhl.a2a` 1.2.0: a duration that is not one is an error.** A `timeout`, `poll_interval` or
+  `poll_timeout` that is negative, or a string that does not parse (`"soon"`), used to fall
+  back to its default without a word. It now fails the call. `0s`, `null` and a blank string
+  still mean the default.
+
 ## 1.2.0 — 2026-12-07
 
 ### Added

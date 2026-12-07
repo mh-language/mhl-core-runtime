@@ -9,7 +9,7 @@ runtime that bundles it, takes precedence over the built-in.
 extensible a2a {
     manifest: {
         id: "mhl.a2a",
-        version: "1.1.0",
+        version: "1.2.0",
         api_version: "1",
         executable: "bin/mhl-a2a",
         permissions: {
@@ -22,6 +22,7 @@ extensible a2a {
     properties: {
         url: string /// The agent's JSON-RPC endpoint. Required. The Agent Card is read from /.well-known/agent-card.json on the same origin.
         headers: object sensitive ["Authorization", "Proxy-Authorization", "Cookie"] /// Request headers, sent on every call. Credential headers are redacted from output, even when written as literals; prefer env(...).
+        timeout: duration /// Deadline of each HTTP request: the Agent Card, message/send, every tasks/get of a waiting send, tasks/cancel. A literal (10s) or a string ("10s", e.g. env("A2A_TIMEOUT", sensitive: false)). Default 60s. It bounds one request, not a waiting send: poll_timeout bounds that. With it, a waiting send does not ask the agent to hold message/send until the task ends (blocking); it polls tasks/get.
         poll_interval: duration /// Delay between tasks/get polls while a sent task is still working. Default 1s.
         poll_timeout: duration /// Give up polling a sent task after this. Default 120s.
     }
@@ -33,18 +34,22 @@ extensible a2a {
         input: object = {}, /// By name. Sent as message.metadata.input: the skill's inputs, e.g. {issue_number: 42}.
         metadata: object = {}, /// By name. More message.metadata keys, for any A2A agent. A key also given as skill: or input: is an error.
         wait: bool = true, /// By name. false: return the task right after message/send (usually submitted or working), without polling; follow it with get_task(task_id).
+        timeout: duration = 0s, /// By name. This call's deadline for each HTTP request, instead of the declaration's timeout:. 0s keeps the declaration's.
         on_error: string = "error" /// By name. "result": return a failure the agent or the network caused as {kind: "error", method, reason, code, http_status, message, task_id, state} instead of raising.
     ): object
     agent_card( /// GET /.well-known/agent-card.json — the agent's advertised capabilities.
+        timeout: duration = 0s, /// By name. This call's deadline for each HTTP request, instead of the declaration's timeout:. 0s keeps the declaration's.
         on_error: string = "error" /// By name. "result": return a failure as {kind: "error", ...}, as send() does.
     ): object
     get_task( /// tasks/get for one task id, normalized as send() returns it.
         id: string, /// Task id, as send() (or a prior get_task()) returned it.
         history_length: number = 0, /// The most past messages to include in the task's history. Omit for the server's default.
+        timeout: duration = 0s, /// By name. This call's deadline for each HTTP request, instead of the declaration's timeout:. 0s keeps the declaration's.
         on_error: string = "error" /// By name. "result": return a failure as {kind: "error", ...}, as send() does; an unknown task is code -32001.
     ): object
     cancel( /// tasks/cancel for one task id, normalized as send() returns it.
         id: string, /// Task id to cancel, as send() returned it.
+        timeout: duration = 0s, /// By name. This call's deadline for each HTTP request, instead of the declaration's timeout:. 0s keeps the declaration's.
         on_error: string = "error" /// By name. "result": return a failure as {kind: "error", ...}, as send() does.
     ): object
 }

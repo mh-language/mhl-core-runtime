@@ -55,12 +55,24 @@ func isInterruptedState(state string) bool { return interruptedStates[state] }
 
 // config is a declared agent's resolved configuration. Header values arrive
 // already resolved (env(...) is evaluated host-side) and are only forwarded.
+// Timeout is the deadline of each HTTP request (the declaration's timeout:,
+// or a call's own); PollTimeout bounds a waiting send's polling as a whole.
 type config struct {
 	Name         string
 	URL          string
 	Headers      map[string]string
+	Timeout      time.Duration
 	PollInterval time.Duration
 	PollTimeout  time.Duration
+}
+
+// requestTimeout is the deadline of one HTTP request: the Agent Card,
+// message/send, each tasks/get of a waiting send, tasks/cancel.
+func (c config) requestTimeout() time.Duration {
+	if c.Timeout > 0 {
+		return c.Timeout
+	}
+	return defaultTimeout
 }
 
 func (c config) pollInterval() time.Duration {
@@ -139,7 +151,7 @@ type client struct {
 // newClient returns a client over hc, or over a default *http.Client (which
 // honours HTTP_PROXY/HTTPS_PROXY/NO_PROXY — the variables the manifest lets
 // through — like the runtime's own client did). Each request carries its own
-// deadline (defaultTimeout), so hc needs none.
+// deadline (config.requestTimeout), so hc needs none.
 func newClient(hc *http.Client) *client {
 	if hc == nil {
 		hc = &http.Client{}
@@ -252,7 +264,7 @@ func (c *client) agentCard(ctx context.Context, cfg config) (json.RawMessage, er
 	base.RawQuery = ""
 	base.Fragment = ""
 
-	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
+	ctx, cancel := context.WithTimeout(ctx, cfg.requestTimeout())
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base.String(), nil)
 	if err != nil {
@@ -301,7 +313,7 @@ func (c *client) rpcCall(ctx context.Context, cfg config, method string, params 
 		return nil, fail("", "encoding request", 0, 0, err)
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
+	ctx, cancel := context.WithTimeout(ctx, cfg.requestTimeout())
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.URL, bytes.NewReader(body))
 	if err != nil {

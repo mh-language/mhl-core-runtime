@@ -78,13 +78,14 @@ func (p callParams) intArg(name string, pos int) (int, bool) {
 	return int(f), true
 }
 
-// configFrom projects the declaration's properties onto a config. A property
-// of the wrong type is ignored, as the built-in ignored it: `url` missing is
-// reported by the call ("no url configured"), a bad duration falls back to its
-// default.
-func configFrom(p callParams) config {
+// configFrom projects the declaration's properties onto a config. A url or a
+// header of the wrong type is ignored, as the built-in ignored it (`url`
+// missing is reported by the call: "no url configured"); a duration that is
+// not one is an error, since falling back to its default would hide it.
+func configFrom(p callParams) (config, error) {
 	cfg := config{Name: p.Declaration.Name, Headers: map[string]string{}}
 	for _, prop := range p.Declaration.Props {
+		var err error
 		switch prop.Name {
 		case "url":
 			if s, ok := prop.Value.(string); ok {
@@ -98,31 +99,53 @@ func configFrom(p callParams) config {
 					}
 				}
 			}
+		case "timeout":
+			cfg.Timeout, err = durationOf("property timeout", prop.Value)
 		case "poll_interval":
-			cfg.PollInterval = durationOf(prop.Value)
+			cfg.PollInterval, err = durationOf("property poll_interval", prop.Value)
 		case "poll_timeout":
-			cfg.PollTimeout = durationOf(prop.Value)
+			cfg.PollTimeout, err = durationOf("property poll_timeout", prop.Value)
+		}
+		if err != nil {
+			return config{}, err
 		}
 	}
-	return cfg
+	return cfg, nil
 }
 
-// durationOf reads a duration property. A duration literal (`poll_interval:
-// 5ms`) is evaluated host-side to a Go time.Duration and so arrives as a JSON
-// number of nanoseconds; a string ("5ms", e.g. from env(...)) is parsed. 0
-// means "use the default".
-func durationOf(v any) time.Duration {
+// durationOf reads a duration: a duration literal (`timeout: 10s`), which
+// the host evaluates to a Go time.Duration and so arrives as a JSON number of
+// nanoseconds, or a string ("10s", e.g. from env(...)). 0 means "use the
+// default", and so do null and a blank string (an `env("X", default: "")`
+// left unset); a negative value, a string that is not a duration and any
+// other type are errors. what names the value in the error.
+func durationOf(what string, v any) (time.Duration, error) {
 	switch d := v.(type) {
+	case nil:
+		return 0, nil
 	case float64:
-		if d > 0 && d < math.MaxInt64 {
-			return time.Duration(d)
+		switch {
+		case d < 0:
+			return 0, fmt.Errorf("%s must not be negative, got %s", what, time.Duration(d))
+		case d >= math.MaxInt64:
+			return 0, fmt.Errorf("%s is too long", what)
 		}
+		return time.Duration(d), nil
 	case string:
-		if parsed, err := time.ParseDuration(strings.TrimSpace(d)); err == nil && parsed > 0 {
-			return parsed
+		text := strings.TrimSpace(d)
+		if text == "" {
+			return 0, nil
 		}
+		parsed, err := time.ParseDuration(text)
+		if err != nil {
+			return 0, fmt.Errorf("%s: %q is not a duration (write 10s, or a string such as \"10s\")", what, d)
+		}
+		if parsed < 0 {
+			return 0, fmt.Errorf("%s must not be negative, got %q", what, d)
+		}
+		return parsed, nil
 	}
-	return 0
+	return 0, fmt.Errorf("%s must be a duration, got %s", what, typeName(v))
 }
 
 // signature is what one operation accepts: its positional parameters, in
@@ -136,10 +159,10 @@ type signature struct {
 }
 
 var operations = map[string]signature{
-	"send":       {"message/send", []string{"message", "context"}, []string{"skill", "input", "metadata", "wait", "on_error"}, send},
-	"get_task":   {"tasks/get", []string{"id", "history_length"}, []string{"on_error"}, getTask},
-	"cancel":     {"tasks/cancel", []string{"id"}, []string{"on_error"}, cancelTask},
-	"agent_card": {"agent_card", nil, []string{"on_error"}, agentCard},
+	"send":       {"message/send", []string{"message", "context"}, []string{"skill", "input", "metadata", "wait", "timeout", "on_error"}, send},
+	"get_task":   {"tasks/get", []string{"id", "history_length"}, []string{"timeout", "on_error"}, getTask},
+	"cancel":     {"tasks/cancel", []string{"id"}, []string{"timeout", "on_error"}, cancelTask},
+	"agent_card": {"agent_card", nil, []string{"timeout", "on_error"}, agentCard},
 }
 
 // check refuses an argument the operation does not take: an unknown name, or
@@ -164,15 +187,27 @@ func (sig signature) check(p callParams) error {
 // operation runs one call against cl. With `on_error: "result"`, a failure
 // the remote agent or the network caused comes back as errorResult's value;
 // an argument or declaration mistake, and a call the host cancelled, still
-// raise.
+// raise. A `timeout:` given by name replaces the declaration's for this call.
 func operation(ctx context.Context, cl *client, p callParams) (any, error) {
-	cfg := configFrom(p)
 	sig, ok := operations[p.Operation]
 	if !ok {
-		return nil, fmt.Errorf("a2a %q has no method %q", cfg.Name, p.Operation)
+		return nil, fmt.Errorf("a2a %q has no method %q", p.Declaration.Name, p.Operation)
 	}
 	if err := sig.check(p); err != nil {
 		return nil, err
+	}
+	cfg, err := configFrom(p)
+	if err != nil {
+		return nil, err
+	}
+	if v, given := p.NamedArgs["timeout"]; given {
+		d, err := durationOf("timeout", v)
+		if err != nil {
+			return nil, err
+		}
+		if d > 0 {
+			cfg.Timeout = d
+		}
 	}
 	asResult, err := onErrorResult(p)
 	if err != nil {
@@ -268,6 +303,11 @@ func typeName(v any) string {
 // inputs. `wait: false` returns the task as message/send left it (usually
 // submitted or working), for the caller to follow with get_task; otherwise
 // a task is polled until it ends.
+//
+// A waiting send asks the agent to hold message/send until the task ends
+// (configuration.blocking), unless a timeout is set: a held request lasts as
+// long as the task, so it could not keep within the deadline of each request.
+// The send then returns at once and the task is followed with tasks/get.
 func send(ctx context.Context, cl *client, cfg config, p callParams) (any, error) {
 	metadata, err := sendMetadata(p)
 	if err != nil {
@@ -311,7 +351,7 @@ func send(ctx context.Context, cl *client, cfg config, p callParams) (any, error
 	}
 	params := map[string]any{
 		"message":       msg,
-		"configuration": map[string]any{"blocking": wait},
+		"configuration": map[string]any{"blocking": wait && cfg.Timeout == 0},
 	}
 	var raw json.RawMessage
 	if wait {

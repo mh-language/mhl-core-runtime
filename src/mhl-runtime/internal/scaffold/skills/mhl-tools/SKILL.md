@@ -228,7 +228,8 @@ extension mcp Tracker {
 extension a2a Translator {
     url: "https://translator.example.com/a2a"
     headers: { "Authorization": "Bearer " + env("A2A_TOKEN") }
-    poll_timeout: 120s
+    timeout: 30s          // each HTTP request (default 60s)
+    poll_timeout: 120s    // the whole wait of a send
 }
 
 // In a step:
@@ -254,6 +255,8 @@ if (later.kind == "error") {
 `on_error: "result"`: the failure comes back as `{kind: "error", method, reason, code,
 http_status, message, task_id, state}` (`reason`: `rpc`, `http`, `transport`,
 `invalid_response`, `poll_timeout`, `interrupted`). These options need `mhl.a2a` 1.1.0.
+`timeout:` (on the declaration, or by name on a call) is the deadline of each HTTP request,
+not of a waiting `send`; it needs `mhl.a2a` 1.2.0.
 
 Each call is stateless. `.call` on MCP takes the tool name and an arguments object. A
 server asking for interactive input (`input_required`) is rejected, so design around

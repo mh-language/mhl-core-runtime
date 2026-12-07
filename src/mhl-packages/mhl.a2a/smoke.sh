@@ -10,7 +10,8 @@
 # agent_card, a literal Authorization header redacted from output, an
 # input-required task rejected — and that the locked package, not the
 # built-in, served the calls. Since 1.1.0 also: send's skill:/input: as
-# message metadata, wait: false, a task's data part, and on_error: "result". Override the runtime with: MHL=/path/to/mhl
+# message metadata, wait: false, a task's data part, and on_error: "result".
+# Since 1.2.0: the declaration's timeout: and a call's own. Override the runtime with: MHL=/path/to/mhl
 # EXTENSION_SOURCE can select a release archive URL (including #sha256=...).
 #
 # Exit 77 means "skipped": the runtime predates the extension precedence that
@@ -49,11 +50,12 @@ trap cleanup EXIT
 # The fake agent. /a2a: message/send returns a working task, the second
 # tasks/get completes it. /input: the task stops in input-required. /typed:
 # message/send returns a submitted task, tasks/get of it a completed one with
-# a data part, of any other id error -32001. GET /.well-known/agent-card.json:
+# a data part, of any other id error -32001. /hang: answers after 10 s, past
+# the timeouts below. GET /.well-known/agent-card.json:
 # the card. Every request is appended to requests.jsonl (method, path,
 # Authorization, User-Agent, params) for the assertions below.
 cat > "$PROJ/agent.py" <<'PY'
-import http.server, json, sys, threading
+import http.server, json, sys, threading, time
 
 log_path, port_path = sys.argv[1], sys.argv[2]
 lock = threading.Lock()
@@ -89,6 +91,10 @@ class Agent(http.server.BaseHTTPRequestHandler):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         method = req["method"]
         self.record(method, req.get("params"))
+        if self.path == "/hang":
+            time.sleep(10)
+            self.reply({"jsonrpc": "2.0", "id": req["id"], "result": {"kind": "task", "id": "late", "status": {"state": "completed"}}})
+            return
         if self.path == "/typed":
             if method == "message/send":
                 result = {"kind": "task", "id": "task-2", "status": {"state": "submitted"}}
@@ -195,6 +201,28 @@ pipeline TypedSkill {
 }
 EOF
 
+cat > "$PROJ/hang.mh" <<EOF
+extension a2a Hang {
+    url: "$URL/hang"
+    timeout: 300ms
+}
+
+extension a2a Slow {
+    url: "$URL/hang"
+}
+
+pipeline Deadlines {
+    step declared {
+        var r = Hang.send("wait", wait: false, on_error: "result")
+        log("declared: \${r.kind} \${r.reason} \${r.code}")
+    }
+    step per_call {
+        var r = Slow.send("wait", wait: false, timeout: 300ms, on_error: "result")
+        log("per call: \${r.kind} \${r.reason} \${r.code}")
+    }
+}
+EOF
+
 echo "==> project: $PROJ"
 echo "==> mhl:     $MHL"
 # The package under test is not the archive the runtime's official list pins:
@@ -216,12 +244,18 @@ if ! ( cd "$PROJ" && "$MHL" run typed.mh ) >"$TYPED_OUT" 2>&1; then
   echo "--- mhl run typed.mh failed ---"; cat "$TYPED_OUT"
   exit 1
 fi
+HANG_OUT="$PROJ/hang.out"
+if ! ( cd "$PROJ" && "$MHL" run hang.mh ) >"$HANG_OUT" 2>&1; then
+  echo "--- mhl run hang.mh failed ---"; cat "$HANG_OUT"
+  exit 1
+fi
 INPUT_OUT="$PROJ/input.out"
 input_status=0
 ( cd "$PROJ" && "$MHL" run input.mh ) >"$INPUT_OUT" 2>&1 || input_status=$?
 
 echo "--- run output ---"; cat "$OUT"
 echo "--- typed-skill run ---"; cat "$TYPED_OUT"
+echo "--- timeout run ---"; cat "$HANG_OUT"
 echo "--- input-required run (must fail) ---"; cat "$INPUT_OUT"
 echo "--- requests seen by the fake agent ---"; cat "$REQS"
 
@@ -256,8 +290,13 @@ grep -qF '"blocking": false' <<<"$TYPED_SEND" \
 [[ $(grep -c '"method": "tasks/get", "path": "/typed"' "$REQS") -eq 2 ]] \
   || fails+=("wait: false polled tasks/get (want only the two explicit get_task calls)")
 
+# /hang answers after 10 s: a task there would mean the 60 s default was used.
+for want in "declared: error transport 0" "per call: error transport 0"; do
+  grep -qF "$want" "$HANG_OUT" || fails+=("timeout output is missing \"$want\"")
+done
+
 if [[ ${#fails[@]} -eq 0 ]]; then
-  echo "PASS — send/poll, agent_card, header redaction, input-required, typed skill, wait: false and on_error through the mhl.a2a package"
+  echo "PASS — send/poll, agent_card, header redaction, input-required, typed skill, wait: false, on_error and timeout through the mhl.a2a package"
 else
   printf 'FAIL:\n'; printf '  - %s\n' "${fails[@]}"
   exit 1
