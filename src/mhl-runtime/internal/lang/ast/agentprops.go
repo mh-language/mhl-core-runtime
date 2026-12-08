@@ -19,7 +19,7 @@ var agentPropertyNames = []string{
 	"engine", "command", "args", "stdin", "cwd", "env", "env_remove",
 	"env_clear", "endpoint", "temperature",
 	"log", "log_mode", "trace", "retry", "cache", "rate_limit", "fallback",
-	"timeout", "kill_grace", "sandbox", "skills", "system_prompt", "before", "after",
+	"timeout", "kill_grace", "sandbox", "tools", "skills", "system_prompt", "before", "after",
 	"guard", "description",
 }
 

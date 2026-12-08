@@ -1,6 +1,6 @@
 # mhl: lacunas frente aos harnesses de agentes
 
-_Atualizado em 2026-12-08, sobre o mhl 3.3.1 e a `main`, que já traz (ainda sem release) o tracing, as fases 1 e 2 do sandbox, os guardrails e os evals._
+_Atualizado em 2026-12-08, sobre o mhl 3.3.1 e a `main`, que já traz (ainda sem release) o tracing, as fases 1 e 2 do sandbox, os guardrails e os evals. O engine de API está na branch `feat/model-engine`._
 
 ## Resumo
 
@@ -14,7 +14,7 @@ Por impacto, a maior lacuna é um engine que chame as APIs dos modelos com loop 
 4. **Sandbox de execução.** Esforço alto, entregue em fases. A fase 1, isolar o servidor num container, é barata e corre junto com o tracing.
 5. **Engine de API com loop de ferramentas.** Maior impacto e maior esforço; depende de decidir se o agente passa a declarar ferramentas.
 
-**Andamento.** O tracing, as fases 1 e 2 do sandbox, os guardrails e os evals estão feitos (veja a situação nas Lacunas 4, 2, 3 e 5). Falta a fase 3 do sandbox, e depois o engine de API.
+**Andamento.** O tracing, as fases 1 e 2 do sandbox, os guardrails e os evals estão feitos (veja a situação nas Lacunas 4, 2, 3 e 5). A primeira parte do engine de API, com o pacote da Anthropic, está feita na branch `feat/model-engine` (Lacuna 1). Falta a fase 3 do sandbox.
 
 ## Escopo e método
 
@@ -62,6 +62,24 @@ O mhl não fala direto com as APIs da Anthropic, da OpenAI ou do Google. Um agen
 - Ficar só com o CLI, que é o que existe hoje.
 
 **Esforço.** Alto. O mais caro é o `tool.call` no meio do loop e a mudança de desenho de deixar o agente declarar ferramentas.
+
+**Situação (na branch `feat/model-engine`).** A primeira parte está feita como proposta: o agente declara `tools:`, o engine é um pacote oficial do kind `model`, e o primeiro pacote é o da Anthropic.
+
+- `engine: Claude`, um nome em vez de uma string, aponta para uma declaração `extension model Claude from "mhl.model.anthropic" { ... }`. O runtime chama um único método, `generate(prompt, schema?, tools?)`, e espera `{text, usage?, turns?}`.
+- `tools:` é uma lista literal de métodos (`Repo.read_file`) ou de tools inteiras (`Repo`, todos os métodos que não são `internal`). O modelo vê cada uma como `Tool-method`. A descrição é o comentário `///` do método, que o parser passou a ler, ou a assinatura. O schema de entrada sai dos tipos dos parâmetros.
+- `tool.call {call, name, arguments}` é a chamada nova da extensão para o host. O runtime roda o método no escopo do agente, confere os tipos dos argumentos, roda uma ferramenta por vez, abre um span `mhl.tool` e redige o resultado. Uma ferramenta que falha volta ao modelo como erro (`tool_error`) e a chamada continua. Uma ferramenta não pode fazer `pause`, `break` nem `goto`.
+- `timeout` cobre a chamada inteira, ferramentas incluídas. `retry`, `fallback`, `cache`, `rate_limit`, `guard` e os hooks valem como em qualquer agente. A chave do cache inclui as propriedades da extensão e os nomes das ferramentas.
+- Um agente com engine de modelo recusa as propriedades de processo e de Ollama (`command`, `args`, `cwd`, `env`, `sandbox`, `temperature` e outras). `tools:` num agente `cli/*` é erro. O `mhl lint` e o runtime conferem as duas coisas.
+- O pacote `mhl.model.anthropic` usa o SDK oficial em Go e roda o loop manual da Messages API. O padrão é `claude-opus-5-5`. As propriedades são `api_key` (obrigatória e sensível), `model`, `system`, `max_tokens`, `max_turns`, `effort`, `fallbacks` e `base_url`. Os fallbacks de recusa do servidor vêm ligados nos modelos que os aceitam.
+
+Diferenças em relação à proposta:
+
+- `tools:` aceita só métodos de `tool`, não extensões `mcp`. Para expor um servidor MCP ao modelo, um método de `tool` embrulha a chamada.
+- O registro dos passos virou spans (`mhl.tool` e o uso de tokens no span da tentativa), não eventos jsonl.
+- Com `schema:`, o pacote pede JSON no prompt de sistema e o runtime valida a resposta. Ele não usa structured outputs, porque o schema do mhl nem sempre cabe nas restrições da API.
+- Só existe o pacote da Anthropic. O da OpenAI e o do Google ficam para depois, no mesmo contrato.
+
+O teste ponta a ponta (`smoke.sh` do pacote) roda contra uma API falsa. Nenhuma chamada real à API da Anthropic foi feita.
 
 ## Lacuna 2: sandbox de execução
 
@@ -248,14 +266,14 @@ Sequência sugerida e o que cada passo destrava:
 2. **Guardrails de conteúdo.** O evento `guard` e o `Kind` novo já nascem visíveis nos traces. _Feito._
 3. **Evals com score.** Medem o efeito de guardrails, prompts e modelos antes do merge. _Feito._
 4. **Sandbox, fases 2 e 3.** _Fase 2 feita; a fase 3 é a próxima._
-5. **Engine de API com loop de ferramentas.** Usa o tracing para os passos internos, os guardrails nas ferramentas e os evals para validar a troca de engine.
+5. **Engine de API com loop de ferramentas.** Usa o tracing para os passos internos, os guardrails nas ferramentas e os evals para validar a troca de engine. _Primeira parte feita na branch `feat/model-engine`, com o pacote da Anthropic._
 
 ## Decisões em aberto
 
 Sete decisões destravam as propostas; as três primeiras mudam o desenho da linguagem e vêm antes de qualquer código.
 
-- [ ] O agente passa a declarar ferramentas (`tools:`)? Hoje isso é recusado por desenho, e a Lacuna 1 depende dessa mudança.
-- [ ] O engine de API sai como pacote oficial, com um kind `model`, ou como adapter embutido no runtime?
+- [x] O agente passa a declarar ferramentas (`tools:`)? Sim, mas só num agente com engine de modelo. Num agente `cli/*`, o CLI roda as próprias ferramentas e `tools:` é erro.
+- [x] O engine de API sai como pacote oficial, com um kind `model`, ou como adapter embutido no runtime? Como pacote oficial do kind `model`. O primeiro é o `mhl.model.anthropic`.
 - [x] `guardrail` entra no conjunto fechado de `StepError.Kind`? Isso muda o contrato do `reason` em `stop_failure`. Sim: o `stop_failure` recebe `reason: "guardrail"`, e quem trata outros motivos não muda.
 - [x] O SDK do OpenTelemetry entra como dependência do runtime ou fica atrás de uma build tag? Nenhum dos dois: o core fica neutro e o OpenTelemetry vive no pacote `mhl.otel`, do kind `telemetry`.
 - [x] `eval` é uma declaração nova ou uma extensão do `test`? E o cache de agente fica ligado por padrão nos evals? Uma declaração nova, que só o `mhl eval` roda. O cache fica desligado, e `--cache` o liga.

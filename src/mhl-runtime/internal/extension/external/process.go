@@ -11,6 +11,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/mh-language/mhl-core-runtime/internal/extension"
 )
 
 // maxLine bounds a single wire line so a malicious or broken extension can't
@@ -49,6 +51,10 @@ type process struct {
 
 	mu      sync.Mutex
 	pending map[uint64]chan message
+	// tools holds, for each in-flight call whose ctx carries a
+	// extension.ToolCaller, that caller and the call's ctx: a `tool.call`
+	// request names the call it belongs to, and runs under its ctx.
+	tools   map[uint64]toolCall
 	closed  bool
 	exitErr error
 	done    chan struct{} // closed by shutdown() once the child has actually exited
@@ -82,6 +88,7 @@ func startProcess(bin string, args, env []string, host inboundHandler) (*process
 		stderr:  tail,
 		host:    host,
 		pending: map[uint64]chan message{},
+		tools:   map[uint64]toolCall{},
 		done:    make(chan struct{}),
 	}
 	go p.readLoop(stdout)
@@ -102,11 +109,15 @@ func (p *process) call(ctx context.Context, method string, params any) (json.Raw
 		return nil, p.exitOrGone()
 	}
 	p.pending[id] = ch
+	if caller := extension.ToolCallerFrom(ctx); caller != nil && method == "call" {
+		p.tools[id] = toolCall{ctx: ctx, caller: caller}
+	}
 	p.mu.Unlock()
 
 	defer func() {
 		p.mu.Lock()
 		delete(p.pending, id)
+		delete(p.tools, id)
 		p.mu.Unlock()
 	}()
 
@@ -225,10 +236,41 @@ func (p *process) handleRequest(m message) {
 			break
 		}
 		resp.Result = mustRaw(v)
+	case ToolCallMethod:
+		var tp toolCallParams
+		if err := json.Unmarshal(m.Params, &tp); err != nil || tp.Name == "" {
+			resp.Error = &wireError{Message: "malformed tool.call params: want {call, name, arguments}"}
+			break
+		}
+		p.mu.Lock()
+		tc, ok := p.tools[tp.Call]
+		p.mu.Unlock()
+		if !ok {
+			resp.Error = &wireError{Code: "unknown_call", Message: fmt.Sprintf("no call %d in flight offers tools", tp.Call)}
+			break
+		}
+		// A tool can take long, or call an agent that calls this same
+		// extension: it runs off the read loop, which must keep delivering.
+		go func() {
+			v, err := tc.caller(tc.ctx, tp.Name, tp.Arguments)
+			if err != nil {
+				resp.Error = &wireError{Code: "tool_error", Message: err.Error()}
+			} else {
+				resp.Result = mustRaw(v)
+			}
+			_ = p.write(resp)
+		}()
+		return
 	default:
 		resp.Error = &wireError{Code: "unknown_method", Message: "host has no method " + m.Method}
 	}
 	_ = p.write(resp)
+}
+
+// toolCall is the ToolCaller an in-flight call offers, with that call's ctx.
+type toolCall struct {
+	ctx    context.Context
+	caller extension.ToolCaller
 }
 
 // shutdown marks the process dead and fails every waiter. Safe to call more

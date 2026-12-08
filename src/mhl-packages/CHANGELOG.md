@@ -9,6 +9,17 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ### Added
 
+- **`mhl.model.anthropic` 0.1.0: Claude as an agent's engine.** A new package of the new
+  `model` kind. An agent whose `engine:` names a declaration of it
+  (`extension model Claude from "mhl.model.anthropic" { api_key: env("ANTHROPIC_API_KEY") }`,
+  then `engine: Claude`) is answered by the Claude API, through the official Go SDK. The
+  package runs the tool-use loop over the agent's `tools:`: each tool the model asks for is run
+  by the runtime, through the extension → host request `tool.call`, and its result or error
+  goes back to the model. Properties: `api_key` (required, sensitive), `model` (default
+  `claude-opus-5-5`), `system`, `max_tokens`, `max_turns`, `effort`, `fallbacks` (server-side
+  refusal fallbacks, on by default for the models that take them) and `base_url`. It returns
+  the token usage of the call, which the runtime records on the agent's span. It needs a
+  runtime with model engines; on an older one its smoke is skipped.
 - **`mhl.otel` 0.1.0: OpenTelemetry tracing for mhl runs.** A new package of the new
   `telemetry` kind. With `MHL_TELEMETRY=mhl.otel`, the runtime hands it the spans of each run
   (run, step, agent call and attempt, `cmd`/`git`/`http` operation, extension call), and it

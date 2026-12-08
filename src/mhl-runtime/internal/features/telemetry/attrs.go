@@ -48,6 +48,16 @@ const (
 	// SandboxImage is the container image a sandboxed agent attempt or
 	// cmd.exec ran in (`sandbox: { image }`).
 	SandboxImage = Key("mhl.sandbox.image")
+	// A model engine's attempt (`engine: Name`, an extension model): the
+	// tokens its provider reported and the model turns it took.
+	InputTokens  = Key("mhl.agent.input_tokens")
+	OutputTokens = Key("mhl.agent.output_tokens")
+	Turns        = Key("mhl.agent.turns")
+
+	// Tool call span ("mhl.tool <Tool.method>"), a child of the attempt: one
+	// per tool a model engine's model called. Its arguments and result are
+	// never recorded.
+	Tool = Key("mhl.tool")
 
 	// Guard check span ("mhl.guard"), a child of the agent call: one per
 	// check of the agent's `guard`. The text checked and the reason of a

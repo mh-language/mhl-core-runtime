@@ -133,6 +133,7 @@
               <a href="#model" data-toc data-pt="Como o runtime chama extensões">How the runtime calls extensions</a>
               <a href="#provider" data-toc data-pt="Escolher um provedor">Choose a provider</a>
               <a href="#telemetry-kind" data-toc data-pt="Kind telemetry">Telemetry kind</a>
+              <a href="#model-kind" data-toc data-pt="Kind model">Model kind</a>
             </div>
             <div class="toc-group">
               <p data-pt="Criar extensões">Building extensions</p>
@@ -354,6 +355,21 @@ workflow Calculate {
     export(spans: any[]): void
 }</code></pre>
             <p>Each record has <code>trace_id</code> (32 lower-case hex digits), <code>span_id</code> (16), <code>parent_span_id</code> (absent on a root), <code>trace_state</code> (W3C, as received), <code>name</code>, <code>start_unix_nano</code>, <code>end_unix_nano</code>, <code>attributes</code> (strings, numbers, booleans, keyed <code>mhl.*</code>), <code>status</code> (<code>ok</code> or <code>error</code>) and <code>error</code> (the redacted message). Batches come one at a time, at most 512 spans, about once a second. Spans carry no prompts, responses or argument values.</p>
+
+            <h3 id="model-kind" data-pt="Kind model: responder um agente">Kind <code>model</code>: answer an agent</h3>
+            <p>An extension of kind <code>model</code> is an agent's engine: an agent whose <code>engine:</code> is the name of its declaration (<code>engine: Claude</code>) is answered by it, and the <code>tool</code> methods the agent lists in <code>tools:</code> are its model's to call (<a href="Docs-Reference.dc.html#model-engine">Reference</a>). The runtime calls one method per attempt, <code>generate</code>, with the named arguments <code>prompt</code> (the prompt, as the agent built it), <code>schema</code> (a JSON Schema object, only when the agent call passed one) and <code>tools</code> (only when the agent lists some: <code>{name, description, input_schema}</code> each, the name written <code>Tool-method</code>). It expects <code>{text, usage?, turns?}</code>: <code>text</code> is the agent's response, and <code>usage.input_tokens</code>, <code>usage.output_tokens</code> and <code>turns</code>, when given, are recorded on the attempt's span. The official <code>mhl.model.anthropic</code> is Claude through the Claude API.</p>
+            <pre><code class="language-mhl">extensible model {
+    manifest: { id: "com.acme.model", version: "0.1.0", api_version: "1", executable: "bin/model" }
+    properties: {
+        api_key: string sensitive
+    }
+    generate(prompt: string, schema: object = {}, tools: any[] = []): object
+}</code></pre>
+            <p>While its <code>generate</code> call is in flight, the extension runs a tool with the extension → host request <code>tool.call</code>: <code>call</code> is that call's request id, <code>name</code> a tool it was offered, <code>arguments</code> an object. The host runs the tool method under the agent's scope and replies with its value, or with an error of code <code>tool_error</code> when the tool fails, an argument does not fit its parameters, or the name is not one it offered: give that message back to the model and go on. The host answers <code>unknown_call</code> for a <code>call</code> that is not in flight or offered no tools. The host runs one tool of a call at a time, even when asked for several at once. When the call is cancelled (<code>$/cancel</code>), a tool still running is cancelled with it.</p>
+            <pre><code class="language-json">{"id":1,"method":"tool.call","params":{"call":7,"name":"Repo-read_file","arguments":{"path":"a.go"}}}
+{"id":1,"result":"package main\n..."}
+{"id":2,"method":"tool.call","params":{"call":7,"name":"Repo-read_file","arguments":{"path":7}}}
+{"id":2,"error":{"code":"tool_error","message":"tool \"Repo\": read_file: ..."}}</code></pre>
           </section>
 
           <section class="doc-section" id="manifest" data-title="manifest manifesto extension.mh extensible api_version executable declaration signature">
@@ -462,6 +478,7 @@ workflow FindCustomer {
                   <tr><th scope="row"><code>shutdown</code></th><td>Host → extension</td><td>Requests a clean exit at the end of the run.</td></tr>
                   <tr><th scope="row"><code>log</code></th><td>Extension → host</td><td>Emits a diagnostic for the host to redact and forward.</td></tr>
                   <tr><th scope="row"><code>secret.resolve</code></th><td>Extension → host</td><td>Resolves a secret reference on the allow-list.</td></tr>
+                  <tr><th scope="row"><code>tool.call</code></th><td>Extension → host</td><td>A <a href="#model-kind"><code>model</code></a> extension runs a tool the agent offered, during its <code>generate</code> call.</td></tr>
                 </tbody>
               </table>
             </div>

@@ -97,7 +97,7 @@ var contextFieldItems = []completionItem{
 // list doesn't suggest config an agent declaration can write but the runtime
 // will silently ignore.
 var agentPropertyItems = []completionItem{
-	propertyItem("engine", `e.g. "cli/claude-code", "ollama/qwen2.5-coder"`),
+	propertyItem("engine", `e.g. "cli/claude-code", "ollama/qwen2.5-coder", or the name of a declared extension model (engine: Claude) — the API engine, which runs the tool loop itself`),
 	propertyItem("command", "cli/* engine: the executable to run"),
 	propertyItem("args", "cli/* engine: argv — an array (supports ${prompt}/${schema} placeholders as whole elements, ${name} of a declared input anywhere in an element, and ...expr to splice in a string array, [] inserting nothing), or any expression yielding a string array"),
 	propertyItem("stdin", "cli/* engine: text written to the subprocess's standard input (supports ${prompt}/${schema} and ${name} of a declared input, substituted wherever they appear). Keeps large content out of argv — needed on Windows, where CreateProcess caps the whole command line at ~32,767 characters"),
@@ -106,6 +106,7 @@ var agentPropertyItems = []completionItem{
 	propertyItem("env_remove", `cli/* engine: array of variable names dropped from the inherited environment, e.g. ["GITHUB_TOKEN"] (case-insensitive on Windows)`),
 	propertyItem("env_clear", "cli/* engine: bool — true starts the process from an empty environment (only what env sets; Windows adds SYSTEMROOT)"),
 	propertyItem("sandbox", `cli/* engine: {image, network?, read_only?, credentials?} — runs every call in a fresh container (Docker or Podman, MHL_SANDBOX_RUNTIME) with cwd mounted at /work; no network unless network: true, only what env sets, your uid:gid, removed afterwards; credentials: ["~/.codex"] mounts a CLI's login read-write under the container's HOME; e.g. { image: "node:22" }`),
+	propertyItem("tools", "model engine (engine: Name): the tools its model may call — tool methods or whole tools (every method that is not internal), e.g. [Repo.read_file, Search]; each method's /// doc is its description, its parameters the input schema"),
 	propertyItem("endpoint", "ollama/* engine: server URL"),
 	propertyItem("temperature", "ollama/* engine only"),
 	propertyItem("log", "cli/* engine: file path every call's raw stdout streams into, line by line — a string (interpolated for ${...} spans, e.g. ${context.session_id}) or any expression evaluated per call; \"\" turns it off for that call"),

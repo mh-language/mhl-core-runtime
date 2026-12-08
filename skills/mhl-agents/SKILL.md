@@ -5,19 +5,21 @@ description: Declare and call LLM backends in mhl. Use for agent, router, prompt
 
 # mhl agents
 
-Assumes the `mhl-language` skill. An `agent` is a **one-shot call**: a CLI subprocess
-(`cli/*`) or an Ollama request (`ollama/*`) that takes a prompt and returns a string. It
-cannot call a tool mid-generation on mhl's behalf. So the program does the deterministic
-work around the model: it fetches the data, builds the prompt, and validates the answer.
+Assumes the `mhl-language` skill. An `agent` takes a prompt and returns a string. A CLI
+subprocess (`cli/*`) or an Ollama request (`ollama/*`) is a **one-shot call**: it cannot
+call a tool mid-generation on mhl's behalf, so the program does the deterministic work
+around the model: it fetches the data, builds the prompt, and validates the answer. A
+**model engine** (`engine: Claude`, an `extension model`) is the exception: its model may
+call the `tool` methods the agent lists in `tools:` (see below).
 
 ## Declaring an agent
 
 The runtime reads exactly: `engine`, `command`, `args`, `stdin`, `cwd`, `env`,
 `env_remove`, `env_clear`, `endpoint`, `temperature`, `log`, `log_mode`, `trace`, `retry`,
-`cache`, `rate_limit`, `fallback`, `timeout`, `kill_grace`, `sandbox`, `skills`,
+`cache`, `rate_limit`, `fallback`, `timeout`, `kill_grace`, `sandbox`, `tools`, `skills`,
 `system_prompt`, `before`, `after`, `guard`, `description`.
 Anything else fails both `mhl lint` and the call itself, including `api_key` (let the CLI
-read its own environment). `Name.run(...)` takes only `prompt`, `schema`, `skills`,
+read its own environment; a model engine's key is its extension declaration's). `Name.run(...)` takes only `prompt`, `schema`, `skills`,
 `timeout` and the agent's own declared `input`s. Any other argument is an error, not an
 ignored extra.
 
@@ -215,6 +217,56 @@ test reviewer {
 Both hooks take zero parameters. Assignments inside them never reach the caller, so the
 return value (or a tool, extension or `mem` effect) is the only way out. `after` must
 return a string or nothing.
+
+## Model engine: tools the model calls
+
+When the model must decide which data it needs, give it tools. An agent whose `engine:` is
+the name of an `extension model` declaration is answered by that extension (an API, not a
+CLI), and `tools:` lists the `tool` methods its model may call: `Tool.method`, or a whole
+`Tool` for every method that is not `internal`.
+
+```mh
+extension model Claude from "mhl.model.anthropic" {
+    api_key: env("ANTHROPIC_API_KEY")
+    model: "claude-opus-5-5"
+}
+
+tool Repo {
+    /// Reads a file of the repository.
+    read_file(path: string): string -> fs.read(path)
+
+    /// Lists the files under a directory, sorted.
+    list(path: string = "."): string[] -> fs.list(path)
+
+    internal token(): string -> env("REPO_TOKEN")
+}
+
+agent Reviewer {
+    engine: Claude
+    tools: [Repo]               // read_file and list; never the internal one
+    timeout: 5m                 // the whole call, tools included
+    retry: { max_attempts: 2 }
+}
+
+workflow Review {
+    step Ask {
+        log(Reviewer.run(prompt: "Review the error handling of src/main.go"))
+    }
+}
+```
+
+- Install the engine first: `mhl extension install mhl.model.anthropic`.
+- The model sees `Repo-read_file`, described by the method's `///` doc, with its
+  parameters as the input schema. Write that doc for the model: say what the tool returns.
+- A failing tool, a wrong argument type, an unknown tool: each goes back to the model as an
+  error it can react to. The call fails only on the API's own errors, a timeout, or too many
+  turns.
+- Tool results are redacted before the model sees them. A tool may not `pause`, `break` or
+  `goto`.
+- `command`, `args`, `stdin`, `cwd`, `env`, `sandbox`, `log`, `kill_grace`, `endpoint` and
+  `temperature` do not apply to a model engine: the model and its settings are the
+  declaration's. `tools:` on a `cli/*` agent is an error: the CLI runs its own tools.
+- Prefer a `before` hook when the data is known up front: it costs no model turn.
 
 ## Guardrails
 

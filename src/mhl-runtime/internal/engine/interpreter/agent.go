@@ -148,7 +148,9 @@ func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, 
 	// One span per .run() call: its hooks, every attempt of every leg and
 	// whatever those evaluate are its children.
 	engine, _ := agentEngine(agent)
-	if engine == "" {
+	if name, ok := ast.AgentModelEngine(agent); ok {
+		engine = "model/" + name
+	} else if engine == "" {
 		engine = "cli"
 	}
 	spanCtx, span := telemetry.Start(goctxOf(ctx), "mhl.agent "+agentName,
@@ -329,6 +331,8 @@ type agentCacheParams struct {
 	Env *agentEnvCacheKey `json:"env,omitempty"`
 	// Sandbox likewise: nil (the host) leaves the key unchanged.
 	Sandbox *agentSandboxCacheKey `json:"sandbox,omitempty"`
+	// ModelEngine likewise: nil (a cli/* or ollama/* agent).
+	ModelEngine *agentModelCacheKey `json:"model_engine,omitempty"`
 }
 
 // runAgentAttempt executes a single agent (primary or one fallback leg)
@@ -371,8 +375,19 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 	var stdinText string
 	var logCfg agentLog
 	var hasLog bool
+	var modelEng *modelEngine
+
+	modelName, isModel := ast.AgentModelEngine(agent)
+	if _, hasTools, _ := ast.AgentTools(agent); hasTools && !isModel {
+		return "", fmt.Errorf("agent %q: tools needs a model engine (engine: Name, a declared extension model); a cli/* agent's CLI runs its own tools", agentName)
+	}
 
 	switch {
+	case isModel:
+		var cfgErr error
+		if modelEng, cfgErr = resolveModelEngine(propCtx, agentName, agent, modelName, depth); cfgErr != nil {
+			return "", cfgErr
+		}
 	case engine == "" || strings.HasPrefix(engine, "cli/"):
 		var cfgErr error
 		command, cmdArgs, stdinTemplate, cfgErr = resolveAgentCommand(propCtx, agent, depth)
@@ -461,6 +476,9 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 			Env:         agentEnvKey(procEnv),
 			Sandbox:     agentSandboxKey(sandbox),
 		}
+		if modelEng != nil {
+			params.ModelEngine = modelEng.cacheKey()
+		}
 		cacheKey = traffic.RequestKey(engine, promptText, params)
 		if !agentCacheBypassed(goctxOf(ctx)) {
 			if cached, hit := cache.Get(cacheKey); hit {
@@ -525,7 +543,11 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 
 		var result tools.Result
 		var runErr error
-		if engine == "" || strings.HasPrefix(engine, "cli/") {
+		if modelEng != nil {
+			var text string
+			text, runErr = modelEng.attempt(goctx, ctx, promptText, schemaText, deadline.timeout, depth)
+			result = tools.Result{Stdout: text}
+		} else if engine == "" || strings.HasPrefix(engine, "cli/") {
 			finalArgs, argErr := injectSchemaArg(injectPromptArg(cmdArgs, promptText, placement.placedElsewhere()), schemaText)
 			if argErr != nil {
 				return traffic.Result{}, fmt.Errorf("agent %q: %w", agentName, argErr)

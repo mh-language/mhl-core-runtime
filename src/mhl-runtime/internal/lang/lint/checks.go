@@ -193,6 +193,7 @@ func checkAgentProperties(file string, prog *ast.Program, aliases map[string]typ
 		findings = append(findings, checkAgentSubprocess(file, name, a)...)
 		findings = append(findings, checkAgentInputs(file, prog, aliases, name, a)...)
 		findings = append(findings, checkAgentGuard(file, prog, name, a)...)
+		findings = append(findings, checkAgentModel(file, prog, name, a)...)
 		if refs, err := ast.AgentFallbackRefs(a); err == nil {
 			for _, r := range refs {
 				check(r.Inline)
@@ -1359,7 +1360,10 @@ func checkExprCallShape(file string, prog *ast.Program, pos lexer.Position, expr
 	}
 
 	engine, _ := ast.AgentEngine(agent)
+	_, isModel := ast.AgentModelEngine(agent)
 	switch {
+	case isModel:
+		// checkAgentModel (agent_model.go) checks the declaration it names.
 	case engine == "" || strings.HasPrefix(engine, "cli/"):
 		if _, _, err := ast.AgentCommand(agent); err != nil {
 			return []Finding{{File: fileAt(file, agent.Pos), Line: agent.Pos.Line, Column: agent.Pos.Column, Message: err.Error()}}

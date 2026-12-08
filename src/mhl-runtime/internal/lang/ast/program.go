@@ -197,6 +197,9 @@ type ToolMethod struct {
 	Returns  *TypeExpr    `parser:"( ':' @@ )?"`
 	Body     *Expr        `parser:"( '->' @@"`
 	Block    []*Statement `parser:"| '->'? '{' @@* '}' )"`
+	// Doc is the `///` block right above the method (parser.attachDeclDocs):
+	// the description a model engine shows its model for this tool.
+	Doc string `parser:"" digest:"-"`
 }
 
 // Param is a typed parameter declaration, e.g. `path: string`. It may carry

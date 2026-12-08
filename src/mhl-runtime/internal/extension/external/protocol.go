@@ -114,6 +114,21 @@ type logParams struct {
 	Message string `json:"message"`
 }
 
+// ToolCallMethod is the extension -> host request by which a model extension
+// runs a tool the model asked for, while the host's call to it is in flight.
+// Call is that call's request id: only a call made with a ToolCaller (an
+// agent offering tools) accepts it. The reply's result is the tool's value;
+// a failing tool is an error with code "tool_error", whose message the
+// extension hands back to the model.
+const ToolCallMethod = "tool.call"
+
+// toolCallParams names the in-flight call, the tool and its arguments.
+type toolCallParams struct {
+	Call      uint64         `json:"call"`
+	Name      string         `json:"name"`
+	Arguments map[string]any `json:"arguments"`
+}
+
 // secretResolveParams is an extension-initiated request for a credential.
 // The host checks it, resolves it, and replies with the value or an error —
 // the extension never receives the ambient environment.

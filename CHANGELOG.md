@@ -12,6 +12,25 @@ Per-tag release notes are also generated automatically on the
 
 ### Added
 
+- **Model engines: an agent whose model calls your tools.** `engine: Claude`, a bare name
+  instead of a `"cli/..."` string, makes an extension of the new `model` kind answer the
+  agent (`extension model Claude from "mhl.model.anthropic" { api_key: env("ANTHROPIC_API_KEY") }`).
+  The new agent property `tools: [Repo.read_file, Search]` lists the `tool` methods its
+  model may call, or whole tools for every method that is not `internal`. The extension runs
+  the model's tool loop. mhl runs each tool the model asks for, through the new extension →
+  host request `tool.call`: in the agent's scope, its arguments checked against the
+  method's parameter types, one at a time, under an `mhl.tool` span. The model sees each
+  tool as `Tool-method`, described by the method's `///` doc, now read for tool methods.
+  A failing tool, a wrong argument or an unknown tool goes back to the model as an error it
+  reads, and the call goes on. Tool results and errors are redacted first. `timeout`,
+  `retry`, `fallback`, `cache` (whose key adds the extension's settings and the tool
+  names), `rate_limit`, `guard` and the hooks apply as to any agent. A model agent refuses
+  the properties of a process or an Ollama request (`command`, `args`, `cwd`, `env`,
+  `sandbox`, `temperature`, …), and `tools:` on any other agent is an error, in `mhl lint`
+  and at run time. The usage the extension reports is on the attempt's span
+  (`mhl.agent.input_tokens`, `mhl.agent.output_tokens`, `mhl.agent.turns`). The engine for
+  Claude is the official package `mhl.model.anthropic`, released with the packages.
+
 - **Per-call sandbox: `sandbox: { image, network, read_only, credentials }`.** A `cli/*` agent property
   and a `cmd.exec`/`cmd.exec_all` argument that runs the process in a fresh container
   (Docker, Podman, or `MHL_SANDBOX_RUNTIME`) instead of on the host. Its working directory

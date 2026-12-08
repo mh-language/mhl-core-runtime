@@ -121,6 +121,33 @@ func runFakeExtension() {
 					time.Sleep(1500 * time.Millisecond)
 					send(message{ID: id, Result: mustRaw("done")})
 				}()
+			case "tools":
+				// Ask the host to run each named tool in turn, as a model
+				// engine does mid-call, and answer with what came back.
+				// FAKE_TOOL_CALL overrides the call id, to name one not in
+				// flight.
+				call := *m.ID
+				if v := os.Getenv("FAKE_TOOL_CALL"); v != "" {
+					fmt.Sscan(v, &call)
+				}
+				var names []string
+				_ = json.Unmarshal(cp.Args[0], &names)
+				var got []string
+				for i, name := range names {
+					reqID := uint64(7000 + i)
+					send(message{ID: &reqID, Method: ToolCallMethod, Params: mustRaw(toolCallParams{Call: call, Name: name, Arguments: map[string]any{"n": i}})})
+					if !in.Scan() {
+						return
+					}
+					var reply message
+					_ = json.Unmarshal(in.Bytes(), &reply)
+					if reply.Error != nil {
+						got = append(got, "error "+reply.Error.Code+": "+reply.Error.Message)
+					} else {
+						got = append(got, string(reply.Result))
+					}
+				}
+				send(message{ID: m.ID, Result: mustRaw(got)})
 			case "boom":
 				os.Exit(3)
 			case "stderr_then_die":
@@ -638,5 +665,68 @@ func TestManifestValidation(t *testing.T) {
 		if err := bad.validate(); err == nil || !strings.Contains(err.Error(), "permissions.environment") {
 			t.Fatalf("environment %q: err = %v, want a permissions.environment error", name, err)
 		}
+	}
+}
+
+func TestExternalToolCall(t *testing.T) {
+	_, inst := bindFake(t, fakeManifest(t, Permissions{}, nil), &recordingHost{})
+	type key struct{}
+	var seen []string
+	caller := func(ctx context.Context, name string, args map[string]any) (extension.Value, error) {
+		if ctx.Value(key{}) != "the call's" {
+			t.Errorf("tool %s ran under another ctx", name)
+		}
+		seen = append(seen, fmt.Sprintf("%s(%v)", name, args["n"]))
+		if name == "Bad.op" {
+			return nil, fmt.Errorf("no such file")
+		}
+		return map[string]any{"tool": name}, nil
+	}
+	ctx, cancel := context.WithTimeout(context.WithValue(context.Background(), key{}, "the call's"), 10*time.Second)
+	defer cancel()
+	got, err := inst.Call(extension.WithToolCaller(ctx, caller), extension.CallRequest{
+		Declaration: extension.Declaration{Kind: "fake", Name: "F"},
+		Method:      "tools",
+		Args:        []extension.Value{[]any{"Repo.read", "Bad.op"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []any{`{"tool":"Repo.read"}`, "error tool_error: no such file"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("results = %v, want %v", got, want)
+	}
+	if fmt.Sprint(seen) != "[Repo.read(0) Bad.op(1)]" {
+		t.Errorf("tools ran = %v", seen)
+	}
+
+	// A call made without a ToolCaller offers no tools.
+	got, err = callFake(t, inst, "tools", []any{"Repo.read"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := fmt.Sprint(got); !strings.Contains(s, "error unknown_call: no call") {
+		t.Errorf("a tool.call for a call without tools = %v", s)
+	}
+}
+
+func TestExternalToolCallForAnotherCall(t *testing.T) {
+	_, inst := bindFake(t, fakeManifest(t, Permissions{}, []string{"FAKE_TOOL_CALL=424242"}), &recordingHost{})
+	caller := func(context.Context, string, map[string]any) (extension.Value, error) {
+		t.Error("a tool.call naming another call reached this call's tools")
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	got, err := inst.Call(extension.WithToolCaller(ctx, caller), extension.CallRequest{
+		Declaration: extension.Declaration{Kind: "fake", Name: "F"},
+		Method:      "tools",
+		Args:        []extension.Value{[]any{"Repo.read"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := fmt.Sprint(got); !strings.Contains(s, "error unknown_call: no call 424242 in flight offers tools") {
+		t.Errorf("result = %v", s)
 	}
 }

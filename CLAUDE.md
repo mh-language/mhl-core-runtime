@@ -540,8 +540,27 @@ a one-param lambda or a `Tool.method`, via `invokeToolMethod`, returning `true`/
 hooks. `interpreter.WithGuardObserver` ← `execsvc.Request.OnGuard` (per step) feeds the jsonl
 `guard` event; `cli/run_format.go` and `mcpserver` `toolErrorResult` add `guard: {agent, phase,
 check}` to `kind: "guardrail"`. Lint: `lint/agent_guard.go`.
-There is no declarative tool/extension scope list on an agent: when an agent needs a `tool` or
-`extension`, it is called from a `before`/`after` hook (agent_hooks.go), which are real:
+A **model engine** is an agent whose `engine:` is a bare identifier naming an `extension model`
+declaration (`ast.AgentModelEngine`; `ast.ModelExtensionKind` = `extension.ModelKind`):
+`interpreter/agent_model.go`'s `resolveModelEngine` (per leg, first case of
+`runAgentAttemptWith`'s engine switch) checks the declaration and kind, refuses the
+subprocess/ollama properties (`ast.AgentModelRefusedProperty`), and turns `tools:`
+(`ast.AgentTools`: an array literal of `Tool.method` / `Tool` refs) into `extension.ToolSpec`s —
+name `Tool-method`, description the method's `///` (`ToolMethod.Doc`, `digest:"-"`, set by
+`parser/decldocs.go`) else its signature, input schema from the param types. `attempt` calls the
+extension's `generate(prompt, schema?, tools?)` (`extension.ModelMethod`) with a ctx carrying an
+`extension.ToolCaller` (`extension/tools.go`); `external/process.go` routes the extension's
+`tool.call {call, name, arguments}` request (`ToolCallMethod`) to the caller of the in-flight
+call whose request id is `call`, off the read loop (`tool_error` / `unknown_call`). The caller
+runs `invokeToolMethod` under an `mhl.tool` span, one at a time (`modelEngine.toolMu`), with
+the ToolCaller stripped from its ctx (an extension the tool calls cannot call the tools back), maps
+named args onto the positional prefix, refuses a control signal, materializes and redacts the
+result. The cache key adds `agentCacheParams.ModelEngine`; usage lands on the attempt span
+(`telemetry.InputTokens`/`OutputTokens`/`Turns`). Lint: `lint/agent_model.go`
+(`checkAgentModel`), and `checkAgentCall` skips its engine switch for a model agent. The Claude
+engine is the package `src/mhl-packages/mhl.model.anthropic`. Tests: `cli/model_engine_test.go`
+(a fake builtin `model` extension). A `cli/*`/`ollama/*` agent has no `tools:` (an error): when
+it needs a `tool` or `extension`, it is called from a `before`/`after` hook (agent_hooks.go), which are real:
 `before: () -> {...}` runs before the prompt is built — an ordinary zero-param lambda whose body
 resolves declared `tool`/`extension`/`agent` names, native ops and `mem` like any expression, and
 whose returned object's fields become `${...}` bindings the prompt can interpolate. `after: () ->
