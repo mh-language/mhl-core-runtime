@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.23.0
 
 ### Added
 
 - Highlights `eval`, the declaration `mhl eval` runs.
+
+### Changed
+
+- Bundles the mhl runtime v3.4.0.
 
 ## 0.22.0
 
