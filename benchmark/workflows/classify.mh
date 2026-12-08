@@ -1,0 +1,54 @@
+// Classifica uma frase do MASSIVE: domínio e intenção em paralelo.
+// O gateway do benchmark responde no lugar da API do Gemini.
+
+extension model Gemini from "mhl.model.google" {
+    api_key: "local-benchmark-gateway"
+    model: env("BENCH_MODEL", sensitive: false)
+    base_url: env("BENCH_GATEWAY", sensitive: false)
+    effort: "minimal"
+    max_tokens: 128
+    max_turns: 1
+}
+
+agent DomainClassifier {
+    engine: Gemini
+    timeout: 60s
+    cache: { ttl: 10m, storage: "disk" }
+}
+
+agent IntentClassifier {
+    engine: Gemini
+    timeout: 60s
+    cache: { ttl: 10m, storage: "disk" }
+}
+
+workflow Classify {
+    input scenario_prompt: string
+    input intent_prompt: string
+    var scenario = ""
+    var intent = ""
+
+    parallel Classifiers {
+        step Domain {
+            var reply = DomainClassifier.run(prompt: scenario_prompt, schema: env("BENCH_SCENARIO_SCHEMA", sensitive: false))
+            scenario = json.parse(reply).label
+        }
+        step Intent {
+            // Falha injetada: espera a chamada de domínio terminar e falha antes de chamar o modelo.
+            if (env("BENCH_FAULT") == "intent") {
+                http.post(env("BENCH_GATEWAY") + "/fault", body: {}, timeout: 60s, raise_for_status: true)
+                fail("injected benchmark failure")
+            }
+            var reply = IntentClassifier.run(prompt: intent_prompt, schema: env("BENCH_INTENT_SCHEMA", sensitive: false))
+            intent = json.parse(reply).label
+        }
+    }
+
+    step Done {
+        // Falha injetada: as duas classificações já terminaram.
+        if (env("BENCH_FAULT") == "done") {
+            fail("injected benchmark failure")
+        }
+        complete()
+    }
+}

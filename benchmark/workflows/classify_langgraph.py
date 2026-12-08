@@ -1,0 +1,86 @@
+# Classifica uma frase do MASSIVE: domínio e intenção em paralelo (LangGraph).
+# O gateway do benchmark responde no lugar da API do Gemini.
+# Uso: classify_langgraph.py '<inputs json>' [--resume]
+import json
+import os
+import sys
+from typing import TypedDict
+from urllib.request import Request, urlopen
+
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.graph import END, START, StateGraph
+
+
+class State(TypedDict, total=False):
+    scenario_prompt: str
+    intent_prompt: str
+    scenario: str
+    intent: str
+
+
+class InjectedFailure(Exception):
+    pass
+
+
+def post(path, payload):
+    request = Request(os.environ["BENCH_GATEWAY"] + path, json.dumps(payload).encode(),
+                      {"Content-Type": "application/json"})
+    with urlopen(request, timeout=60) as response:
+        return json.load(response)
+
+
+def classify(prompt):
+    result = post(f"/v1beta/models/{os.environ['BENCH_MODEL']}:generateContent",
+                  {"contents": [{"role": "user", "parts": [{"text": prompt}]}]})
+    parts = result["candidates"][0]["content"]["parts"]
+    return json.loads("".join(p["text"] for p in parts if not p.get("thought")))["label"]
+
+
+def domain(state):
+    return {"scenario": classify(state["scenario_prompt"])}
+
+
+def intent(state):
+    # Falha injetada: espera a chamada de domínio terminar e falha antes de chamar o modelo.
+    if os.environ["BENCH_FAULT"] == "intent":
+        post("/fault", {})
+        raise InjectedFailure("injected benchmark failure")
+    return {"intent": classify(state["intent_prompt"])}
+
+
+def done(state):
+    # Falha injetada: as duas classificações já terminaram.
+    if os.environ["BENCH_FAULT"] == "done":
+        raise InjectedFailure("injected benchmark failure")
+    return {}
+
+
+def main():
+    builder = StateGraph(State)
+    for node in (domain, intent, done):
+        builder.add_node(node.__name__, node)
+    builder.add_edge(START, "domain")
+    builder.add_edge(START, "intent")
+    builder.add_edge(["domain", "intent"], "done")
+    builder.add_edge("done", END)
+    config = {"configurable": {"thread_id": "benchmark"}}
+    inputs = None if "--resume" in sys.argv else json.loads(sys.argv[1])
+    executed = []
+    with SqliteSaver.from_conn_string("state.sqlite") as saver:
+        graph = builder.compile(checkpointer=saver)
+        try:
+            for update in graph.stream(inputs, config, stream_mode="updates", durability="sync"):
+                # Na retomada, o LangGraph reemite a escrita salva de um nó já concluído com
+                # __metadata__.cached: o nó não executou de novo.
+                if not (update.get("__metadata__") or {}).get("cached"):
+                    executed.extend(name for name in update if not name.startswith("__"))
+        except InjectedFailure as error:
+            print(json.dumps({"ok": False, "error": str(error), "executed": executed}))
+            return 1
+        values = graph.get_state(config).values
+    print(json.dumps({"ok": True, "executed": executed, "vars": values}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

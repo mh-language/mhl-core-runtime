@@ -38,8 +38,3 @@ sample/mhl
 tests_e2e/**/mhl
 tests_e2e/**/mhl.exe
 tests_e2e/**/bin/
-
-
-
-# A local benchmark workspace, not part of the repository.
-/benchmark/

@@ -1,0 +1,10 @@
+# Local only: the downloaded dataset, environments, caches and run outputs.
+/massive-*.tar.gz*
+/.venv/
+/.mhl/
+/.mhl-cache/
+__pycache__/
+/runs/
+# The superseded pilot, kept locally for reference.
+/archive/
+/aws/.state/
