@@ -47,8 +47,8 @@ must inspect, **raises** means it fails the step unless caught.
 
 | Call | Returns | Error |
 |---|---|---|
-| `cmd.exec(command, timeout?, encoding?, cwd?, on_timeout?, env?, env_remove?, env_clear?)` | `{stdout, stderr, exit_code}` | value: non-zero exit is returned |
-| `cmd.exec_all(commands, timeout?, encoding?, cwd?, on_timeout?, env?, env_remove?, env_clear?)` | array of the above, input order | value; runs concurrently |
+| `cmd.exec(command, timeout?, encoding?, cwd?, on_timeout?, env?, env_remove?, env_clear?, sandbox?)` | `{stdout, stderr, exit_code}` | value: non-zero exit is returned |
+| `cmd.exec_all(commands, timeout?, encoding?, cwd?, on_timeout?, env?, env_remove?, env_clear?, sandbox?)` | array of the above, input order | value; runs concurrently |
 
 `command` is an argv array (preferred) or a shell string. `cwd:` starts it in that
 directory, like `cd cwd && command`; a missing directory raises before anything runs.
@@ -57,7 +57,9 @@ that command is still killed, and comes back with `timed_out: true` and `exit_co
 The child inherits mhl's whole environment, `--env-file` included. `env_remove: ["GITHUB_TOKEN"]`
 drops names, `env: {"A": "1"}` sets strings, and `env_clear: true` starts it empty (Windows
 adds `SYSTEMROOT`); they apply clear → remove → set. A `cli/*` agent takes the same three
-as properties.
+as properties. `sandbox: { image, network?, read_only? }` (also an agent property) runs the
+command in a fresh container with `cwd` mounted at `/work`: only what `env:` sets reaches
+it, and it has no network unless `network: true`.
 
 ### fs and dir
 

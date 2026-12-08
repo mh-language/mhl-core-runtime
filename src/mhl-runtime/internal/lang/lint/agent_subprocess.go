@@ -9,7 +9,7 @@ import (
 
 // checkAgentSubprocess validates the properties that shape an agent's
 // subprocess beyond command/args — `cwd:`, `env:`, `env_remove:`,
-// `env_clear:`, `log:` and `log_mode:` — when they are written as literals,
+// `env_clear:`, `sandbox:`, `log:` and `log_mode:` — when they are written as literals,
 // mirroring the interpreter (agent_process.go, process_env.go): cwd and log
 // must be strings, log_mode must be "append" or "truncate" and means nothing
 // without log, env/env_remove/env_clear must be an object of strings, an
@@ -40,6 +40,13 @@ func checkAgentSubprocess(file, name string, a *ast.Agent) []Finding {
 				add(p, p.Name+" applies only to a subprocess (cli/*) agent, not to "+engine)
 			}
 			if msg := processEnvLiteralProblem(p.Name, p.Value); msg != "" {
+				add(p, msg)
+			}
+		case "sandbox":
+			if strings.HasPrefix(engine, "ollama/") {
+				add(p, "sandbox applies only to a subprocess (cli/*) agent, not to "+engine)
+			}
+			for _, msg := range ast.SandboxExprProblems(p.Value) {
 				add(p, msg)
 			}
 		case "log":

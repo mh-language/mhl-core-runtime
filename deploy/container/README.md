@@ -8,6 +8,11 @@ It isolates the server as a whole. Everything a served workflow runs (agents,
 `cmd.exec`, extensions) shares the container's limits. It does not isolate
 one call from another.
 
+To isolate one call, an agent or `cmd.exec` takes `sandbox: { image: ... }`, a
+container of its own per call. That needs Docker or Podman beside mhl, which this
+recipe does not have. Do not mount the Docker socket into it for that: the socket
+controls the host's Docker, which is root on the host.
+
 ## Start
 
 ```sh

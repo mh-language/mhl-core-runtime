@@ -31,13 +31,23 @@ func (c Cmd) Exec(ctx context.Context, name string, args ...string) (Result, err
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	env := c.Env
+	shown := name
+	var container string
+	if c.Sandbox != nil {
+		var err error
+		name, args, env, container, err = c.Sandbox.containerRun(c.Dir, c.Env, name, args)
+		if err != nil {
+			return Result{}, fmt.Errorf("tools: %w", err)
+		}
+	}
 	if err := checkCommandLineLength(name, args); err != nil {
 		return Result{}, fmt.Errorf("tools: %w", err)
 	}
 	command := exec.Command(name, args...)
 	configureProcessGroup(command)
 	command.Dir = c.Dir
-	command.Env = c.Env.Environ(c.Dir)
+	command.Env = env.Environ(c.Dir)
 	if c.Stdin != "" {
 		command.Stdin = strings.NewReader(c.Stdin)
 	}
@@ -53,6 +63,9 @@ func (c Cmd) Exec(ctx context.Context, name string, args ...string) (Result, err
 	if err := command.Start(); err != nil {
 		return Result{}, fmt.Errorf("tools: start %q: %w", name, err)
 	}
+	// From here on an error names the command, not the container runtime
+	// that runs it.
+	name = shown
 	tree := attachProcessTree(command)
 	defer tree.release()
 	done := make(chan error, 1)
@@ -69,13 +82,24 @@ func (c Cmd) Exec(ctx context.Context, name string, args ...string) (Result, err
 		err = ignorePipeDrain(err)
 		return commandResult(command, stdout.String(), stderr.String(), err), err
 	case <-ctx.Done():
+		defer c.removeContainer(container)
 		err := killUntilExit(tree, done)
 		result := commandResult(command, stdout.String(), stderr.String(), err)
 		return result, fmt.Errorf("tools: command %q cancelled: %w", name, ctx.Err())
 	case <-timeoutC:
+		defer c.removeContainer(container)
 		err := c.stopAfterTimeout(ctx, tree, done)
 		result := commandResult(command, stdout.String(), stderr.String(), err)
 		return result, fmt.Errorf("tools: command %q: %w after %s", name, ErrTimeout, FormatDuration(c.Timeout))
+	}
+}
+
+// removeContainer removes a sandboxed command's container once Exec has
+// stopped it (a timeout or a cancel): stopping the runtime's client does not
+// stop the container. A no-op without a sandbox.
+func (c Cmd) removeContainer(container string) {
+	if c.Sandbox != nil {
+		c.Sandbox.remove(container)
 	}
 }
 

@@ -43,6 +43,11 @@ type ExecOptions struct {
 	// Env shapes each command's environment (`env:`, `env_remove:`,
 	// `env_clear:`); the zero value inherits mhl's. Validated by the caller.
 	Env tools.Env
+
+	// Sandbox, when set, runs each command in a fresh container with Dir
+	// (or mhl's working directory) mounted as its working directory — see
+	// tools.Sandbox. Only Env.Set reaches it.
+	Sandbox *tools.Sandbox
 }
 
 // Exec runs command — split on whitespace, no shell quoting/expansion, the
@@ -96,7 +101,7 @@ func run(ctx context.Context, argv []string, opts ExecOptions) (map[string]any, 
 		ctx, cancel = context.WithTimeout(ctx, opts.Timeout)
 		defer cancel()
 	}
-	result, err := tools.Cmd{Dir: opts.Dir, Env: opts.Env}.Exec(ctx, argv[0], argv[1:]...)
+	result, err := tools.Cmd{Dir: opts.Dir, Env: opts.Env, Sandbox: opts.Sandbox}.Exec(ctx, argv[0], argv[1:]...)
 	var exitErr *exec.ExitError
 	if err != nil && !errors.As(err, &exitErr) {
 		// Only this command's own deadline becomes a value: the parent

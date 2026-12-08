@@ -21,7 +21,8 @@ import (
 // them.
 //
 // It walks the AST by reflection, like parser.checkSpreadPlacement, so a
-// call site in a node added to the grammar later is covered too.
+// call site in a node added to the grammar later is covered too. The same
+// walk checks a literal `sandbox:` of every cmd.exec/cmd.exec_all call.
 func checkRunCallArguments(file string, prog *ast.Program, aliases map[string]types.Type) []Finding {
 	w := runCallWalker{file: file, prog: prog, aliases: aliases, seen: map[*ast.Call]bool{}}
 	w.walk(reflect.ValueOf(prog), lexer.Position{})
@@ -93,6 +94,17 @@ func (w *runCallWalker) postfix(p *ast.Postfix, pos lexer.Position) {
 			return
 		}
 		problems = runArgProblems(p.Primary.Ident+".delegate", call, w.aliases, routerAgentDecls(w.prog, router)...)
+	case "exec", "exec_all":
+		if p.Primary.Ident != "cmd" {
+			return
+		}
+		for _, arg := range call.Args {
+			if arg.Name == "sandbox" && arg.Value != nil {
+				for _, msg := range ast.SandboxExprProblems(arg.Value) {
+					problems = append(problems, "cmd."+p.Ops[0].Member+": "+msg)
+				}
+			}
+		}
 	default:
 		return
 	}

@@ -66,8 +66,16 @@ type Cmd struct {
 	KillGrace time.Duration
 
 	// Env shapes the subprocess's environment (see Env); the zero value
-	// inherits mhl's. Callers Validate it first.
+	// inherits mhl's. Callers Validate it first. Under Sandbox only Env.Set
+	// reaches the command: the container never inherits mhl's environment.
 	Env Env
+
+	// Sandbox, when set, runs the command in a fresh container (see
+	// Sandbox) with Dir mounted as its working directory, instead of on the
+	// host. Timeout, KillGrace and a cancelled context still apply: the
+	// runtime forwards the termination request to the command, and the
+	// container is force-removed once the command is stopped.
+	Sandbox *Sandbox
 }
 
 // FormatDuration renders d the way a `.mh` duration literal is written

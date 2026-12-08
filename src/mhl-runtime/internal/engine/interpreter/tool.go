@@ -212,6 +212,9 @@ func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int)
 			return nil, err
 		}
 		opts.Env = withTraceEnv(opts.Env, goctxOf(ctx))
+		if opts.Sandbox != nil {
+			telemetry.Annotate(goctxOf(ctx), "", telemetry.SandboxImage.String(opts.Sandbox.Image))
+		}
 		var result map[string]any
 		if argv, ok := args.stringSliceAt(0); ok {
 			result, err = nativeops.ExecArgs(goctxOf(ctx), argv, opts)
@@ -247,6 +250,9 @@ func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int)
 			return nil, err
 		}
 		opts.Env = withTraceEnv(opts.Env, goctxOf(ctx))
+		if opts.Sandbox != nil {
+			telemetry.Annotate(goctxOf(ctx), "", telemetry.SandboxImage.String(opts.Sandbox.Image))
+		}
 		results, err := nativeops.ExecAll(goctxOf(ctx), commands, opts)
 		if err != nil {
 			return nil, err
@@ -1073,9 +1079,9 @@ func (a callArgs) zone(op string) (string, error) {
 }
 
 // execOptions reads cmd.exec/cmd.exec_all's named options besides
-// `timeout:` and `encoding:` — `cwd:` (cmdDir), `on_timeout:` and the
-// environment (`env:`, `env_remove:`, `env_clear:`) — into the
-// nativeops.ExecOptions every command of the call runs with.
+// `timeout:` and `encoding:` — `cwd:` (cmdDir), `on_timeout:`, the
+// environment (`env:`, `env_remove:`, `env_clear:`) and `sandbox:` — into
+// the nativeops.ExecOptions every command of the call runs with.
 func (a callArgs) execOptions(op string, timeout time.Duration) (nativeops.ExecOptions, error) {
 	dir, err := a.cmdDir(op)
 	if err != nil {
@@ -1089,7 +1095,11 @@ func (a callArgs) execOptions(op string, timeout time.Duration) (nativeops.ExecO
 	if err != nil {
 		return nativeops.ExecOptions{}, err
 	}
-	return nativeops.ExecOptions{Dir: dir, Timeout: timeout, TimeoutResult: timeoutResult, Env: env}, nil
+	sandbox, err := a.sandbox(op)
+	if err != nil {
+		return nativeops.ExecOptions{}, err
+	}
+	return nativeops.ExecOptions{Dir: dir, Timeout: timeout, TimeoutResult: timeoutResult, Env: env, Sandbox: sandbox}, nil
 }
 
 // onTimeout reads cmd.exec/cmd.exec_all's optional named `on_timeout:`:

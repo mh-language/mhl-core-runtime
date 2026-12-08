@@ -123,7 +123,7 @@ func (u *undefWalker) agentProp(p *ast.Property, scope map[string]types.Type) {
 // system_prompt get it their own way).
 func agentPropSeesPrompt(name string) bool {
 	switch name {
-	case "command", "args", "stdin", "cwd", "env", "env_remove", "env_clear", "log", "timeout", "kill_grace":
+	case "command", "args", "stdin", "cwd", "env", "env_remove", "env_clear", "sandbox", "log", "timeout", "kill_grace":
 		return true
 	}
 	return false

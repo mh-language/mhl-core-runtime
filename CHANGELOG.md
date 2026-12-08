@@ -12,6 +12,16 @@ Per-tag release notes are also generated automatically on the
 
 ### Added
 
+- **Per-call sandbox: `sandbox: { image, network, read_only }`.** A `cli/*` agent property
+  and a `cmd.exec`/`cmd.exec_all` argument that runs the process in a fresh container
+  (Docker, Podman, or `MHL_SANDBOX_RUNTIME`) instead of on the host. Its working directory
+  is the only host path the container sees, mounted at `/work`. The container gets only
+  what `env:` sets, has no network unless `network: true`, and runs as your uid:gid with
+  every capability dropped. `read_only: true` mounts the directory read-only. `timeout`,
+  `kill_grace` and a cancel reach the process inside, and the container is removed
+  afterwards. Without a container runtime the call fails before anything runs, and never
+  falls back to the host. `mhl lint` checks a literal `sandbox:`.
+
 - **Evals: `eval` and `mhl eval`.** An `eval` declaration scores a workflow over a set of
   cases: `workflow`, `cases` (a JSON Lines file beside it, or an array), `repeat`,
   `concurrency`, `score` (named scorers, each a `(case, run)` lambda or a `Tool.method`,

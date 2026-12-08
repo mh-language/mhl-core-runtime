@@ -1,6 +1,6 @@
 # mhl: lacunas frente aos harnesses de agentes
 
-_Atualizado em 2026-12-08, sobre o mhl 3.3.1 e a `main`, que já traz o tracing (ainda sem release) e a fase 1 do sandbox._
+_Atualizado em 2026-12-08, sobre o mhl 3.3.1 e a `main`, que já traz (ainda sem release) o tracing, as fases 1 e 2 do sandbox, os guardrails e os evals._
 
 ## Resumo
 
@@ -14,7 +14,7 @@ Por impacto, a maior lacuna é um engine que chame as APIs dos modelos com loop 
 4. **Sandbox de execução.** Esforço alto, entregue em fases. A fase 1, isolar o servidor num container, é barata e corre junto com o tracing.
 5. **Engine de API com loop de ferramentas.** Maior impacto e maior esforço; depende de decidir se o agente passa a declarar ferramentas.
 
-**Andamento.** O tracing, a fase 1 do sandbox, os guardrails e os evals estão feitos (veja a situação nas Lacunas 4, 2, 3 e 5). O próximo passo são as fases 2 e 3 do sandbox.
+**Andamento.** O tracing, as fases 1 e 2 do sandbox, os guardrails e os evals estão feitos (veja a situação nas Lacunas 4, 2, 3 e 5). Falta a fase 3 do sandbox, e depois o engine de API.
 
 ## Escopo e método
 
@@ -90,11 +90,23 @@ Agentes `cli/*`, `cmd.exec` e extensões rodam como processos locais, com as per
 - `deploy/container/check.sh` verifica cada limite numa pilha rodando. O teste é só local, porque o CI não roda Docker.
 - A seção `#container` do Docs-Servers documenta a receita, a variante stdio sem rede e o equivalente em Kubernetes.
 
-Continua em aberto, para as fases 2 e 3:
+**Situação da fase 2.** Feita como proposta: `sandbox: { image, network, read_only }` vale no agente `cli/*` e no `cmd.exec`/`cmd.exec_all`, e o Docker ou o Podman é uma dependência opcional. Estas regras foram acrescentadas:
 
-- Um container é uma zona de confiança só: workflows servidos juntos compartilham `/work` e a lista de hosts.
-- As permissões declaradas no manifesto de uma extensão seguem sem aplicação. O container limita a extensão, o manifesto não.
-- O proxy filtra por nome de host. Liberar um host libera todos os caminhos dele.
+- O runtime é `MHL_SANDBOX_RUNTIME`, se definido, senão `docker`, senão `podman`. Sem nenhum, a chamada falha antes de começar, sem retry, e nunca roda no host.
+- O container só vê o diretório de trabalho (`cwd`, ou o do mhl), montado em `/work`. `read_only: true` monta esse diretório só para leitura.
+- O ambiente começa vazio: só entra o que `env` define, mais `HOME=/tmp` e o contexto de trace. Um valor entra pelo nome (`-e NOME`), pelo ambiente do cliente, e não aparece na linha de comando. A exceção são as variáveis que o próprio cliente lê (`PATH`, `HOME`, `DOCKER_*` e outras), que vão com o valor.
+- Sem rede, a não ser com `network: true`. O processo roda com o uid:gid de quem chama (no Podman, `--userns=keep-id`), sem capabilities, sem escalada de privilégio e com um init.
+- `timeout`, `kill_grace`, o timeout do step e o cancelamento chegam ao processo dentro do container. Depois que o processo para, o container é removido à força, porque matar o cliente não o derruba. Todo container leva o label `mhl.sandbox`.
+- O sandbox entra na chave do `cache:`. Um comando relativo é procurado sob `/work`, não no diretório do mhl.
+- O CI não roda Docker: os testes herméticos usam um runtime falso, e `make sandbox-test` confere cada limite contra um Docker real. O caminho do Podman não foi verificado com um Podman de verdade.
+
+Continua em aberto:
+
+- Combinar as duas fases exige cuidado: montar o socket do Docker no container do servidor entrega o Docker do host, que equivale a root. O sandbox por chamada serve onde o mhl roda num host ou numa VM só dele.
+- `network: true` libera a rede inteira. Uma lista de hosts por chamada exigiria um proxy, como o da fase 1.
+- Não há limites de memória e CPU nem montagens extras. Ficam para quando houver um caso concreto.
+- As permissões declaradas no manifesto de uma extensão seguem sem aplicação (fase 3). O container limita a extensão, o manifesto não.
+- O proxy da fase 1 filtra por nome de host. Liberar um host libera todos os caminhos dele.
 
 Fora do escopo da fase 1, o Dockerfile de `tests_e2e/cloud` continua quebrado: aponta para `tests/cloud/`, e o `go mod download` falha.
 
@@ -234,7 +246,7 @@ Sequência sugerida e o que cada passo destrava:
 1. **Tracing com OpenTelemetry**, com a fase 1 do sandbox em paralelo, já que esta é só documentação e teste. O tracing dá os spans que os passos seguintes emitem. _Feito: os dois estão na `main`._
 2. **Guardrails de conteúdo.** O evento `guard` e o `Kind` novo já nascem visíveis nos traces. _Feito._
 3. **Evals com score.** Medem o efeito de guardrails, prompts e modelos antes do merge. _Feito._
-4. **Sandbox, fases 2 e 3.** _Próximo._
+4. **Sandbox, fases 2 e 3.** _Fase 2 feita; a fase 3 é a próxima._
 5. **Engine de API com loop de ferramentas.** Usa o tracing para os passos internos, os guardrails nas ferramentas e os evals para validar a troca de engine.
 
 ## Decisões em aberto
@@ -246,5 +258,5 @@ Sete decisões destravam as propostas; as três primeiras mudam o desenho da lin
 - [x] `guardrail` entra no conjunto fechado de `StepError.Kind`? Isso muda o contrato do `reason` em `stop_failure`. Sim: o `stop_failure` recebe `reason: "guardrail"`, e quem trata outros motivos não muda.
 - [x] O SDK do OpenTelemetry entra como dependência do runtime ou fica atrás de uma build tag? Nenhum dos dois: o core fica neutro e o OpenTelemetry vive no pacote `mhl.otel`, do kind `telemetry`.
 - [x] `eval` é uma declaração nova ou uma extensão do `test`? E o cache de agente fica ligado por padrão nos evals? Uma declaração nova, que só o `mhl eval` roda. O cache fica desligado, e `--cache` o liga.
-- [ ] O sandbox por chamada pode exigir Docker ou Podman como dependência opcional?
+- [x] O sandbox por chamada pode exigir Docker ou Podman como dependência opcional? Sim: sem `sandbox:` nada muda, e com ele a chamada falha com uma mensagem clara quando não há runtime de container.
 - [ ] Um agente `cli/*` deve poder continuar a mesma conversa em vários steps, em vez de começar do zero a cada chamada?

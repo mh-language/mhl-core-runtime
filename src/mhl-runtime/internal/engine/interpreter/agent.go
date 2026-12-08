@@ -327,6 +327,8 @@ type agentCacheParams struct {
 	Cwd string `json:"cwd,omitempty"`
 	// Env likewise: nil (an inherited environment) leaves the key unchanged.
 	Env *agentEnvCacheKey `json:"env,omitempty"`
+	// Sandbox likewise: nil (the host) leaves the key unchanged.
+	Sandbox *agentSandboxCacheKey `json:"sandbox,omitempty"`
 }
 
 // runAgentAttempt executes a single agent (primary or one fallback leg)
@@ -365,6 +367,7 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 	var temperature *float64
 	var cwd string
 	var procEnv tools.Env
+	var sandbox *tools.Sandbox
 	var stdinText string
 	var logCfg agentLog
 	var hasLog bool
@@ -385,7 +388,14 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 		if cwd, cfgErr = resolveAgentCwd(propCtx, agentName, agent, depth); cfgErr != nil {
 			return "", cfgErr
 		}
-		command = commandForCwd(command, cwd)
+		if sandbox, cfgErr = resolveAgentSandbox(propCtx, agentName, agent, depth); cfgErr != nil {
+			return "", cfgErr
+		}
+		if sandbox == nil {
+			// In a sandbox the command is found in the image, and a
+			// relative one under the mounted cwd.
+			command = commandForCwd(command, cwd)
+		}
 		if procEnv, cfgErr = resolveAgentEnv(propCtx, agentName, agent, depth); cfgErr != nil {
 			return "", cfgErr
 		}
@@ -404,8 +414,8 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 			return "", cfgErr
 		}
 		for _, p := range agent.Props {
-			if p.Name == "cwd" {
-				return "", fmt.Errorf("agent %q: cwd applies only to a subprocess (cli/*) agent, not to %s", agentName, engine)
+			if p.Name == "cwd" || p.Name == "sandbox" {
+				return "", fmt.Errorf("agent %q: %s applies only to a subprocess (cli/*) agent, not to %s", agentName, p.Name, engine)
 			}
 		}
 		if name, ok := agentHasEnvProps(agent); ok {
@@ -449,6 +459,7 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 			Schema:      schemaText,
 			Cwd:         cwd,
 			Env:         agentEnvKey(procEnv),
+			Sandbox:     agentSandboxKey(sandbox),
 		}
 		cacheKey = traffic.RequestKey(engine, promptText, params)
 		if !agentCacheBypassed(goctxOf(ctx)) {
@@ -526,7 +537,10 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 			// retry and which would skip the grace.
 			// The trace context goes in here, past the cache key: it changes
 			// with every attempt and must never split a cache entry.
-			cmd := tools.Cmd{Dir: cwd, Env: withTraceEnv(procEnv, goctx), Stdin: stdinText, Timeout: deadline.timeout, KillGrace: deadline.killGrace}
+			cmd := tools.Cmd{Dir: cwd, Env: withTraceEnv(procEnv, goctx), Stdin: stdinText, Timeout: deadline.timeout, KillGrace: deadline.killGrace, Sandbox: sandbox}
+			if sandbox != nil {
+				telemetry.Annotate(goctx, "", telemetry.SandboxImage.String(sandbox.Image))
+			}
 			// Under `spawn`, a literal `log:` path is deliberately ignored:
 			// several goroutines can be running the same agent at once, and
 			// they would all interleave into that one file. The subprocess

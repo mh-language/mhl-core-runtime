@@ -45,6 +45,9 @@ const (
 	Leg        = Key("mhl.agent.leg")         // the agent this attempt ran: the primary or a fallback
 	Attempt    = Key("mhl.agent.attempt")     // 1-based, per leg
 	CacheHit   = Key("mhl.agent.cache_hit")
+	// SandboxImage is the container image a sandboxed agent attempt or
+	// cmd.exec ran in (`sandbox: { image }`).
+	SandboxImage = Key("mhl.sandbox.image")
 
 	// Guard check span ("mhl.guard"), a child of the agent call: one per
 	// check of the agent's `guard`. The text checked and the reason of a

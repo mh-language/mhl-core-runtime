@@ -85,6 +85,9 @@ test shell {
 - A `cmd` call and a `cli/*` agent pass their whole environment to the child, `--env-file`
   included. Give each child only the credentials it needs: `env_remove: ["GITHUB_TOKEN"]`,
   or `env_clear: true` with `env: {...}` for an allowlist.
+- Run untrusted code, such as a test suite an agent just wrote, in a container:
+  `cmd.exec(["npm", "test"], cwd: "repo", sandbox: { image: "node:22" })`. Only `cwd`
+  (at `/work`) and what `env:` sets reach it, with no network unless `network: true`.
 - Set `timeout:` on every `cmd` and `http` call. A `cmd` timeout raises; to keep the rest
   of a `cmd.exec_all` batch when one command hangs, add `on_timeout: "result"` and check
   each result's `timed_out`.

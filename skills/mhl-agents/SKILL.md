@@ -12,10 +12,10 @@ work around the model: it fetches the data, builds the prompt, and validates the
 
 ## Declaring an agent
 
-The runtime reads exactly: `engine`, `command`, `args`, `stdin`, `cwd`, `endpoint`,
-`temperature`, `log`, `log_mode`, `trace`, `retry`, `cache`, `rate_limit`, `fallback`,
-`timeout`, `kill_grace`, `skills`, `system_prompt`, `before`, `after`, `guard`,
-`description`.
+The runtime reads exactly: `engine`, `command`, `args`, `stdin`, `cwd`, `env`,
+`env_remove`, `env_clear`, `endpoint`, `temperature`, `log`, `log_mode`, `trace`, `retry`,
+`cache`, `rate_limit`, `fallback`, `timeout`, `kill_grace`, `sandbox`, `skills`,
+`system_prompt`, `before`, `after`, `guard`, `description`.
 Anything else fails both `mhl lint` and the call itself, including `api_key` (let the CLI
 read its own environment). `Name.run(...)` takes only `prompt`, `schema`, `skills`,
 `timeout` and the agent's own declared `input`s. Any other argument is an error, not an
@@ -70,6 +70,13 @@ test summarizer {
     }
 }
 ```
+
+**Sandbox an agent that runs commands it chooses.** `sandbox: { image: "node:22" }` runs
+every call in a fresh container (Docker, or Podman, or `MHL_SANDBOX_RUNTIME`). `cwd` is
+mounted at `/work`, the container gets only what `env:` sets, and it has no network
+unless `network: true`. `read_only: true` mounts `cwd` read-only, for a reviewer. The CLI
+must be in the image, and a model CLI needs `network: true` to reach its API. Without a
+container runtime the call fails; it never falls back to the host.
 
 **Give every network-bound agent a `timeout:`.** Without one, a CLI that hangs on a dead
 connection hangs the step forever. The deadline applies per attempt. When it elapses, the

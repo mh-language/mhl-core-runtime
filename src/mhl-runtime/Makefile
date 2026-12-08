@@ -8,7 +8,7 @@ PLAYGROUND_DIR ?= ../../docs/site/assets/playground
 VERSION := $(shell git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X $(MODULE)/internal/cli.Version=$(VERSION)
 
-.PHONY: build bundle official-extensions official-list playground test functional-test release clean verify-release redhat mac-apple-silicon linux-arm64 sync-skills
+.PHONY: build bundle official-extensions official-list playground test functional-test sandbox-test release clean verify-release redhat mac-apple-silicon linux-arm64 sync-skills
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/mhl $(CMD)
@@ -70,6 +70,11 @@ functional-test: official-extensions
 	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) $(SAMPLE)/mhl test $(SAMPLE)/syntax
 	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) $(SAMPLE)/mhl test $(SAMPLE)/features --env-file $(SAMPLE)/features/env/sample.env
 	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) $(SAMPLE)/mhl eval $(SAMPLE)/features/evals
+
+# checks each limit of `sandbox:` against a real container runtime (docker,
+# or MHL_SANDBOX_RUNTIME): local only, CI runs no Docker
+sandbox-test:
+	MHL_TEST_DOCKER=1 go test ./internal/cli -run TestSandboxDocker -count=1 -v
 
 # refreshes the copy of the repo's skills/mhl-* that `mhl init` embeds into a
 # new project's .mhl/skills (go:embed cannot reach outside the module);

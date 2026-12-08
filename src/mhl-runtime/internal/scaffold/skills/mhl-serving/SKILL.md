@@ -143,6 +143,10 @@ Before binding beyond loopback:
 - To bound what agents and commands can reach, serve from an unprivileged container whose
   only way out is an allowlist proxy. `deploy/container` in the mhl repository is a Compose
   recipe for it: no root, read-only image and workflows, one writable `/work` volume.
+- To isolate one agent or command from the rest, give it `sandbox: { image: ... }`: a
+  container of its own per call. It needs Docker or Podman beside mhl, so it suits a host
+  or VM dedicated to mhl. Never mount the Docker socket into the server's container for it:
+  that socket is root on the host.
 
 For several replicas, use one `extension state` with the `cas` capability. A store without
 it needs `--single-replica`.
