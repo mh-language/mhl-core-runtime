@@ -220,11 +220,14 @@ func runEvals(args []string, out io.Writer) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
+		// After the first signal, restore default handling so a second one
+		// kills an eval that is slow to reach its cancellation point.
 		<-ctx.Done()
 		stop()
 	}()
 	defer startTelemetry(os.Stderr)()
-	ctx = telemetry.ExtractEnv(ctx, os.Getenv)
+	// A new variable, not ctx: the goroutine above still reads ctx.
+	runCtx := telemetry.ExtractEnv(ctx, os.Getenv)
 
 	start := time.Now()
 	report := evalReport{Version: evalReportVersion, OK: true, Evals: []evalReportItem{}}
@@ -245,7 +248,7 @@ func runEvals(args []string, out io.Writer) error {
 		if !interpreter.HasEvals(prog) {
 			continue
 		}
-		results, err := interpreter.RunEvals(ctx, prog, file, opts)
+		results, err := interpreter.RunEvals(runCtx, prog, file, opts)
 		for _, res := range results {
 			item := evalItem(file, res, baseline, f.tolerance)
 			report.Evals = append(report.Evals, item)
