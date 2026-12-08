@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.5.1 — 2026-12-08
+
 ### Fixed
 
 - **A resume no longer re-runs the finished branches of a `parallel` group.** When one branch
