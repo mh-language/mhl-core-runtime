@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.4.0 — 2026-12-08
+
 ### Added
 
 - **Model engines: an agent whose model calls your tools.** `engine: Claude`, a bare name
