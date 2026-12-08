@@ -192,6 +192,7 @@ func checkAgentProperties(file string, prog *ast.Program, aliases map[string]typ
 		findings = append(findings, checkAgentTimeout(file, name, a)...)
 		findings = append(findings, checkAgentSubprocess(file, name, a)...)
 		findings = append(findings, checkAgentInputs(file, prog, aliases, name, a)...)
+		findings = append(findings, checkAgentGuard(file, prog, name, a)...)
 		if refs, err := ast.AgentFallbackRefs(a); err == nil {
 			for _, r := range refs {
 				check(r.Inline)

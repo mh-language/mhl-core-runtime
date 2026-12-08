@@ -27,6 +27,9 @@ type agentCallOptions struct {
 	// timeout, when positive, replaces each leg's own `timeout:` for this
 	// call only (`Agent.run(prompt: ..., timeout: 45m)`).
 	timeout time.Duration
+	// checkOutput, when set, runs the called agent's output guard over every
+	// response a leg would return, cached or live (agent_guard.go).
+	checkOutput func(response string) error
 }
 
 // agentTimeout reads agent's `timeout:` and `kill_grace:` properties. Each is

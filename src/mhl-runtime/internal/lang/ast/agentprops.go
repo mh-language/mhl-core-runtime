@@ -7,7 +7,8 @@ import (
 
 // agentPropertyNames is the set of `agent { ... }` property names the
 // runtime actually reads (internal/engine/interpreter/agent.go,
-// agent_timeout.go, agent_hooks.go and this package's agentconfig.go), in
+// agent_timeout.go, agent_hooks.go, agent_guard.go and this package's
+// agentconfig.go), in
 // the order the "unknown property" diagnostic lists them. Both
 // internal/lang/lint (checkAgentProperties) and the interpreter (which
 // refuses to run an agent carrying an unknown property, so a typo never
@@ -19,7 +20,7 @@ var agentPropertyNames = []string{
 	"env_clear", "endpoint", "temperature",
 	"log", "log_mode", "trace", "retry", "cache", "rate_limit", "fallback",
 	"timeout", "kill_grace", "skills", "system_prompt", "before", "after",
-	"description",
+	"guard", "description",
 }
 
 var agentPropertySet = func() map[string]bool {

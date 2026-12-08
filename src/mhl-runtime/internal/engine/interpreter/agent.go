@@ -219,6 +219,20 @@ func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, 
 	}
 	opts := agentCallOptions{timeout: callTimeout}
 
+	// The guard is the called agent's: its input checks see the final
+	// prompt once, before any leg runs; its output checks run on every
+	// response any leg would return (agent_guard.go).
+	guard, err := resolveAgentGuard(agentCtx, agentName, agent, depth)
+	if err != nil {
+		return "", err
+	}
+	if guard != nil {
+		if err := guard.checkInput(promptText); err != nil {
+			return "", err
+		}
+		opts.checkOutput = guard.outputCheck()
+	}
+
 	response, err = runAgentAttemptWith(agentCtx, agentName, agent, promptText, schemaText, depth, opts)
 	if err == nil {
 		if agentTrace(agent) {
@@ -227,6 +241,10 @@ func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, 
 		return runAgentAfterHook(agentCtx, agentName, agent, response, depth)
 	}
 
+	if isGuardFault(err) {
+		// A check that cannot decide would meet every leg the same way.
+		return "", err
+	}
 	fallbacks, fbErr := agentFallback(ctx.prog, agent)
 	if fbErr != nil {
 		return "", fbErr
@@ -251,6 +269,9 @@ func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, 
 			return runAgentAfterHook(agentCtx, agentName, agent, response, depth)
 		}
 		err = fbAttemptErr // report the last fallback's error if every leg fails
+		if isGuardFault(err) {
+			return "", err
+		}
 	}
 	return "", err
 }
@@ -433,8 +454,19 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 		if !agentCacheBypassed(goctxOf(ctx)) {
 			if cached, hit := cache.Get(cacheKey); hit {
 				if response, ok := cached.(string); ok {
-					telemetry.Annotate(goctxOf(ctx), "", telemetry.CacheHit.Bool(true))
-					return response, nil
+					// A cached response passes the output guard like a
+					// live one; one it refuses is asked for again.
+					checkErr := error(nil)
+					if opts.checkOutput != nil {
+						checkErr = opts.checkOutput(response)
+					}
+					if checkErr == nil {
+						telemetry.Annotate(goctxOf(ctx), "", telemetry.CacheHit.Bool(true))
+						return response, nil
+					}
+					if isGuardFault(checkErr) {
+						return "", checkErr
+					}
 				}
 			}
 		}
@@ -535,6 +567,13 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 			telemetry.Leg.String(agentName), telemetry.Attempt.Int(attempt))
 		res, err := once(goctx)
 		telemetry.End(span, err)
+		if err == nil && opts.checkOutput != nil {
+			// A refused response fails this attempt (retry_on: "guardrail"
+			// asks again); a check that cannot decide stops retrying.
+			if err = opts.checkOutput(res.Value.(string)); isGuardFault(err) {
+				err = traffic.Permanent(err)
+			}
+		}
 		return res, err
 	}
 

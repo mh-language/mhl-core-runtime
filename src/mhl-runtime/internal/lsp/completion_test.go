@@ -358,6 +358,17 @@ agent X {
 			want: []string{"requests_per_minute", "concurrency", "on_exceeded"},
 		},
 		{
+			name: "inside agent guard object",
+			src: `
+agent X {
+    guard: {
+        §
+    }
+}
+`,
+			want: []string{"input", "output"},
+		},
+		{
 			name: "inline fallback agent literal is also agent context",
 			src: `
 agent X {

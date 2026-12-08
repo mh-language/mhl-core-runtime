@@ -42,19 +42,33 @@ var nativeNamespaces = map[string]bool{"cmd": true, "git": true, "fs": true, "di
 // environment: a tool method call is a real function-call boundary, so it
 // never sees the caller step's variables, only its own bound parameters.
 func evalToolCall(ctx *evalCtx, tool *ast.Tool, method string, call *ast.Call, depth int) (any, error) {
-	var m *ast.ToolMethod
-	for _, cand := range tool.Methods {
-		if cand.Name == method {
-			m = cand
-			break
-		}
-	}
-	if m == nil {
+	if findToolMethod(tool, method) == nil {
 		return nil, fmt.Errorf("tool %q has no method %q", tool.Name, method)
 	}
 	args, err := evalPositionalValues(ctx, call, depth)
 	if err != nil {
 		return nil, err
+	}
+	return invokeToolMethod(ctx, tool, method, args, depth)
+}
+
+// findToolMethod returns tool's method named method, or nil.
+func findToolMethod(tool *ast.Tool, method string) *ast.ToolMethod {
+	for _, cand := range tool.Methods {
+		if cand.Name == method {
+			return cand
+		}
+	}
+	return nil
+}
+
+// invokeToolMethod runs tool's method with args already evaluated: the half
+// of evalToolCall after its arguments, shared with callers that hold values
+// rather than a call expression (an agent's guard, agent_guard.go).
+func invokeToolMethod(ctx *evalCtx, tool *ast.Tool, method string, args []any, depth int) (any, error) {
+	m := findToolMethod(tool, method)
+	if m == nil {
+		return nil, fmt.Errorf("tool %q has no method %q", tool.Name, method)
 	}
 	required := requiredParamCount(m.Params)
 	if len(args) < required || len(args) > len(m.Params) {

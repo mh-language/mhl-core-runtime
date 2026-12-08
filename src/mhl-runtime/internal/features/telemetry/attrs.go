@@ -46,6 +46,13 @@ const (
 	Attempt    = Key("mhl.agent.attempt")     // 1-based, per leg
 	CacheHit   = Key("mhl.agent.cache_hit")
 
+	// Guard check span ("mhl.guard"), a child of the agent call: one per
+	// check of the agent's `guard`. The text checked and the reason of a
+	// refusal are never recorded here.
+	GuardPhase  = Key("mhl.guard.phase") // "input" or "output"
+	GuardCheck  = Key("mhl.guard.check") // Tool.method, or #n (1-based)
+	GuardPassed = Key("mhl.guard.passed")
+
 	// Native op span ("mhl.op <namespace.op>") and extension call span
 	// ("mhl.extension <Name>.<method>").
 	Op            = Key("mhl.op")

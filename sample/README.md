@@ -170,6 +170,8 @@ este índice cobre apenas o que tem exemplo executável aqui.
   → [goto_match_artifact_review.mh](syntax/pipeline_vs_workflow/goto_match_artifact_review.mh)
 - **`graph`** (`mhl graph`) — o workflow como grafo JSON com spans.
   → [features/graph_and_events/](features/graph_and_events/README.md)
+- **`guard`** (agent) — verificações do prompt antes da chamada e de cada resposta antes de aceitá-la; recusa vira `kind: "guardrail"`.
+  → [agent_guard_checks_prompt_and_response.mh](features/agents/agent_guard_checks_prompt_and_response.mh)
 
 ## H
 

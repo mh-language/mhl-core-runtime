@@ -1,0 +1,117 @@
+// `guard:` lists checks an agent's calls must pass. Each check is a
+// one-parameter lambda, (text) -> ..., or a tool method, Tool.method, called
+// with the text; it returns true (pass), false (refuse) or {ok, reason}.
+//
+//   input:  runs once on the final prompt, before anything starts. A refusal
+//           fails the call there: no attempt, no retry, no fallback.
+//   output: runs on every response, live or cached, from whichever leg
+//           answered. A refusal fails that attempt, so `retry_on:
+//           ["guardrail"]` asks again and a fallback may answer; a refused
+//           response is never cached.
+//
+// A check that raises, or returns anything else, cannot decide: the call
+// fails with its error, which is neither retried nor handed to a fallback.
+// A step a guard stops fails with kind "guardrail".
+tool Policy {
+    no_secrets(text: string) -> {
+        if (text.contains("sk-")) {
+            return { ok: false, reason: "the response quotes an API key" }
+        }
+        return true
+    }
+}
+
+// echo answers with the prompt it was given.
+agent Echo {
+    command: "echo"
+    guard: {
+        input: [(text) -> !text.contains("password")]
+        output: [Policy.no_secrets]
+    }
+}
+
+// The first attempt answers "draft", the next "final".
+agent Drafter {
+    command: "sh"
+    args: ["-c", "if [ -e /tmp/mhl-sample-guard/drafted ]; then echo final; else touch /tmp/mhl-sample-guard/drafted; echo draft; fi"]
+    guard: {
+        output: [(text) -> {
+            if (text == "draft") {
+                return { ok: false, reason: "still a draft" }
+            }
+            return true
+        }]
+    }
+    retry: { max_attempts: 2, delay: 10ms, retry_on: ["guardrail"] }
+}
+
+// sh -c ignores the prompt, which lands in $0.
+agent Leaky {
+    command: "sh"
+    args: ["-c", "echo sk-live-123"]
+}
+
+agent Redacted {
+    command: "sh"
+    args: ["-c", "echo redacted"]
+}
+
+// The guard is the called agent's: it checks whichever leg answers.
+agent Careful {
+    command: "sh"
+    args: ["-c", "echo sk-live-123"]
+    guard: { output: [Policy.no_secrets] }
+    fallback: [Leaky, Redacted]
+}
+
+agent Broken {
+    command: "echo"
+    guard: { output: [(text) -> fail("policy service unreachable")] }
+    fallback: [Redacted]
+}
+
+test agent_guard_checks_prompt_and_response {
+    describe a_passing_call_returns_the_response {
+        are_equal(Echo.run(prompt: "hello"), "hello")
+    }
+
+    describe an_input_refusal_fails_before_the_call {
+        var message = ""
+        try {
+            Echo.run(prompt: "my password is hunter2")
+        } catch (e) {
+            message = e
+        }
+        is_true(message.contains("input guard #1 refused: no reason given"))
+    }
+
+    describe an_output_refusal_carries_its_reason {
+        var message = ""
+        try {
+            Echo.run(prompt: "use sk-123")
+        } catch (e) {
+            message = e
+        }
+        is_true(message.contains("output guard Policy.no_secrets refused: the response quotes an API key"))
+    }
+
+    describe retry_on_guardrail_asks_again {
+        fs.write("/tmp/mhl-sample-guard/drafted", "")
+        fs.delete("/tmp/mhl-sample-guard/drafted")   // a fresh first attempt every run
+        are_equal(Drafter.run(prompt: "x"), "final")
+    }
+
+    describe a_fallback_answers_a_refused_response {
+        are_equal(Careful.run(prompt: "x"), "redacted")
+    }
+
+    describe a_check_that_cannot_decide_fails_the_call {
+        var message = ""
+        try {
+            Broken.run(prompt: "x")
+        } catch (e) {
+            message = e
+        }
+        is_true(message.contains("output guard #1: policy service unreachable"))
+    }
+}

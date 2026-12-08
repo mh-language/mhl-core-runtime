@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mh-language/mhl-core-runtime/internal/engine/interpreter"
 	"github.com/mh-language/mhl-core-runtime/internal/execsvc"
 	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
 	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry"
@@ -238,6 +239,87 @@ workflow W {
 		}
 		if op.ParentSpanID != step.SpanID && op.ParentSpanID != agent.SpanID {
 			t.Errorf("a cmd.exec span's parent %s is neither the step nor the agent call", op.ParentSpanID)
+		}
+	}
+}
+
+// Each guard check is an mhl.guard span under its agent call, carrying the
+// phase, the check and whether it passed — never the text or the reason —
+// and OnGuard reports it with the step it ran in.
+func TestGuardSpansAndEvents(t *testing.T) {
+	rec := telemetrytest.Record(t)
+	dir := t.TempDir()
+	src := writeFile(t, dir, "main.mh", `
+tool Policy {
+    no_secrets(text: string) -> {
+        if (text.contains("sk-")) {
+            return { ok: false, reason: "quotes-a-key-reason" }
+        }
+        return true
+    }
+}
+agent Echo {
+    command: "echo"
+    guard: { input: [(text) -> true], output: [Policy.no_secrets] }
+}
+workflow W {
+    step S {
+        try { Echo.run(prompt: "sk-guarded-text") } catch (e) { }
+    }
+}
+`)
+	var events []string
+	_, err := execsvc.Run(execsvc.Request{Context: callerCtx(), Source: src, BaseDir: dir,
+		OnGuard: func(step string, ev interpreter.GuardEvent) {
+			events = append(events, fmt.Sprintf("%s %s %s %s %v %s", step, ev.Agent, ev.Phase, ev.Check, ev.Passed, ev.Reason))
+		}})
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if want := []string{"S Echo input #1 true ", "S Echo output Policy.no_secrets false quotes-a-key-reason"}; fmt.Sprint(events) != fmt.Sprint(want) {
+		t.Errorf("events = %q, want %q", events, want)
+	}
+
+	var agentSpan telemetry.SpanData
+	var guards []telemetry.SpanData
+	for _, s := range rec.Spans() {
+		switch s.Name {
+		case "mhl.agent Echo":
+			agentSpan = s
+		case "mhl.guard":
+			guards = append(guards, s)
+		}
+		// No span records the text checked; the guard's own span not even
+		// the reason (the call's error, on its span, is the call's message).
+		secret := []string{"sk-guarded"}
+		if s.Name == "mhl.guard" {
+			secret = append(secret, "quotes-a-key")
+		}
+		for _, text := range secret {
+			for k, v := range s.Attributes {
+				if strings.Contains(fmt.Sprint(v), text) {
+					t.Errorf("span %s attribute %s records %q: %v", s.Name, k, text, v)
+				}
+			}
+			if strings.Contains(s.Error, text) {
+				t.Errorf("span %s error records %q: %q", s.Name, text, s.Error)
+			}
+		}
+	}
+	if len(guards) != 2 {
+		t.Fatalf("guard spans = %d, want 2", len(guards))
+	}
+	for i, want := range []struct{ phase, check, passed, status string }{
+		{"input", "#1", "true", telemetry.StatusOK},
+		{"output", "Policy.no_secrets", "false", telemetry.StatusError},
+	} {
+		g := guards[i]
+		if g.ParentSpanID != agentSpan.SpanID {
+			t.Errorf("guard span %d is not a child of the agent call", i)
+		}
+		if attr(g, "mhl.guard.phase") != want.phase || attr(g, "mhl.guard.check") != want.check ||
+			attr(g, "mhl.guard.passed") != want.passed || attr(g, "mhl.agent") != "Echo" || g.Status != want.status {
+			t.Errorf("guard span %d = %v %s, want %+v", i, g.Attributes, g.Status, want)
 		}
 	}
 }

@@ -90,7 +90,8 @@ var contextFieldItems = []completionItem{
 
 // agentPropertyItems lists only what internal/engine/interpreter/agent.go
 // actually reads (agentEngine/agentCommand/agentOllamaConfig/resolveAgentLog/resolveAgentCwd/
-// agentTrace/agentRetry/agentCache/agentLimiter/agentFallback/agentHookExpr)
+// agentTrace/agentRetry/agentCache/agentLimiter/agentFallback/agentHookExpr/
+// agent_guard.go's resolveAgentGuard)
 // — not every field docs/site/reference.html may still show aspirationally
 // (api_key, system_instructions aren't implemented yet), so this
 // list doesn't suggest config an agent declaration can write but the runtime
@@ -119,6 +120,7 @@ var agentPropertyItems = []completionItem{
 	propertyItem("system_prompt", "(skills, prompt) -> string: composes the outgoing prompt when a call selects skills; skills is a list of {name, frontmatter, content}"),
 	propertyItem("before", "() -> {...}: runs once before the prompt is built; its returned object's fields become ${...} bindings"),
 	propertyItem("after", "() -> {...}: runs once on the final response (bound as result); a returned string replaces it"),
+	propertyItem("guard", "{ input: [...], output: [...] }: checks, (text) -> ... or Tool.method, each returning true, false or {ok, reason}; input runs once on the prompt, output on every response (a refusal fails the attempt: retry_on \"guardrail\")"),
 	propertyItem("description", "string: optional summary of what this agent is for; a router's decider folds it into the decision prompt alongside the agent's name"),
 }
 
@@ -151,7 +153,7 @@ var routerPropertyItems = func() []completionItem {
 var retryFieldItems = []completionItem{
 	propertyItem("max_attempts", "integer, or an expression evaluated per call yielding a positive integer (a number or a numeric string, e.g. env(\"RETRIES\", \"3\"))"),
 	propertyItem("delay", "duration between attempts, or an expression evaluated per call yielding a duration, a duration string or seconds"),
-	propertyItem("retry_on", "array of status codes/strings to retry on"),
+	propertyItem("retry_on", "array of status codes/strings to retry on — \"timeout\" and \"guardrail\" match those failures"),
 	propertyItem("backoff", `only "exponential" is implemented; any other value is rejected`),
 }
 
@@ -168,6 +170,12 @@ var rateLimitFieldItems = []completionItem{
 	propertyItem("requests_per_minute", "integer, or an expression yielding a positive integer — evaluated once, by the agent's first call (the limiter is shared)"),
 	propertyItem("concurrency", "integer: max simultaneous calls — or an expression yielding a positive integer, evaluated once by the agent's first call"),
 	propertyItem("on_exceeded", `only "queue" (block-and-wait) is implemented; any other value is rejected`),
+}
+
+// guardFieldItems mirrors ast.AgentGuardConfig's two lists.
+var guardFieldItems = []completionItem{
+	propertyItem("input", "[(text) -> ..., Tool.method]: checks run once on the final prompt, before any attempt; a refusal fails the call with no retry or fallback"),
+	propertyItem("output", "[(text) -> ..., Tool.method]: checks run on every response, cached or live; a refusal fails that attempt (retry_on \"guardrail\"), then a fallback may answer"),
 }
 
 // propertyItemsFor returns the property-name completions valid directly
@@ -211,6 +219,8 @@ func propertyItemsFor(path string, stack []blockRef) []completionItem {
 		return cacheFieldItems
 	case blockRateLimit:
 		return rateLimitFieldItems
+	case blockGuard:
+		return guardFieldItems
 	default:
 		return nil
 	}

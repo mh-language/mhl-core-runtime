@@ -54,12 +54,22 @@ type runJSON struct {
 	// Invalid names the inputs given a value not of their declared type
 	// (runtime.InputValueError).
 	Invalid []string `json:"invalid,omitempty"`
+	// Guard names the check that refused a step's agent call (kind
+	// "guardrail"); its reason is in error.
+	Guard *guardJSON `json:"guard,omitempty"`
 	// Resumable is set on an invalid_inputs failure of a resume: nothing
 	// ran, so the run is still where it stopped and can be resumed again.
 	Resumable bool `json:"resumable,omitempty"`
 
 	// diagnostics captured off the run's output stream (step / log() lines).
 	Log string `json:"log,omitempty"`
+}
+
+// guardJSON is the guard check behind a "guardrail" failure.
+type guardJSON struct {
+	Agent string `json:"agent"`
+	Phase string `json:"phase"`
+	Check string `json:"check"`
 }
 
 // writeRunJSON emits the single JSON object for a `mhl run --format json`
@@ -115,6 +125,13 @@ func classifyRunError(rj *runJSON, err error) {
 		case "cancelled":
 			rj.Kind = "cancelled"
 			rj.Hint = "the run's context ended — a caller cancellation or a server-side drain/shutdown. A checkpoint was saved if per-step checkpointing is enabled; `mhl run --resume` continues it."
+		case "guardrail":
+			rj.Kind = "guardrail"
+			rj.Hint = "an agent's `guard:` check refused its prompt (input) or every response it got (output) — see `error` for the reason. `retry_on: [\"guardrail\"]` asks again on a refused response; `mhl run --resume` re-enters this step."
+			var refused *runtime.GuardrailError
+			if errors.As(err, &refused) {
+				rj.Guard = &guardJSON{Agent: refused.Agent, Phase: refused.Phase, Check: refused.Check}
+			}
 		case "max_step_visits":
 			rj.Kind = "goto_cycle"
 			rj.Hint = "a `goto` cycle revisited this step with no `break` to escape it. Add a terminating condition, or a `break`, so the cycle can end."

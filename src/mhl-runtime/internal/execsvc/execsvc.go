@@ -144,6 +144,11 @@ type Request struct {
 	// "pause", "break" or "complete"; err is the step's error for
 	// "failed", nil otherwise. Same concurrency contract as OnStep.
 	OnStepEnd func(step string, index int, status, target string, err error, elapsed time.Duration)
+
+	// OnGuard, when non-nil, is called once for each guard check an agent
+	// call in a step runs (`guard:`, interpreter/agent_guard.go), with the
+	// step it ran in. Same concurrency contract as OnStep.
+	OnGuard func(step string, ev interpreter.GuardEvent)
 }
 
 // Result is the structured outcome of a run.
@@ -603,7 +608,8 @@ func run(req Request) (*Result, error) {
 
 	// stopFailure fires the pipeline's stop_failure hook (if any) for a
 	// genuine terminal failure — reason comes from *runtime.StepError.Kind
-	// (the closed set "failed" | "timeout" | "cancelled" | "max_step_visits"),
+	// (the closed set "failed" | "timeout" | "cancelled" | "guardrail" |
+	// "max_step_visits"),
 	// or "runtime_error" for anything else that isn't step-shaped (a
 	// checkpoint I/O error, an `output:`/context persistence failure). It
 	// always returns err unchanged: a hook error here is only ever logged,
@@ -676,6 +682,9 @@ func run(req Request) (*Result, error) {
 		stepStarted := time.Now()
 		if answer != nil && answer.Step == step && !answer.Used {
 			stepCtx = interpreter.WithGateAnswer(stepCtx, answer)
+		}
+		if req.OnGuard != nil {
+			stepCtx = interpreter.WithGuardObserver(stepCtx, func(ev interpreter.GuardEvent) { req.OnGuard(step, ev) })
 		}
 		stepErr := interpreter.RunStep(stepCtx, prog, pipeline.Decl, step, file, stepOut, store, jsonStore, ctx.Vars, mem, contextView, spawnSem)
 		breakReason, isBreak := interpreter.IsBreak(stepErr)

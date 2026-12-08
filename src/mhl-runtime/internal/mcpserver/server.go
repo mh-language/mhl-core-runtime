@@ -640,8 +640,9 @@ func (s *server) readResource(sess *session, msg rpcMsg) *rpcMsg {
 // toolErrorResult renders a failed run as a CallToolResult: the message
 // redacted, plus — when the cause is a typed runtime.StepError or
 // InvalidInputsError — a structuredContent object a client can branch on
-// ({error, kind, step} / {error, kind, missing, unknown} / {error, kind,
-// invalid} for an input of the wrong type). A
+// ({error, kind, step}, plus guard {agent, phase, check} when a guardrail
+// refused / {error, kind, missing, unknown} / {error, kind, invalid} for an
+// input of the wrong type). A
 // runtime.OutputContractError has no case here: only a tool with a declared
 // result type can raise one, and typedToolResult strips that tool's error
 // structuredContent anyway — the message stays in the text block.
@@ -649,11 +650,18 @@ func toolErrorResult(err error) map[string]any {
 	msg := auth.Redact(err.Error())
 	var stepErr *runtime.StepError
 	if errors.As(err, &stepErr) {
-		kind := "step_failed"
-		if stepErr.Kind == "timeout" {
-			kind = "step_timeout"
+		structured := map[string]any{"error": msg, "kind": "step_failed", "step": stepErr.Step}
+		switch stepErr.Kind {
+		case "timeout":
+			structured["kind"] = "step_timeout"
+		case "guardrail":
+			structured["kind"] = "guardrail"
+			var refused *runtime.GuardrailError
+			if errors.As(err, &refused) {
+				structured["guard"] = map[string]any{"agent": refused.Agent, "phase": refused.Phase, "check": refused.Check}
+			}
 		}
-		return toolResult(msg, map[string]any{"error": msg, "kind": kind, "step": stepErr.Step}, true)
+		return toolResult(msg, structured, true)
 	}
 	var badValue *runtime.InputValueError
 	if errors.As(err, &badValue) {

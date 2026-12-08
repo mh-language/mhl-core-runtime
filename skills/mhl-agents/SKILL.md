@@ -1,6 +1,6 @@
 ---
 name: mhl-agents
-description: Declare and call LLM backends in mhl. Use for agent, router, prompt, skill and schema declarations, before and after hooks, structured output, and retry, cache, rate_limit or fallback configuration.
+description: Declare and call LLM backends in mhl. Use for agent, router, prompt, skill and schema declarations, before and after hooks, guardrails on prompts and responses, structured output, and retry, cache, rate_limit or fallback configuration.
 ---
 
 # mhl agents
@@ -14,7 +14,8 @@ work around the model: it fetches the data, builds the prompt, and validates the
 
 The runtime reads exactly: `engine`, `command`, `args`, `stdin`, `cwd`, `endpoint`,
 `temperature`, `log`, `log_mode`, `trace`, `retry`, `cache`, `rate_limit`, `fallback`,
-`timeout`, `kill_grace`, `skills`, `system_prompt`, `before`, `after`, `description`.
+`timeout`, `kill_grace`, `skills`, `system_prompt`, `before`, `after`, `guard`,
+`description`.
 Anything else fails both `mhl lint` and the call itself, including `api_key` (let the CLI
 read its own environment). `Name.run(...)` takes only `prompt`, `schema`, `skills`,
 `timeout` and the agent's own declared `input`s. Any other argument is an error, not an
@@ -199,6 +200,54 @@ test reviewer {
 Both hooks take zero parameters. Assignments inside them never reach the caller, so the
 return value (or a tool, extension or `mem` effect) is the only way out. `after` must
 return a string or nothing.
+
+## Guardrails
+
+Check what goes to the model and what comes back with `guard`, not with an instruction
+in the prompt. `input` checks read the prompt once, before anything starts. `output`
+checks read every response, cached ones included. A check is a one-parameter lambda or a
+`Tool.method` that takes the text, and returns `true`, `false` or `{ok, reason}`.
+
+```mh
+tool Policy {
+    no_secrets(text: string) -> {
+        if (text.contains("sk-")) {
+            return { ok: false, reason: "quotes an API key" }
+        }
+        return true
+    }
+}
+
+agent Writer {
+    command: "echo"
+    guard: {
+        input: [(text) -> !text.contains("password")]
+        output: [Policy.no_secrets]
+    }
+    retry: { max_attempts: 2, delay: 10ms, retry_on: ["guardrail"] }
+}
+
+test writer_guard {
+    describe a_refused_response_fails_the_call {
+        var message = ""
+        try {
+            Writer.run(prompt: "use sk-123")
+        } catch (e) {
+            message = e
+        }
+        is_true(message.contains("output guard Policy.no_secrets refused: quotes an API key"))
+    }
+}
+```
+
+- An input refusal fails the call at once: no attempt, no retry, no fallback.
+- An output refusal fails that attempt. `retry_on: ["guardrail"]` asks again, then each
+  `fallback` is tried, and its answer passes through the same guard. A refused response
+  is never cached.
+- A check that raises or returns anything else fails the call, with no retry and no
+  fallback. Keep checks deterministic and cheap.
+- An uncaught refusal fails the step with reason `guardrail` (`stop_failure`,
+  `--format json` `kind`).
 
 ## Prompts
 

@@ -27,6 +27,10 @@ environment — they need real network access and credentials, not just `mhl tes
 - [agent_retry_cache_rate_limit_reject_unimplemented_values.mh](agent_retry_cache_rate_limit_reject_unimplemented_values.mh)
   — `retry.backoff`, `cache.strategy`, and `rate_limit.on_exceeded` each implement exactly one
   value today; declaring any other is a build-time error, not a silently-ignored one
+- [agent_guard_checks_prompt_and_response.mh](agent_guard_checks_prompt_and_response.mh)
+  — `guard:` refuses a prompt before the call and a response before it is accepted;
+  `retry_on: ["guardrail"]` asks again, a fallback answers through the same guard, and a
+  check that cannot decide fails the call
 - [agent_before_after_hooks_fetch_real_data_for_the_prompt.mh](agent_before_after_hooks_fetch_real_data_for_the_prompt.mh)
   — `before: () -> {...}` calls declared tools/extensions by name for real before the prompt is
   built, feeding the result into `${...}` interpolation; `after: () -> {...}` runs once the

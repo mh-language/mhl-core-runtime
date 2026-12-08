@@ -507,7 +507,12 @@ func (r *Runner) Run(runCtx context.Context, p Pipeline, init InitFunc, exec Ste
 			}
 			// The prior stage's checkpoint (if any) is already persisted;
 			// surface the failure so a later --resume can continue here.
-			return result, &StepError{Pipeline: p.Name, Step: current, Kind: "failed", Err: err}
+			kind := "failed"
+			var refused *GuardrailError
+			if errors.As(err, &refused) {
+				kind = "guardrail"
+			}
+			return result, &StepError{Pipeline: p.Name, Step: current, Kind: kind, Err: err}
 
 		default:
 			next, hasNext := p.stageAfter(current)

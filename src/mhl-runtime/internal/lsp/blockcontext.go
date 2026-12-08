@@ -28,6 +28,7 @@ const (
 	blockRetry
 	blockCache
 	blockRateLimit
+	blockGuard
 	blockExtension // an `extension <kind> <Name>` body; ExtKind carries the kind
 	blockTool      // a `tool <Name>` body; Name carries the tool's declared name
 
@@ -97,6 +98,7 @@ var headerRe = []struct {
 	{blockRetry, regexp.MustCompile(`\bretry\s*:\s*$`)},
 	{blockCache, regexp.MustCompile(`\bcache\s*:\s*$`)},
 	{blockRateLimit, regexp.MustCompile(`\brate_limit\s*:\s*$`)},
+	{blockGuard, regexp.MustCompile(`\bguard\s*:\s*$`)},
 	// Each hook has two headers: the `on <event>(param)` handler (its
 	// parameter optional — none gives Name "", so no field completion) and
 	// the deprecated `<event>: (param) ->` property.

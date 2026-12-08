@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mh-language/mhl-core-runtime/internal/engine/interpreter"
 	"github.com/mh-language/mhl-core-runtime/internal/engine/runtime"
 	"github.com/mh-language/mhl-core-runtime/internal/execsvc"
 	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
@@ -20,6 +21,8 @@ import (
 //	{"type":"run_start","pipeline","session","steps":[...],"stages?":[{name,steps}],"ts"}
 //	{"type":"step_start","step","index","total","stage?","ts"}
 //	{"type":"step_end","step","index","status","target?","error?","stage?","ms","ts"}
+//	{"type":"guard","step","agent","phase","check","ok","reason?","error?","ms","ts"}
+//	                                    one per guard check an agent call runs
 //	{"type":"log","text","ts"}          one per line the run prints
 //	{"type":"result", ...}              the --format json object, last line
 //
@@ -118,6 +121,16 @@ func (w *eventWriter) hook(req *execsvc.Request) {
 		}
 		if err != nil {
 			ev["error"] = auth.Redact(err.Error())
+		}
+		w.send(ev)
+	}
+	req.OnGuard = func(step string, g interpreter.GuardEvent) {
+		ev := map[string]any{"type": "guard", "step": step, "agent": g.Agent, "phase": g.Phase, "check": g.Check, "ok": g.Passed, "ms": g.Elapsed.Milliseconds(), "ts": eventTime()}
+		if g.Reason != "" {
+			ev["reason"] = auth.Redact(g.Reason)
+		}
+		if g.Error != "" {
+			ev["error"] = auth.Redact(g.Error)
 		}
 		w.send(ev)
 	}

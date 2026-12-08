@@ -12,6 +12,20 @@ Per-tag release notes are also generated automatically on the
 
 ### Added
 
+- **Guardrails on agent calls.** An agent's `guard: { input: [...], output: [...] }` lists
+  checks its calls must pass. A check is a one-parameter lambda or a `Tool.method` that
+  takes the text. It returns `true`, `false` or `{ok, reason}`. `input` checks read the
+  final prompt once, before anything starts, and a refusal fails the call with no attempt,
+  retry or fallback. `output` checks read every response, cached ones included. A refusal
+  fails that attempt: `retry_on: ["guardrail"]` asks again, then the fallbacks answer,
+  through the same guard. A refused response is never cached. A check that raises or
+  returns anything else fails the call, with no retry and no fallback. A step a guard stops
+  fails with the new reason `guardrail`. `stop_failure` sees it as its `reason`, and
+  `--format json` and MCP `tools/call` report it as `kind: "guardrail"` with
+  `guard: {agent, phase, check}`. Each check emits a `guard` event in `--format jsonl` and an
+  `mhl.guard` span, which records neither the text nor the reason. `mhl lint` checks the
+  shape and each `Tool.method` reference, and the LSP completes `guard`.
+
 - **Tracing, with any backend.** `mhl run`, `mhl serve mcp` and `mhl serve a2a` record a span
   per run, step, agent call and attempt, `cmd`/`git`/`http` operation and extension call, with
   the workflow, step status, `goto` target, fallback and cache hit as attributes. Spans record
@@ -32,6 +46,14 @@ Per-tag release notes are also generated automatically on the
   bundles official packages into the image and `MHL_APT_PACKAGES` adds Debian packages.
   `deploy/container/check.sh` checks each limit against a running stack, locally: CI runs no
   Docker. The runtime is unchanged.
+
+### Fixed
+
+- **A step's `timeout` and a run's cancel now reach work inside a `tool` method or a lambda.**
+  A `cmd`, `git` or `http` call, an agent call or an extension call made from a tool method,
+  an agent's `before`/`after` hook or a lambda (`xs.filter((x) -> ...)`) ran under no
+  deadline, so the step waited for it to finish instead of failing at its `timeout` or on
+  cancel. Its spans also started a new trace instead of joining the step's.
 
 ## 3.3.1 — 2026-12-07
 

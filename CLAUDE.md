@@ -109,7 +109,7 @@ The built CLI itself:
 
 ```sh
 mhl init [dir]  # scaffolds a project (internal/scaffold): runnable main.mh (+ a test block), mhlproj.json ({mhl, skills} = this binary's version, a record nothing reads yet), .mhl/skills (embedded copy of skills/mhl-*), AGENTS.md pointing at them, .gitignore (.mhl/state/, .env); never overwrites: an existing main.mh/mhlproj.json aborts before any write, any other existing file is skipped
-mhl run <pipeline.mh> [--workflow <name>] [--input key=value ...] [--resume [--force] [--decision <json> | --from <stage>]] [--format text|json|jsonl] [--dry-run] [--no-cache] [--state-dir <path>] [--env-file <path> ...]  # --state-dir: the root of the run's .mhl/state (execsvc.Request.BaseDir; default "."); --no-cache: no agent reply from `cache:` (interpreter.WithoutAgentCache via execsvc.Request.NoCache; fresh replies still written); --workflow picks the declared pipeline/workflow (default: first entry point; execsvc.Request.Workflow); --format jsonl streams events (cli/run_events.go: run_start, step_start/step_end ← execsvc.Request.OnStart/OnStep/OnStepEnd, log, result); SIGINT/SIGTERM cancel at the step boundary (checkpoint saved), a second one kills; --resume refuses a checkpoint whose pipeline definition changed shape (digest), --force downgrades to warning; --format json emits one typed result/error object (runtime.StepError / InvalidInputsError feed its kind/step/hint), run output → its `log` field; --dry-run = validate (parse/imports/lint/input contract — presence *and* declared value types, via the shared `execsvc.coerceInputs`) + print static plan via execsvc.Inspect, executes nothing
+mhl run <pipeline.mh> [--workflow <name>] [--input key=value ...] [--resume [--force] [--decision <json> | --from <stage>]] [--format text|json|jsonl] [--dry-run] [--no-cache] [--state-dir <path>] [--env-file <path> ...]  # --state-dir: the root of the run's .mhl/state (execsvc.Request.BaseDir; default "."); --no-cache: no agent reply from `cache:` (interpreter.WithoutAgentCache via execsvc.Request.NoCache; fresh replies still written); --workflow picks the declared pipeline/workflow (default: first entry point; execsvc.Request.Workflow); --format jsonl streams events (cli/run_events.go: run_start, step_start/step_end ← execsvc.Request.OnStart/OnStep/OnStepEnd, guard ← OnGuard, log, result); SIGINT/SIGTERM cancel at the step boundary (checkpoint saved), a second one kills; --resume refuses a checkpoint whose pipeline definition changed shape (digest), --force downgrades to warning; --format json emits one typed result/error object (runtime.StepError / InvalidInputsError feed its kind/step/hint), run output → its `log` field; --dry-run = validate (parse/imports/lint/input contract — presence *and* declared value types, via the shared `execsvc.coerceInputs`) + print static plan via execsvc.Inspect, executes nothing
 mhl test <file.mh|dir> [--env-file <path> ...]  # run and test first load ./.env, or each --env-file instead (internal/features/dotenv via cli/envfile.go, before extensions load); an already-set variable always wins
 mhl lint [dir]
 mhl graph <file.mh> [--stdin] [--merged [--root <entry.mh>]]  # --merged: each partial workflow from all its fragments in run order (flow.BuildMerged; members from another fragment carry `file` = its abs path, spans index that file — the studio's sync/edits.ts `localGraph` drops them so edits stay single-file); JSON control-flow graph for editors/visual tools, e.g. src/mhl-studio (internal/lang/flow): nodes (with each step's `callSites`)/edges — plus each `tool`'s methods (args, returns, header/body spans) and `Name.` call sites — with byte spans from the AST's parser-set Pos/EndPos (`parser:"" digest:"-"`, so DefinitionDigest is unchanged); flow.GotoTargets/AlwaysDiverts are the one copy execsvc.Inspect and lint use
@@ -453,7 +453,8 @@ Key packages:
   binds that installed/bundled extension host-side (like `state`, no `.mh` declaration) and
   calls its `export(spans)`. The OpenTelemetry/OTLP translation is the official package
   `src/mhl-packages/mhl.otel`. Spans: `execsvc.Run` (`mhl.run`), the exec closure (`mhl.step`),
-  `interpreter.runAgent`/its retried `call` (`mhl.agent`/`mhl.agent.attempt`), `nativeOpCall` for
+  `interpreter.runAgent`/its retried `call` (`mhl.agent`/`mhl.agent.attempt`), each `guard` check
+(`mhl.guard`: phase/check/passed, never the text or reason), `nativeOpCall` for
   `tracedNamespaces` (`cmd`/`git`/`http`), `evalExtensionCall`; a span is made current for nested
   calls by swapping `evalCtx.goctx` (`enterSpan`). Never record prompts, responses, argument
   values or the principal. Trace context in: `mcpserver` `serveMCP` → `dispatch`/`handleRun`
@@ -527,6 +528,17 @@ The agent chooses: `runAgentAttemptWith` binds `prompt` in its property expressi
 fills `"${prompt.target(X)}"` (`substitutePromptSpans`, `resolveArgsPromptTargets`;
 `promptPlacement` decides whether the prompt is still appended to argv). Lint mirror:
 `lint/prompt_variants.go`, `agent_placeholders.go`, `agentPropSeesPrompt` in `agent_names.go`.
+`agent_guard.go` runs `guard: { input: [...], output: [...] }` (`ast.AgentGuardConfig`; each check
+a one-param lambda or a `Tool.method`, via `invokeToolMethod`, returning `true`/`false`/`{ok, reason}`):
+`runAgent` checks the final prompt once before any leg (a refusal: no attempt/retry/fallback), and
+`agentCallOptions.checkOutput` checks each response inside the retried `call` and on a cache hit
+(a refused cached reply falls through to a live call, a refused reply is never cached). A refusal is
+`*runtime.GuardrailError` (`RetryText` `"guardrail"`; `runner.go` classifies the step as Kind
+`"guardrail"`); a check that errors or returns anything else is a `guardFault`, wrapped
+`traffic.Permanent` and returned before any fallback. The guard is the called agent's, like its
+hooks. `interpreter.WithGuardObserver` ← `execsvc.Request.OnGuard` (per step) feeds the jsonl
+`guard` event; `cli/run_format.go` and `mcpserver` `toolErrorResult` add `guard: {agent, phase,
+check}` to `kind: "guardrail"`. Lint: `lint/agent_guard.go`.
 There is no declarative tool/extension scope list on an agent: when an agent needs a `tool` or
 `extension`, it is called from a `before`/`after` hook (agent_hooks.go), which are real:
 `before: () -> {...}` runs before the prompt is built — an ordinary zero-param lambda whose body
@@ -555,7 +567,7 @@ observation-only: a non-nil return is a runtime error, and a failure inside any 
 the run like any other error, *except* a failure inside `stop_failure` itself, which is only ever
 logged, never allowed to replace the failure it was reporting. `stop_failure`'s `reason` comes
 from `runtime.StepError.Kind` — a closed set (`"failed"`, `"timeout"`, `"cancelled"`,
-`"max_step_visits"`) plus a `"runtime_error"` fallback for anything not step-shaped — which is
+`"guardrail"`, `"max_step_visits"`) plus a `"runtime_error"` fallback for anything not step-shaped — which is
 **not** the same thing as a `loop pipeline`'s `LoopResult.TerminalReason == "max_iterations"`: the
 latter is a soft, non-error stop that fires `session_end`, never `stop_failure`, despite the
 near-identical name. `session_start`/`session_end` fire once per whole run (once per

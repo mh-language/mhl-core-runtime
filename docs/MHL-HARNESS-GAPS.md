@@ -14,7 +14,7 @@ Por impacto, a maior lacuna é um engine que chame as APIs dos modelos com loop 
 4. **Sandbox de execução.** Esforço alto, entregue em fases. A fase 1, isolar o servidor num container, é barata e corre junto com o tracing.
 5. **Engine de API com loop de ferramentas.** Maior impacto e maior esforço; depende de decidir se o agente passa a declarar ferramentas.
 
-**Andamento.** O tracing e a fase 1 do sandbox estão na `main` (veja a situação nas Lacunas 4 e 2). O próximo passo é guardrails.
+**Andamento.** O tracing, a fase 1 do sandbox e os guardrails estão feitos (veja a situação nas Lacunas 4, 2 e 3). O próximo passo é evals com score.
 
 ## Escopo e método
 
@@ -122,6 +122,15 @@ O mhl valida a forma do que entra e sai, mas não tem uma primitiva para validar
 
 **Esforço.** Baixo a médio. Uma propriedade nova de agente toca `ast/agentprops.go`, o lint, as tabelas do LSP e a referência, como manda o CLAUDE.md.
 
+**Situação.** Feita como proposta, com estas regras a mais:
+
+- Uma verificação devolve `true`, `false` ou `{ ok, reason }`. Se lança um erro ou devolve outra coisa, a chamada falha com esse erro, sem retry nem fallback, porque todas as pernas encontrariam a mesma verificação.
+- Uma recusa de entrada falha a chamada antes de qualquer processo começar: sem retry e sem fallback.
+- Uma recusa de saída falha só aquela tentativa. Depois do `retry`, o `fallback` responde, e a resposta dele passa pelo mesmo guard. O guard é do agente chamado, como `before` e `after`.
+- Uma resposta recusada nunca entra no cache, e uma resposta do cache passa pelo guard como uma nova.
+- `--format json` e o `tools/call` do MCP devolvem `kind: "guardrail"` com `guard: { agent, phase, check }`. O span `mhl.guard` não grava o texto verificado nem o motivo da recusa.
+- O roteador aplica o guard do agente escolhido. A chamada de decisão do roteador não passa por guard.
+
 ## Lacuna 4: tracing distribuído com OpenTelemetry
 
 O mhl tem eventos, logs e métricas, mas não tem traces. Não dá para seguir uma execução do cliente que chamou `serve` até o agente e as ferramentas, nem ver onde o tempo foi gasto.
@@ -213,8 +222,8 @@ Os níveis são estimativas relativas, não medidas. Nenhum item tem impacto bai
 Sequência sugerida e o que cada passo destrava:
 
 1. **Tracing com OpenTelemetry**, com a fase 1 do sandbox em paralelo, já que esta é só documentação e teste. O tracing dá os spans que os passos seguintes emitem. _Feito: os dois estão na `main`._
-2. **Guardrails de conteúdo.** O evento `guard` e o `Kind` novo já nascem visíveis nos traces. _Próximo._
-3. **Evals com score.** Medem o efeito de guardrails, prompts e modelos antes do merge.
+2. **Guardrails de conteúdo.** O evento `guard` e o `Kind` novo já nascem visíveis nos traces. _Feito._
+3. **Evals com score.** Medem o efeito de guardrails, prompts e modelos antes do merge. _Próximo._
 4. **Sandbox, fases 2 e 3.**
 5. **Engine de API com loop de ferramentas.** Usa o tracing para os passos internos, os guardrails nas ferramentas e os evals para validar a troca de engine.
 
@@ -224,7 +233,7 @@ Sete decisões destravam as propostas; as três primeiras mudam o desenho da lin
 
 - [ ] O agente passa a declarar ferramentas (`tools:`)? Hoje isso é recusado por desenho, e a Lacuna 1 depende dessa mudança.
 - [ ] O engine de API sai como pacote oficial, com um kind `model`, ou como adapter embutido no runtime?
-- [ ] `guardrail` entra no conjunto fechado de `StepError.Kind`? Isso muda o contrato do `reason` em `stop_failure`.
+- [x] `guardrail` entra no conjunto fechado de `StepError.Kind`? Isso muda o contrato do `reason` em `stop_failure`. Sim: o `stop_failure` recebe `reason: "guardrail"`, e quem trata outros motivos não muda.
 - [x] O SDK do OpenTelemetry entra como dependência do runtime ou fica atrás de uma build tag? Nenhum dos dois: o core fica neutro e o OpenTelemetry vive no pacote `mhl.otel`, do kind `telemetry`.
 - [ ] `eval` é uma declaração nova ou uma extensão do `test`? E o cache de agente fica ligado por padrão nos evals?
 - [ ] O sandbox por chamada pode exigir Docker ou Podman como dependência opcional?
