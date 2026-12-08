@@ -55,9 +55,57 @@
       <p class="hero-description">Startup, cost per step, recovery after failure, and classification accuracy measured on the same workflow.</p>
       <p class="benchmark-run"><time datetime="2026-12-08T13:54:35-03:00">December 8, 2026</time> · MHL v3.5.0-dirty · LangGraph 1.2.25 · Apple M4</p>
     </header>
-    <nav class="benchmark-sections" aria-label="Benchmark sections"><a href="#resumo">Findings</a><a href="#overhead">Overhead</a><a href="#scaling">Cost per step</a><a href="#resume">Recovery</a><a href="#quality">Accuracy</a><a href="#codigo">Code</a><a href="#metodo">Methodology</a></nav>
+    <nav class="benchmark-sections" aria-label="Benchmark sections"><a href="#resumo">Findings</a><a href="#architecture">Structure</a><a href="#overhead">Overhead</a><a href="#scaling">Cost per step</a><a href="#resume">Recovery</a><a href="#quality">Accuracy</a><a href="#codigo">Code</a><a href="#metodo">Methodology</a></nav>
 
 <section id="resumo"><h2>Findings</h2><div class="tiles"><div class="tile"><div class="tile-label">Startup to first model call</div><div class="kv"><i style="background:var(--series-1)"></i><span>MHL</span><b>30.3 ms</b></div><div class="kv"><i style="background:var(--series-2)"></i><span>LangGraph</span><b>292 ms</b></div><div class="tile-note">median per run in a fresh process</div></div><div class="tile"><div class="tile-label">Cost of each additional step</div><div class="kv"><i style="background:var(--series-1)"></i><span>MHL</span><b>0.73 ms</b></div><div class="kv"><i style="background:var(--series-2)"></i><span>LangGraph</span><b>0.60 ms</b></div><div class="tile-note">slope for steps with a model call</div></div><div class="tile"><div class="tile-label">Model calls repeated on resume</div><div class="kv"><i style="background:var(--series-1)"></i><span>MHL</span><b>0</b></div><div class="kv"><i style="background:var(--series-3)"></i><span>MHL + agent cache</span><b>0</b></div><div class="kv"><i style="background:var(--series-2)"></i><span>LangGraph</span><b>0</b></div><div class="tile-note">mean per resume after an intent branch failure</div></div><div class="tile"><div class="tile-label">Accuracy (domain and intent)</div><div class="kv"><i style="background:var(--series-1)"></i><span>MHL</span><b>68%</b></div><div class="kv"><i style="background:var(--series-2)"></i><span>LangGraph</span><b>67%</b></div><div class="tile-note">Live Gemini, 40 utterances tested</div></div></div><ul class="findings"><li><strong>Fixed startup cost.</strong> The median time from process start to the first model call was 30.3 ms for MHL and 292 ms for LangGraph. MHL reached the first request 9.6× faster. Each fresh process pays this cost to load the runtime, read the workflow, and dispatch the first request.</li><li><strong>Orchestration per run.</strong> Excluding model wait time, classification took 39.7 ms in MHL and 365 ms in LangGraph. CPU time was 38.5 ms and 366 ms, respectively, and peak memory was 35 MB and 84 MB.</li><li><strong>Parallel execution.</strong> Both orchestrators ran the Domain and Intent calls in parallel, with a median overlap of 100% each.</li><li><strong>Marginal cost per step with a model call.</strong> Each step with a model call added 0.73 ms in MHL (95% CI 0.70 ms–0.75 ms) and 0.60 ms in LangGraph (95% CI 0.34 ms–0.84 ms). The per-step difference was within measurement noise. The fixed cost per run was 29.7 ms in MHL and 338 ms in LangGraph.</li><li><strong>Marginal cost per step without a model call.</strong> Each step without a model call added 0.31 ms in MHL (95% CI 0.17 ms–0.43 ms) and 0.59 ms in LangGraph (95% CI 0.41 ms–0.77 ms). The per-step difference was within measurement noise. The fixed cost per run was 22.3 ms in MHL and 324 ms in LangGraph.</li><li><strong>Repeated work on resume.</strong> When the intent branch failed after the domain branch received its response, all three variants resumed without repeating a model call. Median recovery took 367 ms for MHL, 370 ms for MHL with the agent cache, and 664 ms for LangGraph.</li><li><strong>Failure after the parallel group.</strong> When the final step failed, all three variants resumed from the checkpoint after the parallel group without repeating a model call.</li><li><strong>Classification accuracy with live Gemini.</strong> MHL got both labels right in 68% of successful runs (95% CI 53%–81%, n = 38) and LangGraph in 67% (95% CI 51%–79%, n = 39). The two agreed on both labels in 95% of the 37 paired runs. The accuracy difference was statistically insignificant (exact McNemar's test, p = 1.00). Two MHL runs and one LangGraph run failed after the gateway retried Gemini API errors. The paired comparison excludes those utterances.</li><li><strong>Time spent waiting for the live model.</strong> The model accounted for a median of 99% of wall time in MHL and 96% in LangGraph. The rest went to orchestration.</li></ul></section>
+
+<section id="architecture" aria-labelledby="benchmark-architecture-title">
+  <h2 id="benchmark-architecture-title">Benchmark architecture</h2>
+  <figure class="architecture-diagram benchmark-architecture">
+    <div class="benchmark-flow">
+      <div class="architecture-node">
+        <h3><code>benchmark.py</code></h3>
+        <p>Samples MASSIVE 1.1 utterances (<code>pt-PT</code>), plans the suites, and measures wall time, CPU time, and peak memory.</p>
+      </div>
+      <div class="benchmark-flow-arrow"><span aria-hidden="true">→</span>Launches</div>
+      <div class="benchmark-workers">
+        <p class="benchmark-flow-note">The same classification or chain workload runs in a fresh process each time.</p>
+        <ul class="benchmark-orchestrators" role="list">
+          <li class="architecture-node">
+            <h3>MHL</h3>
+            <p><code>.mh</code> workflows, model calls via <code>mhl.model.google</code>, and checkpoints in local files.</p>
+          </li>
+          <li class="architecture-node">
+            <h3>LangGraph</h3>
+            <p>Python workflows, model calls via <code>urllib</code>, and synchronous SQLite checkpoints.</p>
+          </li>
+        </ul>
+      </div>
+      <div class="benchmark-flow-arrow"><span aria-hidden="true">↔</span>HTTP</div>
+      <div class="architecture-node">
+        <h3><code>gateway.py</code></h3>
+        <p>Local HTTP server in the runner process. It timestamps model calls and standardizes requests to Gemini.</p>
+        <div class="benchmark-backends">
+          <p><strong>Simulated model</strong> · <code>overhead</code>, <code>scaling</code>, <code>resume</code></p>
+          <p><strong>Gemini API</strong> · <code>quality</code></p>
+        </div>
+      </div>
+    </div>
+    <div class="benchmark-artifacts">
+      <div class="architecture-node">
+        <h3>Run data</h3>
+        <p><a href="benchmarks/20261208-135435/manifest.json"><code>manifest.json</code></a> · <a href="benchmarks/20261208-135435/results.jsonl"><code>results.jsonl</code></a></p>
+        <p>The runner writes the configuration, process metrics, model calls, and labels.</p>
+      </div>
+      <div class="benchmark-flow-arrow" aria-hidden="true"><span>→</span></div>
+      <div class="architecture-node">
+        <h3><code>report.py</code> + <code>stats.py</code></h3>
+        <p>Reads the run data, computes statistics, and generates <code>report.html</code>.</p>
+      </div>
+    </div>
+    <figcaption>The runner combines process metrics with gateway timestamps. State-only chains run directly in the orchestrator. On resume, the new process reuses checkpoints from the previous process. <a href="#metodo">See the methodology</a>.</figcaption>
+  </figure>
+</section>
 
 <section id="overhead"><h2>Orchestration overhead</h2>
 <p class="lede">The classification workflow runs two agents in parallel and then executes a final step. A simulated model always returns the expected label after a fixed 300 ms delay. With the simulated model held constant, differences reflect process startup, step dispatch, checkpointing, and shutdown. Dots show medians and bars span the 25th to the 75th percentile.</p>

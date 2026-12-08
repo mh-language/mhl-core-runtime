@@ -55,9 +55,57 @@
       <p class="hero-description">Medições de partida, custo por passo, retomada após falha e qualidade de classificação no mesmo workflow.</p>
       <p class="benchmark-run"><time datetime="2026-12-08T13:54:35-03:00">8 de dezembro de 2026</time> · MHL v3.5.0-dirty · LangGraph 1.2.25 · Apple M4</p>
     </header>
-    <nav class="benchmark-sections" aria-label="Seções do benchmark"><a href="#resumo">Conclusões</a><a href="#overhead">Overhead</a><a href="#scaling">Custo por passo</a><a href="#resume">Retomada</a><a href="#quality">Qualidade</a><a href="#codigo">Código</a><a href="#metodo">Método</a></nav>
+    <nav class="benchmark-sections" aria-label="Seções do benchmark"><a href="#resumo">Conclusões</a><a href="#architecture">Estrutura</a><a href="#overhead">Overhead</a><a href="#scaling">Custo por passo</a><a href="#resume">Retomada</a><a href="#quality">Qualidade</a><a href="#codigo">Código</a><a href="#metodo">Método</a></nav>
 
 <section id="resumo"><h2>Conclusões</h2><div class="tiles"><div class="tile"><div class="tile-label">Partida até a 1ª chamada ao modelo</div><div class="kv"><i style="background:var(--series-1)"></i><span>MHL</span><b>30,3 ms</b></div><div class="kv"><i style="background:var(--series-2)"></i><span>LangGraph</span><b>292 ms</b></div><div class="tile-note">mediana por execução em processo novo</div></div><div class="tile"><div class="tile-label">Custo de cada passo extra</div><div class="kv"><i style="background:var(--series-1)"></i><span>MHL</span><b>0,73 ms</b></div><div class="kv"><i style="background:var(--series-2)"></i><span>LangGraph</span><b>0,60 ms</b></div><div class="tile-note">inclinação da reta, passo com chamada ao modelo</div></div><div class="tile"><div class="tile-label">Chamadas repetidas ao retomar</div><div class="kv"><i style="background:var(--series-1)"></i><span>MHL</span><b>0</b></div><div class="kv"><i style="background:var(--series-3)"></i><span>MHL + cache de agente</span><b>0</b></div><div class="kv"><i style="background:var(--series-2)"></i><span>LangGraph</span><b>0</b></div><div class="tile-note">média por retomada, falha no ramo de intenção</div></div><div class="tile"><div class="tile-label">Acurácia (domínio e intenção)</div><div class="kv"><i style="background:var(--series-1)"></i><span>MHL</span><b>68%</b></div><div class="kv"><i style="background:var(--series-2)"></i><span>LangGraph</span><b>67%</b></div><div class="tile-note">Gemini real, 40 frases testadas</div></div></div><ul class="findings"><li><strong>Custo fixo de partida.</strong> Do início do processo até a primeira chamada ao modelo: MHL 30,3 ms, LangGraph 292 ms (medianas); o MHL é 9,6× mais rápido. É o preço pago a cada execução em processo novo: carregar o runtime, ler o workflow e abrir o caminho até o modelo.</li><li><strong>Orquestração por execução.</strong> Descontada a espera pelo modelo, uma classificação custa 39,7 ms no MHL e 365 ms no LangGraph; CPU de 38,5 ms contra 366 ms e pico de memória de 35 MB contra 84 MB.</li><li><strong>Paralelismo real.</strong> Os dois executam as chamadas de Domain e Intent em paralelo: a sobreposição mediana é de 100% no MHL e 100% no LangGraph.</li><li><strong>Custo marginal por passo (com chamada ao modelo).</strong> Cada passo com chamada ao modelo acrescenta 0,73 ms no MHL (IC 95% 0,70 ms–0,75 ms) e 0,60 ms no LangGraph (IC 95% 0,34 ms–0,84 ms). A diferença por passo está dentro do ruído; o que separa os dois é o custo fixo da execução: 29,7 ms no MHL e 338 ms no LangGraph.</li><li><strong>Custo marginal por passo (sem chamada ao modelo).</strong> Cada passo sem chamada ao modelo acrescenta 0,31 ms no MHL (IC 95% 0,17 ms–0,43 ms) e 0,59 ms no LangGraph (IC 95% 0,41 ms–0,77 ms). A diferença por passo está dentro do ruído; o que separa os dois é o custo fixo da execução: 22,3 ms no MHL e 324 ms no LangGraph.</li><li><strong>Trabalho perdido na retomada.</strong> Quando o ramo de intenção falha depois que o de domínio já respondeu: MHL não repete nenhuma chamada (retomada em 367 ms); MHL + cache de agente não repete nenhuma chamada (retomada em 370 ms); LangGraph não repete nenhuma chamada (retomada em 664 ms).</li><li><strong>Falha depois do grupo paralelo.</strong> Com a falha no passo final, nenhuma variante repete chamadas: todas retomam a partir do checkpoint posterior ao grupo paralelo.</li><li><strong>Qualidade com o Gemini real.</strong> Domínio e intenção corretos: MHL 68% (IC 95% 53%–81%, n = 38); LangGraph 67% (IC 95% 51%–79%, n = 39). Em 37 pares, os dois deram o mesmo par de rótulos em 95% dos casos; a diferença de acerto não é significativa (McNemar exato, p = 1,00). Execuções com erro: LangGraph 1 (erro da API do Gemini); MHL 2 (erro da API do Gemini). Nenhuma falha foi do orquestrador: a API recusou a chamada mesmo depois das retentativas do gateway, e essas frases ficam fora da comparação pareada.</li><li><strong>Onde vai o tempo com o modelo real.</strong> O modelo responde por 99% do tempo de parede no MHL e 96% do tempo de parede no LangGraph (medianas): o restante é orquestração.</li></ul></section>
+
+<section id="architecture" aria-labelledby="benchmark-architecture-title">
+  <h2 id="benchmark-architecture-title">Estrutura do benchmark</h2>
+  <figure class="architecture-diagram benchmark-architecture">
+    <div class="benchmark-flow">
+      <div class="architecture-node">
+        <h3><code>benchmark.py</code></h3>
+        <p>Seleciona frases do MASSIVE 1.1 (<code>pt-PT</code>), planeja as suítes e mede tempo de parede, CPU e pico de memória.</p>
+      </div>
+      <div class="benchmark-flow-arrow"><span aria-hidden="true">→</span>Inicia</div>
+      <div class="benchmark-workers">
+        <p class="benchmark-flow-note">Mesmo workload de classificação ou cadeia, em um processo novo por execução.</p>
+        <ul class="benchmark-orchestrators" role="list">
+          <li class="architecture-node">
+            <h3>MHL</h3>
+            <p>Workflows <code>.mh</code>, chamadas via <code>mhl.model.google</code> e checkpoints em arquivos locais.</p>
+          </li>
+          <li class="architecture-node">
+            <h3>LangGraph</h3>
+            <p>Workflows Python, chamadas via <code>urllib</code> e checkpoints síncronos em SQLite.</p>
+          </li>
+        </ul>
+      </div>
+      <div class="benchmark-flow-arrow"><span aria-hidden="true">↔</span>HTTP</div>
+      <div class="architecture-node">
+        <h3><code>gateway.py</code></h3>
+        <p>Servidor HTTP local no processo do runner. Registra os tempos das chamadas e padroniza as requisições ao Gemini.</p>
+        <div class="benchmark-backends">
+          <p><strong>Modelo simulado</strong> · <code>overhead</code>, <code>scaling</code>, <code>resume</code></p>
+          <p><strong>API do Gemini</strong> · <code>quality</code></p>
+        </div>
+      </div>
+    </div>
+    <div class="benchmark-artifacts">
+      <div class="architecture-node">
+        <h3>Dados da rodada</h3>
+        <p><a href="benchmarks/20261208-135435/manifest.json"><code>manifest.json</code></a> · <a href="benchmarks/20261208-135435/results.jsonl"><code>results.jsonl</code></a></p>
+        <p>O runner grava a configuração, as métricas de processo, as chamadas ao modelo e os rótulos.</p>
+      </div>
+      <div class="benchmark-flow-arrow" aria-hidden="true"><span>→</span></div>
+      <div class="architecture-node">
+        <h3><code>report.py</code> + <code>stats.py</code></h3>
+        <p>Lê os dados da rodada, calcula as estatísticas e gera <code>report.html</code>.</p>
+      </div>
+    </div>
+    <figcaption>O runner combina as métricas do processo com os tempos do gateway. Cadeias que só atualizam o estado rodam direto no orquestrador. Na retomada, o novo processo usa os checkpoints do processo anterior. <a href="#metodo">Ver metodologia</a>.</figcaption>
+  </figure>
+</section>
 
 <section id="overhead"><h2>Overhead de orquestração</h2>
 <p class="lede">O workflow de classificação (dois agentes em paralelo e um passo final) roda contra um modelo

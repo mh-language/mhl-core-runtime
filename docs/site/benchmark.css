@@ -70,6 +70,57 @@
 
 .benchmark-report figure { margin: 12px 0 20px; }
 .benchmark-report figcaption { margin-top: 4px; }
+.benchmark-report .benchmark-architecture { margin-bottom: 0; }
+.benchmark-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.15fr) auto minmax(0, 1.15fr);
+  align-items: center;
+}
+
+.benchmark-flow h3, .benchmark-artifacts h3 { margin: 0; }
+.benchmark-workers {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.benchmark-flow-note { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.benchmark-orchestrators {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.benchmark-orchestrators > li { margin: 0; border-inline-start: 3px solid var(--series-1); }
+.benchmark-orchestrators > li + li { border-inline-start-color: var(--series-2); }
+.benchmark-backends { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.benchmark-backends p { margin: 0; }
+.benchmark-backends strong { color: var(--ink); }
+.benchmark-flow-arrow {
+  display: grid;
+  justify-items: center;
+  padding-inline: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.benchmark-flow-arrow span { color: var(--accent); font-size: 22px; line-height: 1; }
+.benchmark-artifacts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.benchmark-architecture figcaption { margin: 12px 0 0; }
+.benchmark-architecture figcaption a { text-decoration: underline; text-underline-offset: 3px; }
 .benchmark-report .chart-scroll, .benchmark-report .table-wrap { overflow-x: auto; }
 .benchmark-report .chart { display: block; max-width: 100%; min-width: 600px; height: auto; }
 .benchmark-report .panel .chart { min-width: 325px; }
@@ -134,6 +185,9 @@
 
 @media (max-width: 820px) {
   .benchmark-report > section { scroll-margin-top: 44px; }
+  .benchmark-flow, .benchmark-artifacts { grid-template-columns: minmax(0, 1fr); }
+  .benchmark-flow-arrow { padding-block: 6px; }
+  .benchmark-flow-arrow span { transform: rotate(90deg); }
 }
 
 @media (max-width: 360px) {
