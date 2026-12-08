@@ -1,6 +1,6 @@
 # mhl: lacunas frente aos harnesses de agentes
 
-_Atualizado em 2026-12-07, sobre o mhl 3.3.1._
+_Atualizado em 2026-12-08, sobre o mhl 3.3.1 e a `main`, que já traz o tracing (ainda sem release) e a fase 1 do sandbox._
 
 ## Resumo
 
@@ -13,6 +13,8 @@ Por impacto, a maior lacuna é um engine que chame as APIs dos modelos com loop 
 3. **Evals com score.** Esforço médio, reaproveitando a infraestrutura do `mhl test`.
 4. **Sandbox de execução.** Esforço alto, entregue em fases. A fase 1, isolar o servidor num container, é barata e corre junto com o tracing.
 5. **Engine de API com loop de ferramentas.** Maior impacto e maior esforço; depende de decidir se o agente passa a declarar ferramentas.
+
+**Andamento.** O tracing e a fase 1 do sandbox estão na `main` (veja a situação nas Lacunas 4 e 2). O próximo passo é guardrails.
 
 ## Escopo e método
 
@@ -81,6 +83,21 @@ Agentes `cli/*`, `cmd.exec` e extensões rodam como processos locais, com as per
 
 **Esforço.** Alto no total. A fase 1 já resolve a maior parte do risco de um servidor exposto.
 
+**Situação (na `main`).** A fase 1 está feita, sem mudar o runtime. `deploy/container` é uma receita Docker Compose para `mhl serve mcp --http`, e funciona com o mhl 3.3.1:
+
+- O mhl roda como um usuário sem privilégios (65532), sem capabilities e com `no-new-privileges`. A imagem e a pasta de workflows são somente leitura. Ele só grava nos volumes `/work` (o diretório de trabalho) e `/state` (`--state-dir`).
+- A rede do container não tem rota para fora nem DNS externo. A saída passa por um proxy (tinyproxy) que só aceita os hosts de `egress-allow.txt`, vazio por padrão. A entrada passa por um socat publicado em loopback.
+- `deploy/container/check.sh` verifica cada limite numa pilha rodando. O teste é só local, porque o CI não roda Docker.
+- A seção `#container` do Docs-Servers documenta a receita, a variante stdio sem rede e o equivalente em Kubernetes.
+
+Continua em aberto, para as fases 2 e 3:
+
+- Um container é uma zona de confiança só: workflows servidos juntos compartilham `/work` e a lista de hosts.
+- As permissões declaradas no manifesto de uma extensão seguem sem aplicação. O container limita a extensão, o manifesto não.
+- O proxy filtra por nome de host. Liberar um host libera todos os caminhos dele.
+
+Fora do escopo da fase 1, o Dockerfile de `tests_e2e/cloud` continua quebrado: aponta para `tests/cloud/`, e o `go mod download` falha.
+
 ## Lacuna 3: guardrails de conteúdo
 
 O mhl valida a forma do que entra e sai, mas não tem uma primitiva para validar o conteúdo (PII, assunto fora do escopo, injeção de prompt). Dá para fazer isso hoje, só que sem nome, sem tipo de falha e sem evento próprios.
@@ -127,7 +144,7 @@ O mhl tem eventos, logs e métricas, mas não tem traces. Não dá para seguir u
 
 **Esforço.** Médio. A decisão principal é aceitar o SDK do OpenTelemetry como dependência do runtime ou isolá-lo atrás de uma build tag.
 
-**Situação (branch `feat/otel-tracing`).** Implementada em duas partes, para que uma mudança de padrão de tracing não force o core a mudar:
+**Situação (na `main`, ainda sem release).** Implementada em duas partes, para que uma mudança de padrão de tracing não force o core a mudar:
 
 - **Core (`internal/features/telemetry`).** Tem modelo de spans próprio e propagação W3C (`traceparent`), sem dependência nova: o binário cresce 50 KB. Entrega os spans em lote a uma extensão do kind novo `telemetry`, escolhida por `MHL_TELEMETRY=<id>`. Sem ela, nada é gravado e o contexto do chamador passa adiante.
 - **Pacote `mhl.otel` (`src/mhl-packages`).** Traduz os spans para OTLP com os clientes oficiais do OpenTelemetry, em `http/protobuf` ou `grpc`, configurado pelas variáveis `OTEL_*`. Outro backend é outro pacote do mesmo kind.
@@ -140,6 +157,14 @@ Diferenças em relação à proposta:
   - o `_meta.traceparent` no `serve mcp` via stdio;
   - o trace de um `run/start` que a intake durável entrega a outra réplica, que hoje começa um trace novo;
   - amostragem.
+
+Para chegar a quem usa o mhl, faltam três releases, nesta ordem:
+
+1. um release do runtime, que traz `MHL_TELEMETRY`;
+2. um `packages-v*` com o `mhl.otel` (o `smoke.sh` dele só roda num runtime que já tenha `MHL_TELEMETRY`);
+3. `make official-list` no runtime, para listar o `mhl.otel`.
+
+Até o passo 3, `mhl extension install mhl.otel` por id não funciona. Só funciona a instalação a partir de um diretório ou de uma URL com `--allow-unofficial`.
 
 ## Lacuna 5: evals com dataset e score
 
@@ -187,8 +212,8 @@ Os níveis são estimativas relativas, não medidas. Nenhum item tem impacto bai
 
 Sequência sugerida e o que cada passo destrava:
 
-1. **Tracing com OpenTelemetry**, com a fase 1 do sandbox em paralelo, já que esta é só documentação e teste. O tracing dá os spans que os passos seguintes emitem.
-2. **Guardrails de conteúdo.** O evento `guard` e o `Kind` novo já nascem visíveis nos traces.
+1. **Tracing com OpenTelemetry**, com a fase 1 do sandbox em paralelo, já que esta é só documentação e teste. O tracing dá os spans que os passos seguintes emitem. _Feito: os dois estão na `main`._
+2. **Guardrails de conteúdo.** O evento `guard` e o `Kind` novo já nascem visíveis nos traces. _Próximo._
 3. **Evals com score.** Medem o efeito de guardrails, prompts e modelos antes do merge.
 4. **Sandbox, fases 2 e 3.**
 5. **Engine de API com loop de ferramentas.** Usa o tracing para os passos internos, os guardrails nas ferramentas e os evals para validar a troca de engine.
