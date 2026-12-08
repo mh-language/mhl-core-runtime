@@ -509,22 +509,39 @@ def lscpu() -> dict:
     fields = {}
     for line in (command_output(["lscpu"]) or "").splitlines():
         key, _, value = line.partition(":")
-        if key.strip() in ("Model name", "Vendor ID", "Thread(s) per core", "Core(s) per socket",
-                           "Socket(s)", "CPU max MHz", "L2 cache", "L3 cache"):
+        if key.strip() in ("Model name", "BIOS Model name", "Vendor ID", "Thread(s) per core",
+                           "Core(s) per socket", "Socket(s)", "CPU max MHz", "L2 cache", "L3 cache"):
             fields[key.strip()] = value.strip()
     return fields
+
+
+# Arm's part numbers (implementer 0x41) for the cores of the Graviton generations.
+ARM_CORES = {"0xd0c": "Neoverse-N1", "0xd40": "Neoverse-V1", "0xd49": "Neoverse-N2", "0xd4f": "Neoverse-V2",
+             "0xd84": "Neoverse-V3"}
+
+
+def arm_core(cpuinfo: str) -> str | None:
+    """The core of an arm64 /proc/cpuinfo, which has no "model name" line (Graviton)."""
+    fields = {}
+    for line in cpuinfo.splitlines():
+        key, _, value = line.partition(":")
+        fields.setdefault(key.strip(), value.strip())
+    if fields.get("CPU implementer") == "0x41":
+        return ARM_CORES.get(fields.get("CPU part", "").lower())
+    return None
 
 
 def cpu_name() -> str:
     if sys.platform == "darwin":
         return command_output(["sysctl", "-n", "machdep.cpu.brand_string"]) or platform.machine()
-    name = lscpu().get("Model name")  # /proc/cpuinfo has no "model name" on arm64 (Graviton)
-    if name:
-        return name
-    for line in (read_text("/proc/cpuinfo") or "").splitlines():
+    details = lscpu()
+    if details.get("Model name") not in (None, "", "-"):
+        return details["Model name"]
+    cpuinfo = read_text("/proc/cpuinfo") or ""
+    for line in cpuinfo.splitlines():
         if line.startswith("model name"):
             return line.split(":", 1)[1].strip()
-    return platform.processor() or platform.machine()
+    return arm_core(cpuinfo) or details.get("BIOS Model name") or platform.processor() or platform.machine()
 
 
 def os_release() -> str | None:

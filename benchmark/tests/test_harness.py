@@ -86,5 +86,13 @@ class CgroupFiles(unittest.TestCase):
         self.assertEqual(cgroups.parse_cpus("1-3,6"), {1, 2, 3, 6})
 
 
+class ArmCore(unittest.TestCase):
+    def test_graviton_core_from_cpuinfo(self):
+        graviton3 = "processor\t: 0\nBogoMIPS\t: 2100.00\nCPU implementer\t: 0x41\nCPU architecture: 8\nCPU part\t: 0xd40\n"
+        self.assertEqual(benchmark.arm_core(graviton3), "Neoverse-V1")
+        self.assertIsNone(benchmark.arm_core("model name\t: Intel(R) Xeon(R)\n"))
+        self.assertIsNone(benchmark.arm_core("CPU implementer\t: 0x61\nCPU part\t: 0x022\n"))  # Apple
+
+
 if __name__ == "__main__":
     unittest.main()
