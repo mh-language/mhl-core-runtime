@@ -10,6 +10,11 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Changed
+
+- `mhl extension install` installs the official packages of `packages-v1.4.0`: `mhl.model.anthropic`
+  0.1.0, `mhl.model.google` 0.1.0, `mhl.model.openai` 0.1.0, `mhl.otel` 0.1.0.
+
 ## 3.4.0 — 2026-12-08
 
 ### Added
