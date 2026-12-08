@@ -508,7 +508,7 @@ workflow FindCustomer {
 
             <aside class="doc-warning">
               <strong data-pt="Permissões de rede e arquivos são declarativas">Network and file permissions are declarations</strong>
-              <p>MHL enforces <code>secrets</code> and <code>environment</code>. An extension is a child process with the privileges of the user running MHL. Apply OS or container policy to restrict access to networks, files, and subprocesses. The host emits a notice for these OS-level declarations, except for an extension bundled with MHL, which ships pinned inside the runtime's own release. CLI <code>agent</code> declarations use a separate execution path.</p>
+              <p>MHL enforces <code>secrets</code> and <code>environment</code>. An extension is a child process with the privileges of the user running MHL. Apply OS or <a href="Docs-Servers.dc.html#container">container</a> policy to restrict access to networks, files, and subprocesses. The host emits a notice for these OS-level declarations, except for an extension bundled with MHL, which ships pinned inside the runtime's own release. CLI <code>agent</code> declarations use a separate execution path.</p>
             </aside>
 
             <h3 id="inherit-environment" data-pt="Herdar variáveis específicas">Inherit specific variables</h3>

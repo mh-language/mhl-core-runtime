@@ -140,6 +140,9 @@ Before binding beyond loopback:
 - Set `--max-concurrent-runs` and `--drain-timeout`.
 - Every served workflow runs with the server's credentials and filesystem. Treat tool
   inputs as untrusted: argv arrays, `path_guard: "no_traversal"`, and no `os.*` in prompts.
+- To bound what agents and commands can reach, serve from an unprivileged container whose
+  only way out is an allowlist proxy. `deploy/container` in the mhl repository is a Compose
+  recipe for it: no root, read-only image and workflows, one writable `/work` volume.
 
 For several replicas, use one `extension state` with the `cas` capability. A store without
 it needs `--single-replica`.

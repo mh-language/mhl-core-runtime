@@ -24,6 +24,14 @@ Per-tag release notes are also generated automatically on the
   `cmd.exec`/`cmd.exec_all` processes receive `TRACEPARENT` for their span, and the caller's
   unchanged when nothing is recorded. A missing or failing extension never fails a run, and
   mhl waits at most 5 seconds on exit for queued spans. The runtime gains no dependency.
+- **A container recipe for `mhl serve`.** `deploy/container` runs `mhl serve mcp --http` with
+  Docker Compose as an unprivileged user, with no capabilities and a read-only image and
+  workflow directory. It writes only to a `/work` volume (the working directory) and a
+  `/state` volume (`--state-dir`). Its network has no route out: requests leave through a
+  proxy that allows only the hosts in `egress-allow.txt`, which starts empty. `MHL_EXTENSIONS`
+  bundles official packages into the image and `MHL_APT_PACKAGES` adds Debian packages.
+  `deploy/container/check.sh` checks each limit against a running stack, locally: CI runs no
+  Docker. The runtime is unchanged.
 
 ## 3.3.1 — 2026-12-07
 

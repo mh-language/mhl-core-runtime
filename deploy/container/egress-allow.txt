@@ -1,0 +1,9 @@
+# Hosts the sandbox may reach through the egress proxy, one per line.
+# Shell-style patterns: *.example.com matches every subdomain, not the bare
+# domain. Everything else is refused with 403. Restart the egress service
+# after editing: docker compose restart egress
+#
+# Uncomment the model APIs your agents call:
+#api.anthropic.com
+#api.openai.com
+#generativelanguage.googleapis.com

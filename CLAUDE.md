@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This repo is the implementation of **mhl** (Meta-Harness Language, `.mh`): a declarative
 language for describing AI agent pipelines — agents, tools, memory, MCP servers,
-prompts, and the pipelines that wire them together. It has six tracked parts:
+prompts, and the pipelines that wire them together. It has seven tracked parts:
 
 - **`src/mhl-runtime/`** — the Go implementation of the `mhl` CLI (parser, interpreter,
   runtime, LSP). This is where nearly all engineering work happens.
@@ -55,6 +55,14 @@ prompts, and the pipelines that wire them together. It has six tracked parts:
   `mhl init` embeds a copy in `src/mhl-runtime/internal/scaffold/skills` (go:embed can't reach
   outside the module): after editing a skill run `make sync-skills` there, or `make test`
   fails (`TestEmbeddedSkillsMatchRepo`).
+
+- **`deploy/container/`** — a Docker Compose recipe for `mhl serve mcp --http` in an
+  unprivileged container (no root or capabilities, read-only image and workflows, writable
+  `/work` and `/state` volumes) whose only egress is a tinyproxy allowlist
+  (`egress-allow.txt`). The image installs a released binary by `MHL_VERSION`; its `mhl` and
+  `official-list` stages can be swapped with `--build-context` (a source build). `./check.sh [--local]` asserts each limit against a
+  live stack. It is local only, because CI runs no Docker. Keep its README, the `#container`
+  section of `docs/site/Docs-Servers.dc.html` and the serving skill in step.
 
 A `dotnet/` directory may be present locally but is `.gitignore`d in its entirety — it is not
 part of this repository and unrelated to `mhl`.

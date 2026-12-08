@@ -1,0 +1,81 @@
+# `mhl serve mcp --http` in an unprivileged container with restricted network.
+# See README.md. Copy .env.example to .env first.
+#
+#   docker compose up -d --build
+#
+# mhl sits alone on the `sandbox` network, which has no route out. Clients
+# reach it through `ingress` (published on loopback by default), and its
+# requests leave through `egress`, which allows only the hosts listed in
+# egress-allow.txt.
+
+name: mhl-sandbox
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  mhl:
+    <<: *hardened
+    build:
+      context: .
+      args:
+        MHL_VERSION: ${MHL_VERSION:?set MHL_VERSION in .env}
+        MHL_EXTENSIONS: ${MHL_EXTENSIONS:-}
+        MHL_APT_PACKAGES: ${MHL_APT_PACKAGES:-}
+    image: mhl-sandbox:${MHL_VERSION}
+    user: "65532:65532"
+    pids_limit: 256
+    mem_limit: ${MHL_MEMORY:-1g}
+    cpus: ${MHL_CPUS:-2}
+    # A little above MHL_SERVE_DRAIN_TIMEOUT, so the drain can finish.
+    stop_grace_period: 40s
+    environment:
+      MHL_SERVE_TOKEN: ${MHL_SERVE_TOKEN:?set MHL_SERVE_TOKEN in .env}
+      MHL_SERVE_DRAIN_TIMEOUT: 30s
+      MHL_SERVE_MAX_CONCURRENT_RUNS: ${MHL_MAX_CONCURRENT_RUNS:-4}
+      HTTP_PROXY: http://egress:3128
+      HTTPS_PROXY: http://egress:3128
+      http_proxy: http://egress:3128
+      https_proxy: http://egress:3128
+      NO_PROXY: localhost,127.0.0.1
+      no_proxy: localhost,127.0.0.1
+    volumes:
+      - ${MHL_WORKFLOWS:-./workflows}:/workflows:ro
+      - state:/state
+      - work:/work
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /home/mhl:size=64m,uid=65532,gid=65532,mode=0700
+    networks: [sandbox]
+
+  egress:
+    <<: *hardened
+    build: gateway
+    image: mhl-sandbox-gateway
+    command: ["tinyproxy", "-d", "-c", "/etc/tinyproxy/tinyproxy.conf"]
+    volumes:
+      - ./egress-allow.txt:/etc/tinyproxy/allow:ro
+    networks: [sandbox, outside]
+
+  ingress:
+    <<: *hardened
+    build: gateway
+    image: mhl-sandbox-gateway
+    command: ["socat", "TCP-LISTEN:8711,fork,reuseaddr", "TCP:mhl:8711"]
+    ports:
+      - "${MHL_PUBLISH:-127.0.0.1:8711}:8711"
+    networks: [sandbox, outside]
+    depends_on: [mhl]
+
+networks:
+  # No gateway: containers on it reach each other and nothing else.
+  sandbox:
+    internal: true
+  outside: {}
+
+volumes:
+  state: {}
+  work: {}

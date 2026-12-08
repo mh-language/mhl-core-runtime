@@ -1,0 +1,8 @@
+/// GET one URL and keep its status; a transport failure fails the run.
+workflow Fetch {
+    input url: string
+    var status = 0
+    step Get {
+        status = http.get(url, timeout: 3s).status
+    }
+}

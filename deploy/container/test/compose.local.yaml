@@ -1,0 +1,8 @@
+# check.sh --local: the mhl binary from MHL_LOCAL_BIN (a directory holding a
+# linux `mhl`) and the runtime's own official list, instead of a release's.
+services:
+  mhl:
+    build:
+      additional_contexts:
+        mhl: ${MHL_LOCAL_BIN:?}
+        official-list: ../../src/mhl-runtime/internal/extension/official

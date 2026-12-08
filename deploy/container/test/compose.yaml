@@ -1,0 +1,27 @@
+# check.sh's additions to ../compose.yaml: two stand-in internet hosts on the
+# outside network, and an allowlist naming only one of them (plus a
+# wildcard alias of the other). Its images get their own names, so a check
+# never replaces the tags a real deployment uses.
+services:
+  mhl:
+    image: mhl-sandbox-check
+
+  egress:
+    image: mhl-sandbox-check-gateway
+    volumes: !override
+      - ./test/egress-allow.txt:/etc/tinyproxy/allow:ro
+
+  ingress:
+    image: mhl-sandbox-check-gateway
+
+  allowed:
+    image: python:3.13-alpine
+    command: ["python", "-m", "http.server", "8000"]
+    networks:
+      outside:
+        aliases: [api.wild.test]
+
+  denied:
+    image: python:3.13-alpine
+    command: ["python", "-m", "http.server", "8000"]
+    networks: [outside]

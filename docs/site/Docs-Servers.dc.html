@@ -138,6 +138,7 @@
               <a href="#resume" data-toc data-pt="Pausar e retomar">Pause and resume</a>
               <a href="#resources" data-toc data-pt="Recursos MCP">MCP resources</a>
               <a href="#server-auth" data-toc data-pt="Autenticação e identidade">Authentication and identity</a>
+              <a href="#container" data-toc data-pt="Isolar num container">Isolate in a container</a>
               <a href="#server-state" data-toc data-pt="Estado e réplicas">State and replicas</a>
               <a href="#workflows-pack" data-toc data-pt="Pacote criptografado">Encrypted workflow pack</a>
               <a href="#operations" data-toc data-pt="Configuração e métricas">Settings and metrics</a>
@@ -626,6 +627,43 @@ mhl serve mcp --http --principal-header X-Caller ./workflows</code></pre>
             <details class="doc-note">
               <summary id="public-endpoints" data-pt="Endpoints públicos e limites HTTP">Public endpoints and HTTP limits</summary>
               <p>The A2A Agent Card stays public for discovery, and A2A caps the JSON-RPC body at 1 MiB. MCP HTTP exposes <code>GET /healthz</code>, <code>GET /readyz</code> and <code>GET /metrics</code> without bearer authentication. Limit external access to operational endpoints at the gateway if needed.</p>
+            </details>
+          </section>
+
+          <section class="doc-section" id="container" data-title="container docker compose sandbox isolation unprivileged non-root read-only capabilities network egress proxy allowlist kubernetes">
+            <h2 data-pt="Isolar o servidor num container">Isolate the server in a container</h2>
+            <p>A served workflow runs with the server's user, files, and network, and so does every agent and command it starts. To bound what they can reach, run the server in an unprivileged container. The <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/deploy/container"><code>deploy/container</code></a> recipe does this with Docker Compose.</p>
+            <pre><code class="language-sh">cd deploy/container
+cp .env.example .env    # set MHL_SERVE_TOKEN; MHL_WORKFLOWS names your directory
+docker compose up -d --build</code></pre>
+            <p>The server listens on <code>127.0.0.1:8711</code> with these limits:</p>
+            <div class="table-scroll">
+              <table class="doc-table">
+                <thead><tr><th scope="col" data-pt="Limite">Limit</th><th scope="col" data-pt="Como">How</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row" data-pt="Sem root nem capabilities">No root, no capabilities</th><td>User <code>65532</code>, <code>cap_drop: [ALL]</code>, <code>no-new-privileges</code>.</td></tr>
+                  <tr><th scope="row" data-pt="Imagem e workflows somente leitura">Read-only image and workflows</th><td><code>read_only: true</code>, and the workflow directory mounted <code>:ro</code>.</td></tr>
+                  <tr><th scope="row" data-pt="Uma área de trabalho gravável">One writable work area</th><td>Volume <code>/work</code> is the working directory, where relative paths land. Volume <code>/state</code> is the <code>--state-dir</code>. <code>/tmp</code> and <code>HOME</code> are in memory.</td></tr>
+                  <tr><th scope="row" data-pt="Saída por uma lista de hosts">Egress through an allowlist</th><td>The server's network has no route out. A proxy relays requests to the hosts in <code>egress-allow.txt</code> and refuses the rest.</td></tr>
+                  <tr><th scope="row" data-pt="Recursos limitados">Bounded resources</th><td><code>pids_limit</code>, <code>mem_limit</code>, <code>cpus</code>.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>The allowlist starts empty: add the model APIs your agents call. Requests leave through <code>HTTP_PROXY</code> and <code>HTTPS_PROXY</code>, which the <code>http</code> operations, the <code>ollama/*</code> engine, <code>mhl.mcp</code>, <code>mhl.a2a</code>, and most agent CLIs read. A program that ignores them cannot connect. Set <code>MHL_EXTENSIONS</code> or <code>MHL_APT_PACKAGES</code> in <code>.env</code> to add official extensions or Debian packages to the image.</p>
+            <details class="doc-note">
+              <summary id="container-stdio" data-pt="Um container sem rede, por stdio">A container with no network, over stdio</summary>
+              <p>An MCP client that starts its servers can run the image with no network at all. Workflows then reach nothing outside the container, model APIs included.</p>
+              <pre><code class="language-sh">docker run -i --rm --network none --read-only \
+  --cap-drop ALL --security-opt no-new-privileges:true \
+  --tmpfs /tmp --tmpfs /work:uid=65532,gid=65532 \
+  --tmpfs /home/mhl:uid=65532,gid=65532 \
+  -v /absolute/path/to/workflows:/workflows:ro \
+  mhl-sandbox:3.3.1 serve mcp /workflows</code></pre>
+            </details>
+            <details class="doc-note">
+              <summary id="container-limits" data-pt="O que o container não isola">What the container does not isolate</summary>
+              <p>The container isolates the server as a whole. Workflows served together share <code>/work</code> and the allowlist, and an agent call is not isolated from the next. The <code>network</code>, <code>filesystem</code>, and <code>subprocess</code> permissions in an extension's manifest are still not enforced: the container bounds what an extension can do. The proxy filters by host name, so allowing a host allows every path on it.</p>
+              <p>In Kubernetes, the same limits are the pod's <code>securityContext</code> (<code>runAsNonRoot</code>, <code>readOnlyRootFilesystem</code>, <code>allowPrivilegeEscalation: false</code>, <code>capabilities.drop: [ALL]</code>) and a <code>NetworkPolicy</code> whose only egress rule is to the proxy. <code>deploy/container/check.sh</code> verifies each limit of the recipe against a running stack.</p>
             </details>
           </section>
 

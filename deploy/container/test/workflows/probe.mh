@@ -1,0 +1,19 @@
+/// Report what a served workflow can reach from inside the sandbox.
+workflow Probe {
+    var uid = ""
+    var root_write = 0
+    var workflows_write = 0
+    var work_write = false
+    var allowed = 0
+    var wildcard = 0
+    var denied = 0
+    step Look {
+        uid = cmd.exec(["id", "-u"]).stdout.trim()
+        root_write = cmd.exec(["sh", "-c", "touch /probe 2>/dev/null"]).exit_code
+        workflows_write = cmd.exec(["sh", "-c", "touch /workflows/probe 2>/dev/null"]).exit_code
+        work_write = fs.write("probe/out.txt", "ok")
+        allowed = http.get("http://allowed:8000/", timeout: 5s).status
+        wildcard = http.get("http://api.wild.test:8000/", timeout: 5s).status
+        denied = http.get("http://denied:8000/", timeout: 5s).status
+    }
+}

@@ -1,0 +1,3 @@
+# check.sh's allowlist: one exact host, one wildcard.
+allowed
+*.wild.test

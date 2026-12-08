@@ -1,0 +1,8 @@
+/// Greet someone. Replace this directory with your own workflows.
+workflow Hello {
+    input name: string = "world"
+    var greeting = ""
+    step Greet {
+        greeting = "hello, ${name}"
+    }
+}
