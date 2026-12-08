@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.5.0 — 2026-12-08
+
 ### Changed
 
 - `mhl extension install` installs the official packages of `packages-v1.4.0`: `mhl.model.anthropic`
