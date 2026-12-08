@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -236,5 +237,65 @@ workflow W {
 	}
 	if strings.Contains(out, `"left"`) || strings.Contains(out, `"right"`) {
 		t.Fatalf("group vars leaked into the result:\n%s", out)
+	}
+}
+
+// A resume after one branch of a group failed does not call the finished
+// branch's agent again: its result comes back from the checkpoint, merges
+// with the re-run branch's, and the branch is reported skipped.
+func TestResumeDoesNotRerunFinishedParallelBranch(t *testing.T) {
+	chdirTemp(t)
+	src := `
+agent Domain { command: "sh" args: ["-c", "echo call >> domain.calls; echo billing"] }
+agent Intent { command: "sh" args: ["-c", "echo refund"] }
+
+workflow Classify {
+    input crash: bool = false
+    var domain = ""
+    var intent = ""
+    output: { domain: domain, intent: intent }
+
+    parallel Fan {
+        step D { domain = Domain.run(prompt: "q").trim() }
+        step I {
+            if (crash) { fail("intent unavailable") }
+            intent = Intent.run(prompt: "q").trim()
+        }
+    }
+    step Done { log("${domain}/${intent}") }
+}
+`
+	if err := os.WriteFile("w.mh", []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := cli.Run([]string{"run", "w.mh", "--input", "crash=true"}, &out); err == nil {
+		t.Fatalf("expected branch I to fail:\n%s", out.String())
+	}
+
+	out.Reset()
+	if err := cli.Run([]string{"run", "w.mh", "--resume", "--input", "crash=false", "--format", "json"}, &out); err != nil {
+		t.Fatalf("resume: %v\n%s", err, out.String())
+	}
+	var res struct {
+		Vars     map[string]any `json:"vars"`
+		Executed []string       `json:"executed"`
+		Skipped  []string       `json:"skipped"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &res); err != nil {
+		t.Fatalf("decode: %v\n%s", err, out.String())
+	}
+	if res.Vars["domain"] != "billing" || res.Vars["intent"] != "refund" {
+		t.Errorf("vars = %v, want both branches' results", res.Vars)
+	}
+	if strings.Join(res.Executed, ",") != "I,Done" || strings.Join(res.Skipped, ",") != "D" {
+		t.Errorf("executed %v, skipped %v; want [I Done] and [D]", res.Executed, res.Skipped)
+	}
+	calls, err := os.ReadFile("domain.calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(calls), "call"); n != 1 {
+		t.Errorf("the finished branch's agent ran %d times, want once", n)
 	}
 }

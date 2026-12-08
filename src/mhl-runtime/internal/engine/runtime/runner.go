@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/mh-language/mhl-core-runtime/internal/engine/value"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -202,19 +203,22 @@ func (r *Runner) WithResumeFrom(stage string) *Runner {
 // pauseAt suspends the run at unit current — a pause() inside it, or an
 // InputGate before it — writing a checkpoint whose NextStep is current, so a
 // --resume / run/resume re-enters it. It is written even without per_step:
-// a run is always resumable from a pause.
-func (r *Runner) pauseAt(p Pipeline, current string, completed []string, ctx *RunContext, result *RunResult, pause *PauseSignal) (*RunResult, error) {
-	cp := &Checkpoint{
-		Pipeline:       p.Name,
-		LastStep:       current,
-		NextStep:       current,
-		CompletedSteps: append([]string{}, completed...),
-		Variables:      copyVars(ctx.Vars),
-		TTLSeconds:     int64(p.Checkpoint.TTL.Seconds()),
-		Gate:           pause.Gate,
-		InputGate:      pause.Inputs,
+// a run is always resumable from a pause. g, when current is a `parallel`
+// group some of whose branches finished, keeps them for the resume; if they
+// cannot be saved, the pause is still written without them (the resume then
+// runs the whole group).
+func (r *Runner) pauseAt(p Pipeline, current string, completed []string, ctx *RunContext, result *RunResult, pause *PauseSignal, g *groupRun) (*RunResult, error) {
+	cp := stopCheckpoint(p, current, completed, ctx, g)
+	cp.LastStep = current
+	cp.Gate, cp.InputGate = pause.Gate, pause.Inputs
+	saveErr := r.save(cp)
+	if saveErr != nil && cp.Parallel != nil {
+		cp = stopCheckpoint(p, current, completed, ctx, nil)
+		cp.LastStep = current
+		cp.Gate, cp.InputGate = pause.Gate, pause.Inputs
+		saveErr = r.save(cp)
 	}
-	if saveErr := r.save(cp); saveErr != nil {
+	if saveErr != nil {
 		return result, saveErr
 	}
 	result.Paused, result.PauseReason, result.PauseGate, result.PauseInputs = true, pause.Reason, pause.Gate, pause.Inputs
@@ -277,6 +281,13 @@ func (r *Runner) WithForceResume(force bool) *Runner {
 func (r *Runner) save(cp *Checkpoint) error {
 	if err := CheckpointableVars(cp.Variables); err != nil {
 		return err
+	}
+	if cp.Parallel != nil {
+		for step, vars := range cp.Parallel.Done {
+			if err := CheckpointableVars(vars); err != nil {
+				return fmt.Errorf("parallel step %q: %w", step, err)
+			}
+		}
 	}
 	cp.DefinitionDigest = r.definitionDigest
 	cp.RuntimeVersion = Version
@@ -343,6 +354,9 @@ func (r *Runner) Run(runCtx context.Context, p Pipeline, init InitFunc, exec Ste
 	first, ok := p.firstStage()
 	current := first.Name
 	resumedFromCheckpoint := false
+	// pending is a parallel group's progress the checkpoint resumes inside
+	// of, handed to that group when the run enters it — the first unit run.
+	var pending *ParallelProgress
 	if resume && p.Checkpoint.Enabled {
 		cp, found, err := r.checkpoints().Load(p.Name)
 		if err != nil {
@@ -379,6 +393,7 @@ func (r *Runner) Run(runCtx context.Context, p Pipeline, init InitFunc, exec Ste
 			if cp.Variables != nil {
 				ctx.Vars = cp.Variables
 			}
+			pending = resumeProgress(p, cp, entry, ctx.Vars)
 			result.Resumed = true
 			result.Skipped = append([]string{}, cp.CompletedSteps...)
 			if entry != "" {
@@ -401,8 +416,16 @@ func (r *Runner) Run(runCtx context.Context, p Pipeline, init InitFunc, exec Ste
 
 	visits := map[string]int{}
 	for ok {
+		// The group a resume continues inside of, when this is it: its
+		// finished branches are restored rather than run.
+		g := &groupRun{}
+		if pending != nil && pending.Group == current {
+			g.resume, pending = pending, nil
+		}
 		if err := runCtx.Err(); err != nil {
-			r.saveCancelCheckpoint(p, perStep, current, result.Executed, ctx)
+			if !perStep && p.Checkpoint.Enabled {
+				r.saveStop(p, false, current, result.Executed, ctx, g.unentered())
+			}
 			return result, &StepError{Pipeline: p.Name, Step: current, Kind: "cancelled", Err: fmt.Errorf("run cancelled before this step: %w", err)}
 		}
 		visits[current]++
@@ -419,11 +442,15 @@ func (r *Runner) Run(runCtx context.Context, p Pipeline, init InitFunc, exec Ste
 		// unbound, suspend before the unit runs at all, exactly where a
 		// pause() would land — a resume supplying them re-enters it.
 		if gate := r.missingStageInputs(p, current, ctx.Vars); gate != nil {
-			return r.pauseAt(p, current, result.Executed, ctx, result, &PauseSignal{Reason: gate.reason(), Inputs: gate})
+			return r.pauseAt(p, current, result.Executed, ctx, result, &PauseSignal{Reason: gate.reason(), Inputs: gate}, g.unentered())
 		}
 
-		err, timedOut := r.execStage(runCtx, p, stage, ctx, exec)
-		result.Executed = append(result.Executed, stage.Steps...)
+		before := len(result.Executed)
+		err, timedOut := r.execStage(runCtx, p, stage, ctx, exec, g)
+		result.Executed = append(result.Executed, g.ran(stage.Steps)...)
+		result.Skipped = append(result.Skipped, g.restored...)
+		// The units finished before this one, which re-runs on a resume.
+		completedBefore := result.Executed[:before]
 
 		var brk *BreakSignal
 		var gt *GotoSignal
@@ -447,8 +474,8 @@ func (r *Runner) Run(runCtx context.Context, p Pipeline, init InitFunc, exec Ste
 			// --resume / run/resume re-enters it (with any merged arguments) —
 			// the human-in-the-loop landing point. Always write it, even
 			// without per_step, so the run is always resumable from a pause.
-			completedBefore := result.Executed[:len(result.Executed)-len(stage.Steps)]
-			return r.pauseAt(p, current, completedBefore, ctx, result, pause)
+			// A pause in one branch of a group keeps its finished siblings.
+			return r.pauseAt(p, current, completedBefore, ctx, result, pause, g)
 
 		case errors.As(err, &brk):
 			if perStep {
@@ -492,12 +519,14 @@ func (r *Runner) Run(runCtx context.Context, p Pipeline, init InitFunc, exec Ste
 		case err != nil:
 			// A cancelled run (drain / shutdown) that enabled checkpointing
 			// without per_step has nothing persisted yet — save a resume point
-			// at this step before surfacing the error. completedBefore is
-			// result.Executed minus the stage that just failed mid-flight. A
-			// step that blew its own `timeout` is treated the same: fail here,
-			// stay resumable.
-			if runCtx.Err() != nil || timedOut {
-				r.saveCancelCheckpoint(p, perStep, current, result.Executed[:len(result.Executed)-len(stage.Steps)], ctx)
+			// at this step before surfacing the error. A step that blew its
+			// own `timeout` is treated the same: fail here, stay resumable.
+			// per_step already has one at this unit, unless a `parallel`
+			// group stopped with branches finished: then it is written again
+			// with them, so the resume runs only the others.
+			stopped := runCtx.Err() != nil || timedOut
+			if p.Checkpoint.Enabled && (stopped || perStep) && (!perStep || g.stopped != nil) {
+				r.saveStop(p, perStep, current, completedBefore, ctx, g)
 			}
 			if timedOut {
 				return result, &StepError{Pipeline: p.Name, Step: current, Kind: "timeout", Err: ErrStepTimeout}
@@ -537,31 +566,181 @@ func (r *Runner) Run(runCtx context.Context, p Pipeline, init InitFunc, exec Ste
 	return result, nil
 }
 
-// checkpointStep persists NextStep exactly as Run just resolved it — before
-// current is reassigned — so a crash between now and the next iteration
-// resumes down the same branch this run actually took (see Checkpoint's doc
-// comment).
-// saveCancelCheckpoint persists a resume point when a run is cancelled (a
-// serve-layer drain / shutdown) and the pipeline enabled checkpointing but not
-// with the per_step strategy — per_step already saved one after the last
-// completed step, and a pipeline with no checkpoint block has nothing
-// resumable. completedBefore is the steps finished prior to `current`, which
-// re-runs on resume. Best-effort: a save error is swallowed so it never masks
-// the cancellation the caller is about to report.
-func (r *Runner) saveCancelCheckpoint(p Pipeline, perStep bool, current string, completedBefore []string, ctx *RunContext) {
-	if perStep || !p.Checkpoint.Enabled {
-		return
-	}
-	_ = r.save(&Checkpoint{
+// stopCheckpoint is the checkpoint of a run stopping at unit current, which
+// a resume re-enters (NextStep); completedBefore is the units finished
+// before it. When g holds a `parallel` group's progress, it rides along, and
+// the variables are the group's pre-fork state it was measured against.
+func stopCheckpoint(p Pipeline, current string, completedBefore []string, ctx *RunContext, g *groupRun) *Checkpoint {
+	cp := &Checkpoint{
 		Pipeline:       p.Name,
-		LastStep:       "",
 		NextStep:       current,
 		CompletedSteps: append([]string{}, completedBefore...),
 		Variables:      copyVars(ctx.Vars),
 		TTLSeconds:     int64(p.Checkpoint.TTL.Seconds()),
-	})
+	}
+	if g != nil && g.stopped != nil {
+		cp.Parallel = g.stopped
+		if g.vars != nil {
+			cp.Variables = copyVars(g.vars)
+		}
+	}
+	return cp
 }
 
+// saveStop persists a resume point at unit current when the run stops there
+// without finishing it: a cancel (a serve-layer drain / shutdown) or a step
+// timeout when the pipeline checkpoints but not per_step — per_step already
+// saved one after the last completed unit — and, with either strategy, a
+// `parallel` group that stopped after some of its branches finished, whose
+// progress g carries. Best-effort: a save error is swallowed so it never
+// masks the stop the caller is about to report; when the progress cannot be
+// saved, the plain resume point is still written where one would have been
+// without it.
+func (r *Runner) saveStop(p Pipeline, perStep bool, current string, completedBefore []string, ctx *RunContext, g *groupRun) {
+	cp := stopCheckpoint(p, current, completedBefore, ctx, g)
+	if r.save(cp) == nil || cp.Parallel == nil || perStep {
+		return
+	}
+	_ = r.save(stopCheckpoint(p, current, completedBefore, ctx, nil))
+}
+
+// groupRun is one entry of Run into a unit, as a `parallel` group sees it:
+// the progress a resume restores, and what the group leaves when it stops.
+// It stays empty for a plain step.
+type groupRun struct {
+	// resume is the checkpoint's progress for this group, when a resume
+	// continues inside it: its finished branches are restored, not run, and
+	// the group's own vars are already in the run's vars.
+	resume *ParallelProgress
+	// restored lists the branches restored from resume instead of run.
+	restored []string
+	// stopped is set when the group ended in an error or a pause after at
+	// least one branch finished: what a checkpoint keeps so a resume runs
+	// only the others. vars is then the group's pre-fork state.
+	stopped *ParallelProgress
+	vars    map[string]any
+}
+
+// unentered is the group's state for a checkpoint written before the run
+// entered it: the progress a resume was about to restore, kept as it was
+// (the run's vars still hold the group's own vars); nil when there is none.
+func (g *groupRun) unentered() *groupRun {
+	if g.resume == nil {
+		return nil
+	}
+	return &groupRun{stopped: g.resume}
+}
+
+// ran is steps without the branches restored instead of run.
+func (g *groupRun) ran(steps []string) []string {
+	if len(g.restored) == 0 {
+		return steps
+	}
+	out := make([]string, 0, len(steps))
+	for _, s := range steps {
+		if !slices.Contains(g.restored, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// restoring returns the snapshots of stage's branches a resume restores,
+// keyed by step — ok false when nothing is resumed, or when the group's own
+// vars are not all in vars (the group then seeds them and runs every
+// branch: a snapshot is only valid against the state it forked from).
+func (g *groupRun) restoring(stage Stage, vars map[string]any) (map[string]map[string]any, bool) {
+	if g == nil || g.resume == nil {
+		return nil, false
+	}
+	for _, k := range stage.Vars {
+		if _, ok := vars[k]; !ok {
+			return nil, false
+		}
+	}
+	out := map[string]map[string]any{}
+	for step, snapshot := range g.resume.Done {
+		if slices.Contains(stage.Steps, step) {
+			out[step] = snapshot
+		}
+	}
+	return out, true
+}
+
+// stop records, for a checkpoint, the branches of stage that finished (a nil
+// errs[i]) when the group ends without completing, with the pre-fork state
+// base; nothing when no branch finished.
+func (g *groupRun) stop(stage Stage, base map[string]any, bctxs []*RunContext, errs []error) {
+	if g == nil {
+		return
+	}
+	done := map[string]map[string]any{}
+	for i, bctx := range bctxs {
+		if errs[i] == nil {
+			done[stage.Steps[i]] = branchSnapshot(base, bctx.Vars)
+		}
+	}
+	if len(done) == 0 {
+		return
+	}
+	g.stopped = &ParallelProgress{Group: stage.Name, GroupVars: append([]string(nil), stage.Vars...), Done: done}
+	g.vars = base
+}
+
+// branchSnapshot is what of a finished branch's vars a resume needs to merge
+// it again (ParallelProgress.Done): each var whose value differs from the
+// pre-fork state base, and every var holding a ref object, whose fields the
+// branch may have changed — so every ref of the restored branch comes from
+// its one snapshot, its identity whole. Bookkeeping keys never merge.
+func branchSnapshot(base, vars map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range vars {
+		if bookkeepingKey(k) {
+			continue
+		}
+		if old, ok := base[k]; ok && value.Equal(old, v) && !value.HasRefs(v) {
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// resumeProgress is the `parallel` group progress a resume from cp continues
+// with: cp.Parallel when the resume re-enters that group where it stopped —
+// not a --from re-entry (entry), and the group still declares the same own
+// vars. A progress not continued is dropped along with the group's own vars
+// it left in vars: the group seeds them anew when it next starts.
+func resumeProgress(p Pipeline, cp *Checkpoint, entry string, vars map[string]any) *ParallelProgress {
+	pp := cp.Parallel
+	if pp == nil {
+		return nil
+	}
+	if entry == "" && pp.Group == cp.NextStep {
+		if stage, ok := p.stageByName(pp.Group); ok && stage.Parallel && sameNames(stage.Vars, pp.GroupVars) {
+			return pp
+		}
+	}
+	for _, k := range pp.GroupVars {
+		delete(vars, k)
+	}
+	return nil
+}
+
+func sameNames(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(a, b)
+}
+
+// checkpointStep persists NextStep exactly as Run just resolved it — before
+// current is reassigned — so a crash between now and the next iteration
+// resumes down the same branch this run actually took (see Checkpoint's doc
+// comment).
 func (r *Runner) checkpointStep(p Pipeline, perStep bool, current, next string, executed []string, ctx *RunContext) error {
 	if !perStep {
 		return nil
@@ -593,8 +772,9 @@ func copyVars(in map[string]any) map[string]any {
 // (the parent runCtx still live) — for a plain step, its derived context hit
 // its deadline; for a group, either the group's own deadline elapsed or a
 // branch's did (runParallelStage wraps that with ErrStepTimeout). The caller
-// turns timedOut into a resumable fail(), same as a drain-cancel.
-func (r *Runner) execStage(runCtx context.Context, p Pipeline, stage Stage, ctx *RunContext, exec StepFunc) (err error, timedOut bool) {
+// turns timedOut into a resumable fail(), same as a drain-cancel. g carries a
+// group's resume progress in and its stop progress out (runParallelStage).
+func (r *Runner) execStage(runCtx context.Context, p Pipeline, stage Stage, ctx *RunContext, exec StepFunc, g *groupRun) (err error, timedOut bool) {
 	stepCtx := runCtx
 	if d := p.StepTimeouts[stage.Name]; d > 0 {
 		var cancel context.CancelFunc
@@ -602,7 +782,7 @@ func (r *Runner) execStage(runCtx context.Context, p Pipeline, stage Stage, ctx 
 		defer cancel()
 	}
 	if stage.Parallel {
-		err = r.runParallelStage(stepCtx, p, stage, ctx, exec)
+		err = r.runParallelStage(stepCtx, p, stage, ctx, exec, g)
 	} else {
 		err = exec(stepCtx, stage.Steps[0], ctx)
 	}
@@ -635,21 +815,31 @@ func (r *Runner) execStage(runCtx context.Context, p Pipeline, stage Stage, ctx 
 // field set to different values is a conflict, like a pipeline var. A
 // variable only counts as "assigned" when it points somewhere else, not
 // when a ref it holds was mutated (value.Equal compares refs by ID).
-func (r *Runner) runParallelStage(runCtx context.Context, p Pipeline, stage Stage, ctx *RunContext, exec StepFunc) error {
+//
+// A group that stops without completing — a branch failed, timed out, was
+// cancelled or paused, or the merge failed — after some branches finished
+// records them in g (groupRun.stop) for Run to checkpoint; a resume hands
+// them back in g, and each is restored from its snapshot rather than run
+// again: only the others execute, then every branch merges as usual.
+func (r *Runner) runParallelStage(runCtx context.Context, p Pipeline, stage Stage, ctx *RunContext, exec StepFunc, g *groupRun) error {
+	restore, resuming := g.restoring(stage, ctx.Vars)
 	// The group's own vars live from here to the end of the group, however
 	// it ends: seeded fresh each time it starts, before the fork, so every
-	// branch copies them and the merge rules apply to them as to any var.
+	// branch copies them and the merge rules apply to them as to any var. A
+	// resume finds them in the run's vars, as the restored branches saw them.
 	if len(stage.Vars) > 0 {
 		defer func() {
 			for _, k := range stage.Vars {
 				delete(ctx.Vars, k)
 			}
 		}()
-		if p.GroupVarsInit == nil {
-			return fmt.Errorf("parallel group %q declares vars, but this runner cannot evaluate them (no GroupVarsInit)", stage.Name)
-		}
-		if err := p.GroupVarsInit(runCtx, stage.Name, ctx); err != nil {
-			return fmt.Errorf("parallel group %q: %w", stage.Name, err)
+		if !resuming {
+			if p.GroupVarsInit == nil {
+				return fmt.Errorf("parallel group %q declares vars, but this runner cannot evaluate them (no GroupVarsInit)", stage.Name)
+			}
+			if err := p.GroupVarsInit(runCtx, stage.Name, ctx); err != nil {
+				return fmt.Errorf("parallel group %q: %w", stage.Name, err)
+			}
 		}
 	}
 	base := cloneVars(ctx.Vars)
@@ -663,6 +853,18 @@ func (r *Runner) runParallelStage(runCtx context.Context, p Pipeline, stage Stag
 	for i, name := range stage.Steps {
 		buf := &bytes.Buffer{}
 		bufs[i] = buf
+		branchCtxs[i] = runCtx
+		if snapshot, ok := restore[name]; ok {
+			// Finished before the run stopped: its vars as they stood at
+			// the barrier, over the pre-fork state, without running again.
+			vars := cloneVars(ctx.Vars)
+			for k, v := range cloneVars(snapshot) {
+				vars[k] = v
+			}
+			bctxs[i] = &RunContext{Vars: vars, InstanceID: ctx.InstanceID, SessionID: ctx.SessionID, Out: buf, Branch: true}
+			g.restored = append(g.restored, name)
+			continue
+		}
 		bctx := &RunContext{
 			Vars:       cloneVars(ctx.Vars),
 			InstanceID: ctx.InstanceID,
@@ -671,7 +873,6 @@ func (r *Runner) runParallelStage(runCtx context.Context, p Pipeline, stage Stag
 			Branch:     true,
 		}
 		bctxs[i] = bctx
-		branchCtxs[i] = runCtx
 		if d := p.StepTimeouts[name]; d > 0 {
 			var cancel context.CancelFunc
 			branchCtxs[i], cancel = context.WithTimeout(runCtx, d)
@@ -702,6 +903,7 @@ func (r *Runner) runParallelStage(runCtx context.Context, p Pipeline, stage Stag
 
 	for i, err := range errs {
 		if err != nil {
+			g.stop(stage, base, bctxs, errs)
 			if runCtx.Err() == nil && ctxDeadlineExceeded(branchCtxs[i]) {
 				return fmt.Errorf("parallel group %q: step %q exceeded its timeout: %w", stage.Name, stage.Steps[i], ErrStepTimeout)
 			}
@@ -709,6 +911,25 @@ func (r *Runner) runParallelStage(runCtx context.Context, p Pipeline, stage Stag
 		}
 	}
 
+	if err := mergeBranches(runCtx, stage, ctx, base, bctxs, exec); err != nil {
+		// A goto/complete() from the merge ends the group, complete; any
+		// other error leaves every branch finished, for a resume to restore.
+		var gt *GotoSignal
+		var cs *CompleteSignal
+		if !errors.As(err, &gt) && !errors.As(err, &cs) {
+			g.stop(stage, base, bctxs, errs)
+		}
+		return err
+	}
+	ctx.Vars["__last_step"] = stage.Name
+	return nil
+}
+
+// mergeBranches merges the vars of a parallel group's finished branches
+// (bctxs, forked from base) back into ctx.Vars after the barrier, then runs
+// the group's merge, if any — see runParallelStage.
+func mergeBranches(runCtx context.Context, stage Stage, ctx *RunContext, base map[string]any, bctxs []*RunContext, exec StepFunc) error {
+	n := len(bctxs)
 	// writtenBy records which branch first set a given key to a value that
 	// differs from the pre-fork snapshot; a second branch setting the same
 	// key to a different value is a conflict — an error, unless the group
@@ -760,7 +981,6 @@ func (r *Runner) runParallelStage(runCtx context.Context, p Pipeline, stage Stag
 			return err
 		}
 	}
-	ctx.Vars["__last_step"] = stage.Name
 	return nil
 }
 
@@ -776,8 +996,8 @@ func (r *Runner) runParallelStage(runCtx context.Context, p Pipeline, stage Stag
 // step: the signal is returned unwrapped, once the merge's writes are
 // checked, for Run to act on — the group is complete, then control goes to
 // the target (or the run completes). `break` and `pause()` are refused (lint
-// rejects them statically too): a pause would re-run every branch on resume,
-// and a break means no more than it does at the end of any step.
+// rejects them statically too): the merge is not a point a run can be
+// resumed at, and a break means no more than it does at the end of any step.
 func runMerge(runCtx context.Context, stage Stage, ctx *RunContext, bctxs []*RunContext, conflicts map[string][2]int, exec StepFunc) error {
 	branches := make(map[string]any, len(bctxs))
 	for i, bctx := range bctxs {

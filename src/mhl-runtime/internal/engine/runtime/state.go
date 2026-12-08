@@ -70,6 +70,76 @@ type Checkpoint struct {
 	// InputGate is set when the run is suspended on entering a named stage
 	// whose required inputs were unbound: what a resume must supply.
 	InputGate *InputGate `json:"input_gate,omitempty"`
+	// Parallel is set when the run stopped inside the `parallel` group
+	// NextStep names after some of its branches had finished: a resume runs
+	// only the others. Absent from every other checkpoint, and from one an
+	// older build wrote (which re-runs the whole group).
+	Parallel *ParallelProgress `json:"parallel,omitempty"`
+}
+
+// ParallelProgress is how far a `parallel` group got before the run stopped
+// inside it — a branch failed, timed out, was cancelled or paused, or the
+// merge failed, after other branches had finished. A resume re-enters the
+// group restoring each branch in Done from its snapshot instead of running
+// it again, runs the rest, and merges them all as the group always does.
+//
+// The checkpoint's Variables are the group's pre-fork state, its own vars
+// (GroupVars) included as they were seeded, so the resumed branches fork
+// from the same state the finished ones did instead of evaluating those
+// vars again.
+type ParallelProgress struct {
+	// Group is the group's name: the checkpoint's NextStep.
+	Group string `json:"group"`
+	// GroupVars names the group's own vars held in Checkpoint.Variables.
+	GroupVars []string `json:"group_vars,omitempty"`
+	// Done maps each branch step that finished to its vars at the barrier,
+	// keeping only what the merge needs: each var whose value differs from
+	// the pre-fork state, and every var holding a ref object (whose fields
+	// the branch may have changed). The rest is the pre-fork state.
+	Done map[string]map[string]any `json:"done"`
+}
+
+// Redacted returns a copy of c in its persisted form: Variables and each of
+// Parallel's branch snapshots with ref objects encoded and resolved secrets
+// redacted (RedactVarsForCheckpoint). Each snapshot is encoded on its own: a
+// branch holds its own copies of the run's ref objects, under the same IDs.
+func (c *Checkpoint) Redacted() *Checkpoint {
+	out := *c
+	out.Variables = RedactVarsForCheckpoint(c.Variables)
+	if c.Parallel != nil {
+		p := *c.Parallel
+		p.Done = make(map[string]map[string]any, len(c.Parallel.Done))
+		for step, vars := range c.Parallel.Done {
+			p.Done[step] = RedactVarsForCheckpoint(vars)
+		}
+		out.Parallel = &p
+	}
+	return &out
+}
+
+// Rehydrate reverses Redacted in place, on a checkpoint just decoded:
+// secret placeholders are resolved again and ref markers rebuilt.
+func (c *Checkpoint) Rehydrate() error {
+	if c.Variables != nil {
+		vars, err := RehydrateVars(c.Variables)
+		if err != nil {
+			return err
+		}
+		c.Variables = vars
+	}
+	if c.Parallel != nil {
+		p := *c.Parallel
+		p.Done = make(map[string]map[string]any, len(c.Parallel.Done))
+		for step, vars := range c.Parallel.Done {
+			restored, err := RehydrateVars(vars)
+			if err != nil {
+				return fmt.Errorf("runtime: restoring parallel branch %q: %w", step, err)
+			}
+			p.Done[step] = restored
+		}
+		c.Parallel = &p
+	}
+	return nil
 }
 
 // ErrCheckpointDefinitionMismatch is returned by a resume whose current
@@ -194,12 +264,10 @@ func (s *Store) Save(cp *Checkpoint) error {
 		return fmt.Errorf("runtime: creating state dir: %w", err)
 	}
 	cp.SavedAt = s.now()
-	redacted := *cp
 	// Checkpoint state is resumed, so a secret with a known credential
 	// reference is stored as a re-resolvable placeholder rather than a dead
-	// mask (RehydrateVars restores it on Load).
-	redacted.Variables = RedactVarsForCheckpoint(cp.Variables)
-	data, err := json.MarshalIndent(&redacted, "", "  ")
+	// mask (Rehydrate restores it on Load).
+	data, err := json.MarshalIndent(cp.Redacted(), "", "  ")
 	if err != nil {
 		return fmt.Errorf("runtime: encoding checkpoint: %w", err)
 	}
@@ -242,12 +310,8 @@ func (s *Store) Load(pipeline string) (*Checkpoint, bool, error) {
 		_ = s.Clear(pipeline)
 		return nil, false, nil
 	}
-	if cp.Variables != nil {
-		vars, err := RehydrateVars(cp.Variables)
-		if err != nil {
-			return nil, false, err
-		}
-		cp.Variables = vars
+	if err := cp.Rehydrate(); err != nil {
+		return nil, false, err
 	}
 	return &cp, true, nil
 }

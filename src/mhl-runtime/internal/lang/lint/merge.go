@@ -15,7 +15,8 @@ import (
 // checkParallelMerges checks each parallel group's `merge (param) { ... }`
 // block (ast.ParallelMerge) — the rules runtime.runMerge relies on:
 //
-//   - `pause(...)` is not called in it (a resume would re-run every branch);
+//   - `pause(...)` is not called in it (runMerge refuses it: the merge is not
+//     a point a run can be resumed at);
 //     `break` is checkParallelGroups'. `goto` and `complete()` are allowed:
 //     the merge runs after the barrier, so it leaves the group like a step;
 //   - param does not shadow a workflow input, var, const, mem or its typed
@@ -90,7 +91,7 @@ func checkParallelMerges(file string, prog *ast.Program) []Finding {
 				id := pf.Primary.Ident
 				switch {
 				case id == "pause" && len(pf.Ops) > 0 && pf.Ops[0].Call != nil:
-					at(pos, fmt.Sprintf("`pause()` cannot be used inside the merge of parallel group %q: resuming would re-run every branch — pause in a step after the group", pg.Name))
+					at(pos, fmt.Sprintf("`pause()` cannot be used inside the merge of parallel group %q: the merge is not a point a run can be resumed at — pause in a step after the group", pg.Name))
 				case id == mg.Param && len(pf.Ops) > 0 && pf.Ops[0].Member != "" && !branches[pf.Ops[0].Member]:
 					at(pos, fmt.Sprintf("%s.%s: parallel group %q has no step %q (its steps: %s)", id, pf.Ops[0].Member, pg.Name, pf.Ops[0].Member, strings.Join(names, ", ")))
 				}

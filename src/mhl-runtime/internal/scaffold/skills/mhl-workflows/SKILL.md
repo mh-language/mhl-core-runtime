@@ -300,8 +300,9 @@ test fan_out {
   `timeout: 90s` or `on_error: "collect"`: both are deprecated (a lint warning).
 - `parallel` branches get copies of the pipeline vars, merged at the barrier. Two branches
   assigning the same var different values is a run failure: give each branch its own var, or
-  end the group with a `merge` (below). `goto` and `break` are not allowed inside a group,
-  and a group re-runs entirely on resume. A `goto` may name the group itself
+  end the group with a `merge` (below). `goto` and `break` are not allowed inside a group.
+  On resume, only the branches that had not finished run again (the whole group if the
+  process died mid-group). A `goto` may name the group itself
   (`goto Verify`), which re-runs every branch; never a branch step.
 
 A group may declare its own vars before its branches. They are fresh each time the group

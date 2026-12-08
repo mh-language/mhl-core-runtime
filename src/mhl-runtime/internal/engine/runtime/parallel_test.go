@@ -3,7 +3,6 @@ package runtime_test
 import (
 	"context"
 	"fmt"
-	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -150,53 +149,6 @@ func TestParallelStageFailSlowSurfacesBranchError(t *testing.T) {
 	defer mu.Unlock()
 	if len(ran) != 1 || ran[0] != "B" {
 		t.Fatalf("ran = %v, want [B] — the healthy branch should still complete", ran)
-	}
-}
-
-// A crash inside one branch leaves no post-group checkpoint, so --resume
-// re-runs the whole group from the prior step's checkpoint.
-func TestResumeReRunsWholeParallelGroup(t *testing.T) {
-	root := t.TempDir()
-	p := runtime.Pipeline{
-		Name:  "ParResume",
-		Steps: []string{"Pre", "A", "B", "Post"},
-		Stages: []runtime.Stage{
-			{Name: "Pre", Steps: []string{"Pre"}},
-			{Name: "G", Steps: []string{"A", "B"}, Parallel: true},
-			{Name: "Post", Steps: []string{"Post"}},
-		},
-		Checkpoint: runtime.CheckpointConfig{Enabled: true, Strategy: "per_step"},
-	}
-
-	crash := true
-	_, err := runtime.NewRunner(root).Run(context.Background(), p, nil, func(_ context.Context, step string, ctx *runtime.RunContext) error {
-		if step == "B" && crash {
-			return errSimulatedCrash
-		}
-		return nil
-	}, false)
-	if err == nil {
-		t.Fatal("expected the simulated crash from branch B")
-	}
-
-	crash = false
-	var mu sync.Mutex
-	var executed []string
-	res, err := runtime.NewRunner(root).Run(context.Background(), p, nil, func(_ context.Context, step string, ctx *runtime.RunContext) error {
-		mu.Lock()
-		executed = append(executed, step)
-		mu.Unlock()
-		return nil
-	}, true)
-	if err != nil {
-		t.Fatalf("resume: %v", err)
-	}
-	if !res.Resumed {
-		t.Error("expected Resumed = true")
-	}
-	sort.Strings(executed)
-	if !equalStrings(executed, []string{"A", "B", "Post"}) {
-		t.Fatalf("resume executed = %v, want the whole group (A, B) re-run then Post", executed)
 	}
 }
 

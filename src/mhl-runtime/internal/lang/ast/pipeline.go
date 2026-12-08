@@ -315,8 +315,11 @@ type WorkflowRoute struct {
 // pipeline's shared environment. Name is required — it is the group's
 // identity in `mhl run` output and, crucially, in the resume checkpoint
 // (runtime.Checkpoint.LastStep/NextStep may name a group, not just a step).
-// A crash mid-group resumes by re-running the whole group, so branch steps
-// must tolerate re-execution the same way any resumed step already does.
+// A resume after the group stopped — a branch failed, timed out, was
+// cancelled or paused, or the merge failed — runs only the branches that had
+// not finished (runtime.ParallelProgress); a process that died mid-group
+// re-runs the whole group, so branch steps must tolerate re-execution the
+// same way any resumed step already does.
 // `goto` may not target a step inside a group nor be used from within one,
 // and `break` may not be used from within one — internal/lang/lint enforces
 // all three (checkParallelGroups).

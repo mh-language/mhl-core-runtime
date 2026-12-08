@@ -10,6 +10,19 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Fixed
+
+- **A resume no longer re-runs the finished branches of a `parallel` group.** When one branch
+  failed, timed out, was cancelled or paused after its siblings had finished, `mhl run --resume`
+  (and `run/resume`) ran the whole group again, repeating each finished branch's agent calls
+  and other effects. The checkpoint now keeps each finished branch's writes under `parallel`,
+  with secrets redacted as in the run's variables. The resume runs only the branches that had
+  not finished, restores the others and merges them all as before. The restored branches are
+  listed in `skipped`, not `executed`, and the group's own vars are not evaluated again. After
+  a failed `merge`, only the merge runs again. A process that died mid-group still re-runs the
+  whole group, and `--resume --from` a stage still redoes all of it. A checkpoint written by an
+  older mhl resumes as before.
+
 ## 3.5.0 — 2026-12-08
 
 ### Changed

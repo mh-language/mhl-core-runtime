@@ -388,24 +388,20 @@ func (s *extStateStore) Load(pipeline string) (*runtime.Checkpoint, bool, error)
 		_ = s.Clear(pipeline)
 		return nil, false, nil
 	}
-	if cp.Variables != nil {
-		vars, err := runtime.RehydrateVars(cp.Variables)
-		if err != nil {
-			return nil, false, err
-		}
-		cp.Variables = vars
+	if err := cp.Rehydrate(); err != nil {
+		return nil, false, err
 	}
 	return &cp, true, nil
 }
 
 func (s *extStateStore) Save(cp *runtime.Checkpoint) error {
-	stamped := *cp
-	stamped.SavedAt = time.Now()
 	// Never persist resolved secrets; a secret with a known credential
 	// reference is stored as a re-resolvable placeholder (rehydrated in Load),
-	// everything else is masked.
-	stamped.Variables = runtime.RedactVarsForCheckpoint(cp.Variables)
-	return s.fencedPut(s.key(cp.Pipeline), &stamped)
+	// everything else is masked — in the variables and in a parallel group's
+	// branch snapshots alike.
+	stamped := cp.Redacted()
+	stamped.SavedAt = time.Now()
+	return s.fencedPut(s.key(cp.Pipeline), stamped)
 }
 
 func (s *extStateStore) Clear(pipeline string) error {

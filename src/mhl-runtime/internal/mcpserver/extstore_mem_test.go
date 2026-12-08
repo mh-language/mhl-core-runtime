@@ -94,3 +94,49 @@ loop workflow Counter max 3 {
 		t.Errorf("TerminalReason = %q, want max_iterations", res.TerminalReason)
 	}
 }
+
+// A parallel group's finished branches go where the checkpoint goes: a run
+// whose group stopped on one replica resumes on another without calling the
+// finished branch's agent again.
+func TestExtStateCarriesFinishedParallelBranchesAcrossReplicas(t *testing.T) {
+	calls := filepath.Join(t.TempDir(), "domain.calls")
+	src := strings.ReplaceAll(`
+agent Domain { command: "sh" args: ["-c", "echo call >> CALLS; echo billing"] }
+
+workflow Classify {
+    input crash: bool = false
+    var domain = ""
+    var intent = ""
+    output: { domain: domain, intent: intent }
+    parallel Fan {
+        step D { domain = Domain.run(prompt: "q").trim() }
+        step I {
+            if (crash) { fail("intent unavailable") }
+            intent = "refund"
+        }
+    }
+    step Done { log("${domain}/${intent}") }
+}
+`, "CALLS", calls)
+	kv := newFakeKV()
+	if _, _, err := runOnReplica(t, kv, src, map[string]any{"crash": true}, false); err == nil {
+		t.Fatal("expected branch I to fail on the first replica")
+	}
+	out, res, err := runOnReplica(t, kv, src, map[string]any{"crash": false}, true)
+	if err != nil {
+		t.Fatalf("resume on the second replica: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "billing/refund") {
+		t.Errorf("Done did not see both branches' results:\n%s", out)
+	}
+	if strings.Join(res.Skipped, ",") != "D" {
+		t.Errorf("skipped = %v, want [D]", res.Skipped)
+	}
+	data, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(data), "call"); n != 1 {
+		t.Errorf("the finished branch's agent ran %d times, want once", n)
+	}
+}
