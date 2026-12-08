@@ -158,6 +158,7 @@
               <a href="#stdlib" data-toc data-pt="Biblioteca padrão">Standard library</a>
               <a href="#native" data-toc data-pt="Operações nativas">Native operations</a>
               <a href="#tests" data-toc data-pt="Testes">Tests</a>
+              <a href="#evals" data-toc data-pt="Evals">Evals</a>
               <a href="#cli" data-toc data-pt="CLI e diagnóstico">CLI and diagnostics</a>
               <a href="#security" data-toc data-pt="Segurança">Security</a>
             </div>
@@ -2351,6 +2352,66 @@ test guarded_retry_test {
 </details>
 </section>
 
+<section class="feature doc-section" id="evals" data-title="eval evals mhl eval score scorer threshold baseline regression tolerance cases jsonl repeat concurrency variation judge llm as judge report quality measure ci">
+<h2><code>eval</code></h2>
+
+<p class="feature-lede">A test says whether a workflow does what it should; an eval measures how well it does it. An <code>eval</code> runs a workflow over a set of cases, scores every run from 0 to 1, and fails when a score falls below its threshold or below an earlier run — so a new prompt, model or variant can be measured before it is merged.</p>
+
+<pre class="code-block"><code class="language-mhl">agent Judge {
+    command: "claude"
+    args: ["-p", "${prompt}"]
+}
+
+tool Rubric {
+    order(c: object, run: object): number -> {
+        if (run.output.order == c.expected.order) { return 1 }
+        return 0
+    }
+}
+
+/// How well Triage classifies support tickets.
+eval TriageQuality {
+    workflow: Triage
+    cases: "tickets.jsonl"
+    repeat: 3
+    concurrency: 4
+    score: {
+        category: (c, run) -> run.output.category == c.expected.category
+        order: Rubric.order
+        polite: (c, run) -> Judge.run(prompt: "Is this reply polite? Answer yes or no. " + run.output.reply).trim() == "yes"
+        fast: (c, run) -> run.ms < 30000
+    }
+    threshold: { category: 0.9, polite: 0.8 }
+}</code></pre>
+
+<pre class="code-block"><code class="language-sh">mhl eval evals/ -o main.json                       # on main: record a baseline
+mhl eval evals/ --baseline main.json --tolerance 0.05   # on a branch: compare</code></pre>
+
+<div class="table-scroll"><table class="doc-table">
+<thead><tr><th scope="col">Property</th><th scope="col">Value</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>workflow</code></th><td><code>Name</code></td><td>Required. The pipeline or workflow each case runs. A <code>loop</code> one cannot be evaluated yet.</td></tr>
+<tr><th scope="row"><code>cases</code></th><td><code>"cases.jsonl" · [{input: {...}, expected: ...}]</code></td><td>Required. A JSON Lines file, relative to the declaring file, with one case object per line (blank lines skipped), or an expression yielding an array of cases.</td></tr>
+<tr><th scope="row"><code>repeat</code></th><td><code>3</code></td><td>Runs per case, default 1. More than one shows how much a case's runs disagree.</td></tr>
+<tr><th scope="row"><code>concurrency</code></th><td><code>4</code></td><td>Runs at once, default 1.</td></tr>
+<tr><th scope="row"><code>score</code></th><td><code>{name: (case, run) -> ..., name: Tool.method}</code></td><td>Required. The scorers, by name.</td></tr>
+<tr><th scope="row"><code>threshold</code></th><td><code>{name: 0.9}</code></td><td>The lowest mean, from 0 to 1, a scorer may reach.</td></tr>
+</tbody></table></div>
+
+<details class="doc-note"><summary id="eval-rules">Eval rules</summary>
+<ul>
+    <li>Only <code>mhl eval</code> runs an eval; <code>mhl run</code>, <code>mhl test</code> and the servers ignore it, and adding one does not change the digest a <code>--resume</code> checks. An eval belongs to its file: importing the file does not import its evals.</li>
+    <li>A case is an object. Its <code>input</code> object (default <code>{}</code>) is the workflow's inputs, its <code>decisions</code> array answers the run's gates in order, as in <a href="#tests"><code>Name.run(inputs:, decisions:)</code></a>, and its <code>id</code> names it in the report (default <code>#n</code>, 1-based). Every other field, such as <code>expected</code>, is free: the scorers read it.</li>
+    <li>Each case runs its workflow <code>repeat</code> times in a disposable environment, exactly as a test's <code>Name.run(...)</code> does. The run object is the one <code>Name.run</code> returns — <code>ok</code>, <code>state</code>, <code>output</code>, <code>vars</code>, <code>error</code> and the rest — plus <code>ms</code>, the run's duration. A run that fails, and a case whose inputs the workflow refuses, is still scored, with <code>state</code> <code>"failed"</code>: check <code>run.ok</code> where it matters.</li>
+    <li>A scorer is a two-parameter lambda, <code>(case, run) -> ...</code>, or a reference to a declared, non-<code>internal</code> tool method that accepts the case and the run. It returns a number from 0 to 1, or <code>true</code> (1) or <code>false</code> (0). A scorer MAY call an agent, which makes an LLM the judge. A scorer that raises, or returns anything else, scores 0 for that run; the error is reported, and the eval goes on.</li>
+    <li>For each scorer, <code>mhl eval</code> reports the mean over every run, the lowest and highest score, and the <em>variation</em>: the mean, over cases, of the standard deviation of a case's runs — 0 when every run of every case scored the same. A scorer fails the eval when its mean is below its <code>threshold</code>, or more than <code>--tolerance</code> (default 0) below the mean the <code>--baseline</code> report recorded for the same eval and scorer, compared at 4 decimal places as reported. The command exits non-zero when an eval fails or cannot run.</li>
+    <li>Agents do not answer from their <code>cache:</code> unless <code>--cache</code> is given, so every repeat calls the model; a fresh reply still replaces the cached one, as under <code>mhl run --no-cache</code>. <code>--cache</code> suits tuning scorers without paying for the model again.</li>
+    <li>The JSON report (<code>-o</code>, <code>--format json</code>) holds <code>version</code>, <code>ok</code>, and per eval its scorers' <code>mean</code>, <code>min</code>, <code>max</code>, <code>variation</code>, <code>errors</code>, <code>threshold</code>, <code>baseline</code> and <code>delta</code>, and every run's <code>state</code>, <code>error</code>, <code>scores</code> and scorer <code>errors</code>, redacted. It never holds a run's output.</li>
+    <li>With tracing on (<code>MHL_TELEMETRY</code>), an eval is an <code>mhl.eval</code> span with one <code>mhl.eval.run</code> child per run; the workflow's and the scorers' agent calls nest under their run.</li>
+</ul>
+</details>
+</section>
+
 <section class="feature doc-section" id="cli" data-title="cli init run test lint graph jsonl events ide lsp serve mcp a2a version security credentials env diagnostics install streamable http post mcp session id run start status resume cancel list async long-running poll step progress checkpoint per_step state-dir human-in-the-loop hitl approval gate fail resumable token origin">
 <h2 data-pt="CLI e diagnóstico">CLI and diagnostics</h2>
 
@@ -2377,6 +2438,7 @@ test guarded_retry_test {
             <div class="cli-command"><code>mhl graph flow.mh</code><span>print every workflow's control-flow graph as JSON: steps and parallel groups (nodes, each with the agent/tool calls it makes), fall-through / <code>goto</code> / <code>goto match</code> / <code>route</code> / terminal transitions (edges), the declarations a step can call (a <code>tool</code>'s methods with their parameters, return type and header/body spans, and its call sites), and parse/lint diagnostics — each node and edge with the byte span it came from, so an editor can turn a graph edit into a text edit; <code>--stdin</code> graphs an unsaved buffer. <code>--merged</code> draws a <code>partial</code> workflow whole — every fragment in the file's import closure (or in <code>--root entry.mh</code>'s), in run order — each member from another fragment carrying that file's path in <code>"file"</code>; a fragment graphed alone without its <code>entry</code> step has no start edge. A file that does not parse reports <code>"ok": false</code> and still exits 0. Meant for editors and visual workflow tools</span></div>
             <div class="cli-command"><code>mhl test file.mh</code><span>run assertions</span></div>
             <div class="cli-command"><code>mhl test directory/</code><span>discover tests recursively</span></div>
+            <div class="cli-command"><code>mhl eval evals/ -o report.json</code><span>run every <a href="#evals"><code>eval</code></a> in a file or under a directory and score its workflow over its cases; <code>--baseline report.json [--tolerance 0.05]</code> compares each mean with an earlier report, <code>--repeat</code>/<code>--concurrency</code> replace the declared ones, <code>--cache</code> lets agents answer from their <code>cache:</code>, <code>--eval Name</code> picks one, <code>--format json</code> prints the report, <code>--verbose</code> each run's output. Exits non-zero below a threshold, on a regression, or when an eval cannot run</span></div>
             <div class="cli-command"><code>mhl lint .</code><span>validate syntax, types, and references; an <code>error:</code> fails it, a <code>warning:</code> (advice, such as a <code>goto</code> into the middle of another stage) is listed and does not — nor does it block <code>mhl run --dry-run</code></span></div>
             <div class="cli-command"><code>mhl lsp</code><span>start the language server over stdio (used by the VS&nbsp;Code extension)</span></div>
             <div class="cli-command"><code>mhl pack dir/ -o workflows.dmpk</code><span>seal a workflow directory into an encrypted pack for <code>serve mcp --workflows-pack</code>; key in <code>MHL_SERVE_WORKFLOWS_KEY</code>, or <code>--new-key</code> generates one and prints it as the only stdout line</span></div>
@@ -2467,7 +2529,7 @@ test guarded_retry_test {
 
 <pre class="grammar-block">program        ::= declaration*
 declaration    ::= ["export"] (import | agent | router | prompt | skill | memory | tool
-                    | extension | extensible | pipeline | workflow-alias | type-alias | enum | schema | test)
+                    | extension | extensible | pipeline | workflow-alias | type-alias | enum | schema | test | eval)
 schema         ::= "schema" Identifier "from" String
 import         ::= "import" "{" import-item ("," import-item)* "}" "from" String
                  | "import" String
@@ -2515,6 +2577,7 @@ block          ::= "{" statement* "}"</pre>
 <pre class="grammar-block">enum           ::= "enum" Identifier "{" [Identifier (","? Identifier)* ","?] "}"
 agent          ::= "agent" Identifier "{" property* "}"
 router         ::= "router" Identifier "{" property* "}"
+eval           ::= "eval" Identifier "{" property* "}"
 prompt         ::= "prompt" Identifier "(" [parameter ("," parameter)*] ")"
                    ("from" String | "{" expression "}" | "{" prompt-arm+ "}")
 prompt-arm     ::= ("default" | "for" String) ("from" String | "{" expression "}")
@@ -2565,7 +2628,7 @@ test           ::= "test" Identifier "{" describe* "}"
 describe       ::= "describe" Identifier block
 property       ::= Identifier ":" expression</pre>
 
-<p>A declaration body (<code>agent</code>, <code>router</code>, <code>memory</code>, <code>extension</code>, and the property members of a pipeline) is a sequence of <code>property</code> productions. Whitespace, including line breaks, is ignored between tokens; multiple properties MAY appear on the same line. Commas separate the fields of an <em>object literal</em> — the value on the right of a property — never the properties of a declaration body itself.</p>
+<p>A declaration body (<code>agent</code>, <code>router</code>, <code>eval</code>, <code>memory</code>, <code>extension</code>, and the property members of a pipeline) is a sequence of <code>property</code> productions. Whitespace, including line breaks, is ignored between tokens; multiple properties MAY appear on the same line. Commas separate the fields of an <em>object literal</em> — the value on the right of a property — never the properties of a declaration body itself.</p>
 
 <p>Implementations MAY expose richer diagnostic positions, syntax highlighting, completion, or generated schemas. Those facilities do not alter the source grammar.</p>
 

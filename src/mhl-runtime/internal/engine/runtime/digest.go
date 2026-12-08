@@ -62,7 +62,7 @@ func DefinitionDigest(prog *ast.Program, pipeline string) string {
 		if d == nil {
 			continue
 		}
-		if d.Test != nil {
+		if d.Test != nil || d.Eval != nil {
 			continue
 		}
 		if d.Pipeline != nil && d.Pipeline.Name != runs {

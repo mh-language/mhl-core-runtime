@@ -43,7 +43,7 @@ func enclosingPipelineName(text string, pos position) (name string, ok bool) {
 		switch stack[i].Kind {
 		case blockPipeline, blockLoopPipeline:
 			return stack[i].Name, true
-		case blockTool, blockAgent, blockRouter, blockExtension:
+		case blockTool, blockAgent, blockRouter, blockEval, blockExtension:
 			// None of these can nest inside, or be nested inside, a
 			// pipeline/workflow body — stop looking outward.
 			return "", false

@@ -111,6 +111,7 @@ func source(path, src string, cache *importCache) []Finding {
 	findings = append(findings, checkAgentSkillsProperty(path, merged)...)
 	findings = append(findings, checkAgentSystemPromptBody(path, merged, aliases)...)
 	findings = append(findings, checkRouterProperties(path, merged)...)
+	findings = append(findings, checkEvals(path, merged)...)
 	findings = append(findings, checkRouterAgentRefs(path, merged)...)
 	findings = append(findings, checkRouterDeciderRef(path, merged)...)
 	findings = append(findings, checkRouterDecidable(path, merged)...)

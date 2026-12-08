@@ -14,7 +14,7 @@ Por impacto, a maior lacuna é um engine que chame as APIs dos modelos com loop 
 4. **Sandbox de execução.** Esforço alto, entregue em fases. A fase 1, isolar o servidor num container, é barata e corre junto com o tracing.
 5. **Engine de API com loop de ferramentas.** Maior impacto e maior esforço; depende de decidir se o agente passa a declarar ferramentas.
 
-**Andamento.** O tracing, a fase 1 do sandbox e os guardrails estão feitos (veja a situação nas Lacunas 4, 2 e 3). O próximo passo é evals com score.
+**Andamento.** O tracing, a fase 1 do sandbox, os guardrails e os evals estão feitos (veja a situação nas Lacunas 4, 2, 3 e 5). O próximo passo são as fases 2 e 3 do sandbox.
 
 ## Escopo e método
 
@@ -197,6 +197,16 @@ O `mhl test` verifica se um workflow faz o que deveria, mas é binário e determ
 
 **Esforço.** Médio. As decisões são se `eval` é uma declaração nova ou uma extensão do `test`, e se o cache de agente fica ligado por padrão (economiza, mas esconde variação).
 
+**Situação.** Feita como proposta: `eval` é uma declaração nova, que só o `mhl eval` roda, e o cache de agente fica desligado, com `--cache` para ligar. Estas regras foram acrescentadas:
+
+- `cases` aceita um arquivo jsonl relativo ao arquivo da declaração ou uma expressão que dá um array. Um caso tem `input`, `expected`, e opcionalmente `id` e `decisions`. Os outros campos vão para os scorers.
+- Um scorer também pode ser um `Tool.method`. Ele devolve um número de 0 a 1, `true` ou `false`. Se lança um erro ou devolve outra coisa, a nota da execução é 0 e o erro aparece no relatório, sem parar o eval.
+- Uma execução que falha, ou um caso que o workflow recusa, recebe nota assim mesmo, com `state: "failed"`. O resultado ganha `ms`, a duração da execução.
+- A variação é a média, entre os casos, do desvio padrão das repetições de cada caso.
+- A comparação com o `--baseline` usa a média arredondada a 4 casas, como o relatório grava. `--tolerance` dá a folga.
+- Um `loop workflow` ainda não pode ser avaliado. O relatório nunca grava a saída de uma execução, e os erros passam pela redação.
+- Um eval não é importado com o arquivo e não muda o digest do checkpoint. Com tracing, cada eval é um span `mhl.eval`, com um `mhl.eval.run` por execução.
+
 ## O que fica de fora por desenho
 
 Dois itens da tabela de referência não são lacunas do mhl, porque pertencem ao agente que ele chama.
@@ -223,8 +233,8 @@ Sequência sugerida e o que cada passo destrava:
 
 1. **Tracing com OpenTelemetry**, com a fase 1 do sandbox em paralelo, já que esta é só documentação e teste. O tracing dá os spans que os passos seguintes emitem. _Feito: os dois estão na `main`._
 2. **Guardrails de conteúdo.** O evento `guard` e o `Kind` novo já nascem visíveis nos traces. _Feito._
-3. **Evals com score.** Medem o efeito de guardrails, prompts e modelos antes do merge. _Próximo._
-4. **Sandbox, fases 2 e 3.**
+3. **Evals com score.** Medem o efeito de guardrails, prompts e modelos antes do merge. _Feito._
+4. **Sandbox, fases 2 e 3.** _Próximo._
 5. **Engine de API com loop de ferramentas.** Usa o tracing para os passos internos, os guardrails nas ferramentas e os evals para validar a troca de engine.
 
 ## Decisões em aberto
@@ -235,6 +245,6 @@ Sete decisões destravam as propostas; as três primeiras mudam o desenho da lin
 - [ ] O engine de API sai como pacote oficial, com um kind `model`, ou como adapter embutido no runtime?
 - [x] `guardrail` entra no conjunto fechado de `StepError.Kind`? Isso muda o contrato do `reason` em `stop_failure`. Sim: o `stop_failure` recebe `reason: "guardrail"`, e quem trata outros motivos não muda.
 - [x] O SDK do OpenTelemetry entra como dependência do runtime ou fica atrás de uma build tag? Nenhum dos dois: o core fica neutro e o OpenTelemetry vive no pacote `mhl.otel`, do kind `telemetry`.
-- [ ] `eval` é uma declaração nova ou uma extensão do `test`? E o cache de agente fica ligado por padrão nos evals?
+- [x] `eval` é uma declaração nova ou uma extensão do `test`? E o cache de agente fica ligado por padrão nos evals? Uma declaração nova, que só o `mhl eval` roda. O cache fica desligado, e `--cache` o liga.
 - [ ] O sandbox por chamada pode exigir Docker ou Podman como dependência opcional?
 - [ ] Um agente `cli/*` deve poder continuar a mesma conversa em vários steps, em vez de começar do zero a cada chamada?

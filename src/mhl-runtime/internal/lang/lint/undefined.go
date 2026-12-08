@@ -116,6 +116,15 @@ func checkUndefinedNames(file string, prog *ast.Program, aliases map[string]type
 				u.stmts(d.Body, collectVarNames(prog, d.Body, nil, nil))
 			}
 			u.inTest = false
+		case decl.Eval != nil:
+			// An eval's properties are evaluated at the top level: only
+			// declared names and a scorer's own parameters resolve, so the
+			// scope is exact and a bare unknown name is reported too.
+			u.strict, u.inEval = true, true
+			for _, p := range decl.Eval.Props {
+				u.expr(p.Value, map[string]types.Type{})
+			}
+			u.strict, u.inEval = false, false
 		}
 	}
 	return u.findings
@@ -136,8 +145,10 @@ type undefWalker struct {
 	// deferInterp > 0 while walking arguments whose interpolation the
 	// runtime resolves in a scope lint cannot reproduce (isAgentDispatch).
 	deferInterp int
-	// inTest is set while walking a test's describe bodies.
+	// inTest is set while walking a test's describe bodies, inEval while
+	// walking an eval's properties.
 	inTest bool
+	inEval bool
 	// tool is the tool whose methods are being walked, nil elsewhere.
 	tool *ast.Tool
 	// strict also reports a bare identifier (no trailer) that resolves to
@@ -387,7 +398,11 @@ func (u *undefWalker) postfix(p *ast.Postfix, scope map[string]types.Type, pos l
 		if u.interpAt.Line > 0 {
 			at = u.interpAt
 		}
-		u.report(at, "undefined name %q (not an input of this agent, a builtin, or a declared/imported name — declare it as an input)", name)
+		if u.inEval {
+			u.report(at, "undefined name %q (not a scorer parameter, a builtin, or a declared/imported name)", name)
+		} else {
+			u.report(at, "undefined name %q (not an input of this agent, a builtin, or a declared/imported name — declare it as an input)", name)
+		}
 	}
 	u.internalCall(p, scope, pos)
 	u.primary(p.Primary, scope, pos)

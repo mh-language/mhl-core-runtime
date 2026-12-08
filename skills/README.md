@@ -12,7 +12,7 @@ matches the task.
 | [mhl-workflows](mhl-workflows/SKILL.md) | Pipelines and workflows: steps, branching, loops, concurrency, pause, resume |
 | [mhl-agents](mhl-agents/SKILL.md) | Agents, prompts, routers, skills, structured output, resilience |
 | [mhl-tools](mhl-tools/SKILL.md) | Tools, native ops, memory, MCP and A2A clients, credentials |
-| [mhl-testing](mhl-testing/SKILL.md) | Hermetic tests, agent mocks, workflow assertions, reading failures |
+| [mhl-testing](mhl-testing/SKILL.md) | Hermetic tests, agent mocks, workflow assertions, evals over a dataset, reading failures |
 | [mhl-serving](mhl-serving/SKILL.md) | `mhl serve`: workflows as MCP tools and A2A skills, hardening, `mhl pack` |
 
 The shared [code layout conventions](mhl-language/SKILL.md#code-layout) keep method

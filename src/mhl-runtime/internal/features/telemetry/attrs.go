@@ -53,6 +53,12 @@ const (
 	GuardCheck  = Key("mhl.guard.check") // Tool.method, or #n (1-based)
 	GuardPassed = Key("mhl.guard.passed")
 
+	// Eval span ("mhl.eval <eval>", `mhl eval`) and one child per run of a
+	// case ("mhl.eval.run"). Neither records a case, an output or a score.
+	Eval       = Key("mhl.eval")
+	EvalCase   = Key("mhl.eval.case")   // 1-based
+	EvalRepeat = Key("mhl.eval.repeat") // 1-based
+
 	// Native op span ("mhl.op <namespace.op>") and extension call span
 	// ("mhl.extension <Name>.<method>").
 	Op            = Key("mhl.op")

@@ -358,6 +358,15 @@ agent X {
 			want: []string{"requests_per_minute", "concurrency", "on_exceeded"},
 		},
 		{
+			name: "inside an eval body",
+			src: `
+eval Quality {
+    §
+}
+`,
+			want: []string{"workflow", "cases", "repeat", "concurrency", "score", "threshold"},
+		},
+		{
 			name: "inside agent guard object",
 			src: `
 agent X {

@@ -49,6 +49,7 @@ type Declaration struct {
 	Type       *TypeAlias     `parser:"| @@"`
 	Enum       *Enum          `parser:"| @@"`
 	Schema     *Schema        `parser:"| @@" digest:"omitzero"`
+	Eval       *Eval          `parser:"| @@" digest:"omitzero"`
 	Test       *Test          `parser:"| @@ )"`
 }
 

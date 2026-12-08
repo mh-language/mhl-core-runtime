@@ -1,0 +1,4 @@
+{"id": "refund", "input": {"ticket": "I want my money back for order 1042"}, "expected": {"category": "billing", "order": "1042"}}
+{"id": "login", "input": {"ticket": "I cannot log in since yesterday"}, "expected": {"category": "access"}}
+{"id": "crash", "input": {"ticket": "The app crashes when I open order 77"}, "expected": {"category": "bug", "order": "77"}}
+{"id": "invoice", "input": {"ticket": "Please resend the invoice for order 9"}, "expected": {"category": "billing", "order": "9"}}

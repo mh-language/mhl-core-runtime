@@ -1,6 +1,6 @@
 ---
 name: mhl-testing
-description: Test and validate mhl programs. Use for test and describe blocks, mocking agents without calling an LLM, asserting workflow outcomes with Name.run, and reading mhl lint, mhl test or mhl run --dry-run results.
+description: Test, validate and evaluate mhl programs. Use for test and describe blocks, mocking agents without calling an LLM, asserting workflow outcomes with Name.run, scoring a workflow over a dataset with eval and mhl eval, and reading mhl lint, mhl test, mhl eval or mhl run --dry-run results.
 ---
 
 # mhl testing
@@ -15,6 +15,7 @@ blocks, each a fresh scope running ordinary statements plus assertions. Tests mu
 |---|---|---|
 | `mhl lint <path>` | syntax, types, names, imports, agent config | instant |
 | `mhl test <path>` | behavior of tools, prompts, workflow control flow | fast, hermetic if you keep it so |
+| `mhl eval <path>` | how *well* a workflow does over a dataset: scores, thresholds, regressions | real model calls, by design |
 | `mhl run x.mh --dry-run --input k=v` | input contract and static step plan | instant, runs nothing |
 | `mhl run x.mh` | the real thing | real agents, real effects |
 
@@ -201,6 +202,72 @@ test gate {
 - Only `mem` variables and checkpoints are sandboxed. `fs`, `cmd`, `git`, agents and
   `memory` files are real and run in the working directory, so write under a throwaway
   path and clean it up, for example with `dir.clear(".mhl/test-tmp")`.
+
+## Measuring quality with `eval`
+
+A test asserts; an eval measures. An `eval` runs a workflow over a set of cases with the
+real agents, scores every run from 0 to 1, and fails when a mean drops below its threshold
+or below an earlier report. Only `mhl eval` runs it; `mhl run` and `mhl test` ignore it.
+
+```mh
+agent Classifier {
+    command: "sh"
+    args: ["-c", "case \"$0\" in *invoice*) echo billing;; *) echo bug;; esac"]
+}
+
+workflow Triage {
+    input ticket: string
+    var category = ""
+    output: { category: category }
+
+    step Classify {
+        category = Classifier.run(prompt: ticket).trim()
+    }
+}
+
+tool Rubric {
+    exact(c: object, run: object): number -> {
+        if (!run.ok) { return 0 }
+        if (run.output.category == c.expected) { return 1 }
+        return 0
+    }
+}
+
+eval TriageQuality {
+    workflow: Triage
+    cases: [
+        { id: "invoice", input: { ticket: "my invoice is wrong" }, expected: "billing" },
+        { id: "crash", input: { ticket: "the app crashes" }, expected: "bug" }
+    ]
+    repeat: 3
+    score: {
+        exact: Rubric.exact
+        fast: (c, run) -> run.ms < 30000
+    }
+    threshold: { exact: 0.9 }
+}
+```
+
+- `cases` is usually a path, `cases: "cases.jsonl"`, relative to the file: one case object
+  per line, `{"id": ..., "input": {...}, "expected": ...}`, plus `decisions` for a gated
+  workflow and any field a scorer reads.
+- A scorer is `(case, run) -> ...` or a `Tool.method` taking both. `run` is what
+  `Name.run` returns, plus `ms`. It returns a number from 0 to 1, or `true`/`false`.
+  Anything else, or an error, scores 0 and is reported, so check `run.ok` first when a
+  failed run must not earn points. A scorer may call an agent: an LLM as judge.
+- Read a field the case may lack with `c.expected.get("order", null)`, not `c.expected.order`.
+- `repeat` exposes nondeterminism: `variation` is how much a case's runs disagree.
+- Agents ignore `cache:` unless `--cache`, so every repeat pays for a model call.
+- A `loop workflow` cannot be evaluated yet.
+
+```sh
+mhl eval evals/ -o main.json                            # on main: record a baseline
+mhl eval evals/ --baseline main.json --tolerance 0.05   # on a branch: fail on a regression
+mhl eval evals/ --eval TriageQuality --repeat 1 --cache # tune scorers without new calls
+```
+
+Evals call real models and cost money: run them before merging a prompt, model or variant
+change, not on every save as you would `mhl test`.
 
 ## What to cover
 

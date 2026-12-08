@@ -57,7 +57,7 @@ func init() {
 // returns a non-nil error on failure.
 func Run(args []string, out io.Writer) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: mhl <command> [args]\n  commands: init, run, test, lint, graph, lsp, serve, pack, extension, version, help\n  run `mhl help` for details")
+		return fmt.Errorf("usage: mhl <command> [args]\n  commands: init, run, test, eval, lint, graph, lsp, serve, pack, extension, version, help\n  run `mhl help` for details")
 	}
 	switch args[0] {
 	case "help", "-h", "--help":
@@ -75,6 +75,8 @@ func Run(args []string, out io.Writer) error {
 		return runPipeline(args[1:], out)
 	case "test":
 		return runTests(args[1:], out)
+	case "eval":
+		return runEvals(args[1:], out)
 	case "lint":
 		return runLint(args[1:], out)
 	case "graph":

@@ -10,7 +10,7 @@ import (
 // member-access position.
 var keywords = []string{
 	"agent", "router", "memory", "tool", "prompt", "schema", "internal", "pipeline", "workflow", "extension", "extensible", "loop", "partial",
-	"import", "from", "as", "export", "input", "step", "entry", "test", "describe",
+	"import", "from", "as", "export", "input", "step", "entry", "test", "describe", "eval",
 	"var", "const", "type", "enum", "match", "if", "else", "while", "for", "in", "try", "catch", "finally",
 	"return", "break", "goto", "route", "on", "spawn", "concurrency", "wait", "collect", "parallel", "merge", "stage", "timeout", "max", "ref", "with", "true", "false", "null",
 	"kind", "manifest", "properties",

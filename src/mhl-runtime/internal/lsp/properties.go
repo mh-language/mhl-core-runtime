@@ -147,6 +147,16 @@ var routerPropertyItems = func() []completionItem {
 	return items
 }()
 
+// evalPropertyItems lists an `eval` body's properties, derived from
+// ast.EvalBodyProperties like routerPropertyItems.
+var evalPropertyItems = func() []completionItem {
+	items := make([]completionItem, 0, len(ast.EvalBodyProperties))
+	for _, p := range ast.EvalBodyProperties {
+		items = append(items, propertyItem(p.Name, p.Doc))
+	}
+	return items
+}()
+
 // retryFieldItems mirrors agentRetry's field switch. backoff is listed even
 // though ast.AgentRetryConfig rejects any value other than "exponential" —
 // it's valid syntax, just constrained to the one implemented value.
@@ -205,6 +215,8 @@ func propertyItemsFor(path string, stack []blockRef) []completionItem {
 		return append(items, agentPropertyItems...)
 	case blockRouter:
 		return routerPropertyItems
+	case blockEval:
+		return evalPropertyItems
 	case blockCheckpoint:
 		return checkpointFieldItems
 	case blockSpawn:

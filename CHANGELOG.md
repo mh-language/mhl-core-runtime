@@ -12,6 +12,19 @@ Per-tag release notes are also generated automatically on the
 
 ### Added
 
+- **Evals: `eval` and `mhl eval`.** An `eval` declaration scores a workflow over a set of
+  cases: `workflow`, `cases` (a JSON Lines file beside it, or an array), `repeat`,
+  `concurrency`, `score` (named scorers, each a `(case, run)` lambda or a `Tool.method`,
+  returning a number from 0 to 1 or `true`/`false`) and `threshold`. Each case runs as a
+  test's `Name.run(inputs:, decisions:)` would, and its run gains `ms`. A scorer that raises
+  or returns anything else scores 0, and the error is reported. `mhl eval <file|dir>`
+  reports each scorer's mean, min, max and variation across repeats. It fails when a mean
+  is below its threshold, or more than `--tolerance` below the `--baseline` report. `-o`
+  writes that report as JSON. Agents skip their `cache:` unless `--cache` is given.
+  `--repeat`, `--concurrency` and `--eval` override the declaration. `mhl run`, `mhl test`
+  and the servers ignore evals, and an eval does not change a pipeline's checkpoint
+  digest. With tracing on, each eval is an `mhl.eval` span with one `mhl.eval.run` per run.
+
 - **Guardrails on agent calls.** An agent's `guard: { input: [...], output: [...] }` lists
   checks its calls must pass. A check is a one-parameter lambda or a `Tool.method` that
   takes the text. It returns `true`, `false` or `{ok, reason}`. `input` checks read the

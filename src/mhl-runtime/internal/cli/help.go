@@ -31,6 +31,7 @@ Commands:
   init [dir]                 Scaffold a project: main.mh, mhlproj.json, .mhl/skills
   run <file.mh> [flags]      Execute a pipeline or workflow
   test <file.mh|dir>         Run every test { ... } block in a file or directory
+  eval <file.mh|dir> [flags] Score workflows over cases: every eval { ... } block
   lint [dir]                 Statically check .mh files (default ".")
   graph <file.mh> [--stdin] [--merged]  Print a file's workflow control-flow graph as JSON
   lsp                        Start the language server over stdio (used by mhl-vscode)
@@ -56,6 +57,7 @@ Examples:
   mhl run main.mh --input name=World
   mhl run pipeline.mh --resume --format json
   mhl test ./sample/features
+  mhl eval ./evals --baseline main.json -o report.json
   mhl serve mcp --http --addr :8080 ./workflows
 
 Language reference: https://mh-language.github.io/mhl-core-runtime/reference.html
@@ -168,6 +170,32 @@ each --env-file instead); variables already set always win.
 
   mhl test main.mh
   mhl test ./sample/features
+`,
+	"eval": `mhl eval <file.mh|dir> [flags]
+
+Run every eval { ... } block: each case of its cases runs its workflow
+(repeat times), and every scorer scores each run from 0 to 1. Print each
+scorer's mean — and, with more than one repeat, how much a case's repeats
+disagree — against its threshold. Exit non-zero when a scorer's mean is
+below its threshold, falls more than --tolerance below the --baseline
+report, or an eval cannot run. Agents do not answer from their cache:
+unless --cache is given, so every repeat calls the model. Like run, it first
+loads ./.env (or each --env-file instead).
+
+  --eval <name>              Run only this eval (repeatable)
+  --repeat N                 Runs per case, replacing each eval's repeat:
+  --concurrency N            Runs at once, replacing each eval's concurrency:
+  --cache                    Let agents answer from their cache:
+  --baseline <report.json>   Compare each scorer's mean with an earlier report
+  --tolerance X              How far below the baseline a mean may fall (default 0)
+  -o, --output <path>        Write the JSON report to path
+  --format text|json         Print the report as text (default) or JSON
+  -v, --verbose              Print each run's own output
+  --env-file <path>          Load env vars from a file (repeatable; default ./.env)
+
+  mhl eval evals/quality.mh
+  mhl eval ./evals -o main.json
+  mhl eval ./evals --baseline main.json --tolerance 0.05
 `,
 	"pack": `mhl pack <dir> -o <file> [--new-key]
 

@@ -123,6 +123,26 @@ test t { describe d { are_equal(2, 2) } }
 	}
 }
 
+// Adding or editing an eval must not change the digest of the workflow it
+// measures: a checkpoint taken before stays resumable.
+func TestDefinitionDigestIgnoresEvals(t *testing.T) {
+	base := `
+workflow Release {
+    step Build { log("x") }
+}
+`
+	withEval := base + `
+eval Quality {
+    workflow: Release
+    cases: [{ input: {} }]
+    score: { ok: (c, run) -> run.ok }
+}
+`
+	if digestOfPipeline(t, base, "Release") != digestOfPipeline(t, withEval, "Release") {
+		t.Fatal("adding an eval changed Release's digest")
+	}
+}
+
 // A shared declaration the pipeline can reference (an agent) is still in the
 // digest.
 func TestDefinitionDigestIncludesSharedDeclarations(t *testing.T) {

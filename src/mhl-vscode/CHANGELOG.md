@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Highlights `eval`, the declaration `mhl eval` runs.
+
 ## 0.22.0
 
 ### Changed

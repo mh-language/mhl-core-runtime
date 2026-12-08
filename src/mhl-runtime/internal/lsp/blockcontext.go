@@ -29,6 +29,7 @@ const (
 	blockCache
 	blockRateLimit
 	blockGuard
+	blockEval
 	blockExtension // an `extension <kind> <Name>` body; ExtKind carries the kind
 	blockTool      // a `tool <Name>` body; Name carries the tool's declared name
 
@@ -89,6 +90,7 @@ var headerRe = []struct {
 	{blockTool, regexp.MustCompile(`\btool\s+(\w+)\s*$`)},
 	{blockAgent, regexp.MustCompile(`\bagent\s+\w*\s*$`)}, // \w* (not \w+): an inline `fallback: [agent { ... }]` literal has no name
 	{blockRouter, regexp.MustCompile(`\brouter\s+\w+\s*$`)},
+	{blockEval, regexp.MustCompile(`\beval\s+\w+\s*$`)},
 	{blockParallel, regexp.MustCompile(`\bparallel\s+(\w+)(?:\s+timeout\s+\S+)?\s*$`)},
 	{blockMerge, regexp.MustCompile(`\bmerge(?:\s*\(\s*(\w*)\s*\))?\s*$`)},
 	{blockCheckpoint, regexp.MustCompile(`\bcheckpoint\s*:\s*$`)},

@@ -128,6 +128,8 @@ este índice cobre apenas o que tem exemplo executável aqui.
   → [agent_command_env_with_declarative_fallback.mh](features/agents/agent_command_env_with_declarative_fallback.mh)
 - **`.equals()` / `.deep_equal()`** — comparação profunda de valores.
   → [equals_is_a_deep_comparison.mh](syntax/array_collection_ops/equals_is_a_deep_comparison.mh)
+- **`eval`** (`mhl eval`) — mede um workflow sobre um conjunto de casos, com notas de 0 a 1, limiares e comparação com um relatório anterior.
+  → [features/evals/](features/evals/README.md)
 - **`extension`** — `extension <kind> <Name> [from "<id>"] { ... }`.
   → [syntax/extension_declaration/](syntax/extension_declaration/README.md) ·
   [features/mcp/](features/mcp/README.md) · [features/a2a/](features/a2a/README.md)

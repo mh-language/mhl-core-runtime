@@ -11,7 +11,7 @@ Run commands for the runtime from `src/mhl-runtime`:
 ```sh
 make build                 # Build dist/mhl (and sample/mhl)
 make test                  # Run all Go tests
-make functional-test       # Run `mhl test` over sample/syntax and sample/features
+make functional-test       # Run `mhl test` over sample/syntax and sample/features, `mhl eval` over sample/features/evals
 go vet ./...
 make release               # Cross-compile Linux, macOS, and Windows binaries
 make verify-release        # Build release targets and verify they are non-empty

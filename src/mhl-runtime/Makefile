@@ -69,6 +69,7 @@ functional-test: official-extensions
 	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) $(SAMPLE)/mhl lint $(SAMPLE)
 	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) $(SAMPLE)/mhl test $(SAMPLE)/syntax
 	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) $(SAMPLE)/mhl test $(SAMPLE)/features --env-file $(SAMPLE)/features/env/sample.env
+	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) $(SAMPLE)/mhl eval $(SAMPLE)/features/evals
 
 # refreshes the copy of the repo's skills/mhl-* that `mhl init` embeds into a
 # new project's .mhl/skills (go:embed cannot reach outside the module);

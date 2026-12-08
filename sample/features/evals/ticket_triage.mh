@@ -1,0 +1,65 @@
+// An eval measures a workflow over a set of cases, with a score instead of
+// pass/fail. `mhl eval` runs it (`mhl run` and `mhl test` ignore it):
+//
+//   mhl eval sample/features/evals -o report.json
+//   mhl eval sample/features/evals --baseline report.json
+//
+// Each case of tickets.jsonl runs Triage `repeat` times, as a test's
+// Triage.run(inputs: case.input) would. Every scorer gets the case and the
+// run and returns a number from 0 to 1, or true / false. A scorer's mean
+// below its threshold, or past --tolerance below the --baseline report,
+// fails the command.
+//
+// The agents here are shell commands, so the sample runs anywhere: swap
+// them for a real model and the eval is unchanged.
+
+// Classifies a support ticket: a category, and the order number it mentions.
+agent Classifier {
+    command: "sh"
+    args: ["-c", "case \"$0\" in *money*|*invoice*) c=billing;; *log\\ in*) c=access;; *) c=bug;; esac; o=$(printf '%s' \"$0\" | grep -o '[0-9][0-9]*' | head -1); printf '{\"category\":\"%s\",\"order\":\"%s\"}' \"$c\" \"$o\""]
+}
+
+// A judge: answers "yes" when the reply it is shown names a category.
+agent Judge {
+    command: "sh"
+    args: ["-c", "case \"$0\" in *category*) echo yes;; *) echo no;; esac"]
+}
+
+workflow Triage {
+    input ticket: string
+    var triaged = { category: "", order: "" }
+    output: { category: triaged.category, order: triaged.order }
+
+    step Classify {
+        triaged = json.parse(Classifier.run(prompt: ticket))
+    }
+}
+
+tool Rubric {
+    // The order number, when the case expects one; 1 when it does not.
+    order(c: object, run: object): number -> {
+        if (c.expected.get("order", null) == null) {
+            return 1
+        }
+        if (run.output.order == c.expected.order) {
+            return 1
+        }
+        return 0
+    }
+}
+
+/// How well Triage classifies support tickets.
+eval TriageQuality {
+    workflow: Triage
+    cases: "tickets.jsonl"
+    repeat: 2
+    concurrency: 4
+    score: {
+        category: (c, run) -> run.output.category == c.expected.category
+        order: Rubric.order
+        // LLM as judge: a scorer may call an agent.
+        judged: (c, run) -> Judge.run(prompt: "Does this name a category? " + json.stringify(run.output)) == "yes"
+        fast: (c, run) -> run.ms < 5000
+    }
+    threshold: { category: 0.75, order: 0.75 }
+}
