@@ -27,7 +27,7 @@ func TestRunStartPersistsDurableIntakeRecord(t *testing.T) {
 	t.Cleanup(func() { h.runsCancel(); _ = h.cps.Close() })
 
 	sess := &session{id: "s1"}
-	res := decodeResult(t, h.runStart(sess, mkMsg("run/start", map[string]any{
+	res := decodeResult(t, h.runStart(context.Background(), sess, mkMsg("run/start", map[string]any{
 		"name":      "P",
 		"arguments": map[string]any{"who": "alice"},
 	})))
@@ -78,7 +78,7 @@ func TestRunStartNoIntakeRecordWithoutCASStore(t *testing.T) {
 		toolName = w.Name
 		break
 	}
-	res := decodeResult(t, h.runStart(sess, mkMsg("run/start", map[string]any{"name": toolName})))
+	res := decodeResult(t, h.runStart(context.Background(), sess, mkMsg("run/start", map[string]any{"name": toolName})))
 	if _, ok := res["runId"].(string); !ok {
 		t.Fatalf("run/start gave no runId: %v", res)
 	}

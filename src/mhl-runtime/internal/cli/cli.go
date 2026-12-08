@@ -26,6 +26,7 @@ import (
 	"github.com/mh-language/mhl-core-runtime/internal/execsvc"
 	"github.com/mh-language/mhl-core-runtime/internal/extension/external"
 	"github.com/mh-language/mhl-core-runtime/internal/features/memory"
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/lint"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/mhfile"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/parser"
@@ -258,8 +259,14 @@ func runPipeline(args []string, out io.Writer) error {
 		stop()
 	}()
 
+	// Stderr, not out: --format json/jsonl keep stdout to their own records.
+	defer startTelemetry(os.Stderr)()
+	// A TRACEPARENT from whoever started this process makes the run a child
+	// of that caller's span.
+	runCtx := telemetry.ExtractEnv(ctx, os.Getenv)
+
 	req := execsvc.Request{
-		Context:     ctx,
+		Context:     runCtx,
 		Source:      file,
 		Workflow:    workflow,
 		Inputs:      inputs,

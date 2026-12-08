@@ -204,6 +204,7 @@ func runServeMCP(args []string, out io.Writer) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	defer startTelemetry(os.Stderr)()
 	defer loadSessionExtensions(os.Stderr)()
 
 	if httpMode {
@@ -345,6 +346,7 @@ func runServeA2A(args []string, out io.Writer) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	defer startTelemetry(os.Stderr)()
 	defer loadSessionExtensions(out)()
 
 	return a2aserver.ServeConfig(ctx, addr, dir, a2aserver.Config{

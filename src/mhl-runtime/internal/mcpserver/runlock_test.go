@@ -537,7 +537,7 @@ func TestRunResumeRefusedWhileLockedElsewhere(t *testing.T) {
 
 	resume := func(h *httpServer) *rpcMsg {
 		params, _ := json.Marshal(map[string]any{"runId": runID})
-		return h.runResume(&session{}, rpcMsg{ID: json.RawMessage("1"), Params: params})
+		return h.runResume(context.Background(), &session{}, rpcMsg{ID: json.RawMessage("1"), Params: params})
 	}
 
 	reply := resume(hB)

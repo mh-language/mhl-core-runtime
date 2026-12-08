@@ -31,6 +31,7 @@ import (
 	"github.com/mh-language/mhl-core-runtime/internal/engine/runtime"
 	"github.com/mh-language/mhl-core-runtime/internal/engine/value"
 	"github.com/mh-language/mhl-core-runtime/internal/features/memory"
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/parser"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/types"
@@ -324,10 +325,34 @@ func replayOf(prog *ast.Program, pipeline runtime.Pipeline, gate *runtime.Gate) 
 
 // Run executes the pipeline described by req.
 func Run(req Request) (*Result, error) {
-	runCtx := req.Context
-	if runCtx == nil {
-		runCtx = context.Background()
+	ctx := req.Context
+	if ctx == nil {
+		ctx = context.Background()
 	}
+	// One span covers the whole run; run names it after the workflow once it
+	// is known, and every step, agent call and op below is its child.
+	ctx, span := telemetry.Start(ctx, "mhl.run", telemetry.Resumed.Bool(req.Resume))
+	req.Context = ctx
+	res, err := run(req)
+	switch {
+	case err != nil:
+		span.SetAttributes(telemetry.State.String("failed"))
+	case res.Paused:
+		span.SetAttributes(telemetry.State.String("paused"))
+	case res.Broke:
+		span.SetAttributes(telemetry.State.String("broke"))
+	default:
+		span.SetAttributes(telemetry.State.String("completed"))
+	}
+	if err == nil && res.Loop {
+		span.SetAttributes(telemetry.Iterations.Int(res.Iterations))
+	}
+	telemetry.End(span, err)
+	return res, err
+}
+
+func run(req Request) (*Result, error) {
+	runCtx := req.Context
 	if req.NoCache {
 		runCtx = interpreter.WithoutAgentCache(runCtx)
 	}
@@ -421,6 +446,9 @@ func Run(req Request) (*Result, error) {
 
 	baseStore := runtime.NewStore(base)
 	sessionID := runtime.ResolveSession(baseStore, pipeline.Name, req.Session, req.Resume)
+	telemetry.Annotate(runCtx, "mhl.run "+pipeline.Name,
+		telemetry.Workflow.String(pipeline.Name), telemetry.Kind.String(pipeline.Kind),
+		telemetry.SessionID.String(sessionID))
 
 	// A decision answers the gate the suspended run waits at: checked
 	// against it here, before anything (a hook included) runs, and handed to
@@ -599,7 +627,7 @@ func Run(req Request) (*Result, error) {
 		return err
 	}
 
-	exec := func(stepCtx context.Context, step string, ctx *runtime.RunContext) error {
+	exec := func(stepCtx context.Context, step string, ctx *runtime.RunContext) (result error) {
 		pipeline.BindInputs(ctx.Vars, coercedInputs)
 		ctx.Vars["__last_step"] = step
 		if !ctx.Branch {
@@ -611,6 +639,28 @@ func Run(req Request) (*Result, error) {
 		}
 		fmt.Fprintf(stepOut, "step: %s\n", step)
 		index := int(atomic.AddInt64(&stepSeq, 1))
+		// The step's span covers its hooks too: a failing step_start or
+		// step_end fails the step.
+		stepCtx, span := telemetry.Start(stepCtx, "mhl.step "+step,
+			telemetry.Step.String(step), telemetry.StepIndex.Int(index))
+		if stage, _ := pipeline.StageNameOf(step).(string); stage != "" {
+			span.SetAttributes(telemetry.Stage.String(stage))
+		}
+		status, target := "failed", ""
+		defer func() {
+			if status == "ok" && result != nil {
+				status = "failed" // the step ran, then its step_end hook failed
+			}
+			span.SetAttributes(telemetry.StepStatus.String(status))
+			if target != "" {
+				span.SetAttributes(telemetry.GotoTarget.String(target))
+			}
+			var spanErr error
+			if status == "failed" {
+				spanErr = result
+			}
+			telemetry.End(span, spanErr)
+		}()
 		if req.OnStep != nil {
 			req.OnStep(step, index, stepTotal)
 		}
@@ -632,20 +682,22 @@ func Run(req Request) (*Result, error) {
 		pauseReason, isPause := interpreter.IsPause(stepErr)
 		isComplete := interpreter.IsComplete(stepErr)
 		gotoTarget, isGoto := interpreter.IsGoto(stepErr)
+		var endErr error
+		switch {
+		case isBreak:
+			status = "break"
+		case isPause:
+			status = "pause"
+		case isComplete:
+			status = "complete"
+		case isGoto:
+			status, target = "goto", gotoTarget
+		case stepErr != nil:
+			status, endErr = "failed", stepErr
+		default:
+			status = "ok"
+		}
 		if req.OnStepEnd != nil {
-			status, target, endErr := "ok", "", error(nil)
-			switch {
-			case isBreak:
-				status = "break"
-			case isPause:
-				status = "pause"
-			case isComplete:
-				status = "complete"
-			case isGoto:
-				status, target = "goto", gotoTarget
-			case stepErr != nil:
-				status, endErr = "failed", stepErr
-			}
 			req.OnStepEnd(step, index, status, target, endErr, time.Since(stepStarted))
 		}
 		if pipeline.StepEnd != nil {

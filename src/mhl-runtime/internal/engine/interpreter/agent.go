@@ -10,6 +10,7 @@ import (
 
 	"github.com/mh-language/mhl-core-runtime/internal/features/adapters"
 	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry"
 	"github.com/mh-language/mhl-core-runtime/internal/features/tools"
 	"github.com/mh-language/mhl-core-runtime/internal/features/traffic"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
@@ -143,7 +144,18 @@ func resolveSkillObjects(prog *ast.Program, agent *ast.Agent, agentName string, 
 // happens to already exist in the calling step. A declared `after` hook
 // runs once, against whichever leg (primary or fallback) produced the
 // final response, immediately before this returns — not once per attempt.
-func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, depth int) (string, error) {
+func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, depth int) (response string, err error) {
+	// One span per .run() call: its hooks, every attempt of every leg and
+	// whatever those evaluate are its children.
+	engine, _ := agentEngine(agent)
+	if engine == "" {
+		engine = "cli"
+	}
+	spanCtx, span := telemetry.Start(goctxOf(ctx), "mhl.agent "+agentName,
+		telemetry.Agent.String(agentName), telemetry.Engine.String(engine))
+	defer enterSpan(ctx, spanCtx)()
+	defer func() { telemetry.End(span, err) }()
+
 	if err := checkRunArgs(agentName, agent, call); err != nil {
 		return "", err
 	}
@@ -207,7 +219,7 @@ func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, 
 	}
 	opts := agentCallOptions{timeout: callTimeout}
 
-	response, err := runAgentAttemptWith(agentCtx, agentName, agent, promptText, schemaText, depth, opts)
+	response, err = runAgentAttemptWith(agentCtx, agentName, agent, promptText, schemaText, depth, opts)
 	if err == nil {
 		if agentTrace(agent) {
 			fmt.Fprintf(ctx.out, "agent %s response:\n%s\n", agentName, auth.Redact(response))
@@ -232,6 +244,7 @@ func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, 
 		}
 		response, fbAttemptErr := runAgentAttemptWith(fbCtx, fbName, fb, promptText, schemaText, depth, opts)
 		if fbAttemptErr == nil {
+			span.SetAttributes(telemetry.AnsweredBy.String(fbName))
 			if agentTrace(fb) {
 				fmt.Fprintf(ctx.out, "agent %s response (via %s):\n%s\n", agentName, fbName, auth.Redact(response))
 			}
@@ -420,6 +433,7 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 		if !agentCacheBypassed(goctxOf(ctx)) {
 			if cached, hit := cache.Get(cacheKey); hit {
 				if response, ok := cached.(string); ok {
+					telemetry.Annotate(goctxOf(ctx), "", telemetry.CacheHit.Bool(true))
 					return response, nil
 				}
 			}
@@ -444,8 +458,9 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 		deadline.timeout = opts.timeout
 	}
 
-	call := func() (traffic.Result, error) {
-		if err := limiter.Acquire(goctxOf(ctx)); err != nil {
+	// once runs one attempt under goctx, the attempt's own span.
+	once := func(goctx context.Context) (traffic.Result, error) {
+		if err := limiter.Acquire(goctx); err != nil {
 			return traffic.Result{}, fmt.Errorf("agent %q: rate limit: %w", agentName, err)
 		}
 		defer limiter.Release()
@@ -477,7 +492,9 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 			// process group, the grace, then SIGKILL) rather than by a
 			// context deadline, which traffic.Retrier would refuse to
 			// retry and which would skip the grace.
-			cmd := tools.Cmd{Dir: cwd, Env: procEnv, Stdin: stdinText, Timeout: deadline.timeout, KillGrace: deadline.killGrace}
+			// The trace context goes in here, past the cache key: it changes
+			// with every attempt and must never split a cache entry.
+			cmd := tools.Cmd{Dir: cwd, Env: withTraceEnv(procEnv, goctx), Stdin: stdinText, Timeout: deadline.timeout, KillGrace: deadline.killGrace}
 			// Under `spawn`, a literal `log:` path is deliberately ignored:
 			// several goroutines can be running the same agent at once, and
 			// they would all interleave into that one file. The subprocess
@@ -494,9 +511,9 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 				defer logWriter.Close()
 				cmd.Stdout = logWriter
 			}
-			result, runErr = (adapters.CLI{Command: cmd}).Run(goctxOf(ctx), command, finalArgs...)
+			result, runErr = (adapters.CLI{Command: cmd}).Run(goctx, command, finalArgs...)
 		} else {
-			result, runErr = runOllamaAttempt(goctxOf(ctx), deadline.timeout, endpoint, model, promptText, temperature, schemaText)
+			result, runErr = runOllamaAttempt(goctx, deadline.timeout, endpoint, model, promptText, temperature, schemaText)
 		}
 		if errors.Is(runErr, tools.ErrTimeout) {
 			return traffic.Result{}, newAgentTimeoutError(agentName, deadline.timeout, result, runErr)
@@ -509,6 +526,16 @@ func runAgentAttemptWith(ctx *evalCtx, agentName string, agent *ast.Agent, promp
 			return traffic.Result{}, fmt.Errorf("agent %q returned an empty response", agentName)
 		}
 		return traffic.Result{Value: response}, nil
+	}
+
+	attempt := 0
+	call := func() (traffic.Result, error) {
+		attempt++
+		goctx, span := telemetry.Start(goctxOf(ctx), "mhl.agent.attempt",
+			telemetry.Leg.String(agentName), telemetry.Attempt.Int(attempt))
+		res, err := once(goctx)
+		telemetry.End(span, err)
+		return res, err
 	}
 
 	result, err := retrier.Execute(goctxOf(ctx), call)

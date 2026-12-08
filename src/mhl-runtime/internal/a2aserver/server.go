@@ -34,6 +34,7 @@ import (
 	"github.com/mh-language/mhl-core-runtime/internal/engine/runtime"
 	"github.com/mh-language/mhl-core-runtime/internal/execsvc"
 	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry"
 )
 
 // ServerVersion is reported in the Agent Card. internal/cli overwrites it
@@ -289,7 +290,9 @@ func (s *server) rpcMessageSend(w http.ResponseWriter, r *http.Request, req rpcR
 		return
 	}
 
-	runCtx, cancel := context.WithCancel(context.Background())
+	// The task outlives this request, so its context is not r.Context(); it
+	// only takes the caller's trace context (a traceparent header) from it.
+	runCtx, cancel := context.WithCancel(telemetry.ExtractHTTP(context.Background(), r.Header))
 	t := &task{
 		id:      runtime.NewSessionID(),
 		skill:   skill,

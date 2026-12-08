@@ -141,6 +141,7 @@
               <a href="#server-state" data-toc data-pt="Estado e réplicas">State and replicas</a>
               <a href="#workflows-pack" data-toc data-pt="Pacote criptografado">Encrypted workflow pack</a>
               <a href="#operations" data-toc data-pt="Configuração e métricas">Settings and metrics</a>
+              <a href="#tracing" data-toc data-pt="Tracing OpenTelemetry">OpenTelemetry tracing</a>
             </div>
           </nav>
         </details>
@@ -703,6 +704,34 @@ mhl pack ./workflows -o workflows.dmpk</code></pre>
             <details class="doc-note">
               <summary id="housekeeping" data-pt="Limpeza de sessões e execuções concluídas">Session and terminal-run cleanup</summary>
               <p>The server sweeps about every 60 seconds. The local run registry uses the session TTL to retire finished runs, one hour by default. The shared-store sweep uses the terminal-run TTL and removes the run's whole stored subtree after it expires.</p>
+            </details>
+          </section>
+
+          <section class="doc-section" id="tracing" data-title="tracing opentelemetry otel otlp traceparent spans collector jaeger tempo observability">
+            <h2 data-pt="Tracing OpenTelemetry">Trace runs with OpenTelemetry</h2>
+            <p><code>mhl run</code>, <code>mhl serve mcp</code> and <code>mhl serve a2a</code> export traces when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> (or <code>OTEL_EXPORTER_OTLP_TRACES_ENDPOINT</code>) is set, over OTLP/HTTP with protobuf. Without it nothing is exported. <code>OTEL_SDK_DISABLED=true</code> or an <code>OTEL_TRACES_EXPORTER</code> other than <code>otlp</code> turns export off. Only <code>http/protobuf</code> is supported: with <code>OTEL_EXPORTER_OTLP_PROTOCOL=grpc</code> mhl warns on stderr and runs without exporting.</p>
+            <pre><code class="language-sh">OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+OTEL_SERVICE_NAME=triage-server \
+mhl serve mcp --http ./workflows</code></pre>
+            <div class="table-scroll">
+              <table class="doc-table">
+                <thead><tr><th scope="col">Span</th><th scope="col" data-pt="Pai">Parent</th><th scope="col" data-pt="Atributos">Attributes</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>mhl.run &lt;workflow&gt;</code></th><td>The caller's span, if any</td><td><code>mhl.workflow</code>, <code>mhl.workflow.kind</code>, <code>mhl.session_id</code>, <code>mhl.resumed</code>, <code>mhl.run.state</code> (<code>completed</code>, <code>paused</code>, <code>broke</code>, <code>failed</code>), <code>mhl.loop.iterations</code></td></tr>
+                  <tr><th scope="row"><code>mhl.step &lt;step&gt;</code></th><td>The run</td><td><code>mhl.step</code>, <code>mhl.step.index</code>, <code>mhl.stage</code>, <code>mhl.step.status</code> (<code>ok</code>, <code>goto</code>, <code>break</code>, <code>pause</code>, <code>complete</code>, <code>failed</code>), <code>mhl.step.goto</code></td></tr>
+                  <tr><th scope="row"><code>mhl.agent &lt;Name&gt;</code></th><td>The step, or the call that made it</td><td><code>mhl.agent</code>, <code>mhl.agent.engine</code>, <code>mhl.agent.cache_hit</code>, <code>mhl.agent.answered_by</code> (the fallback that answered)</td></tr>
+                  <tr><th scope="row"><code>mhl.agent.attempt</code></th><td>The agent call</td><td><code>mhl.agent.leg</code> (the primary or a fallback), <code>mhl.agent.attempt</code> (1-based, per leg)</td></tr>
+                  <tr><th scope="row"><code>mhl.op &lt;ns.op&gt;</code></th><td>The step, or the call that made it</td><td><code>mhl.op</code>, for the <code>cmd</code>, <code>git</code> and <code>http</code> operations</td></tr>
+                  <tr><th scope="row"><code>mhl.extension &lt;Name.method&gt;</code></th><td>The step, or the call that made it</td><td><code>mhl.extension</code>, <code>mhl.extension.kind</code>, <code>mhl.extension.method</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>A failed span has status <code>Error</code> and an <code>exception</code> event with the error message, redacted as run output is. Spans record no prompts, responses, argument values or caller identity.</p>
+            <p>A run joins its caller's trace from a W3C <code>traceparent</code> header on <code>tools/call</code>, <code>run/start</code>, <code>run/resume</code> and A2A <code>message/send</code>, or from the <code>TRACEPARENT</code> variable for <code>mhl run</code>. A <code>cli/*</code> agent and a <code>cmd.exec</code> or <code>cmd.exec_all</code> process receive <code>TRACEPARENT</code> (and <code>TRACESTATE</code>) for the span that started them, so a traced tool reports under it. That happens even when mhl exports nothing. A call that sets or removes <code>TRACEPARENT</code> in <code>env</code> or <code>env_remove</code> keeps its choice, and <code>env_clear: true</code> gets only what it sets.</p>
+            <details class="doc-note">
+              <summary id="tracing-env" data-pt="Variáveis lidas">Variables read</summary>
+              <p>Each <code>OTEL_EXPORTER_OTLP_TRACES_*</code> variable overrides its <code>OTEL_EXPORTER_OTLP_*</code> counterpart: <code>ENDPOINT</code> (a traces endpoint is used as given; <code>/v1/traces</code> is appended to the general one), <code>HEADERS</code> (<code>key=value</code> pairs, comma-separated, values percent-encoded), <code>TIMEOUT</code> (milliseconds, default 10000), <code>COMPRESSION</code> (<code>gzip</code> or <code>none</code>), <code>CERTIFICATE</code>, <code>CLIENT_CERTIFICATE</code> and <code>CLIENT_KEY</code> (PEM files). The resource takes <code>OTEL_SERVICE_NAME</code> (default <code>mhl</code>) and <code>OTEL_RESOURCE_ATTRIBUTES</code>. Sampling follows <code>OTEL_TRACES_SAMPLER</code>, batching <code>OTEL_BSP_*</code>.</p>
+              <p>A collector answering 429, 502, 503 or 504, or a dropped connection, is retried until the timeout. A refused connection is not. On exit, mhl waits up to 5 seconds for queued spans. An export failure is reported on stderr and never fails a run. A run that durable intake hands to another replica (<code>run/start</code> with a <code>cas</code> state extension) starts a new trace.</p>
             </details>
           </section>
         </article>

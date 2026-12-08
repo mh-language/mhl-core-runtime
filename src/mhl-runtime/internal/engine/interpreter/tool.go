@@ -12,6 +12,7 @@ import (
 	"github.com/mh-language/mhl-core-runtime/internal/engine/value"
 	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
 	"github.com/mh-language/mhl-core-runtime/internal/features/nativeops"
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/types"
 )
@@ -165,13 +166,22 @@ func invokeCallable(callCtx *evalCtx, body *ast.Expr, block []*ast.Statement, de
 // 120s)`); each operation validates and reads whichever of the two buckets
 // it expects, the same style executeMemoryOp already validates its own
 // positional args.
-func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int) (any, error) {
+func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int) (result any, err error) {
 	args, err := evalCallArgs(ctx, call, depth)
 	if err != nil {
 		return nil, err
 	}
 	if args, err = args.materialized(); err != nil {
 		return nil, fmt.Errorf("%s.%s: %w", namespace, op, err)
+	}
+	// The ops that block on another process or the network get a span; the
+	// rest (json, time, fs, ...) would only add noise to a trace. Started
+	// after the arguments, so a call nested in them is not its child.
+	if tracedNamespaces[namespace] {
+		spanCtx, span := telemetry.Start(goctxOf(ctx), "mhl.op "+namespace+"."+op,
+			telemetry.Op.String(namespace+"."+op))
+		defer enterSpan(ctx, spanCtx)()
+		defer func() { telemetry.End(span, err) }()
 	}
 	switch namespace + "." + op {
 	case "cmd.exec":
@@ -187,6 +197,7 @@ func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int)
 		if err != nil {
 			return nil, err
 		}
+		opts.Env = withTraceEnv(opts.Env, goctxOf(ctx))
 		var result map[string]any
 		if argv, ok := args.stringSliceAt(0); ok {
 			result, err = nativeops.ExecArgs(goctxOf(ctx), argv, opts)
@@ -221,6 +232,7 @@ func nativeOpCall(ctx *evalCtx, namespace, op string, call *ast.Call, depth int)
 		if err != nil {
 			return nil, err
 		}
+		opts.Env = withTraceEnv(opts.Env, goctxOf(ctx))
 		results, err := nativeops.ExecAll(goctxOf(ctx), commands, opts)
 		if err != nil {
 			return nil, err

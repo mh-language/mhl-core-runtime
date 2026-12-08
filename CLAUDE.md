@@ -434,6 +434,22 @@ Key packages:
   `lint.SetExtensionSpecs` (lint alone sees only built-ins, i.e. none outside tests). The process
   gets only the variables `permissions.environment` names, and a capability-gated `$/cancel` when
   a call's ctx ends.
+- **`internal/features/telemetry`** — OpenTelemetry tracing. `Init` (called by `cli/telemetry.go`'s
+  `startTelemetry` in `run`/`serve mcp`/`serve a2a`) exports only when `OTEL_EXPORTER_OTLP_[TRACES_]ENDPOINT`
+  is set, over OTLP/HTTP protobuf through its own `otlpClient` (`otlphttp.go`) — **not**
+  `otlptracehttp`, whose package links the collector's gRPC stubs (~7 MB of grpc); keep
+  `go list -deps ./cmd/mhl | grep grpc` empty. Spans: `execsvc.Run` (`mhl.run`), the exec closure
+  (`mhl.step`), `interpreter.runAgent`/its retried `call` (`mhl.agent`/`mhl.agent.attempt`),
+  `nativeOpCall` for `tracedNamespaces` (`cmd`/`git`/`http`), `evalExtensionCall`. A span is made
+  current for nested calls by swapping `evalCtx.goctx` (`enterSpan`). Attribute keys live in
+  `attrs.go`; never record prompts, responses, argument values or the principal. Trace context in:
+  `traceparent` header (`mcpserver` `serveMCP` → `dispatch`/`handleRun`, async runs via
+  `telemetry.Inherit` so they keep only the trace, not the request's cancel; `a2aserver`
+  `message/send`) or `TRACEPARENT` (`runPipeline`). Out: `withTraceEnv` adds
+  `TRACEPARENT`/`TRACESTATE` to a `cli/*` agent's or `cmd.exec`'s `tools.Env` *after* the cache
+  key, never over the call's own `env`/`env_remove`/`env_clear`. The propagator is package-local,
+  so propagation works without export. Tests swap the global provider for a
+  `tracetest.SpanRecorder` and filter by trace id.
 - **`internal/features/*`** — `prompt`, `memory` (kv/json/log/jsonl backends),
   `nativeops` (the actual `cmd.exec`/`fs.read`/... implementations behind `tool.go`),
   `tools` (low-level subprocess exec), `adapters` (runs an agent's `cli/*` or `ollama/*`

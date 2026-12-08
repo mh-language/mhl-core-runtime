@@ -10,6 +10,20 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **OpenTelemetry tracing.** With `OTEL_EXPORTER_OTLP_ENDPOINT` set, `mhl run`, `mhl serve mcp`
+  and `mhl serve a2a` export a trace of each run over OTLP/HTTP: a span per run, step, agent
+  call and attempt, `cmd`/`git`/`http` operation and extension call, with the workflow, step
+  status, `goto` target, fallback and cache hit as attributes. Spans record no prompts,
+  responses or argument values, and error messages are redacted. A run joins its caller's
+  trace from a `traceparent` header (`tools/call`, `run/start`, `run/resume`, A2A
+  `message/send`) or the `TRACEPARENT` variable (`mhl run`). `cli/*` agents and
+  `cmd.exec`/`cmd.exec_all` processes receive `TRACEPARENT` for their span, even when nothing
+  is exported. The standard `OTEL_*` variables configure the exporter (headers, timeout, gzip,
+  TLS), the resource, sampling and batching. Only `http/protobuf` is supported. A collector
+  that is down never fails a run, and mhl waits at most 5 seconds on exit for queued spans.
+
 ## 3.3.1 — 2026-12-07
 
 ### Fixed

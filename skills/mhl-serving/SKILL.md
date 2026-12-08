@@ -1,6 +1,6 @@
 ---
 name: mhl-serving
-description: Expose mhl workflows to other agents with mhl serve. Use for MCP tools, A2A skills, the mhl_run_* async tools, input and output contracts for callers, human-in-the-loop resume, --token and --state-dir hardening, and mhl pack.
+description: Expose mhl workflows to other agents with mhl serve. Use for MCP tools, A2A skills, the mhl_run_* async tools, input and output contracts for callers, human-in-the-loop resume, --token and --state-dir hardening, OpenTelemetry tracing, and mhl pack.
 ---
 
 # mhl serving
@@ -143,6 +143,16 @@ Before binding beyond loopback:
 
 For several replicas, use one `extension state` with the `cas` capability. A store without
 it needs `--single-replica`.
+
+## Tracing
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` (OTLP/HTTP, e.g. `http://collector:4318`) and
+`OTEL_SERVICE_NAME` to export a trace per run: a span per run, step, agent call and
+attempt, `cmd`/`git`/`http` op and extension call. Spans carry names and outcomes, never
+prompts, responses or arguments. A caller's `traceparent` header on `tools/call`,
+`run/start`, `run/resume` or A2A `message/send` makes the run its child. `cli/*` agents and
+`cmd.exec` get `TRACEPARENT`, so a traced tool nests under the step that called it. Only
+`http/protobuf` is supported, not gRPC.
 
 ## Sealed deployments
 

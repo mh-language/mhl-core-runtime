@@ -17,6 +17,7 @@ import (
 
 	"github.com/mh-language/mhl-core-runtime/internal/engine/runtime"
 	"github.com/mh-language/mhl-core-runtime/internal/execsvc"
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry"
 )
 
 // sessionTTL bounds how long an idle HTTP session stays resolvable. A var, not
@@ -484,6 +485,10 @@ func (h *httpServer) serveMCP(w http.ResponseWriter, r *http.Request, pathMethod
 	// acts on msg.Method — so a client that speaks only tools/call drives the
 	// async family exactly as a native run/* caller would. The reply is
 	// re-framed as a CallToolResult where run/* is dispatched below.
+	// A traceparent header makes the run this request starts (tools/call,
+	// run/start, run/resume) a child of the caller's span.
+	reqCtx := telemetry.ExtractHTTP(r.Context(), r.Header)
+
 	bridgedRunTool := false
 	if h.srv.asyncRuns && msg.Method == "tools/call" {
 		var call struct {
@@ -570,7 +575,7 @@ func (h *httpServer) serveMCP(w http.ResponseWriter, r *http.Request, pathMethod
 			h.finish(w, e)
 			return
 		}
-		reply := h.handleRun(sess, msg)
+		reply := h.handleRun(reqCtx, sess, msg)
 		if bridgedRunTool {
 			reply = asToolResult(h.srv, sess, reply)
 			h.metrics.ObserveToolCall(toolCallOutcome(reply))
@@ -600,7 +605,7 @@ func (h *httpServer) serveMCP(w http.ResponseWriter, r *http.Request, pathMethod
 		return
 	}
 
-	reply := h.srv.dispatch(r.Context(), sess, msg)
+	reply := h.srv.dispatch(reqCtx, sess, msg)
 	if msg.Method == "tools/call" {
 		h.metrics.ObserveToolCall(toolCallOutcome(reply))
 	}

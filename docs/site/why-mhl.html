@@ -145,14 +145,15 @@
               <th scope="row" role="rowheader" data-pt="Verificação e segurança">Verification and security</th>
               <td role="cell">
                 <span class="harness-cell-label" aria-hidden="true" data-pt="O que a MHL oferece">What MHL provides</span>
-                <p data-pt="Contratos tipados de entrada e saída, schema de resposta nos backends compatíveis, mhl lint e mhl test com asserções e decisões simuladas. pause() aceita aprovação tipada. Há mascaramento de segredos, falha em caso de credencial obrigatória ausente, controles HTTP de bearer token, identidade do chamador e Origin, eventos JSONL, métricas Prometheus e logs de execução via run/logs no MCP.">Typed input and output contracts, response schemas on compatible backends, mhl lint, and mhl test with assertions and simulated decisions. pause() accepts typed approvals. MHL masks secrets, fails when a required credential is missing, supports HTTP bearer token, caller identity, and Origin controls, and provides JSONL events, Prometheus metrics, and MCP run/logs.</p>
+                <p data-pt="Contratos tipados de entrada e saída, schema de resposta nos backends compatíveis, mhl lint e mhl test com asserções e decisões simuladas. pause() aceita aprovação tipada. Há mascaramento de segredos, falha em caso de credencial obrigatória ausente, controles HTTP de bearer token, identidade do chamador e Origin, eventos JSONL, métricas Prometheus, tracing distribuído com OpenTelemetry e logs de execução via run/logs no MCP.">Typed input and output contracts, response schemas on compatible backends, mhl lint, and mhl test with assertions and simulated decisions. pause() accepts typed approvals. MHL masks secrets, fails when a required credential is missing, supports HTTP bearer token, caller identity, and Origin controls, and provides JSONL events, Prometheus metrics, distributed tracing with OpenTelemetry, and MCP run/logs.</p>
                 <a href="Docs-Reference.dc.html#tests" data-pt="Testes">Tests</a> ·
                 <a href="Docs-Reference.dc.html#security" data-pt="Segurança">Security</a> ·
-                <a href="Docs-Servers.dc.html#operations" data-pt="Operação">Operations</a>
+                <a href="Docs-Servers.dc.html#operations" data-pt="Operação">Operations</a> ·
+                <a href="Docs-Servers.dc.html#tracing">Tracing</a>
               </td>
               <td class="harness-gap" role="cell">
                 <span class="harness-cell-label" aria-hidden="true" data-pt="O que falta">Gaps</span>
-                <p data-pt="Guardrails nativos de conteúdo, como moderação e detecção de dados pessoais, além de tracing distribuído com OpenTelemetry e avaliações com datasets, pontuação e LLM como avaliador. Políticas de conteúdo podem ser compostas com hooks ou etapas.">Built-in content guardrails such as moderation and personal data detection, distributed tracing with OpenTelemetry, and evaluations with datasets, scores, and an LLM judge. Content policies can be composed with hooks or steps.</p>
+                <p data-pt="Guardrails nativos de conteúdo, como moderação e detecção de dados pessoais, além de avaliações com datasets, pontuação e LLM como avaliador. Políticas de conteúdo podem ser compostas com hooks ou etapas.">Built-in content guardrails such as moderation and personal data detection, and evaluations with datasets, scores, and an LLM judge. Content policies can be composed with hooks or steps.</p>
               </td>
             </tr>
           </tbody>

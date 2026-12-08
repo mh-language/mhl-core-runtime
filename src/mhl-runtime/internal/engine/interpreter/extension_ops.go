@@ -6,6 +6,7 @@ import (
 	"github.com/alecthomas/participle/v2/lexer"
 
 	"github.com/mh-language/mhl-core-runtime/internal/extension"
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 )
 
@@ -54,12 +55,16 @@ func evalExtensionCall(ctx *evalCtx, decl *ast.Declaration, member string, call 
 		return nil, err
 	}
 
-	return reg.Call(goctxOf(ctx), extension.CallRequest{
+	goctx, span := telemetry.Start(goctxOf(ctx), "mhl.extension "+name+"."+member,
+		telemetry.Extension.String(name), telemetry.ExtensionKind.String(kind), telemetry.Method.String(member))
+	result, err := reg.Call(goctx, extension.CallRequest{
 		Declaration: edecl,
 		Method:      member,
 		Args:        args.positional,
 		NamedArgs:   args.named,
 	})
+	telemetry.End(span, err)
+	return result, err
 }
 
 // resolveExtensionDeclaration evaluates an extension declaration's property

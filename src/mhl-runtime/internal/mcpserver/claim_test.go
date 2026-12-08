@@ -26,7 +26,7 @@ func TestDurableIntakeClaimLoopRunsPendingRun(t *testing.T) {
 	t.Cleanup(func() { h.runsCancel(); _ = h.cps.Close() })
 
 	sess := &session{id: "s1"}
-	res := decodeResult(t, h.runStart(sess, mkMsg("run/start", map[string]any{
+	res := decodeResult(t, h.runStart(context.Background(), sess, mkMsg("run/start", map[string]any{
 		"name": "P", "arguments": map[string]any{"who": "bob"},
 	})))
 	if res["state"] != string(RunStatePending) {
@@ -202,7 +202,7 @@ func TestDurableIntakeReplicaDeathRecoveredByPeer(t *testing.T) {
 	t.Cleanup(func() { hB.runsCancel(); _ = hB.cps.Close() })
 
 	sess := &session{id: "s1"}
-	res := decodeResult(t, hA.runStart(sess, mkMsg("run/start", map[string]any{
+	res := decodeResult(t, hA.runStart(context.Background(), sess, mkMsg("run/start", map[string]any{
 		"name": "P", "arguments": map[string]any{"who": "bob"},
 	})))
 	runID, _ := res["runId"].(string)

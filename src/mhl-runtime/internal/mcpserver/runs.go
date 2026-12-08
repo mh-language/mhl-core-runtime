@@ -14,6 +14,7 @@ import (
 	"github.com/mh-language/mhl-core-runtime/internal/engine/runtime"
 	"github.com/mh-language/mhl-core-runtime/internal/execsvc"
 	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry"
 )
 
 // asyncRun is one workflow execution started by `run/start` and tracked
@@ -393,15 +394,17 @@ func (h *httpServer) markIfLeaseExpired(rn *asyncRun) {
 }
 
 // handleRun dispatches this server's run/* async-execution extension. The
-// caller has already enforced the protocol context (as for tools/*).
-func (h *httpServer) handleRun(sess *session, msg rpcMsg) *rpcMsg {
+// caller has already enforced the protocol context (as for tools/*). reqCtx is
+// the request's: a run it launches outlives it, so the run takes only the
+// request's trace context from it, never its cancellation.
+func (h *httpServer) handleRun(reqCtx context.Context, sess *session, msg rpcMsg) *rpcMsg {
 	switch msg.Method {
 	case "run/start":
-		return h.runStart(sess, msg)
+		return h.runStart(reqCtx, sess, msg)
 	case "run/status":
 		return h.runStatus(sess, msg)
 	case "run/resume":
-		return h.runResume(sess, msg)
+		return h.runResume(reqCtx, sess, msg)
 	case "run/cancel":
 		return h.runCancel(sess, msg)
 	case "run/list":
@@ -440,8 +443,8 @@ func checkRunInputs(args map[string]any) error {
 
 // runStart begins a workflow in the background and replies immediately with
 // its runId and initial ("working") status. params mirror tools/call:
-// {name, arguments}.
-func (h *httpServer) runStart(sess *session, msg rpcMsg) *rpcMsg {
+// {name, arguments}. The run joins the trace in reqCtx, if any.
+func (h *httpServer) runStart(reqCtx context.Context, sess *session, msg rpcMsg) *rpcMsg {
 	var p struct {
 		Name      string         `json:"name"`
 		Arguments map[string]any `json:"arguments"`
@@ -472,7 +475,7 @@ func (h *httpServer) runStart(sess *session, msg rpcMsg) *rpcMsg {
 	// The run outlives this request, so its context descends from runsCtx
 	// (the drain-aware child of the server lifetime), not r.Context().
 	// run/cancel, the drain deadline, and shutdown all stop it.
-	ctx, cancel := context.WithCancel(h.runsCtx)
+	ctx, cancel := context.WithCancel(telemetry.Inherit(h.runsCtx, reqCtx))
 	rn := &asyncRun{
 		id:        runtime.NewSessionID(),
 		owner:     h.ownerOf(sess),
@@ -525,8 +528,9 @@ func (h *httpServer) runStart(sess *session, msg rpcMsg) *rpcMsg {
 
 // runResume relaunches a stopped run from its checkpoint. params:
 // {runId, arguments?} — arguments are merged over the original inputs (the
-// place to pass an approval decision the gate step reads).
-func (h *httpServer) runResume(sess *session, msg rpcMsg) *rpcMsg {
+// place to pass an approval decision the gate step reads). The resumed leg
+// joins the trace in reqCtx, if any — the resumer's, not the starter's.
+func (h *httpServer) runResume(reqCtx context.Context, sess *session, msg rpcMsg) *rpcMsg {
 	var p struct {
 		RunID     string         `json:"runId"`
 		Arguments map[string]any `json:"arguments"`
@@ -642,7 +646,7 @@ func (h *httpServer) runResume(sess *session, msg rpcMsg) *rpcMsg {
 		}
 	}
 	rn.decision, rn.from = p.Decision, p.From
-	ctx, cancel := context.WithCancel(h.runsCtx)
+	ctx, cancel := context.WithCancel(telemetry.Inherit(h.runsCtx, reqCtx))
 	rn.errMsg, rn.updated = "", time.Now()
 	rn.principal = sess.getPrincipal() // context.principal for this leg = the resumer
 	rn.cancel, rn.done = cancel, make(chan struct{})
