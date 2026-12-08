@@ -1,6 +1,6 @@
 # mhl: lacunas frente aos harnesses de agentes
 
-_Atualizado em 2026-12-08, sobre o mhl 3.3.1 e a `main`, que já traz (ainda sem release) o tracing, as fases 1 e 2 do sandbox, os guardrails, os evals e o engine de API com o pacote da Anthropic. Os pacotes da OpenAI e do Google estão na branch `feat/model-openai-google`._
+_Atualizado em 2026-12-08, sobre o mhl 3.3.1 e a `main`, que já traz (ainda sem release) o tracing, as fases 1 e 2 do sandbox, os guardrails, os evals e o engine de API com os pacotes da Anthropic, da OpenAI e do Google._
 
 ## Resumo
 
@@ -14,7 +14,7 @@ Por impacto, a maior lacuna é um engine que chame as APIs dos modelos com loop 
 4. **Sandbox de execução.** Esforço alto, entregue em fases. A fase 1, isolar o servidor num container, é barata e corre junto com o tracing.
 5. **Engine de API com loop de ferramentas.** Maior impacto e maior esforço; depende de decidir se o agente passa a declarar ferramentas.
 
-**Andamento.** O tracing, as fases 1 e 2 do sandbox, os guardrails e os evals estão feitos (veja a situação nas Lacunas 4, 2, 3 e 5). A primeira parte do engine de API está feita (Lacuna 1): o pacote da Anthropic na `main`, os da OpenAI e do Google na branch `feat/model-openai-google`. Falta a fase 3 do sandbox.
+**Andamento.** O tracing, as fases 1 e 2 do sandbox, os guardrails e os evals estão feitos (veja a situação nas Lacunas 4, 2, 3 e 5). A primeira parte do engine de API está feita, com os pacotes da Anthropic, da OpenAI e do Google (Lacuna 1). Falta a fase 3 do sandbox.
 
 ## Escopo e método
 
@@ -63,7 +63,7 @@ O mhl não fala direto com as APIs da Anthropic, da OpenAI ou do Google. Um agen
 
 **Esforço.** Alto. O mais caro é o `tool.call` no meio do loop e a mudança de desenho de deixar o agente declarar ferramentas.
 
-**Situação (na `main`; os pacotes da OpenAI e do Google na branch `feat/model-openai-google`).** A primeira parte está feita como proposta: o agente declara `tools:`, o engine é um pacote oficial do kind `model`, e há um pacote por fornecedor: Anthropic, OpenAI e Google.
+**Situação (na `main`).** A primeira parte está feita como proposta: o agente declara `tools:`, o engine é um pacote oficial do kind `model`, e há um pacote por fornecedor: Anthropic, OpenAI e Google.
 
 - `engine: Claude`, um nome em vez de uma string, aponta para uma declaração `extension model Claude from "mhl.model.anthropic" { ... }`. O runtime chama um único método, `generate(prompt, schema?, tools?)`, e espera `{text, usage?, turns?}`.
 - `tools:` é uma lista literal de métodos (`Repo.read_file`) ou de tools inteiras (`Repo`, todos os métodos que não são `internal`). O modelo vê cada uma como `Tool-method`. A descrição é o comentário `///` do método, que o parser passou a ler, ou a assinatura. O schema de entrada sai dos tipos dos parâmetros.
@@ -269,7 +269,7 @@ Sequência sugerida e o que cada passo destrava:
 2. **Guardrails de conteúdo.** O evento `guard` e o `Kind` novo já nascem visíveis nos traces. _Feito._
 3. **Evals com score.** Medem o efeito de guardrails, prompts e modelos antes do merge. _Feito._
 4. **Sandbox, fases 2 e 3.** _Fase 2 feita; a fase 3 é a próxima._
-5. **Engine de API com loop de ferramentas.** Usa o tracing para os passos internos, os guardrails nas ferramentas e os evals para validar a troca de engine. _Primeira parte feita: o pacote da Anthropic está na `main`, os da OpenAI e do Google na branch `feat/model-openai-google`._
+5. **Engine de API com loop de ferramentas.** Usa o tracing para os passos internos, os guardrails nas ferramentas e os evals para validar a troca de engine. _Primeira parte feita, com os pacotes da Anthropic, da OpenAI e do Google._
 
 ## Decisões em aberto
 
