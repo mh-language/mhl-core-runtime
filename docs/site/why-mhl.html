@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Why MHL? — Meta-Harness Language</title>
-  <meta name="description" content="How MHL compares with libraries and frameworks for AI orchestration.">
+  <meta name="description" content="Compare MHL with AI orchestration frameworks and see how it works with agent harnesses such as Claude Code and Codex.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Meta-Harness Language">
   <meta property="og:title" content="Why MHL? — Meta-Harness Language">
-  <meta property="og:description" content="How MHL compares with libraries and frameworks for AI orchestration.">
+  <meta property="og:description" content="Compare MHL with AI orchestration frameworks and see how it works with agent harnesses such as Claude Code and Codex.">
   <meta property="og:url" content="https://mh-language.github.io/mhl-core-runtime/why-mhl.html">
   <meta property="og:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
   <meta property="og:image:alt" content="MHL — Control the workflow. Guide the agent.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Why MHL? — Meta-Harness Language">
-  <meta name="twitter:description" content="How MHL compares with libraries and frameworks for AI orchestration.">
+  <meta name="twitter:description" content="Compare MHL with AI orchestration frameworks and see how it works with agent harnesses such as Claude Code and Codex.">
   <meta name="twitter:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
   <link rel="icon" href="assets/mhl-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -51,6 +51,7 @@
       <div class="section-heading comparison-heading">
         <h1 data-pt="Por que MHL?">Why MHL?</h1>
         <p data-pt="Com um framework, você compõe uma biblioteca dentro da sua aplicação. Com MHL, o workflow é um programa próprio, com sintaxe e runtime para agentes, prompts e etapas.">With a framework, you compose a library inside your application. With MHL, the workflow is its own program, with syntax and a runtime for agents, prompts and steps.</p>
+        <a class="text-link" href="#harness-comparison" data-pt="Ver o comparativo com harnesses de agentes →">Compare with agent harnesses →</a>
       </div>
       <div class="comparison-scroll" tabindex="0" role="region" aria-label="Comparison between frameworks and MHL" data-pt-aria-label="Comparação entre frameworks e MHL">
         <table>
@@ -66,6 +67,136 @@
         </table>
       </div>
       <div class="comparison-note"><b data-pt="O diferencial é onde o fluxo vive.">The difference is where the flow lives.</b><p data-pt="Frameworks também podem oferecer testes, persistência e observabilidade. A proposta do MHL é tornar a orquestração parte da linguagem. As regras de execução ficam explícitas; as respostas do modelo continuam variáveis.">Frameworks can also offer testing, persistence and observability. MHL's approach is to make orchestration part of the language. Execution rules are explicit; model responses still vary.</p></div>
+    </section>
+
+    <section id="harness-comparison" class="container harness-comparison" aria-labelledby="harness-title">
+      <div class="harness-intro">
+        <h2 id="harness-title" data-pt="MHL e os harnesses de agentes">MHL and agent harnesses</h2>
+        <p data-pt="A MHL funciona como o harness externo do workflow. O runtime executa o fluxo do arquivo .mh, registra o estado de cada etapa e coordena chamadas a agentes, aprovações humanas e publicação via MCP ou A2A.">MHL is the outer harness for the workflow. Its runtime executes the flow defined in the .mh file, records step state, and coordinates agent calls, human approvals, and serving over MCP or A2A.</p>
+        <p>
+          <span data-pt="Uma chamada a agent inicia um processo cli/*, como Claude Code ou Codex, ou envia uma requisição a ollama/*. Quando o CLI oferece um loop entre modelo e ferramentas, compactação de contexto ou sandbox, esses recursos seguem as regras e a configuração do próprio CLI.">An agent call starts a cli/* process, such as Claude Code or Codex, or sends an ollama/* request. When the CLI provides a model and tool loop, context compaction, or a sandbox, those features follow the CLI’s own rules and configuration.</span>
+          <a href="https://code.claude.com/docs/en/how-claude-code-works" data-pt="Como o Claude Code funciona">How Claude Code works</a>
+        </p>
+      </div>
+
+      <div class="harness-table">
+        <table role="table" aria-labelledby="harness-title">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader" data-pt="Camada">Layer</th>
+              <th scope="col" role="columnheader" data-pt="O que a MHL oferece">What MHL provides</th>
+              <th scope="col" role="columnheader" data-pt="O que falta">Gaps</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th scope="row" role="rowheader" data-pt="Orquestração e loop">Orchestration and loops</th>
+              <td role="cell">
+                <span class="harness-cell-label" aria-hidden="true" data-pt="O que a MHL oferece">What MHL provides</span>
+                <p data-pt="Workflows com goto, entry route, estágios e loops com max N. O parallel pode reunir resultados com merge, e spawn faz fan-out de chamadas com limite de concorrência. O router seleciona por regra ou recorre a um LLM opcional. Com delegate(), também executa o agente escolhido.">Workflows support goto, entry routes, stages, and loops capped by max N. A parallel group can combine results with merge, and spawn fans out calls with a concurrency limit. A router selects by rule or falls back to an optional LLM. Its delegate() method also calls the selected agent.</p>
+                <a href="Docs-Reference.dc.html#pipeline" data-pt="Workflows">Workflows</a> ·
+                <a href="Docs-Reference.dc.html#router" data-pt="Roteamento">Routing</a>
+              </td>
+              <td class="harness-gap" role="cell">
+                <span class="harness-cell-label" aria-hidden="true" data-pt="O que falta">Gaps</span>
+                <p data-pt="Um loop nativo de chamadas de ferramentas a partir de APIs de modelos, como as da Anthropic e da OpenAI.">A built-in tool-calling loop over model APIs such as Anthropic’s and OpenAI’s.</p>
+              </td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader" data-pt="Estado e memória">State and memory</th>
+              <td role="cell">
+                <span class="harness-cell-label" aria-hidden="true" data-pt="O que a MHL oferece">What MHL provides</span>
+                <p data-pt="Checkpoints por etapa, sessões, variáveis mem e memória KV, JSON, JSONL ou append_log. Use --resume para continuar ou --resume --from &lt;stage&gt; para reexecutar a partir de um estágio. Há cache de respostas de agentes. Extensões de estado oferecem SQLite local ou armazenamento compartilhado, como PostgreSQL e Redis, com leases quando o backend oferece CAS.">Step checkpoints, sessions, mem variables, and KV, JSON, JSONL, or append_log memory. Use --resume to continue or --resume --from &lt;stage&gt; to replay from a stage. Agent responses can be cached. State extensions support local SQLite or shared backends such as PostgreSQL and Redis, with leases on backends that support CAS.</p>
+                <a href="Docs-Reference.dc.html#memory" data-pt="Memória">Memory</a> ·
+                <a href="Docs-Servers.dc.html#server-state" data-pt="Estado durável">Durable state</a>
+              </td>
+              <td class="harness-gap" role="cell">
+                <span class="harness-cell-label" aria-hidden="true" data-pt="O que falta">Gaps</span>
+                <p data-pt="Gerenciamento e compactação do histórico da conversa. A MHL passa o contexto explicitamente a cada chamada. Uma conversa persistente depende do backend e dos parâmetros usados.">Conversation history management and compaction. MHL passes context explicitly on each call. A persistent conversation depends on the backend and the arguments used.</p>
+              </td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader" data-pt="Regras e contexto">Rules and context</th>
+              <td role="cell">
+                <span class="harness-cell-label" aria-hidden="true" data-pt="O que a MHL oferece">What MHL provides</span>
+                <p data-pt="Prompts com composição, frontmatter e variantes por harness ou modelo com for &quot;pattern&quot;. Declarações skill, schema e hooks before permitem preparar e passar contexto.">Prompts support composition, frontmatter, and harness or model variants via for &quot;pattern&quot;. Skill and schema declarations and before hooks help prepare and pass context.</p>
+                <a href="Docs-Reference.dc.html#prompt">Prompts</a> ·
+                <a href="Docs-Reference.dc.html#before-after-hooks" data-pt="Hooks de agente">Agent hooks</a>
+              </td>
+              <td class="harness-gap" role="cell">
+                <span class="harness-cell-label" aria-hidden="true" data-pt="O que falta">Gaps</span>
+                <p data-pt="A descoberta da hierarquia de instruções do repositório fica com o CLI chamado. Para Ollama, o workflow precisa incluir o contexto desejado. Para buscar fontes durante a execução e incluí-las no contexto, o workflow integra uma ferramenta ou extensão de busca.">Discovery of repository instructions belongs to the invoked CLI. For Ollama, the workflow supplies the desired context. To retrieve sources at runtime and include them in the context, the workflow integrates a search tool or extension.</p>
+              </td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader" data-pt="Execução e sandbox">Execution and sandboxing</th>
+              <td role="cell">
+                <span class="harness-cell-label" aria-hidden="true" data-pt="O que a MHL oferece">What MHL provides</span>
+                <p data-pt="Operações nativas (cmd, fs, git, http), declarações tool, clientes e servidores MCP e A2A. Os agentes CLI têm controles de cwd e env_clear, e o timeout encerra o grupo de processos. Extensões rodam em processos separados e recebem variáveis de ambiente conforme o manifesto.">Native operations (cmd, fs, git, http), tool declarations, and MCP and A2A clients and servers. CLI agents support cwd and env_clear, and a timeout terminates the process group. Extensions run in separate processes and receive environment variables according to the manifest.</p>
+                <a href="Docs-Reference.dc.html#native" data-pt="Operações nativas">Native operations</a> ·
+                <a href="Docs-Extensions.dc.html#permissions" data-pt="Permissões de extensões">Extension permissions</a>
+              </td>
+              <td class="harness-gap" role="cell">
+                <span class="harness-cell-label" aria-hidden="true" data-pt="O que falta">Gaps</span>
+                <p data-pt="Sandbox de execução integrado, em contêiner ou executor remoto. As permissões de rede, arquivos e subprocessos declaradas pela extensão são informativas. Aplicá-las exige uma política externa de isolamento.">An integrated execution sandbox in a container or remote runner. Extension declarations for network, filesystem, and subprocess permissions are advisory. Enforcement requires an external isolation policy.</p>
+              </td>
+            </tr>
+            <tr role="row">
+              <th scope="row" role="rowheader" data-pt="Verificação e segurança">Verification and security</th>
+              <td role="cell">
+                <span class="harness-cell-label" aria-hidden="true" data-pt="O que a MHL oferece">What MHL provides</span>
+                <p data-pt="Contratos tipados de entrada e saída, schema de resposta nos backends compatíveis, mhl lint e mhl test com asserções e decisões simuladas. pause() aceita aprovação tipada. Há mascaramento de segredos, falha em caso de credencial obrigatória ausente, controles HTTP de bearer token, identidade do chamador e Origin, eventos JSONL, métricas Prometheus e logs de execução via run/logs no MCP.">Typed input and output contracts, response schemas on compatible backends, mhl lint, and mhl test with assertions and simulated decisions. pause() accepts typed approvals. MHL masks secrets, fails when a required credential is missing, supports HTTP bearer token, caller identity, and Origin controls, and provides JSONL events, Prometheus metrics, and MCP run/logs.</p>
+                <a href="Docs-Reference.dc.html#tests" data-pt="Testes">Tests</a> ·
+                <a href="Docs-Reference.dc.html#security" data-pt="Segurança">Security</a> ·
+                <a href="Docs-Servers.dc.html#operations" data-pt="Operação">Operations</a>
+              </td>
+              <td class="harness-gap" role="cell">
+                <span class="harness-cell-label" aria-hidden="true" data-pt="O que falta">Gaps</span>
+                <p data-pt="Guardrails nativos de conteúdo, como moderação e detecção de dados pessoais, além de tracing distribuído com OpenTelemetry e avaliações com datasets, pontuação e LLM como avaliador. Políticas de conteúdo podem ser compostas com hooks ou etapas.">Built-in content guardrails such as moderation and personal data detection, distributed tracing with OpenTelemetry, and evaluations with datasets, scores, and an LLM judge. Content policies can be composed with hooks or steps.</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="harness-patterns">
+        <span data-pt="Na MHL, um workflow pode chamar agentes de planejamento, geração e avaliação em etapas separadas e usar goto para voltar à geração. Sequência, paralelismo e repetição também são padrões de workflow do Google ADK.">In MHL, a workflow can invoke planner, generator, and evaluator agents in separate steps and use goto to return to generation. Sequence, parallel execution, and loops are also workflow patterns in Google ADK.</span>
+        <a href="https://www.anthropic.com/research/harness-design-long-running-apps" data-pt="Padrão da Anthropic">Anthropic’s pattern</a> ·
+        <a href="https://adk.dev/agents/workflow-agents/" data-pt="Padrões do Google ADK">Google ADK patterns</a>
+      </p>
+
+      <h3 class="harness-subhead" data-pt="Três pontos de convergência">Three points of overlap</h3>
+      <div class="harness-points">
+        <div>
+          <h4 data-pt="Instruções no repositório">Repository instructions</h4>
+          <p data-pt="mhl init gera um AGENTS.md e inclui as skills em .mhl/skills. O agente trabalha com as instruções que seu CLI encontra no repositório.">mhl init scaffolds an AGENTS.md and includes skills under .mhl/skills. The agent works with the instructions its CLI discovers in the repository.</p>
+          <a href="https://code.claude.com/docs/en/how-claude-code-works" data-pt="Instruções no Claude Code">Claude Code instructions</a> ·
+          <a href="https://learn.chatgpt.com/docs/agent-configuration/agents-md" data-pt="Instruções no Codex">Codex instructions</a>
+        </div>
+        <div>
+          <h4>MCP</h4>
+          <p data-pt="A extensão mhl.mcp chama ferramentas externas. O servidor publica workflows como ferramentas MCP e oferece recursos, execuções assíncronas por HTTP e ferramentas de controle mhl_run_*. O servidor A2A publica workflows como skills.">The mhl.mcp extension calls external tools. The server publishes workflows as MCP tools and offers resources, asynchronous HTTP runs, and mhl_run_* control tools. The A2A server exposes workflows as skills.</p>
+          <a href="Docs-Reference.dc.html#mcp" data-pt="Cliente MCP">MCP client</a> ·
+          <a href="Docs-Servers.dc.html#async" data-pt="Servidor MCP">MCP server</a> ·
+          <a href="Docs-Servers.dc.html#a2a" data-pt="Servidor A2A">A2A server</a>
+        </div>
+        <div>
+          <h4 data-pt="Compactação e isolamento">Compaction and isolation</h4>
+          <p data-pt="Os ramos de parallel têm cópias separadas das variáveis do workflow, e spawn abre chamadas concorrentes dentro da etapa. O CLI pode compactar a própria conversa. Arquivos e rede exigem controles de isolamento no ambiente de execução.">Parallel branches have separate copies of workflow variables, and spawn starts concurrent calls within a step. The CLI can compact its own conversation. Filesystem and network isolation require controls in the execution environment.</p>
+          <a href="Docs-Reference.dc.html#branch-isolation-checkpoints-and-control-transfer" data-pt="Isolamento de variáveis">Variable isolation</a>
+        </div>
+      </div>
+
+      <div class="harness-summary">
+        <p data-pt="A MHL reúne orquestração declarativa, estado retomável e distribuição via MCP ou A2A em um workflow que pode ser versionado e testado.">MHL puts declarative orchestration, resumable state, and serving over MCP or A2A into a workflow you can version and test.</p>
+        <h3 class="harness-subhead" data-pt="Lacunas em ordem de impacto nesta comparação">Gaps ranked by impact in this comparison</h3>
+        <ol>
+          <li data-pt="Integração direta com APIs de modelos e loop de chamadas de ferramentas.">Direct model API integration with a tool-calling loop.</li>
+          <li data-pt="Sandbox de execução.">Execution sandbox.</li>
+          <li data-pt="Guardrails de conteúdo.">Content guardrails.</li>
+          <li data-pt="Tracing distribuído e avaliações com pontuação.">Distributed tracing and scored evaluations.</li>
+        </ol>
+      </div>
     </section>
 
   </main>

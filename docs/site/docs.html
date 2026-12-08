@@ -52,6 +52,68 @@
       <p class="hero-description" data-pt="Encontre um guia pelo que quer fazer ou consulte a sintaxe e os comandos da MHL.">Find a guide for what you want to do, or look up MHL syntax and commands.</p>
       <a class="text-link" href="start.html" data-pt="Primeira vez com MHL? Rode seu primeiro workflow →">New to MHL? Run your first workflow →</a>
     </section>
+    <section id="architecture" class="container architecture-section" aria-labelledby="architecture-title">
+      <h2 id="architecture-title" data-pt="Como a MHL funciona">How MHL fits together</h2>
+      <figure class="architecture-diagram">
+        <div class="architecture-band">
+          <h3 class="architecture-label" data-pt="Ferramentas de desenvolvimento">Development tools</h3>
+          <ul class="architecture-row" role="list">
+            <li class="architecture-node">
+              <a href="Docs-Reference.dc.html#cli" data-pt="CLI da MHL">MHL CLI</a>
+              <p data-pt="Valida, testa e executa workflows no terminal.">Checks, tests, and runs workflows from the terminal.</p>
+            </li>
+            <li class="architecture-node">
+              <a href="Docs-Studio.dc.html">mhl studio</a>
+              <p data-pt="Usa o runtime integrado para exibir o grafo e executar workflows.">Uses its bundled runtime to show the graph and run workflows.</p>
+            </li>
+            <li class="architecture-node">
+              <a href="download.html#vscode" data-pt="Extensão para VS Code">VS Code extension</a>
+              <p data-pt="Usa mhl lsp para diagnósticos e sugestões no editor.">Uses mhl lsp for diagnostics and completions in the editor.</p>
+            </li>
+            <li class="architecture-node">
+              <a href="playground-en.html" data-playground>Playground</a>
+              <p data-pt="Executa exemplos no navegador com o runtime em WebAssembly.">Runs examples in the browser with the WebAssembly runtime.</p>
+            </li>
+          </ul>
+        </div>
+        <div class="architecture-core">
+          <div class="architecture-node architecture-program">
+            <a href="Docs-Reference.dc.html#pipeline" data-pt="Código .mh">.mh source</a>
+            <p data-pt="Define as etapas do workflow, os agentes e os prompts.">Defines workflow steps, agents, and prompts.</p>
+          </div>
+          <div class="architecture-node architecture-server">
+            <a href="Docs-Servers.dc.html#overview" data-pt="Clientes MCP e A2A">MCP and A2A clients</a>
+            <p data-pt="Chamam workflows publicados com mhl serve.">Invoke workflows exposed by mhl serve.</p>
+          </div>
+          <div class="architecture-node architecture-runtime">
+            <h3 data-pt="Runtime da MHL">MHL runtime</h3>
+            <p data-pt="Lê e valida o código .mh, interpreta as etapas e coordena a execução.">Parses and validates .mh source, interprets steps, and coordinates execution.</p>
+          </div>
+        </div>
+        <div class="architecture-band architecture-output">
+          <h3 class="architecture-label" data-pt="O que o runtime usa durante a execução">What the runtime uses during a run</h3>
+          <ul class="architecture-row" role="list">
+            <li class="architecture-node">
+              <a href="Docs-Reference.dc.html#agent" data-pt="Agentes de IA">AI agents</a>
+              <p data-pt="Recebem prompts e retornam resultados ao workflow.">Receive prompts and return results to the workflow.</p>
+            </li>
+            <li class="architecture-node">
+              <a href="Docs-Reference.dc.html#tool" data-pt="Ferramentas e serviços">Tools and services</a>
+              <p data-pt="Executa operações nativas e usa extensões para chamar serviços MCP e A2A.">Runs native operations and uses extensions to call MCP and A2A services.</p>
+            </li>
+            <li class="architecture-node">
+              <a href="Docs-Reference.dc.html#memory" data-pt="Memória e checkpoints">Memory and checkpoints</a>
+              <p data-pt="Guardam dados do workflow e permitem retomar execuções.">Store workflow data and let the runtime resume runs.</p>
+            </li>
+            <li class="architecture-node">
+              <a href="Docs-Extensions.dc.html" data-pt="Extensões do runtime">Runtime extensions</a>
+              <p data-pt="Adicionam provedores como bancos de dados e armazenamento de estado.">Add providers such as databases and state backends.</p>
+            </li>
+          </ul>
+        </div>
+      </figure>
+      <a class="text-link architecture-comparison-link" href="why-mhl.html#harness-comparison" data-pt="Comparar a MHL com harnesses de agentes →">Compare MHL with agent harnesses →</a>
+    </section>
     <div class="container documentation-groups">
       <section id="guides">
         <h2 data-pt="Guias por tarefa">Guides by task</h2>

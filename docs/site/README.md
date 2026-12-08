@@ -8,8 +8,8 @@ playground runs the MHL runtime compiled to WebAssembly in a browser worker.
 | `index.html` | Short introduction with an abstract workflow illustration and links to the first run and examples. |
 | `start.html` | CLI installation, a runnable `hello.mh`, and a follow-up example that branches based on input. |
 | `examples.html`, `examples-runner.js` | Six examples that run in the browser, including a resumable approval and contract tests. The model-backed refinement example runs in a terminal. |
-| `docs.html` | Index of task guides, the language reference, and advanced documentation. |
-| `why-mhl.html` | Comparison with framework-based orchestration. |
+| `docs.html` | Architecture diagram and index of task guides, the language reference, and advanced documentation. |
+| `why-mhl.html` | Comparison with framework-based orchestration and an overview of how MHL works with agent harnesses, including capability gaps. |
 | `home.css`, `home.js` | Responsive layout, light/dark themes, en/pt translation, and copy controls for the introductory pages. Reuses the playground tokenizer without its editor UI. |
 | `home-redirects.js` | Compatibility redirects for links to sections previously hosted on the homepage. |
 | `home.test.cjs` | Checks navigation, links, copy targets and legacy fragments. Optional runtime checks run the first workflow, routing, loop ceilings, fan-out/wait policies, parallel steps, pause/resume, and typed contracts. |
