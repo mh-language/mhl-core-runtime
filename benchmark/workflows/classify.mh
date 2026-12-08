@@ -35,7 +35,8 @@ workflow Classify {
         }
         step Intent {
             // Falha injetada: espera a chamada de domínio terminar e falha antes de chamar o modelo.
-            if (env("BENCH_FAULT") == "intent") {
+            // Com "kill", o gateway mata o processo durante essa espera (uma queda no meio do grupo).
+            if (env("BENCH_FAULT") == "intent" || env("BENCH_FAULT") == "kill") {
                 http.post(env("BENCH_GATEWAY") + "/fault", body: {}, timeout: 60s, raise_for_status: true)
                 fail("injected benchmark failure")
             }

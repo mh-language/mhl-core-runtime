@@ -4,45 +4,48 @@
 Suites (see README.md):
   overhead  sim     the fixed cost of a run and whether parallel branches really overlap
   scaling   sim     the marginal cost of one more step, with and without a model call
-  resume    sim     the model calls repeated when a failed run is resumed in a new process
+  resume    sim     the model calls repeated when a failed or killed run is resumed in a new process
   quality   gemini  accuracy on MASSIVE with the real model (needs GEMINI_API_KEY; costs tokens)
 
 Every run is a fresh process in a fresh directory, talking to a local gateway that stands in
 for the Gemini API and timestamps every model call. The run directory gets manifest.json,
-results.jsonl and report.html.
+results.jsonl, report.html and report-en.html.
 """
 import argparse
 from dataclasses import dataclass, field
 from datetime import datetime
+from hashlib import sha256
 import importlib.metadata
 import importlib.util
 import json
 import os
 from pathlib import Path
 import platform
+import random
 import shutil
 import signal
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
 from threading import Thread, Timer
 from time import perf_counter
+from urllib.request import Request, urlopen
 
+from cgroups import CgroupError, Meter, parse_cpus
 from gateway import Exchange, Gateway
 import massive
 import report
-from stats import union_length
+from stats import quantile, union_length
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
 WORKFLOWS = ROOT / "workflows"
 DEFAULT_MHL = REPO / "src" / "mhl-runtime" / "dist" / "mhl"
 OFFICIAL_LIST = REPO / "src" / "mhl-runtime" / "internal" / "extension" / "official" / "extensions.json"
-EXTENSIONS = ROOT / ".mhl" / "benchmark-extensions"
 MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 SUITES = ("overhead", "scaling", "resume", "quality")
 OFFLINE = ("overhead", "scaling", "resume")
-FAULTS = ("intent", "done")
+FAULTS = ("intent", "done", "kill")
 PROCESS_TIMEOUT_S = 90
 INJECTED = "injected benchmark failure"
 
@@ -67,7 +70,8 @@ class Variant:
 MHL = Variant("mhl", "mhl", "MHL")
 MHL_CACHE = Variant("mhl-cache", "mhl", "MHL + cache de agente", agent_cache=True)
 LANGGRAPH = Variant("langgraph", "langgraph", "LangGraph")
-VARIANTS = {v.key: v for v in (MHL, MHL_CACHE, LANGGRAPH)}
+LANGGRAPH_CACHE = Variant("langgraph-cache", "langgraph", "LangGraph + cache de nó", agent_cache=True)
+VARIANTS = {v.key: v for v in (MHL, MHL_CACHE, LANGGRAPH, LANGGRAPH_CACHE)}
 
 
 @dataclass
@@ -92,8 +96,10 @@ class Process:
     stdout: str
     stderr: str
     cpu_ms: float
-    max_rss_mb: float
+    max_rss_mb: float | None  # the largest process (macOS only; see run_process)
     output: dict = field(default_factory=dict)
+    mem_peak_mb: float | None = None  # the whole tree, from its cgroup (Linux)
+    cpu_tree_ms: float | None = None
 
 
 class RunError(Exception):
@@ -109,15 +115,43 @@ def kill_group(pid: int) -> None:
         pass
 
 
-def run_process(command: list[str], cwd: str, env: dict) -> Process:
-    """Runs one workflow process to completion: wall time, CPU of the whole tree, peak RSS.
+@dataclass
+class Launch:
+    """How workflow processes start: each in a cgroup of its own (Linux, when a delegated
+    cgroup is given) and on the workload CPUs (taskset), so the harness and the gateway it runs
+    keep their own CPUs."""
+    meter: Meter | None = None
+    cpus: str | None = None
 
-    os.wait4 reports the CPU time of the process plus every descendant it waited for (the MHL
-    extension process included) and the peak RSS of the largest process in that tree.
+    def prefix(self, cgroup: Path | None) -> list[str]:
+        prefix = Meter.launcher(cgroup) if cgroup else []
+        if self.cpus:
+            prefix += ["taskset", "-c", self.cpus]
+        return prefix
+
+
+def run_process(command: list[str], cwd: str, env: dict, launch: Launch, on_start=None) -> Process:
+    """Runs one workflow process to completion: wall time, CPU and memory.
+
+    os.wait4 reports the CPU time of the process plus every descendant it waited for and, on
+    macOS, the peak RSS of the largest process in that tree. Linux keeps a process's RSS
+    high-water mark across exec, and every workflow here is forked from the harness, so there
+    ru_maxrss is the harness's own peak and is not recorded. With a cgroup, mem_peak_mb and
+    cpu_tree_ms cover every process of the tree instead (the MHL extension process included). on_start, if
+    given, receives a function that kills the whole tree (the injected `kill` fault).
     """
+    cgroup = launch.meter.new() if launch.meter else None
     t0 = perf_counter()
-    proc = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+    proc = subprocess.Popen(launch.prefix(cgroup) + command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+
+    def kill_tree():
+        if cgroup:
+            Meter.kill(cgroup)
+        kill_group(proc.pid)
+
+    if on_start:
+        on_start(kill_tree)
     streams = {}
 
     def drain(name, pipe):
@@ -129,19 +163,25 @@ def run_process(command: list[str], cwd: str, env: dict) -> Process:
     for reader in readers:
         reader.start()
     expired = []
-    timer = Timer(PROCESS_TIMEOUT_S, lambda: (expired.append(True), kill_group(proc.pid)))
+    timer = Timer(PROCESS_TIMEOUT_S, lambda: (expired.append(True), kill_tree()))
     timer.start()
     try:
         _, status, usage = os.wait4(proc.pid, 0)
     except BaseException:  # Ctrl-C: the workflow runs in its own session and would outlive us
-        kill_group(proc.pid)
+        kill_tree()
         proc.wait()
+        if cgroup:
+            Meter.remove(cgroup)
         raise
     finally:
         timer.cancel()
     t1 = perf_counter()
     proc.returncode = os.waitstatus_to_exitcode(status)
-    kill_group(proc.pid)  # anything the workflow left running
+    mem_peak = cpu_tree = None
+    if cgroup:
+        mem_peak, cpu_tree = Meter.read(cgroup)
+        Meter.remove(cgroup)  # and anything the workflow left running
+    kill_group(proc.pid)
     for reader in readers:
         reader.join()
     if expired:
@@ -151,9 +191,9 @@ def run_process(command: list[str], cwd: str, env: dict) -> Process:
         output = json.loads(stdout)
     except ValueError:
         output = {}
-    rss_unit = 1e6 if sys.platform == "darwin" else 1e3  # bytes on macOS, KiB on Linux
+    rss_mb = usage.ru_maxrss / 1e6 if sys.platform == "darwin" else None  # bytes; see the docstring
     return Process(t0, t1, proc.returncode, stdout, streams["err"].decode(errors="replace"),
-                   (usage.ru_utime + usage.ru_stime) * 1000, usage.ru_maxrss / rss_unit, output)
+                   (usage.ru_utime + usage.ru_stime) * 1000, rss_mb, output, mem_peak, cpu_tree)
 
 
 def detail(process: Process) -> str:
@@ -168,7 +208,10 @@ def process_record(phase: str, process: Process, calls: list[dict]) -> dict:
     wall = (process.t1 - process.t0) * 1000
     model = union_length(spans)
     record = {"phase": phase, "exit_code": process.exit_code, "wall_ms": round(wall, 2),
-              "cpu_ms": round(process.cpu_ms, 2), "max_rss_mb": round(process.max_rss_mb, 1),
+              "cpu_ms": round(process.cpu_ms, 2),
+              "max_rss_mb": None if process.max_rss_mb is None else round(process.max_rss_mb, 1),
+              "mem_peak_mb": None if process.mem_peak_mb is None else round(process.mem_peak_mb, 1),
+              "cpu_tree_ms": None if process.cpu_tree_ms is None else round(process.cpu_tree_ms, 2),
               "model_calls": len(mine), "model_ms": round(model, 2),
               "orchestration_ms": round(wall - model, 2),
               "startup_ms": round(min(s for s, _ in spans), 2) if spans else None,
@@ -198,15 +241,20 @@ def chain_source(steps: int, kind: str) -> str:
 
 
 class Context:
-    def __init__(self, args, gateway: Gateway, run_dir: Path, schemas: dict):
+    def __init__(self, args, gateway: Gateway, run_dir: Path, schemas: dict, launch: Launch):
         self.args = args
         self.mhl = args.mhl
         self.gateway = gateway
         self.run_dir = run_dir
+        self.launch = launch
+        # The orchestrators get no credential: the Gemini key stays in the gateway, and no
+        # AWS variable reaches a workflow.
         self.env = {k: v for k, v in os.environ.items()
-                    if k not in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "MHL_TELEMETRY", "TRACEPARENT")}
+                    if k not in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "MHL_TELEMETRY", "TRACEPARENT")
+                    and not k.startswith("AWS_")}
+        self.env.setdefault("HOME", str(Path.home()))
         self.env.update(BENCH_GATEWAY=gateway.url, BENCH_MODEL=gateway.model,
-                        MHL_BUNDLED_EXTENSIONS=str(EXTENSIONS), NO_PROXY="127.0.0.1,localhost",
+                        MHL_BUNDLED_EXTENSIONS=str(args.extensions_dir), NO_PROXY="127.0.0.1,localhost",
                         no_proxy="127.0.0.1,localhost", LANGSMITH_TRACING="false",
                         LANGCHAIN_TRACING_V2="false")
         self.env.update({f"BENCH_{task.upper()}_SCHEMA": json.dumps(schema)
@@ -245,26 +293,33 @@ def execute(ctx: Context, job: Job) -> dict:
         answers, inputs = {}, {"topic": "benchmark"}
     exchange = ctx.gateway.begin(Exchange(job.backend, job.latency_ms / 1000, answers,
                                           accept_any=job.workload == "chain"))
+    exchange.fault = job.fault
     command = ctx.command(job, inputs)
+    env = {**ctx.env, "BENCH_NODE_CACHE": "1" if job.variant == LANGGRAPH_CACHE else "0"}
     row = {"suite": job.suite, "variant": job.variant.key, "engine": job.variant.engine,
            "workload": job.workload, "backend": job.backend, "latency_ms": job.latency_ms,
            "case_id": job.case["id"] if job.case else None, "fault": job.fault,
            "steps": job.steps, "kind": job.kind, "rep": job.rep}
     processes, starts = [], {}
     try:
-        with TemporaryDirectory(prefix="mhl-bench-") as cwd:
+        with TemporaryDirectory(prefix="mhl-bench-", dir=ctx.args.work_dir) as cwd:
             if job.fault != "none":
-                first = run_process(command, cwd, {**ctx.env, "BENCH_FAULT": job.fault})
+                first = run_process(command, cwd, {**env, "BENCH_FAULT": job.fault}, ctx.launch,
+                                    on_start=lambda kill: setattr(exchange, "kill", kill))
                 starts["initial"] = first.t0
                 processes.append(process_record("initial", first, exchange.calls))
-                if first.exit_code == 0 or INJECTED not in detail(first) + first.stdout:
+                if job.fault == "kill":
+                    # The gateway killed the whole process tree once Domain had answered.
+                    if first.exit_code != -signal.SIGKILL:
+                        raise RunError(f"the injected kill did not happen (exit {first.exit_code}): {detail(first)}")
+                elif first.exit_code == 0 or INJECTED not in detail(first) + first.stdout:
                     raise RunError(f"the injected failure did not happen: {detail(first)}")
-                expected = ["scenario"] if job.fault == "intent" else ["intent", "scenario"]
+                expected = ["intent", "scenario"] if job.fault == "done" else ["scenario"]
                 if sorted(c["task"] for c in exchange.calls if c["status"] == 200) != expected:
                     raise RunError("the failing process did not make the expected model calls")
                 exchange.phase = "resume"
                 command = command + ["--resume"]
-            final = run_process(command, cwd, {**ctx.env, "BENCH_FAULT": "none"})
+            final = run_process(command, cwd, {**env, "BENCH_FAULT": "none"}, ctx.launch)
             starts[exchange.phase] = final.t0
             processes.append(process_record(exchange.phase, final, exchange.calls))
             if final.exit_code != 0 or not final.output.get("ok"):
@@ -301,48 +356,132 @@ def rotated(variants, index):
     return variants[shift:] + variants[:shift]
 
 
+def arrange(blocks: list[list[Job]], order: str, rng: random.Random) -> list[Job]:
+    """A suite's jobs in run order. Each block holds every variant of one case or cell and one
+    repetition. `shuffle` (randomized blocks) shuffles the variants inside each block and then
+    the blocks, so neither the order of the variants nor a drift of the machine over time
+    lines up with one orchestrator; `rotate` keeps the declared order (the blocks already
+    alternate which variant goes first), as runs before schema 3 did."""
+    if order == "shuffle":
+        for block in blocks:
+            rng.shuffle(block)
+        rng.shuffle(blocks)
+    return [job for block in blocks for job in block]
+
+
 def plan(args, cases) -> list[Job]:
-    jobs = []
+    """Every job, suite by suite (suites are never interleaved: the simulated suites must not
+    share time with live Gemini calls)."""
+    rng = random.Random(args.order_seed)
     latency = args.sim_latency_ms
+    suites = {}
     if "overhead" in args.suites:
-        for index, case in enumerate(cases[:args.runs]):
-            for variant in rotated([MHL, LANGGRAPH], index):
-                jobs.append(Job("overhead", variant, "classify", latency_ms=latency, case=case, rep=index))
+        suites["overhead"] = [
+            [Job("overhead", variant, "classify", latency_ms=latency, case=case, rep=index)
+             for variant in rotated([MHL, LANGGRAPH], index)]
+            for index, case in enumerate(cases[:args.runs])]
     if "scaling" in args.suites:
         cells = [(kind, steps) for kind in ("plain", "agent") for steps in args.steps]
-        for rep in range(args.reps):
-            for index, (kind, steps) in enumerate(cells):
-                for variant in rotated([MHL, LANGGRAPH], rep + index):
-                    jobs.append(Job("scaling", variant, "chain", steps=steps, kind=kind, rep=rep))
+        suites["scaling"] = [
+            [Job("scaling", variant, "chain", steps=steps, kind=kind, rep=rep)
+             for variant in rotated([MHL, LANGGRAPH], rep + index)]
+            for rep in range(args.scaling_reps) for index, (kind, steps) in enumerate(cells)]
     if "resume" in args.suites:
-        for rep in range(args.reps):
-            for fault in FAULTS:
-                for variant in rotated([MHL, MHL_CACHE, LANGGRAPH], rep):
-                    jobs.append(Job("resume", variant, "classify", latency_ms=latency,
-                                    case=cases[rep % len(cases)], fault=fault, rep=rep))
+        suites["resume"] = [
+            [Job("resume", variant, "classify", latency_ms=latency, case=cases[rep % len(cases)],
+                 fault=fault, rep=rep)
+             for variant in rotated([MHL, MHL_CACHE, LANGGRAPH, LANGGRAPH_CACHE], rep)]
+            for rep in range(args.resume_reps) for fault in FAULTS]
     if "quality" in args.suites:
-        for index, case in enumerate(cases[:args.quality_cases]):
-            for variant in rotated([MHL, LANGGRAPH], index):
-                jobs.append(Job("quality", variant, "classify", backend="gemini", case=case, rep=index))
-    return jobs
+        suites["quality"] = [
+            [Job("quality", variant, "classify", backend="gemini", case=case, rep=index)
+             for variant in rotated([MHL, LANGGRAPH], index)]
+            for index, case in enumerate(cases[:args.quality_cases])]
+    return [job for suite in SUITES if suite in suites for job in arrange(suites[suite], args.order, rng)]
 
 
 # --- setup -------------------------------------------------------------------------------
 
-def check_setup(args) -> None:
+def mhl_version(mhl: Path) -> str | None:
+    """`mhl version` prints "mhl v3.5.1": the version without its "v"."""
+    output = command_output([str(mhl), "version"])
+    return output.split()[-1].lstrip("v") if output else None
+
+
+def check_setup(args, gemini_key: str | None) -> None:
     if not (args.mhl.is_file() and os.access(args.mhl, os.X_OK)):
         sys.exit(f"mhl não encontrado em {args.mhl}: rode (cd src/mhl-runtime && make build) "
                  "ou passe --mhl <caminho>")
+    version = mhl_version(args.mhl)
+    if args.expect_mhl_version and version != args.expect_mhl_version.lstrip("v"):
+        sys.exit(f"o mhl em {args.mhl} é a versão {version}, não {args.expect_mhl_version}")
     if importlib.util.find_spec("langgraph") is None:
         sys.exit("LangGraph não está instalado neste Python: rode com .venv/bin/python (veja README.md)")
-    if "quality" in args.suites and not os.environ.get("GEMINI_API_KEY"):
+    if "quality" in args.suites and not gemini_key:
         sys.exit("a suíte quality chama a API do Gemini: defina GEMINI_API_KEY no ambiente")
-    lock = EXTENSIONS / "extensions.lock"
-    if not lock.exists() or "mhl.model.google" not in lock.read_text():
-        print("empacotando mhl.model.google em .mhl/benchmark-extensions …", file=sys.stderr, flush=True)
-        subprocess.run([str(args.mhl), "extension", "bundle", str(OFFICIAL_LIST), "--out", str(EXTENSIONS),
-                        "--only", "mhl.model.google"], check=True)
+    if args.cpus_workload and not shutil.which("taskset"):
+        sys.exit("--cpus-workload precisa do taskset (util-linux)")
+    if not args.official_list.is_file():
+        sys.exit(f"lista oficial de extensões não encontrada: {args.official_list}")
+    if args.extensions_dir is None:
+        # One bundle per binary and platform: a bundle built for another one is never reused.
+        target = f"{version}-{platform.system().lower()}-{platform.machine().lower()}"
+        args.extensions_dir = ROOT / ".mhl" / f"extensions-{target}"
+    args.extensions_dir = args.extensions_dir.resolve()
+    # `mhl extension bundle` checks each package against the list's sha256 pin and reports
+    # "up to date" when there is nothing to do, so it always runs.
+    subprocess.run([str(args.mhl), "extension", "bundle", str(args.official_list), "--out",
+                    str(args.extensions_dir), "--only", "mhl.model.google"], check=True, stdout=sys.stderr)
+    doctor = subprocess.run([str(args.mhl), "extension", "doctor"], capture_output=True, text=True,
+                            env={**os.environ, "MHL_BUNDLED_EXTENSIONS": str(args.extensions_dir)})
+    if doctor.returncode != 0:
+        sys.exit(f"mhl extension doctor falhou:\n{doctor.stdout}{doctor.stderr}")
     massive.ensure_archive(args.archive)
+
+
+def setup_launch(args) -> Launch:
+    """Pins the harness (and the gateway threads it starts later) to its CPUs, and sets up the
+    per-process cgroups when asked; `auto` falls back to os.wait4 accounting."""
+    if args.cpus_harness:
+        if not hasattr(os, "sched_setaffinity"):
+            sys.exit("--cpus-harness só funciona no Linux")
+        os.sched_setaffinity(0, parse_cpus(args.cpus_harness))
+    launch = Launch(cpus=args.cpus_workload)
+    if args.memory != "rusage" and args.cgroup_root:
+        meter = Meter(args.cgroup_root)
+        try:
+            meter.setup()
+            launch.meter = meter
+        except (CgroupError, OSError) as error:
+            if args.memory == "cgroup":
+                sys.exit(f"cgroup indisponível em {args.cgroup_root}: {error}")
+            print(f"aviso: cgroup indisponível ({error})", file=sys.stderr)
+    elif args.memory == "cgroup":
+        sys.exit("--memory cgroup precisa de --cgroup-root")
+    if launch.meter:
+        args.memory_method = "cgroup"
+    elif sys.platform == "darwin":
+        args.memory_method = "rusage"
+    else:  # see run_process: ru_maxrss means nothing here
+        args.memory_method = "none"
+        print("aviso: sem cgroup, a memória não é medida no Linux (passe --cgroup-root)", file=sys.stderr)
+    return launch
+
+
+def calibrate(launch: Launch, work_dir: Path | None, samples: int = 30) -> dict | None:
+    """What the cgroup launcher adds to a process start, measured on /bin/true."""
+    if not launch.meter:
+        return None
+    true = shutil.which("true") or "/bin/true"
+    plain, wrapped = [], []
+    with TemporaryDirectory(prefix="mhl-bench-", dir=work_dir) as cwd:
+        for _ in range(samples):
+            for times, how in ((plain, Launch(cpus=launch.cpus)), (wrapped, launch)):
+                process = run_process([true], cwd, {"PATH": os.environ.get("PATH", "")}, how)
+                times.append((process.t1 - process.t0) * 1000)
+    median = lambda values: quantile(values, 0.5)
+    return {"launcher_ms": round(median(wrapped) - median(plain), 3),
+            "plain_start_ms": round(median(plain), 3), "samples": samples}
 
 
 def command_output(command: list[str]) -> str | None:
@@ -352,16 +491,91 @@ def command_output(command: list[str]) -> str | None:
         return None
 
 
+def read_text(path: str) -> str | None:
+    try:
+        return Path(path).read_text().strip() or None
+    except OSError:
+        return None
+
+
+def file_sha256(path: Path | None) -> str | None:
+    try:
+        return sha256(Path(path).read_bytes()).hexdigest() if path else None
+    except OSError:
+        return None
+
+
+def lscpu() -> dict:
+    fields = {}
+    for line in (command_output(["lscpu"]) or "").splitlines():
+        key, _, value = line.partition(":")
+        if key.strip() in ("Model name", "Vendor ID", "Thread(s) per core", "Core(s) per socket",
+                           "Socket(s)", "CPU max MHz", "L2 cache", "L3 cache"):
+            fields[key.strip()] = value.strip()
+    return fields
+
+
 def cpu_name() -> str:
     if sys.platform == "darwin":
         return command_output(["sysctl", "-n", "machdep.cpu.brand_string"]) or platform.machine()
-    try:
-        for line in Path("/proc/cpuinfo").read_text().splitlines():
-            if line.startswith("model name"):
-                return line.split(":", 1)[1].strip()
-    except OSError:
-        pass
+    name = lscpu().get("Model name")  # /proc/cpuinfo has no "model name" on arm64 (Graviton)
+    if name:
+        return name
+    for line in (read_text("/proc/cpuinfo") or "").splitlines():
+        if line.startswith("model name"):
+            return line.split(":", 1)[1].strip()
     return platform.processor() or platform.machine()
+
+
+def os_release() -> str | None:
+    for line in (read_text("/etc/os-release") or "").splitlines():
+        if line.startswith("PRETTY_NAME="):
+            return line.split("=", 1)[1].strip('"')
+    return platform.mac_ver()[0] and f"macOS {platform.mac_ver()[0]}" or None
+
+
+def meminfo() -> dict:
+    values = {}
+    for line in (read_text("/proc/meminfo") or "").splitlines():
+        key, _, value = line.partition(":")
+        if key in ("MemTotal", "SwapTotal"):
+            values[key] = value.strip()
+    return values
+
+
+def filesystem(path: Path) -> str | None:
+    """The filesystem type the executions' working directories live on (tmpfs vs. disk)."""
+    if sys.platform == "darwin":
+        lines = (command_output(["/bin/df", "-Y", str(path)]) or "").splitlines()
+        fields = lines[-1].split() if len(lines) > 1 else []
+        return fields[1] if len(fields) > 1 else None
+    return (command_output(["findmnt", "-no", "FSTYPE", "-T", str(path)])
+            or command_output(["stat", "-f", "-c", "%T", str(path)]))
+
+
+def ec2_metadata() -> dict | None:
+    """Instance type, AMI and placement from IMDSv2 — never the instance id, account or IPs."""
+    if read_text("/sys/devices/virtual/dmi/id/sys_vendor") != "Amazon EC2":
+        return None
+    base = "http://169.254.169.254/latest"
+    try:
+        with urlopen(Request(base + "/api/token", method="PUT",
+                             headers={"X-aws-ec2-metadata-token-ttl-seconds": "60"}), timeout=0.5) as response:
+            token = response.read().decode()
+        found = {}
+        for key, path in (("instance_type", "instance-type"), ("ami_id", "ami-id"),
+                          ("region", "placement/region"), ("availability_zone", "placement/availability-zone")):
+            with urlopen(Request(f"{base}/meta-data/{path}", headers={"X-aws-ec2-metadata-token": token}),
+                         timeout=0.5) as response:
+                found[key] = response.read().decode()
+        return found
+    except OSError:
+        return None
+
+
+def packages() -> list[str]:
+    return sorted(f"{dist.metadata['Name'].lower()}=={dist.version}"
+                  for dist in importlib.metadata.distributions() if dist.metadata["Name"])
 
 
 def environment(args) -> dict:
@@ -372,18 +586,31 @@ def environment(args) -> dict:
             return None
 
     try:
-        lock = json.loads((EXTENSIONS / "extensions.lock").read_text())
+        lock = json.loads((args.extensions_dir / "extensions.lock").read_text())
         google = lock["extensions"]["mhl.model.google"]["version"]
     except (OSError, KeyError, ValueError):
-        google = None
+        lock, google = None, None
     commit = command_output(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"])
     dirty = command_output(["git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=no"])
-    return {"mhl": command_output([str(args.mhl), "version"]), "mhl_path": str(args.mhl),
-            "mhl_model_google": google, "python": platform.python_version(),
-            "langgraph": version("langgraph"), "langgraph_checkpoint_sqlite": version("langgraph-checkpoint-sqlite"),
-            "os": f"{platform.system()} {platform.release()}", "machine": platform.machine(),
-            "cpu": cpu_name(), "cores": os.cpu_count(),
-            "repo_commit": f"{commit}{'-dirty' if dirty else ''}" if commit else None}
+    installed = packages()
+    found = {"mhl": command_output([str(args.mhl), "version"]), "mhl_sha256": file_sha256(args.mhl),
+             "mhl_model_google": google, "extensions_lock": lock,
+             "official_list_sha256": file_sha256(args.official_list),
+             "python": platform.python_version(), "python_build": sys.version,
+             "langgraph": version("langgraph"), "langgraph_checkpoint_sqlite": version("langgraph-checkpoint-sqlite"),
+             "packages": installed, "packages_sha256": sha256("\n".join(installed).encode()).hexdigest(),
+             "os": f"{platform.system()} {platform.release()}", "os_release": os_release(),
+             "machine": platform.machine(), "cpu": cpu_name(), "cpu_details": lscpu() or None,
+             "cores": os.cpu_count(), "memory": meminfo() or None,
+             "affinity": {"harness": args.cpus_harness, "workload": args.cpus_workload},
+             "clocksource": read_text("/sys/devices/system/clocksource/clocksource0/current_clocksource"),
+             "transparent_hugepage": read_text("/sys/kernel/mm/transparent_hugepage/enabled"),
+             "work_dir_fs": filesystem(args.work_dir or Path(gettempdir())),
+             "ec2": ec2_metadata(),
+             "repo_commit": args.source_commit or (f"{commit}{'-dirty' if dirty else ''}" if commit else None)}
+    if args.provenance:
+        found["provenance"] = json.loads(args.provenance.read_text())
+    return found
 
 
 def warm_up(ctx: Context, cases, count: int) -> None:
@@ -391,24 +618,39 @@ def warm_up(ctx: Context, cases, count: int) -> None:
 
     They double as a preflight: a broken setup fails here, before anything is measured.
     """
-    for index in range(count):
-        for variant in (MHL, LANGGRAPH):
-            row = execute(ctx, Job("warmup", variant, "classify", case=cases[index % len(cases)]))
-            if row["status"] != "ok":
-                sys.exit(f"aquecimento falhou para {variant.label}: {row.get('error')}")
+    jobs = [Job("warmup", variant, "classify", case=cases[index % len(cases)])
+            for index in range(count) for variant in (MHL, LANGGRAPH)]
+    if "scaling" in ctx.args.suites:
+        jobs += [Job("warmup", variant, "chain", steps=min(ctx.args.steps), kind=kind)
+                 for _ in range(count) for kind in ("plain", "agent") for variant in (MHL, LANGGRAPH)]
+    for job in jobs:
+        row = execute(ctx, job)
+        if row["status"] != "ok":
+            sys.exit(f"aquecimento falhou para {job.variant.label}: {row.get('error')}")
 
 
 # --- main --------------------------------------------------------------------------------
+
+EQUIVALENCE_MARGIN_PP = 3  # quality: declared before the run (README.md), never tuned after it
+
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="MHL × LangGraph: overhead, escala, retomada e qualidade.",
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("--mhl", type=Path, default=DEFAULT_MHL, help="binário mhl")
+    parser.add_argument("--expect-mhl-version", help="aborta se `mhl version` não for esta (ex.: 3.5.1)")
+    parser.add_argument("--official-list", type=Path, default=OFFICIAL_LIST,
+                        help="lista oficial de extensões do mhl medido (a da tag da release)")
+    parser.add_argument("--extensions-dir", type=Path,
+                        help="bundle da extensão (padrão: .mhl/extensions-<versão>-<so>-<arq>)")
     parser.add_argument("--suites", default="offline",
                         help="lista separada por vírgulas de overhead,scaling,resume,quality; "
                              "'offline' = as três primeiras (sem custo), 'all' = as quatro")
     parser.add_argument("--runs", type=int, default=20, help="overhead: execuções por orquestrador")
-    parser.add_argument("--reps", type=int, default=5, help="scaling e resume: repetições por célula")
+    parser.add_argument("--reps", type=int, default=5,
+                        help="padrão de --scaling-reps e --resume-reps")
+    parser.add_argument("--scaling-reps", type=int, help="scaling: repetições por célula")
+    parser.add_argument("--resume-reps", type=int, help="resume: repetições por falha")
     parser.add_argument("--steps", default="1,8,32", help="scaling: tamanhos da cadeia")
     parser.add_argument("--sim-latency-ms", type=float, default=300,
                         help="overhead e resume: latência do modelo simulado")
@@ -416,9 +658,23 @@ def parse_args(argv=None):
     parser.add_argument("--max-calls", type=int, default=0,
                         help="quality: teto de chamadas à API do Gemini (0 = 4 × quality-cases)")
     parser.add_argument("--model", choices=MODELS, default=MODELS[0])
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, default=42, help="amostra do MASSIVE")
+    parser.add_argument("--order", choices=("shuffle", "rotate"), default="shuffle",
+                        help="ordem das execuções: blocos aleatórios ou alternância fixa")
+    parser.add_argument("--order-seed", type=int, help="semente da ordem (padrão: --seed)")
     parser.add_argument("--locale", default="pt-PT")
     parser.add_argument("--warmup", type=int, default=2, help="execuções descartadas por orquestrador")
+    parser.add_argument("--memory", choices=("auto", "cgroup", "rusage"), default="auto",
+                        help="memória e CPU da árvore pelo cgroup v2 (Linux) ou do maior processo (os.wait4)")
+    parser.add_argument("--cgroup-root", type=Path, default=os.environ.get("BENCH_CGROUP_ROOT"),
+                        help="cgroup v2 delegado a este processo (ex.: o de uma unit com Delegate=yes)")
+    parser.add_argument("--cpus-harness", help="CPUs do harness e do gateway (ex.: 0)")
+    parser.add_argument("--cpus-workload", help="CPUs dos orquestradores, via taskset (ex.: 1-3)")
+    parser.add_argument("--work-dir", type=Path, help="onde ficam os diretórios de cada execução")
+    parser.add_argument("--source-commit", default=os.environ.get("BENCH_SOURCE_COMMIT"),
+                        help="commit do código do benchmark, quando ele chega sem .git")
+    parser.add_argument("--provenance", type=Path,
+                        help="JSON com a origem do binário (release, sha256 do checksums.txt), gravado no manifest")
     parser.add_argument("--archive", type=Path, default=ROOT / "massive-1.1.tar.gz")
     parser.add_argument("--output-dir", type=Path, help="padrão: runs/<data-hora>")
     parser.add_argument("--open", action="store_true", help="abre o relatório no navegador ao final")
@@ -431,17 +687,37 @@ def parse_args(argv=None):
     args.steps = sorted({int(value) for value in args.steps.split(",")})
     if min(args.steps) < 1 or len(args.steps) < 2:
         parser.error("--steps precisa de ao menos dois tamanhos ≥ 1")
-    if min(args.runs, args.reps, args.quality_cases) < 1:
-        parser.error("--runs, --reps e --quality-cases precisam ser ≥ 1")
+    args.scaling_reps = args.scaling_reps or args.reps
+    args.resume_reps = args.resume_reps or args.reps
+    if min(args.runs, args.scaling_reps, args.resume_reps, args.quality_cases) < 1:
+        parser.error("--runs, --reps, --scaling-reps, --resume-reps e --quality-cases precisam ser ≥ 1")
+    args.order_seed = args.seed if args.order_seed is None else args.order_seed
     args.max_calls = args.max_calls or 4 * args.quality_cases
     args.mhl = args.mhl.resolve()
+    args.official_list = args.official_list.resolve()
+    if args.work_dir:
+        args.work_dir = args.work_dir.resolve()
+        args.work_dir.mkdir(parents=True, exist_ok=True)
     return args
+
+
+def loadavg() -> list[float] | None:
+    try:
+        return [round(value, 2) for value in os.getloadavg()]
+    except OSError:
+        return None
 
 
 def main(argv=None) -> int:
     args = parse_args(argv)
-    check_setup(args)
-    count = max(args.runs, args.reps, args.quality_cases if "quality" in args.suites else 0, args.warmup, 2)
+    # The key goes to the gateway and nowhere else: out of the environment before any child
+    # process (mhl extension bundle, git, lscpu, the workflows) starts.
+    gemini_key = os.environ.pop("GEMINI_API_KEY", None)
+    os.environ.pop("GOOGLE_API_KEY", None)
+    check_setup(args, gemini_key)
+    launch = setup_launch(args)
+    count = max(args.runs, args.resume_reps, args.quality_cases if "quality" in args.suites else 0,
+                args.warmup, 2)
     cases, labels, digest = massive.load(args.archive, args.locale, args.seed, count)
     schemas = {task: massive.schema(labels[task]) for task in massive.TASKS}
     started = datetime.now().astimezone()
@@ -451,37 +727,52 @@ def main(argv=None) -> int:
         if source.suffix in (".mh", ".py"):
             shutil.copyfile(source, run_dir / "workflows" / source.name)
     jobs = plan(args, cases)
+    if launch.meter:
+        print("calibrando o lançador …", file=sys.stderr, flush=True)
+    calibration = calibrate(launch, args.work_dir)
     manifest = {
-        "schema": 2, "started_at": started.isoformat(timespec="seconds"), "suites": args.suites,
-        "config": {"seed": args.seed, "runs": args.runs, "reps": args.reps, "steps": args.steps,
+        "schema": 3, "started_at": started.isoformat(timespec="seconds"), "suites": args.suites,
+        "config": {"seed": args.seed, "runs": args.runs, "reps": args.reps,
+                   "scaling_reps": args.scaling_reps, "resume_reps": args.resume_reps,
+                   "steps": args.steps, "faults": list(FAULTS),
                    "sim_latency_ms": args.sim_latency_ms, "quality_cases": args.quality_cases,
                    "max_calls": args.max_calls, "model": args.model, "warmup": args.warmup,
+                   "order": args.order, "order_seed": args.order_seed,
+                   "memory_method": args.memory_method,
+                   "cpus": {"harness": args.cpus_harness, "workload": args.cpus_workload},
+                   "calibration": calibration, "equivalence_margin_pp": EQUIVALENCE_MARGIN_PP,
                    "process_timeout_s": PROCESS_TIMEOUT_S, "planned_executions": len(jobs)},
         "dataset": {"name": "MASSIVE 1.1", "locale": args.locale, "partition": "test",
+                    "archive_sha256": massive.ARCHIVE_SHA256,
                     "locale_sha256": digest, "labels": {t: len(v) for t, v in labels.items()},
                     "cases": cases},
         "environment": environment(args),
         "variants": {v.key: {"engine": v.engine, "label": v.label, "agent_cache": v.agent_cache}
                      for v in VARIANTS.values()},
+        "load": {},
     }
     write_json(run_dir / "manifest.json", manifest)
     print(f"{len(jobs)} execuções planejadas em {run_dir}", file=sys.stderr)
-    if "quality" not in args.suites and os.environ.get("GEMINI_API_KEY"):
+    if "quality" not in args.suites and gemini_key:
         print("dica: --suites all inclui a suíte quality (Gemini real, consome tokens)", file=sys.stderr)
 
-    gateway = Gateway(args.model, os.environ.get("GEMINI_API_KEY"), args.max_calls, schemas)
+    gateway = Gateway(args.model, gemini_key if "quality" in args.suites else None, args.max_calls, schemas)
     interrupted = False
     with gateway, (run_dir / "results.jsonl").open("w", encoding="utf-8") as results:
-        ctx = Context(args, gateway, run_dir, schemas)
-        if args.warmup:
-            print(f"aquecendo ({args.warmup}× por orquestrador) …", file=sys.stderr, flush=True)
-            warm_up(ctx, cases, args.warmup)
+        ctx = Context(args, gateway, run_dir, schemas, launch)
         try:
+            if args.warmup:
+                print(f"aquecendo ({args.warmup}× por orquestrador) …", file=sys.stderr, flush=True)
+                warm_up(ctx, cases, args.warmup)
+            origin = perf_counter()
             for index, job in enumerate(jobs, 1):
+                if job.suite not in manifest["load"]:
+                    manifest["load"][job.suite] = {"start": loadavg()}
                 if job.suite == "quality" and gateway.budget_exhausted:
                     print("orçamento de chamadas ao Gemini esgotado: quality interrompida", file=sys.stderr)
                     break
-                row = execute(ctx, job)
+                started_s = perf_counter() - origin
+                row = {"seq": index, "started_s": round(started_s, 3), **execute(ctx, job)}
                 results.write(json.dumps(row, ensure_ascii=False) + "\n")
                 results.flush()
                 progress(index, len(jobs), job, row)
@@ -493,8 +784,10 @@ def main(argv=None) -> int:
     manifest.update(finished_at=finished.isoformat(timespec="seconds"),
                     duration_s=round((finished - started).total_seconds(), 1), interrupted=interrupted,
                     gemini_api_calls=gateway.api_calls)
+    manifest["load"]["end"] = loadavg()
     write_json(run_dir / "manifest.json", manifest)
     page = report.write(run_dir)
+    report.write(run_dir, lang="en")
     link_latest(run_dir)
     print("\n" + report.console_summary(run_dir))
     print(f"\nrelatório: {page}")

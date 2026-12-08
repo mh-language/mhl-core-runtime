@@ -10,17 +10,32 @@ from urllib.request import urlopen
 
 URL = "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz"
 TASKS = ("scenario", "intent")
+# The archive the published runs used; a different download (or a corrupted one) is refused.
+ARCHIVE_SHA256 = "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577"
+
+
+def file_digest(path: Path) -> str:
+    digest = sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def ensure_archive(path: Path) -> None:
-    """Downloads the archive once (about 40 MB) when it is not already there."""
-    if path.exists():
-        return
-    print(f"baixando MASSIVE 1.1 para {path} …", file=sys.stderr, flush=True)
-    partial = path.with_name(path.name + ".part")
-    with urlopen(URL, timeout=300) as response, partial.open("wb") as out:
-        shutil.copyfileobj(response, out)
-    partial.rename(path)
+    """Downloads the archive once (about 40 MB) when it is not already there, and checks it
+    against the pinned sha256 either way."""
+    if not path.exists():
+        print(f"baixando MASSIVE 1.1 para {path} …", file=sys.stderr, flush=True)
+        partial = path.with_name(path.name + ".part")
+        with urlopen(URL, timeout=300) as response, partial.open("wb") as out:
+            shutil.copyfileobj(response, out)
+        if file_digest(partial) != ARCHIVE_SHA256:
+            partial.unlink()
+            sys.exit(f"o MASSIVE baixado de {URL} não confere com o sha256 fixado")
+        partial.rename(path)
+    elif file_digest(path) != ARCHIVE_SHA256:
+        sys.exit(f"{path} não confere com o sha256 fixado do MASSIVE 1.1 ({ARCHIVE_SHA256})")
 
 
 def load(archive: Path, locale: str, seed: int, count: int):

@@ -1,0 +1,184 @@
+# Benchmark na AWS
+
+Estes scripts rodam o benchmark em máquinas EC2 limpas, uma por arquitetura: x86 (`c7i`) e Graviton (`c7g`). Cada máquina mede o `mhl` de uma release oficial, conferido pelo `checksums.txt` da release, guarda os resultados num bucket S3 e se encerra sozinha. O `run.sh` acompanha a rodada daqui e, no fim, traz os resultados para `benchmark/runs/`.
+
+A máquina não tem porta de entrada nem chave SSH. Ela é operada pelo SSM Run Command e só faz conexões de saída.
+
+| Arquivo | Papel |
+| --- | --- |
+| `run.sh` | Roda aqui: confere o repositório e a release, cria o que falta na AWS, lança as máquinas, acompanha e coleta. |
+| `bootstrap.sh` | Roda na máquina: instala uv, Python e o `mhl`, roda o `benchmark.py` e sobe os resultados. |
+| `cleanup.sh` | Apaga o que o `run.sh` criou, uma opção por recurso. |
+| `iam/trust-ec2.json`, `iam/instance-policy.json` | A role da máquina e a policy mínima dela, um template com `${BUCKET}`, `${REGION}` e `${ACCOUNT}`. |
+
+## Pré-requisitos
+
+- **AWS CLI v2** com credenciais que possam criar instâncias EC2, roles IAM, um bucket S3 e usar o SSM. A região padrão é `sa-east-1`. `AWS_REGION` ou `--region` escolhem outra.
+- **Este clone do repositório.** `benchmark/` precisa estar commitado e sem alterações, porque só os arquivos versionados vão para a máquina. A tag da release também precisa existir no clone (`git fetch --tags`).
+- **`curl`**, para conferir o `checksums.txt` da release antes de lançar.
+- **A chave do Gemini**, só para a suíte `quality`. Ela fica no SSM Parameter Store, cifrada, e nunca passa pelos scripts. Use uma chave dedicada, com cota limitada, e rotacione-a depois da rodada:
+
+  ```sh
+  read -rs GEMINI_API_KEY
+  aws ssm put-parameter --name /mhl-bench/gemini-api-key --type SecureString \
+    --value "$GEMINI_API_KEY" --tags Key=Project,Value=mhl-bench
+  unset GEMINI_API_KEY
+  ```
+
+  Para trocar a chave depois, use `--overwrite` no lugar de `--tags`.
+
+Na primeira rodada, o `run.sh` cria, se ainda não existirem:
+
+- o bucket `mhl-bench-<conta>-<região>`, com Block Public Access, SSE-S3, uma policy que recusa acesso sem TLS e expiração de `mhl-bench/` em 90 dias;
+- a role e o instance profile `mhl-bench-<região>`;
+- o security group `mhl-bench-egress-only` na VPC padrão, sem regra de entrada.
+
+## Smoke
+
+Rode o smoke antes da rodada completa, nas duas arquiteturas:
+
+```sh
+benchmark/aws/run.sh --arch both --smoke
+```
+
+O smoke roda `overhead`, `scaling` e `resume` com poucas repetições (`--runs 3 --scaling-reps 1 --steps 1,128 --resume-reps 1 --warmup 1`). Ele não usa o Gemini. Confira no resultado:
+
+- `environment.mhl` é a 3.5.1, e o `run.sh` mostra "conferido" para o sha256 do binário;
+- a memória vem do cgroup (o harness aborta se o cgroup falhar);
+- nenhuma execução tem erro de orquestrador, e K = 128 roda;
+- a falha `kill` volta com exit -9 e a retomada funciona;
+- a instância termina sozinha (o `run.sh` espera por isso).
+
+## Rodada completa
+
+```sh
+benchmark/aws/run.sh --arch both --publish
+```
+
+| | x86_64 | arm64 |
+| --- | --- | --- |
+| Máquina | `c7i.2xlarge`, 4 núcleos sem SMT | `c7g.2xlarge`, 8 núcleos |
+| Suítes | `all`, com `--quality-cases 400` | `offline` |
+| Repetições | `--runs 30 --scaling-reps 20 --resume-reps 10 --warmup 5` | igual |
+| Cadeias | `--steps 1,2,4,8,16,32,64,128` | igual |
+
+A qualidade roda só na x86, porque a acurácia não depende da máquina. `--publish` exige que o HEAD já esteja em `origin/main` e que o sha256 do `checksums.txt` esteja fixado. Para a v3.5.1 ele já vem fixado no `run.sh`: `eefc016543fed0cc059278d5fdab25eccdd9884200a87fdfc37b88de6c3094b9`. Para outra release, anote o valor e passe-o com `--checksums-sha256`.
+
+| Opção | Padrão | Efeito |
+| --- | --- | --- |
+| `--arch` | — | `x86_64`, `arm64` ou `both`. |
+| `--smoke` | — | A rodada curta descrita acima. |
+| `--suites` | `all` na x86, `offline` na arm64 | Troca as suítes nas duas máquinas. |
+| `--instance-type` | `c7i.2xlarge` / `c7g.2xlarge` | Também aceita `.4xlarge`. Só vale com uma arquitetura. |
+| `--max-minutes` | 180 | O watchdog: a máquina se desliga esse tempo depois do boot. O teto é 360. |
+| `--release` | `v3.5.1` | A release do `mhl` a medir. |
+| `--checksums-sha256` | fixado para a v3.5.1 | O sha256 esperado do `checksums.txt`. Sem ele, o `run.sh` fixa o que baixar agora e avisa. |
+| `--quality-cases` | 400 (10 no smoke) | Frases do MASSIVE na suíte `quality`. |
+| `--max-calls` | 4 × `--quality-cases` | Teto de chamadas ao Gemini. |
+| `--order-seed` | sorteada | Semente da ordem embaralhada. Ela fica gravada no manifest. |
+| `--publish` | — | Rodada para publicação. Ver acima. |
+| `-- <flags>` | — | Flags extras para o `benchmark.py`, depois das do `bootstrap.sh`. |
+
+## Acompanhar
+
+O `run.sh` mostra as linhas novas do log da máquina a cada 30 s, com o prefixo da arquitetura. Ctrl-C pergunta se as máquinas devem ser encerradas. Se a resposta for não, elas continuam e se desligam sozinhas no fim. Para voltar a acompanhar:
+
+```sh
+benchmark/aws/run.sh --attach 20261209-140000
+```
+
+O identificador da rodada é a data e a hora UTC do lançamento, e o `run.sh` o mostra no início.
+
+## Resultados
+
+Quando a máquina grava `DONE` ou `FAILED`, o `run.sh` copia:
+
+- os resultados para `benchmark/runs/aws-<arch>-<rodada>/`: `manifest.json`, `results.jsonl`, `report.html` e `workflows/`;
+- os logs da máquina para `benchmark/aws/.state/<rodada>/<arch>/`.
+
+Os logs não são publicados. Os dois diretórios são ignorados pelo git. Depois da cópia, o `run.sh` baixa o `checksums.txt` de novo e confere se o manifest registra a release e o sha256 do binário esperados. Para refazer um relatório sem rodar nada:
+
+```sh
+cd benchmark && .venv/bin/python report.py runs/aws-x86_64-<rodada>
+```
+
+Um `DONE` com "parcial" no detalhe quer dizer que o watchdog chegou antes do fim. Nesse caso, o harness recebeu SIGINT 15 min antes do desligamento e gravou o relatório com as execuções concluídas.
+
+No S3, cada máquina usa `s3://mhl-bench-<conta>-<região>/mhl-bench/<rodada>/<arch>/`:
+
+| Prefixo | Conteúdo |
+| --- | --- |
+| `inputs/` | O que o `run.sh` enviou: `benchmark.tar.gz` (`git archive HEAD benchmark/`), `extensions.json` (a lista oficial da tag), `bootstrap.sh` e `config.env`. |
+| `results/` | A saída do harness. O `results.jsonl` parcial sobe a cada 60 s. |
+| `logs/` | `progress.log`, a cada 60 s, e `bootstrap.log` no fim. |
+| `status` | `RUNNING`, `DONE` ou `FAILED` na primeira linha, e os detalhes nas seguintes. |
+
+## Como a máquina roda
+
+1. O `run.sh` lança a instância com a AMI do Amazon Linux 2023 (`resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-<arch>`). O user-data só agenda `shutdown -h +<max-minutes>`. Com `instance-initiated-shutdown-behavior=terminate`, o desligamento encerra a instância e apaga o volume, mesmo se o SSM nunca conectar.
+2. Quando o agente SSM fica Online, um `AWS-RunShellScript` baixa o `bootstrap.sh`, confere o sha256 dele e o inicia com `systemd-run --unit=mhl-bench -p Delegate=yes -p MemoryAccounting=yes`. O comando volta na hora. A unit delegada dá ao harness um cgroup v2 próprio, onde ele mede a memória e a CPU de toda a árvore de cada execução.
+3. O `bootstrap.sh` confere o sha256 de cada entrada contra o `config.env`. Depois, silencia o `dnf-makecache.timer` e instala o uv 0.9.8, conferindo o sha256 fixado no script e o `.sha256` da release do uv. Em seguida, instala o CPython 3.13.9 do uv (a variante base, a mesma em qualquer x86) e as dependências do `requirements.lock` com `--require-hashes --only-binary :all: --compile-bytecode`.
+4. Ele baixa `mhl-<versão>-linux-<amd64|arm64>.tar.gz` e o `checksums.txt`. Primeiro confere o sha256 do `checksums.txt` contra o valor fixado, depois o do arquivo contra o `checksums.txt`, como o `install.sh` faz.
+5. Por fim, roda o harness sob `timeout --signal=INT`:
+
+   ```sh
+   .venv/bin/python benchmark.py \
+     --suites <suítes> --mhl /opt/mhl/<versão>/mhl --expect-mhl-version <versão> \
+     --official-list /var/lib/mhl-bench/inputs/extensions.json --extensions-dir /var/lib/mhl-bench/ext \
+     --provenance /var/lib/mhl-bench/provenance.json --source-commit <commit> \
+     --work-dir /var/lib/mhl-bench/work --output-dir /var/lib/mhl-bench/runs/aws-<arch>-<rodada> \
+     --memory cgroup --cgroup-root /sys/fs/cgroup/system.slice/mhl-bench.service \
+     --cpus-harness 0 --cpus-workload 1-3 \
+     --order shuffle --order-seed <semente> --seed 42 \
+     --runs N --scaling-reps N --resume-reps N --steps … --warmup N \
+     [--quality-cases N --max-calls N] --archive /var/lib/mhl-bench/massive-1.1.tar.gz
+   ```
+
+   Nas `.4xlarge`, `--cpus-workload` vai do CPU 1 ao último. O trabalho fica no volume EBS, não em tmpfs. O `provenance.json` vai para o manifest com a release, o nome e o sha256 do arquivo, o sha256 do `checksums.txt` e as versões do uv e do Python.
+6. Termine como terminar, o `bootstrap.sh` sobe os resultados e os logs, grava o `status` por último e desliga a máquina 1 minuto depois.
+
+## Custos e limites
+
+- **Tipos.** Só `c7i` e `c7g`, `.2xlarge` ou `.4xlarge`, on-demand. Para o preço por hora, consulte a página de preços do EC2 na sua região.
+- **Uma rodada por vez.** O `run.sh` recusa lançar se já houver uma instância `Project=mhl-bench` pendente ou rodando.
+- **Tempo.** O watchdog desliga a máquina `--max-minutes` depois do boot, 180 por padrão e 360 no máximo, mesmo se o `run.sh` daqui tiver parado. Quando o harness termina antes, a máquina se desliga 1 minuto depois.
+- **Gemini.** `--max-calls` limita as chamadas da suíte `quality`.
+- **Ctrl-C.** No `run.sh`, ele oferece encerrar as máquinas na hora.
+- **Armazenamento.** O volume gp3 de 20 GB é apagado com a instância. O bucket expira `mhl-bench/` em 90 dias.
+
+## Limpeza
+
+```sh
+benchmark/aws/cleanup.sh --instances              # encerra máquinas que sobraram
+benchmark/aws/cleanup.sh --prefix 20261209-140000 # apaga uma rodada do S3
+benchmark/aws/cleanup.sh --all                    # máquinas, security group, role, mhl-bench/ e o bucket
+benchmark/aws/cleanup.sh --param                  # a chave do Gemini, só quando pedida
+```
+
+Cada passo pede confirmação, salvo com `--yes`. O `--all` não apaga a chave do Gemini: ela só sai com `--param`. Depois de apagá-la, revogue-a também no Google AI Studio. Para conferir que não sobrou nada:
+
+```sh
+aws ec2 describe-instances --filters Name=tag:Project,Values=mhl-bench \
+  --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text
+aws ec2 describe-volumes --filters Name=tag:Project,Values=mhl-bench --query 'Volumes[].VolumeId' --output text
+```
+
+## Segurança
+
+- **Sem entrada.** O security group não tem regra de entrada, não há key pair e não há SSH. O acesso é só pelo SSM.
+- **IMDSv2 obrigatório**, com hop limit 1.
+- **A role da instância** lê e grava só em `mhl-bench/*` do bucket e lê só o parâmetro `/mhl-bench/gemini-api-key`, com `kms:Decrypt` restrito ao SSM. Para o agente SSM, ela tem uma policy mínima (`ssm:UpdateInstanceInformation`, `ssmmessages:*Channel`, `ec2messages:*`) no lugar da `AmazonSSMManagedInstanceCore`, que libera `ssm:GetParameter*` em qualquer parâmetro.
+- **A chave do Gemini** fica só no Parameter Store. A máquina só a lê quando a suíte `quality` roda, e a exporta só para o processo do harness, que a tira do ambiente dos orquestradores. Ela nunca vai nos parâmetros do Run Command, na linha de comando nem nos logs.
+- **O bucket** é privado, com Block Public Access, SSE-S3 e TLS obrigatório.
+- **Nada identifica a conta nos resultados.** O manifest não grava instance-id, conta, IP nem hostname. O nome do bucket contém o número da conta, e os logs em `.state/` contêm o instance-id. Por isso, nunca publique uma URL do S3 nem os logs, só o que está em `benchmark/runs/`.
+
+### Se o Run Command falhar
+
+A policy mínima do agente SSM ainda não foi validada em produção. Se o agente nunca ficar Online, ou se o Run Command falhar por permissão, a alternativa é anexar a policy gerenciada, de preferência numa conta dedicada ao benchmark, porque ela libera a leitura de qualquer parâmetro do SSM:
+
+```sh
+aws iam attach-role-policy --role-name mhl-bench-sa-east-1 \
+  --policy-arn arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+```
+
+O `cleanup.sh --iam` a desanexa antes de apagar a role.

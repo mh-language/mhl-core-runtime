@@ -7,8 +7,10 @@ import sys
 from typing import TypedDict
 from urllib.request import Request, urlopen
 
+from langgraph.cache.sqlite import SqliteCache
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import CachePolicy
 
 
 class State(TypedDict, total=False):
@@ -42,7 +44,8 @@ def domain(state):
 
 def intent(state):
     # Falha injetada: espera a chamada de domínio terminar e falha antes de chamar o modelo.
-    if os.environ["BENCH_FAULT"] == "intent":
+    # Com "kill", o gateway mata o processo durante essa espera (uma queda no meio do grupo).
+    if os.environ["BENCH_FAULT"] in ("intent", "kill"):
         post("/fault", {})
         raise InjectedFailure("injected benchmark failure")
     return {"intent": classify(state["intent_prompt"])}
@@ -56,9 +59,17 @@ def done(state):
 
 
 def main():
+    # BENCH_NODE_CACHE=1: as classificações usam o cache de nó do LangGraph, guardado no diretório
+    # da execução, como o cache de agente do MHL. A chave é o que o nó manda ao modelo (modelo +
+    # prompt), como a do MHL; a padrão é o estado inteiro, que muda quando a thread já tem rótulos.
+    cached = os.environ.get("BENCH_NODE_CACHE") == "1"
     builder = StateGraph(State)
-    for node in (domain, intent, done):
-        builder.add_node(node.__name__, node)
+    for node, prompt in ((domain, "scenario_prompt"), (intent, "intent_prompt"), (done, None)):
+        policy = None
+        if cached and prompt:
+            policy = CachePolicy(key_func=lambda state, field=prompt: f"{os.environ['BENCH_MODEL']}\n{state[field]}",
+                                 ttl=600)
+        builder.add_node(node.__name__, node, cache_policy=policy)
     builder.add_edge(START, "domain")
     builder.add_edge(START, "intent")
     builder.add_edge(["domain", "intent"], "done")
@@ -67,7 +78,7 @@ def main():
     inputs = None if "--resume" in sys.argv else json.loads(sys.argv[1])
     executed = []
     with SqliteSaver.from_conn_string("state.sqlite") as saver:
-        graph = builder.compile(checkpointer=saver)
+        graph = builder.compile(checkpointer=saver, cache=SqliteCache(path="cache.sqlite") if cached else None)
         try:
             for update in graph.stream(inputs, config, stream_mode="updates", durability="sync"):
                 # Na retomada, o LangGraph reemite a escrita salva de um nó já concluído com

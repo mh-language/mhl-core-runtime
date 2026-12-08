@@ -103,6 +103,47 @@ def mcnemar_exact(only_a, only_b):
     return min(1.0, 2 * tail)
 
 
+def paired_difference(pairs, iterations=4000, seed=7, level=0.90):
+    """Paired difference of two proportions over the same cases, with a percentile bootstrap CI
+    that resamples whole cases (both answers move together): (diff, low, high).
+
+    pairs: [(a_correct, b_correct)] booleans. A 90% interval is the TOST view at 5%: the two
+    are equivalent within ±δ when the whole interval lies inside (-δ, δ).
+    """
+    pairs = list(pairs)
+    if not pairs:
+        return None
+    diff = lambda drawn: sum(a - b for a, b in drawn) / len(drawn)  # noqa: E731
+    rng = random.Random(seed)
+    estimates = sorted(diff([rng.choice(pairs) for _ in pairs]) for _ in range(iterations))
+    tail = (1 - level) / 2
+    return diff(pairs), quantile(estimates, tail), quantile(estimates, 1 - tail)
+
+
+def equivalent(interval, margin):
+    """TOST decision for a (diff, low, high) interval and a margin δ (same units)."""
+    if interval is None:
+        return None
+    _, low, high = interval
+    return -margin < low and high < margin
+
+
+def cohen_kappa(a_labels, b_labels):
+    """Cohen's κ between two raters' labels over the same items: (agreement, kappa)."""
+    pairs = list(zip(a_labels, b_labels))
+    if not pairs:
+        return None
+    n = len(pairs)
+    observed = sum(a == b for a, b in pairs) / n
+    count_a, count_b = {}, {}
+    for a, b in pairs:
+        count_a[a] = count_a.get(a, 0) + 1
+        count_b[b] = count_b.get(b, 0) + 1
+    expected = sum(count_a[label] * count_b.get(label, 0) for label in count_a) / (n * n)
+    kappa = 1.0 if expected == 1 else (observed - expected) / (1 - expected)
+    return observed, kappa
+
+
 def union_length(intervals):
     """Total length covered by a set of [start, end] intervals."""
     total, current_start, current_end = 0.0, None, None

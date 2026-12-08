@@ -11,7 +11,9 @@ split a run's wall time into time spent waiting on the model and time spent orch
   retried here, inside the model time, so they never count against an orchestrator.
 
 POST /fault is the hook of the injected failure: it holds the failing branch until the domain
-call has answered, so the failure always lands after one completed model call.
+call has answered, so the failure always lands after one completed model call. For the `kill`
+fault it then kills the whole workflow process tree (SIGKILL) instead of answering: a crash in
+the middle of the parallel group, with Domain finished and Intent not yet called.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -42,6 +44,8 @@ class Exchange:
         self.phase = "initial"
         self.calls = []
         self.domain_done = Event()
+        self.fault = "none"
+        self.kill = None  # set by the harness: kills the running workflow's process tree
 
 
 class Gateway:
@@ -102,6 +106,10 @@ class Gateway:
                     self.send_error(504, "domain call did not finish")
                     return
                 sleep(0.2)  # lets the orchestrator store the domain answer before the branch fails
+                if exchange.fault == "kill" and exchange.kill:
+                    exchange.kill()
+                    self.close_connection = True
+                    return
                 self.reply({})
 
             def generate(self, exchange, body, arrived):

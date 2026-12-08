@@ -1,79 +1,935 @@
 #!/usr/bin/env python3
-"""Builds report.html and the console summary from a run directory.
+"""Builds the report of a run directory, in Portuguese or English.
 
-    .venv/bin/python report.py runs/latest
+    .venv/bin/python report.py runs/latest                # report.html (pt)
+    .venv/bin/python report.py runs/latest --lang en      # report-en.html
+    .venv/bin/python report.py runs/latest --site         # site-pt.html: only the <section>s
 
-benchmark.py calls write() at the end of every run; running this file again regenerates the
-page from manifest.json and results.jsonl without running anything.
+benchmark.py calls write() and console_summary() at the end of every run (Portuguese by
+default); running this file again regenerates the page from manifest.json and results.jsonl
+without running anything. --site writes the <section> fragments the docs/site pages
+(benchmark.html, benchmark-en.html) embed between their benchmark markers: no <html>, <head>
+or <style>, data links pointing at benchmarks/<run-id>/.
+
+Reads manifest schema 2 and 3. Every user-facing string lives in MSG, keyed by id, with the
+Portuguese and the English text side by side.
 """
+import argparse
 from collections import Counter, defaultdict
 import html
 import json
-from math import ceil, floor, log10
+from math import ceil, floor, log10, sqrt
 from pathlib import Path
+import re
 import sys
 import textwrap
 
 import stats
 
 ROOT = Path(__file__).resolve().parent
-ORDER = ("mhl", "mhl-cache", "langgraph")
-COLOR = {"mhl": "var(--series-1)", "langgraph": "var(--series-2)", "mhl-cache": "var(--series-3)"}
-TASK = {"scenario": "domínio", "intent": "intenção", "step": "passo"}
-FAULT = {"intent": "no ramo de intenção, após a resposta de domínio",
-         "done": "no passo final, após as duas classificações"}
-KIND = {"plain": "Passos sem chamada ao modelo", "agent": "Passos com uma chamada ao modelo"}
-CAUSE = {"provider": "erro da API do Gemini", "budget": "teto de chamadas atingido",
-         "orchestrator": "erro do workflow ou do orquestrador"}
+LANGS = ("pt", "en")
+HTML_LANG = {"pt": "pt-BR", "en": "en"}
+ORDER = ("mhl", "mhl-cache", "langgraph", "langgraph-cache")
+COLOR = {"mhl": "var(--series-1)", "langgraph": "var(--series-2)", "mhl-cache": "var(--series-3)",
+         "langgraph-cache": "var(--series-4, #8a63d2)"}  # the site's CSS has no --series-4
+FAULTS = ("intent", "kill", "done")
+TASKS = ("scenario", "intent")
+DEFAULT_LABELS = {"mhl": "MHL", "mhl-cache": "MHL + cache de agente", "langgraph": "LangGraph",
+                  "langgraph-cache": "LangGraph + cache de nó"}
+EN_LABELS = {"MHL + cache de agente": "MHL + agent cache", "LangGraph + cache de nó": "LangGraph + node cache"}
+SOURCE_URL = "https://github.com/mh-language/mhl-core-runtime/tree/main/benchmark"
+MASSIVE_URL = "https://github.com/alexa/massive"
+ABS_PATH = re.compile(r"(?<![\w.~-])/(?:Users|home|root|tmp|private|var|opt|mnt|srv|Volumes)/[^\s'\"<>,;)\]]*")
+
+# --- messages ------------------------------------------------------------------------------
+# id → (pt, en). Values are str.format templates. Ids ending in "_h" are HTML: the template's
+# markup is trusted and Ctx.h escapes every value put into it.
+
+MSG = {
+    # numbers and generic words
+    "ci95": ("IC 95% ", "95% CI "),
+    "ci90": ("IC 90% ", "90% CI "),
+    "no_data": ("sem dados", "no data"),
+    "case": ("caso", "case"),
+    "and": (" e ", " and "),
+    # tasks, kinds, causes
+    "task.scenario": ("domínio", "domain"),
+    "task.intent": ("intenção", "intent"),
+    "task.step": ("passo", "step"),
+    "task.both": ("ambos os rótulos", "both labels"),
+    "Task.scenario": ("Domínio", "Domain"),
+    "Task.intent": ("Intenção", "Intent"),
+    "Task.both": ("Ambos", "Both"),
+    "kind.plain": ("Passos sem chamada ao modelo", "Steps without a model call"),
+    "kind.agent": ("Passos com uma chamada ao modelo", "Steps with a model call"),
+    "noun.agent": ("com chamada ao modelo", "with a model call"),
+    "noun.plain": ("sem chamada ao modelo", "without a model call"),
+    "cause.provider": ("erro da API do Gemini", "Gemini API error"),
+    "cause.budget": ("teto de chamadas atingido", "call budget reached"),
+    "cause.orchestrator": ("erro do workflow ou do orquestrador", "workflow or orchestrator error"),
+    # fault descriptions
+    "fault_head.intent": ("Falha no ramo de intenção, após a resposta de domínio",
+                          "Failure in the intent branch, after the domain response"),
+    "fault_head.kill": ("Queda por SIGKILL no meio do grupo paralelo, após a resposta de domínio",
+                        "SIGKILL in the middle of the parallel group, after the domain response"),
+    "fault_head.done": ("Falha no passo final, após as duas classificações",
+                        "Failure in the final step, after both classifications"),
+    "fault_where.intent": ("no ramo de intenção, depois que o ramo de domínio já recebeu a resposta do modelo",
+                           "in the intent branch, after the domain branch has received its response"),
+    "fault_where.kill": ("no meio do grupo paralelo, matando a árvore de processos com SIGKILL depois que o ramo "
+                         "de domínio já recebeu a resposta",
+                         "in the middle of the parallel group, killing the process tree with SIGKILL after the "
+                         "domain branch has received its response"),
+    "fault_where.done": ("no passo final, depois das duas classificações",
+                         "in the final step, after both classifications"),
+    "fault_short.intent": ("com a falha no ramo de intenção", "with the failure in the intent branch"),
+    "fault_short.kill": ("com a queda por SIGKILL no meio do grupo paralelo",
+                         "with the SIGKILL in the middle of the parallel group"),
+    "fault_short.done": ("com a falha no passo final", "with the failure in the final step"),
+    "fault_method.intent_h": ("<code>intent</code>: o ramo de intenção espera a chamada de domínio terminar e "
+                              "então falha com um erro do próprio workflow.",
+                              "<code>intent</code>: the intent branch waits for the domain call to finish, then "
+                              "fails with an error raised by the workflow itself."),
+    "fault_method.kill_h": ("<code>kill</code>: o ramo de intenção espera a chamada de domínio terminar; o gateway "
+                            "aguarda 0,2 s e mata a árvore de processos inteira com SIGKILL. É uma queda no meio do "
+                            "grupo paralelo, sem chance de o orquestrador gravar nada na saída.",
+                            "<code>kill</code>: the intent branch waits for the domain call to finish; the gateway "
+                            "waits 0.2 s and kills the whole process tree with SIGKILL. It is a crash in the middle "
+                            "of the parallel group, with no chance for the orchestrator to save anything on the "
+                            "way out."),
+    "fault_method.done_h": ("<code>done</code>: o passo final falha depois das duas classificações.",
+                            "<code>done</code>: the final step fails after both classifications."),
+    "variant_method.mhl_h": ("MHL com <code>--no-cache</code>", "MHL with <code>--no-cache</code>"),
+    "variant_method.mhl-cache_h": ("MHL com o cache de agente em disco", "MHL with the agent cache on disk"),
+    "variant_method.langgraph_h": ("LangGraph", "LangGraph"),
+    "variant_method.langgraph-cache_h": (
+        "LangGraph com o cache de nó (<code>CachePolicy</code> com <code>SqliteCache</code>, chaveado pelo modelo "
+        "e pelo prompt, como o cache de agente do MHL)",
+        "LangGraph with the node cache (<code>CachePolicy</code> with <code>SqliteCache</code>, keyed on the model "
+        "and the prompt, like MHL's agent cache)"),
+    "count_word": (("um", "dois", "três", "quatro"), ("one", "two", "three", "four")),
+    # findings
+    "f.startup.title": ("Custo fixo de partida", "Fixed startup cost"),
+    "f.startup": ("Do início do processo até a primeira chamada ao modelo: MHL {m}, LangGraph {g} (medianas); "
+                  "{faster}. É o preço pago a cada execução em processo novo: carregar o runtime, ler o workflow e "
+                  "abrir o caminho até o modelo.",
+                  "From process start to the first model call: MHL {m}, LangGraph {g} (medians); {faster}. Every "
+                  "run in a fresh process pays this cost to load the runtime, read the workflow and reach the "
+                  "model."),
+    "f.same": ("sem diferença detectável entre os dois", "no detectable difference between the two"),
+    "f.faster": ("o {label} é {ratio} mais rápido", "{label} is {ratio} faster"),
+    "f.orch.title": ("Orquestração por execução", "Orchestration per run"),
+    "f.orch": ("Descontada a espera pelo modelo, uma classificação custa {om} no MHL e {og} no LangGraph; CPU de "
+               "{cm} contra {cg}{mem}.",
+               "Excluding model wait time, a classification costs {om} in MHL and {og} in LangGraph; CPU time is "
+               "{cm} versus {cg}{mem}."),
+    "f.orch.mem.rusage": (" e pico de memória do maior processo de {mm} contra {mg} (medida que favorece o MHL, cujo "
+                          "modelo roda num processo de extensão à parte)",
+                          ", and the largest process peaks at {mm} versus {mg} (a measure that favors MHL, whose "
+                          "model runs in a separate extension process)"),
+    "f.orch.mem.cgroup": (" e pico de memória da árvore de processos de {mm} contra {mg}",
+                          ", and the whole process tree peaks at {mm} versus {mg}"),
+    "f.orch.mem.none": ("; a memória não foi medida nesta rodada", "; memory was not measured in this run"),
+    "f.par.title": ("Paralelismo real", "Parallel execution"),
+    "f.par.parallel": ("em paralelo", "in parallel"),
+    "f.par.serial": ("em série", "serially"),
+    "f.par.partial": ("com paralelismo parcial", "with partial overlap"),
+    "f.par.same": ("Os dois executam as chamadas de Domain e Intent {v}: a sobreposição mediana é de {pm} no MHL e "
+                   "{pg} no LangGraph.",
+                   "Both run the Domain and Intent calls {v}: the median overlap is {pm} in MHL and {pg} in "
+                   "LangGraph."),
+    "f.par.differ": ("O MHL executa as chamadas de Domain e Intent {vm} (sobreposição de {pm}); o LangGraph, {vg} "
+                     "({pg}).",
+                     "MHL runs the Domain and Intent calls {vm} (overlap {pm}); LangGraph runs them {vg} ({pg})."),
+    "f.step.title": ("Custo marginal por passo ({noun})", "Marginal cost per step ({noun})"),
+    "f.step": ("Cada passo {noun} acrescenta {sm} no MHL{cim} e {sg} no LangGraph{cig}.",
+               "Each step {noun} adds {sm} in MHL{cim} and {sg} in LangGraph{cig}."),
+    "f.step.noise": (" A diferença por passo está dentro do ruído; o que separa os dois é o custo fixo da execução: "
+                     "{im} no MHL e {ig} no LangGraph.",
+                     " The per-step difference is within the noise; what separates the two is the fixed cost of "
+                     "a run: {im} in MHL and {ig} in LangGraph."),
+    "f.step.cross": (" As retas se cruzam perto de {n} passos: acima disso o {who} fica mais barato por execução.",
+                     " The lines cross near {n} steps: beyond that, {who} is cheaper per run."),
+    "f.step.noci": (" Com uma execução por tamanho de cadeia, não há intervalo de confiança: a comparação das "
+                    "inclinações fica em aberto.",
+                    " With one run per chain length there is no confidence interval, so the slopes cannot be "
+                    "compared."),
+    "f.resume.title": ("Trabalho perdido na retomada", "Repeated work on resume"),
+    "f.resume.intent": ("Quando o ramo de intenção falha depois que o de domínio já respondeu: {parts}.",
+                        "When the intent branch fails after the domain branch has answered: {parts}."),
+    "f.resume.part": ("{label} {what} (retomada em {ms})", "{label} {what} (recovery in {ms})"),
+    "f.resume.none": ("não repete nenhuma chamada", "repeats no call"),
+    "f.resume.some": ("repete {n} chamada(s) ao modelo por retomada", "repeats {n} model call(s) per resume"),
+    "f.resume.domain": (" O MHL retoma o grupo parallel inteiro e executa Domain de novo; sem o cache de agente, "
+                        "isso vira uma nova chamada paga.",
+                        " MHL resumes the whole parallel group and runs Domain again; without the agent cache, "
+                        "that is a new paid call."),
+    "f.kill.title": ("Queda por SIGKILL no meio do grupo paralelo", "SIGKILL in the middle of the parallel group"),
+    "f.kill": ("Quando a árvore de processos é morta depois que o ramo de domínio já respondeu: {parts}.",
+               "When the process tree is killed after the domain branch has answered: {parts}."),
+    "f.kill.mhl": (" O MHL refaz o grupo paralelo inteiro: o progresso de um grupo só é gravado quando a execução "
+                   "para de forma ordenada.",
+                   " MHL reruns the whole parallel group: a group's progress is only saved when the run stops in "
+                   "an orderly way."),
+    "f.kill.cache": (" Com o cache de agente, Domain roda de novo, mas a resposta vem do cache em disco.",
+                     " With the agent cache, Domain runs again but its answer comes from the disk cache."),
+    "f.kill.langgraph": (" O LangGraph grava a escrita de cada nó ao terminar e não refaz o ramo concluído.",
+                         " LangGraph saves each node's write as it finishes and does not rerun the completed "
+                         "branch."),
+    "f.done.title": ("Falha depois do grupo paralelo", "Failure after the parallel group"),
+    "f.done.zero": ("Com a falha no passo final, nenhuma variante repete chamadas: todas retomam a partir do "
+                    "checkpoint posterior ao grupo paralelo.",
+                    "When the final step fails, no variant repeats a call: all resume from the checkpoint after "
+                    "the parallel group."),
+    "f.done.some": ("Com a falha no passo final: {parts}.", "When the final step fails: {parts}."),
+    "f.done.part": ("{label} repete {n} chamada(s)", "{label} repeats {n} call(s)"),
+    "f.quality.title": ("Qualidade com o Gemini real", "Accuracy with the live Gemini"),
+    "f.quality": ("Domínio e intenção corretos: {parts}.", "Both domain and intent correct: {parts}."),
+    "f.quality.part": ("{label} {p} (IC 95% {low}–{high}, n = {n})", "{label} {p} (95% CI {low}–{high}, n = {n})"),
+    "f.quality.paired": (" Em {n} pares, os dois deram o mesmo par de rótulos em {agree} dos casos; a diferença de "
+                         "acerto {sig} significativa (McNemar exato, p = {p}).",
+                         " In {n} pairs, the two returned the same pair of labels in {agree} of the cases; the "
+                         "difference in accuracy {sig} significant (exact McNemar test, p = {p})."),
+    "f.quality.is": ("é", "is"),
+    "f.quality.isnot": ("não é", "is not"),
+    "f.quality.errors": (" Execuções com erro: {parts}.", " Failed runs: {parts}."),
+    "f.quality.provider": (" Nenhuma falha foi do orquestrador: a API recusou a chamada mesmo depois das "
+                           "retentativas do gateway, e essas frases ficam fora da comparação pareada.",
+                           " No failure came from an orchestrator: the API refused the call even after the "
+                           "gateway's retries, and those utterances are left out of the paired comparison."),
+    "f.equiv.title": ("Equivalência de acurácia", "Accuracy equivalence"),
+    "f.equiv.title_nomargin": ("Diferença pareada de acurácia", "Paired accuracy difference"),
+    "f.equiv": ("Diferença de acerto {a} − {b} nas mesmas frases, com IC 90%: {parts}.{verdict} κ de Cohen entre "
+                "os rótulos dos dois: {kappas}.",
+                "Accuracy difference {a} − {b} on the same utterances, with a 90% CI: {parts}.{verdict} Cohen's κ "
+                "between the two orchestrators' labels: {kappas}."),
+    "f.equiv.part": ("{task} {d} ({low} a {high})", "{task} {d} ({low} to {high})"),
+    "f.equiv.all": (" Veredito: {verdict} nas três medidas.", " Verdict: {verdict} on all three measures."),
+    "f.equiv.each": (" Veredito: {parts}.", " Verdict: {parts}."),
+    "f.equiv.each_part": ("{task}, {verdict}", "{task}, {verdict}"),
+    "f.equiv.kappa": ("{task} {k}", "{task} {k}"),
+    "f.equiv.nomargin": (" Esta rodada não fixou margem de equivalência, então não há veredito.",
+                         " This run set no equivalence margin, so there is no verdict."),
+    "verdict.equivalent": ("equivalentes dentro de ±{m} pp", "equivalent within ±{m} pp"),
+    "verdict.inconclusive": ("inconclusivo", "inconclusive"),
+    "verdict.different": ("diferentes (McNemar p < 0,05 e o IC 90% exclui 0)",
+                          "different (McNemar p < 0.05 and the 90% CI excludes 0)"),
+    "f.share.title": ("Onde vai o tempo com o modelo real", "Where the time goes with the live model"),
+    "f.share": ("O modelo responde por {parts} (medianas): o restante é orquestração.",
+                "The model accounts for {parts} (medians): the rest is orchestration."),
+    "f.share.part": ("{share} do tempo de parede no {label}", "{share} of the wall time in {label}"),
+    # console
+    "c.title": ("Conclusões", "Findings"),
+    "c.nodata": ("Sem dados", "No data"),
+    "c.nodata_text": ("nenhuma execução concluída", "no run completed"),
+    "c.errors": ("{n} execução(ões) com erro ({detail}): veja a seção de cada suíte.",
+                 "{n} failed run(s) ({detail}): see each suite's section."),
+    "c.errors.part": ("{n} por {cause}", "{n} from {cause}"),
+    # tiles and summary
+    "s.title": ("Conclusões", "Findings"),
+    "s.empty": ("Nenhuma execução concluída nesta rodada.", "No run completed in this run."),
+    "tile.startup": ("Partida até a 1ª chamada ao modelo", "Startup to the first model call"),
+    "tile.startup.note": ("mediana por execução em processo novo", "median per run in a fresh process"),
+    "tile.step": ("Custo de cada passo extra", "Cost of each additional step"),
+    "tile.step.note": ("inclinação da reta, passo com chamada ao modelo", "fitted slope, step with a model call"),
+    "tile.repeat": ("Chamadas repetidas ao retomar", "Model calls repeated on resume"),
+    "tile.repeat.intent": ("média por retomada, falha no ramo de intenção",
+                           "mean per resume, failure in the intent branch"),
+    "tile.repeat.kill": ("média por retomada, queda por SIGKILL no grupo paralelo",
+                         "mean per resume, SIGKILL in the parallel group"),
+    "tile.accuracy": ("Acurácia (domínio e intenção)", "Accuracy (domain and intent)"),
+    "tile.accuracy.note": ("Gemini real, {n} frases", "live Gemini, {n} utterances"),
+    # charts
+    "chart.tip_metric": ("{label} · {name}\nmediana {m}\np25–p75 {p25}–{p75} · p95 {p95} · n = {n}",
+                         "{label} · {name}\nmedian {m}\np25–p75 {p25}–{p75} · p95 {p95} · n = {n}"),
+    "chart.reference": ("latência simulada do modelo ({ms})", "simulated model latency ({ms})"),
+    "chart.strip_tip": ("{label} · caso {case}: {ms}", "{label} · case {case}: {ms}"),
+    "chart.median": ("mediana {ms}", "median {ms}"),
+    "chart.steps_axis": ("passos na cadeia", "steps in the chain"),
+    "chart.no_runs": ("{title}: nenhuma execução concluída.", "{title}: no run completed."),
+    "chart.line_tip": ("{label} · {steps} passo(s)\nmediana {m} (p25–p75 {p25}–{p75}, n = {n})",
+                       "{label} · {steps} step(s)\nmedian {m} (p25–p75 {p25}–{p75}, n = {n})"),
+    "tl.initial": ("1º processo", "1st process"),
+    "tl.resume": ("retomada", "resume"),
+    "tl.repeated_tip": ("\nrepetida: o processo anterior já tinha esta resposta",
+                        "\nrepeated: the previous process already had this answer"),
+    "tl.repeated": ("↺ repetida", "↺ repeated"),
+    "tl.cached": ("do cache", "from cache"),
+    "tl.cached_tip.mhl": ("Domain foi reexecutado e respondido pelo cache de agente, sem chamada ao modelo",
+                          "Domain ran again and the agent cache answered it, without a model call"),
+    "tl.cached_tip.langgraph": ("domain foi reexecutado e respondido pelo cache de nó, sem chamada ao modelo",
+                                "domain ran again and the node cache answered it, without a model call"),
+    "tl.failed": ("falhou", "failed"),
+    "tl.killed": ("morto (SIGKILL)", "killed (SIGKILL)"),
+    "tl.done": ("concluiu", "completed"),
+    "tl.tip": ("{label} · {phase}\nparede {wall} · {calls} chamada(s) ao modelo\npassos executados: {steps}",
+               "{label} · {phase}\nwall {wall} · {calls} model call(s)\nsteps run: {steps}"),
+    # overhead
+    "o.title": ("Overhead de orquestração", "Orchestration overhead"),
+    "o.lede_h": ("O workflow de classificação (dois agentes em paralelo e um passo final) roda contra um modelo "
+                 "simulado com latência fixa de {latency} que sempre devolve o rótulo esperado. Com o modelo "
+                 "constante, toda diferença entre as colunas é do orquestrador: partida do processo, despacho dos "
+                 "passos, checkpoints e encerramento. Pontos são medianas; a barra vai do p25 ao p75.",
+                 "The classification workflow (two agents in parallel, then a final step) runs against a simulated "
+                 "model with a fixed latency of {latency} that always returns the expected label. With the model "
+                 "held constant, every difference between the columns comes from the orchestrator: process "
+                 "startup, step dispatch, checkpoints and shutdown. Dots are medians; bars span p25 to p75."),
+    "o.startup": ("Partida", "Startup"),
+    "o.between": ("Entre chamadas", "Between calls"),
+    "o.tail": ("Encerramento", "Shutdown"),
+    "o.orchestration": ("Orquestração total", "Total orchestration"),
+    "o.cpu": ("CPU", "CPU"),
+    "o.breakdown": ("Custo de orquestração por componente", "Orchestration cost by component"),
+    "o.breakdown.caption": ("Componentes do tempo gasto fora da espera pelo modelo, por execução.",
+                            "Components of the time spent outside the model wait, per run."),
+    "o.strip": ("Tempo de parede por execução", "Wall time per run"),
+    "o.strip.caption": ("Tempo de parede de cada execução. Nenhuma pode ficar abaixo da latência simulada: a "
+                        "distância até a linha é o custo do orquestrador.",
+                        "Wall time of each run. None can be below the simulated latency: the distance to the line "
+                        "is the orchestrator's cost."),
+    "o.table": ("Métricas de orquestração", "Orchestration metrics"),
+    "o.metric": ("Métrica (mediana, p25–p75 · p95)", "Metric (median, p25–p75 · p95)"),
+    "o.wall": ("Tempo de parede", "Wall time"),
+    "o.wall.hint": ("do início do processo ao fim", "from process start to exit"),
+    "o.startup.hint": ("do início do processo à 1ª requisição ao modelo",
+                       "from process start to the first model request"),
+    "o.model": ("Espera pelo modelo", "Model wait"),
+    "o.model.hint": ("tempo com ao menos uma chamada em aberto", "time with at least one call in flight"),
+    "o.between.hint": ("orquestração entre a 1ª requisição e a última resposta",
+                       "orchestration between the first request and the last response"),
+    "o.tail.hint": ("da última resposta ao fim do processo", "from the last response to process exit"),
+    "o.orchestration.hint": ("parede − espera pelo modelo", "wall time − model wait"),
+    "o.cpu.hint.tree": ("usage_usec do cgroup: toda a árvore de processos",
+                        "the cgroup's usage_usec: the whole process tree"),
+    "o.cpu.hint.wait4": ("usuário + sistema do processo e dos descendentes que ele esperou (wait4)",
+                         "user + system of the process and the descendants it waited for (wait4)"),
+    "o.memory": ("Pico de memória", "Peak memory"),
+    "o.memory.hint.cgroup": ("memory.peak do cgroup: a árvore de processos inteira",
+                             "the cgroup's memory.peak: the whole process tree"),
+    "o.memory.hint.rusage": ("RSS do maior processo da árvore, não a soma: favorece o MHL, cujo modelo roda num "
+                             "processo de extensão, e não se compara com rodadas com cgroup",
+                             "RSS of the largest process in the tree, not the sum: it favors MHL, whose model "
+                             "runs in an extension process, and is not comparable with cgroup runs"),
+    "o.memory.none_h": ("A memória não foi medida nesta rodada (<code>config.memory_method</code> = "
+                        "<code>none</code>: Linux sem cgroup), então a tabela não traz pico de memória.",
+                        "Memory was not measured in this run (<code>config.memory_method</code> = "
+                        "<code>none</code>: Linux without a cgroup), so the table has no peak memory."),
+    "o.memory.missing_h": ("A memória não foi registrada nesta rodada, então a tabela não traz pico de memória.",
+                           "Memory was not recorded in this run, so the table has no peak memory."),
+    "o.overlap": ("Sobreposição dos ramos", "Branch overlap"),
+    "o.overlap.hint": ("interseção das chamadas Domain e Intent ÷ a mais curta",
+                       "overlap of the Domain and Intent calls ÷ the shorter one"),
+    "o.correct": ("Rótulos corretos", "Correct labels"),
+    "o.correct.hint": ("o modelo simulado devolve o rótulo esperado: menos de 100% é defeito de encanamento",
+                       "the simulated model returns the expected label: below 100% is a plumbing defect"),
+    "o.errors": ("Execuções com erro", "Failed runs"),
+    # scaling
+    "sc.title": ("Custo por passo", "Cost per step"),
+    "sc.lede_h": ("Uma cadeia de K passos sequenciais roda com K = {steps}, em dois tipos: passos que só atualizam o "
+                  "estado (o custo do motor e do checkpoint de cada passo) e passos que fazem uma chamada ao modelo "
+                  "simulado, sem latência (soma o caminho até o modelo). A reta ajustada por mínimos quadrados "
+                  "separa o custo fixo da execução (intercepto) do custo marginal de cada passo (inclinação), com "
+                  "IC 95% por bootstrap.",
+                  "A chain of K sequential steps runs with K = {steps}, in two kinds: steps that only update the "
+                  "state (the cost of the engine and of each step's checkpoint) and steps that make one call to "
+                  "the simulated model, with no latency (adding the path to the model). A least-squares line "
+                  "separates the fixed cost of a run (intercept) from the marginal cost of each step (slope), with "
+                  "bootstrap 95% CIs."),
+    "sc.note": ("Escalas verticais independentes por painel. Pontos claros são execuções; a linha liga as medianas.",
+                "Each panel has its own vertical scale. Faint dots are runs; the line joins the medians."),
+    "sc.table": ("Medições por tamanho da cadeia", "Measurements by chain length"),
+    "sc.head": ("Cadeia (mediana, p25–p75 · p95)", "Chain (median, p25–p75 · p95)"),
+    "sc.step1": ("{n} passo", "{n} step"),
+    "sc.steps": ("{n} passos", "{n} steps"),
+    "sc.intercept": ("Custo fixo", "Fixed cost"),
+    "sc.slope": ("Custo por passo", "Cost per step"),
+    "sc.intercept.hint": ("intercepto da reta", "fitted intercept"),
+    "sc.slope.hint": ("inclinação da reta", "fitted slope"),
+    # resume
+    "r.title": ("Retomada após falha", "Recovery after failure"),
+    "r.lede_h": ("Uma execução falha de propósito e é retomada em um processo novo, a partir do estado persistido. "
+                 "A falha é injetada {where}. Uma chamada repetida é uma chamada que a retomada refaz embora o "
+                 "processo anterior já tivesse a resposta: em produção, custo e latência pagos duas vezes. O modelo "
+                 "é o simulado, com {latency} de latência.",
+                 "A run fails on purpose and is resumed in a fresh process from its persisted state. The failure "
+                 "is injected {where}. A repeated call is one the resumed process makes again although the "
+                 "previous process already had its answer: in production, cost and latency paid twice. The model "
+                 "is the simulated one, with {latency} of latency."),
+    "r.where_one": ("em um ponto: {list}", "at one point: {list}"),
+    "r.where_many": ("em {count} pontos: {list}", "at {count} points: {list}"),
+    "r.legend.call": ("chamada ao modelo", "model call"),
+    "r.legend.repeated": ("chamada repetida na retomada", "call repeated on resume"),
+    "r.legend.failed": ("processo falhou ou foi morto", "process failed or was killed"),
+    "r.legend.done": ("processo concluiu", "process completed"),
+    "r.timeline": ("Linha do tempo de uma retomada por variante, {fault}",
+                   "Timeline of one resume per variant, {fault}"),
+    "r.timeline.caption": ("Uma execução representativa por variante (a de retomada mediana), {fault}. Cada faixa "
+                           "cinza é um processo, medido do seu início; as barras internas são as chamadas ao "
+                           "modelo, por tarefa. “do cache”: o passo de domínio foi reexecutado e respondido pelo "
+                           "cache, sem chamada ao modelo.",
+                           "One representative run per variant (the one with the median recovery), {fault}. Each "
+                           "gray track is a process, timed from its start; the bars inside are the model calls, by "
+                           "task. “from cache”: the domain step ran again and the cache answered it, without a "
+                           "model call."),
+    "r.table": ("Medições de retomada", "Recovery measurements"),
+    "r.variant": ("Variante", "Variant"),
+    "r.calls": ("Chamadas", "Calls"),
+    "r.first": ("1º processo", "first process"),
+    "r.resume": ("retomada", "resume"),
+    "r.repeated": ("Repetidas", "Repeated"),
+    "r.steps": ("Passos executados", "Steps run"),
+    "r.on_resume": ("na retomada", "on resume"),
+    "r.recovery": ("Retomada", "Recovery"),
+    "r.median_iqr": ("mediana, p25–p75", "median, p25–p75"),
+    "r.total": ("Total", "Total"),
+    "r.total.hint": ("1º processo + retomada", "first process + resume"),
+    "r.correct": ("Correto", "Correct"),
+    "r.note_h": ("Chamadas são médias por execução. O MHL com cache de agente reexecuta os mesmos passos que o MHL "
+                 "sem cache, mas responde do cache em disco (<code>cache: {{ ttl: 10m, storage: \"disk\" }}</code>) "
+                 "a chamada que já tinha sido feita.",
+                 "Calls are means per run. MHL with the agent cache reruns the same steps as MHL without it, but "
+                 "answers the call it had already made from the disk cache (<code>cache: {{ ttl: 10m, storage: "
+                 "\"disk\" }}</code>)."),
+    "r.note.lgcache_h": (" O LangGraph com cache de nó usa <code>CachePolicy</code> com <code>SqliteCache</code>, "
+                         "chaveado pelo modelo e pelo prompt: um nó que roda de novo com a mesma entrada é "
+                         "respondido do cache.",
+                         " LangGraph with the node cache uses <code>CachePolicy</code> with <code>SqliteCache</code>, "
+                         "keyed on the model and the prompt: a node that runs again with the same input is answered "
+                         "from the cache."),
+    "r.note.kill_h": (" Na queda por SIGKILL, o 1º processo termina com o código −9.",
+                      " In the SIGKILL fault, the first process exits with code −9."),
+    # quality
+    "q.title": ("Qualidade com o modelo real", "Accuracy with the live model"),
+    "q.lede_h": ("As duas classificações rodam com {model} em frases do MASSIVE {locale}, estratificadas por "
+                 "intenção. O gateway envia ao Gemini a mesma requisição para os dois orquestradores, então uma "
+                 "diferença de acurácia vem do não-determinismo do modelo ou de uma falha de encanamento, não do "
+                 "prompt. Intervalos de Wilson a 95%.",
+                 "Both classifications run with {model} on MASSIVE {locale} utterances, stratified by intent. The "
+                 "gateway sends Gemini the same request for both orchestrators, so a difference in accuracy comes "
+                 "from the model's nondeterminism or a plumbing failure, not from the prompt. 95% Wilson "
+                 "intervals."),
+    "q.version": (" (versão {v})", " (version {v})"),
+    "q.chart": ("Acurácia com IC 95%", "Accuracy with 95% CI"),
+    "q.chart.caption": ("Acurácia por tarefa; a barra é o IC 95%.", "Accuracy by task; the bar is the 95% CI."),
+    "q.chart.tip": ("{label} · {name}\n{p} (IC 95% {low}–{high}, n = {n})",
+                    "{label} · {name}\n{p} (95% CI {low}–{high}, n = {n})"),
+    "q.table": ("Resultados de classificação", "Classification results"),
+    "q.answered": ("Respondidas", "Answered"),
+    "q.tokens": ("Tokens", "Tokens"),
+    "q.tokens.hint": ("entrada / saída por execução", "input / output per run"),
+    "q.api": ("Latência da API", "API latency"),
+    "q.api.hint": ("por chamada", "per call"),
+    "q.wall": ("Tempo de parede", "Wall time"),
+    "q.share": ("Fração no modelo", "Share in the model"),
+    "q.paired_h": ("Pares em que os dois responderam: {n}. Só o {a} acertou os dois rótulos em {oa}; só o {b}, em "
+                   "{ob}. McNemar exato: p = {p}. Mesmo par de rótulos: {agree}.",
+                   "Pairs where both answered: {n}. Only {a} got both labels right in {oa}; only {b}, in {ob}. "
+                   "Exact McNemar test: p = {p}. Same pair of labels: {agree}."),
+    "q.cmp.title": ("Comparação pareada {a} − {b}", "Paired comparison {a} − {b}"),
+    "q.cmp.table": ("Diferença pareada de acurácia", "Paired accuracy difference"),
+    "q.cmp.task": ("Tarefa", "Task"),
+    "q.cmp.pairs": ("Pares", "Pairs"),
+    "q.cmp.diff": ("Diferença", "Difference"),
+    "q.cmp.diff.hint": ("pontos percentuais, IC 90%", "percentage points, 90% CI"),
+    "q.cmp.mcnemar": ("McNemar", "McNemar"),
+    "q.cmp.mcnemar.hint": ("p exato", "exact p"),
+    "q.cmp.discordant": ("só um acerta: {a} × {b}", "only one right: {a} × {b}"),
+    "q.cmp.verdict": ("Veredito", "Verdict"),
+    "q.cmp.verdict.hint": ("margem ±{m} pp", "±{m} pp margin"),
+    "q.cmp.agree": ("Concordância", "Agreement"),
+    "q.cmp.agree.hint": ("mesmo rótulo", "same label"),
+    "q.cmp.kappa": ("κ de Cohen", "Cohen's κ"),
+    "q.cmp.note_h": ("A diferença é a acurácia do {a} menos a do {b} nas mesmas frases; o IC 90% vem de um bootstrap "
+                     "que reamostra frases inteiras, com as duas respostas juntas. Equivalentes: o intervalo inteiro "
+                     "fica dentro de ±{m} pp (TOST a 5%). Fora disso, o resultado é inconclusivo, não uma diferença, "
+                     "salvo quando o McNemar e o intervalo excluem 0 juntos. Concordância e κ comparam os rótulos "
+                     "que os dois devolveram, certos ou não.",
+                     "The difference is {a}'s accuracy minus {b}'s on the same utterances; the 90% CI comes from a "
+                     "bootstrap that resamples whole utterances, both answers together. Equivalent: the whole "
+                     "interval lies within ±{m} pp (TOST at 5%). Otherwise the result is inconclusive, not a "
+                     "difference, unless McNemar and the interval both exclude 0. Agreement and κ compare the labels "
+                     "the two returned, right or wrong."),
+    "q.cmp.note_nomargin_h": ("A diferença é a acurácia do {a} menos a do {b} nas mesmas frases; o IC 90% vem de um "
+                              "bootstrap que reamostra frases inteiras. Esta rodada não registrou uma margem de "
+                              "equivalência (<code>config.equivalence_margin_pp</code>), então a tabela não traz "
+                              "veredito. Concordância e κ comparam os rótulos que os dois devolveram, certos ou não.",
+                              "The difference is {a}'s accuracy minus {b}'s on the same utterances; the 90% CI "
+                              "comes from a bootstrap that resamples whole utterances. This run recorded no "
+                              "equivalence margin (<code>config.equivalence_margin_pp</code>), so the table has no "
+                              "verdict. Agreement and κ compare the labels the two returned, right or wrong."),
+    "q.misses": ("Frases com algum erro ({n})", "Utterances with any error ({n})"),
+    "q.misses.table": ("Frases com algum erro de classificação", "Utterances with any classification error"),
+    "q.utterance": ("Frase", "Utterance ({locale})"),
+    "q.expected": ("Esperado", "Expected"),
+    "q.failed_run": ("execução com erro", "failed run"),
+    # errors
+    "e.summary": ("{n} execução(ões) com erro", "{n} failed run(s)"),
+    # code
+    "code.title": ("Código do workflow", "Workflow code"),
+    "code.lede_h": ("O mesmo workflow de classificação nos dois orquestradores: {mh} linhas de código em MHL e {py} "
+                    "em Python com LangGraph (sem linhas vazias e comentários). O MHL declara o acesso ao modelo "
+                    "(<code>extension model</code>) e o pacote <code>mhl.model.google</code> faz a chamada; o lado "
+                    "LangGraph escreve a chamada HTTP à mão, com <code>urllib</code>, sem o ChatModel do LangChain.",
+                    "The same classification workflow in both orchestrators: {mh} lines of code in MHL and {py} in "
+                    "Python with LangGraph (excluding blank lines and comments). MHL declares the model access "
+                    "(<code>extension model</code>) and the <code>mhl.model.google</code> package makes the call; "
+                    "the LangGraph side writes the HTTP call by hand, with <code>urllib</code>, without LangChain's "
+                    "ChatModel."),
+    # method
+    "m.title": ("Método", "Methodology"),
+    "m.suites": ("Suítes", "Suites"),
+    "m.seed": ("Semente / locale", "Seed / locale"),
+    "m.seed.value": ("{seed} / {locale} (partição {partition})", "{seed} / {locale} ({partition} split)"),
+    "m.archive": ("SHA-256 do arquivo do dataset", "Dataset archive SHA-256"),
+    "m.locale_sha": ("SHA-256 do arquivo do locale", "Locale file SHA-256"),
+    "m.overhead": ("Overhead", "Overhead"),
+    "m.overhead.value": ("{runs} execuções por orquestrador, modelo simulado com {latency}",
+                         "{runs} runs per orchestrator, simulated model with {latency}"),
+    "m.scaling": ("Custo por passo", "Cost per step"),
+    "m.scaling.value": ("K = {steps}; {reps} repetição(ões) por célula", "K = {steps}; {reps} repetition(s) per cell"),
+    "m.resume": ("Retomada", "Recovery"),
+    "m.resume.value": ("{reps} repetição(ões) por ponto de falha e variante; falhas: {faults}",
+                       "{reps} repetition(s) per failure point and variant; faults: {faults}"),
+    "m.quality": ("Qualidade", "Accuracy"),
+    "m.quality.value": ("até {cases} frases, teto de {cap} chamadas; {made} feitas",
+                        "up to {cases} utterances, a cap of {cap} calls; {made} made"),
+    "m.margin": ("Margem de equivalência", "Equivalence margin"),
+    "m.margin.value": ("±{m} pp (TOST, IC 90%)", "±{m} pp (TOST, 90% CI)"),
+    "m.variants": ("Variantes", "Variants"),
+    "m.warmup": ("Aquecimento", "Warm-up"),
+    "m.warmup.value": ("{n} execução(ões) descartada(s) por orquestrador", "{n} discarded run(s) per orchestrator"),
+    "m.order": ("Ordem", "Order"),
+    "m.order.shuffle": ("blocos sorteados (shuffle, semente {seed})", "shuffled blocks (shuffle, seed {seed})"),
+    "m.order.rotate": ("alternância fixa (rotate)", "fixed rotation (rotate)"),
+    "m.order.legacy": ("alternância fixa (rotate; rodada anterior a config.order)",
+                       "fixed rotation (rotate; run predates config.order)"),
+    "m.memory": ("Memória e CPU", "Memory and CPU"),
+    "m.memory.cgroup": ("cgroup v2: pico de memória e CPU da árvore de processos inteira",
+                        "cgroup v2: peak memory and CPU of the whole process tree"),
+    "m.memory.rusage": ("rusage: CPU do processo e dos descendentes esperados (wait4); memória do maior processo",
+                        "rusage: CPU of the process and the descendants it waited for (wait4); memory of the "
+                        "largest process"),
+    "m.memory.none": ("CPU por wait4; memória não medida", "CPU from wait4; memory not measured"),
+    "m.calibration": ("Calibração do lançador", "Launcher calibration"),
+    "m.calibration.value": ("{launcher} por partida ({plain} sem o lançador; mediana de {n} partidas de /bin/true)",
+                            "{launcher} per start ({plain} without the launcher; median of {n} starts of /bin/true)"),
+    "m.calibration.missing": ("não calibrado", "not calibrated"),
+    "m.affinity": ("Afinidade de CPU", "CPU affinity"),
+    "m.affinity.value": ("harness e gateway: {h} · orquestradores: {w}", "harness and gateway: {h} · orchestrators: {w}"),
+    "m.affinity.none": ("sem fixação", "not pinned"),
+    "m.affinity.any": ("qualquer CPU", "any CPU"),
+    "m.load": ("Carga da máquina (1 min)", "Machine load (1 min)"),
+    "m.load.start": ("início de {suite}", "{suite} start"),
+    "m.load.end": ("fim", "end"),
+    "m.duration": ("Duração", "Duration"),
+    "m.interrupted": (" (interrompida)", " (interrupted)"),
+    "m.extension": ("Extensão do modelo", "Model extension"),
+    "m.official": ("Lista oficial de extensões", "Official extension list"),
+    "m.provenance": ("Origem do binário", "Binary provenance"),
+    "m.packages": ("Pacotes Python", "Python packages"),
+    "m.packages.value": ("{n} pacotes · sha256 {sha}", "{n} packages · sha256 {sha}"),
+    "m.machine": ("Máquina", "Machine"),
+    "m.cores": ("{n} núcleos", "{n} cores"),
+    "m.cpu_details": ("CPU (lscpu)", "CPU (lscpu)"),
+    "m.ram": ("Memória", "Memory"),
+    "m.ram.value": ("{total} de RAM", "{total} of RAM"),
+    "m.ram.swap": (", {swap} de swap", ", {swap} of swap"),
+    "m.kernel": ("Kernel", "Kernel"),
+    "m.workfs": ("Diretório de trabalho", "Working directory"),
+    "m.workfs.value": ("sistema de arquivos {fs}", "{fs} filesystem"),
+    "m.commit": ("Commit do repositório", "Repository commit"),
+    "m.measured": ("Como cada execução é medida", "How each run is measured"),
+    "m.fresh_h": ("Cada execução roda em um processo novo e em um diretório temporário novo{fs}; nada é "
+                  "reaproveitado entre execuções, salvo o cache do sistema operacional (o aquecimento o deixa "
+                  "quente para os dois).",
+                  "Each run starts in a fresh process and a fresh temporary directory{fs}; nothing is reused "
+                  "between runs except the operating system's cache (the warm-up leaves it warm for both)."),
+    "m.fresh.fs_h": (" (sistema de arquivos <code>{fs}</code>)", " (filesystem: <code>{fs}</code>)"),
+    "m.gateway_h": ("Os dois workflows chamam um gateway local no lugar da API do Gemini. Ele registra quando cada "
+                    "requisição chega e quando a resposta sai, no mesmo relógio do processo que lança o workflow. "
+                    "Daí vêm a <em>partida</em> (início do processo → 1ª requisição), a <em>espera pelo modelo</em> "
+                    "(tempo com ao menos uma chamada em aberto), o <em>encerramento</em> (última resposta → fim do "
+                    "processo) e a <em>orquestração</em> (parede − espera pelo modelo).",
+                    "Both workflows call a local gateway instead of the Gemini API. It records when each request "
+                    "arrives and when its response leaves, on the same clock as the process that launches the "
+                    "workflow. That gives <em>startup</em> (process start → first request), <em>model wait</em> "
+                    "(time with at least one call in flight), <em>shutdown</em> (last response → process exit) and "
+                    "<em>orchestration</em> (wall time − model wait)."),
+    "m.cpu.cgroup_h": ("Cada execução roda num cgroup v2 próprio. A memória é o <code>memory.peak</code> do cgroup, "
+                       "isto é, o pico da árvore de processos inteira: o orquestrador, a extensão do MHL e qualquer "
+                       "outro filho. A CPU é o <code>usage_usec</code> do cgroup, que conta todo processo da árvore, "
+                       "mesmo os que ninguém esperou.",
+                       "Each run gets a cgroup v2 of its own. Memory is the cgroup's <code>memory.peak</code>, the "
+                       "peak of the whole process tree: the orchestrator, MHL's extension and any other child. CPU "
+                       "is the cgroup's <code>usage_usec</code>, which counts every process in the tree, even those "
+                       "nobody waited for."),
+    "m.cpu.rusage_h": ("Sem cgroup, a CPU vem de <code>wait4</code>: o processo e os descendentes que ele esperou (o "
+                       "processo da extensão do MHL incluído). A memória é o pico do maior processo da árvore, sem "
+                       "somar os demais. Essa medida favorece o MHL, que roda o modelo num processo de extensão à "
+                       "parte, e não se compara com a de uma rodada com cgroup.",
+                       "Without a cgroup, CPU comes from <code>wait4</code>: the process and the descendants it "
+                       "waited for (MHL's extension process included). Memory is the peak of the largest process in "
+                       "the tree, without adding the others. That measure favors MHL, which runs the model in a "
+                       "separate extension process, and is not comparable with a cgroup run."),
+    "m.cpu.none_h": ("Sem cgroup, a CPU vem de <code>wait4</code>: o processo e os descendentes que ele esperou. A "
+                     "memória não foi medida: no Linux, o kernel preserva o pico de RSS de um processo através do "
+                     "<code>exec</code>, e todo workflow nasce de um fork do harness, então o <code>ru_maxrss</code> "
+                     "seria o pico do próprio harness.",
+                     "Without a cgroup, CPU comes from <code>wait4</code>: the process and the descendants it "
+                     "waited for. Memory was not measured: on Linux the kernel keeps a process's peak RSS across "
+                     "<code>exec</code>, and every workflow is forked from the harness, so <code>ru_maxrss</code> "
+                     "would be the harness's own peak."),
+    "m.calibration_h": ("Um lançador <code>sh</code> escreve o próprio pid no cgroup e faz <code>exec</code> do "
+                        "workflow. O custo dele entra no tempo de parede dos dois orquestradores igualmente: "
+                        "{launcher} por execução, medido em <code>/bin/true</code> ({n} amostras).",
+                        "A <code>sh</code> launcher writes its own pid into the cgroup and <code>exec</code>s the "
+                        "workflow. Its cost lands equally on both orchestrators' wall time: {launcher} per run, "
+                        "measured on <code>/bin/true</code> ({n} samples)."),
+    "m.calibration_missing_h": ("O custo do lançador do cgroup não foi calibrado nesta rodada.",
+                                "The cgroup launcher's cost was not calibrated in this run."),
+    "m.order.shuffle_h": ("As execuções formam blocos: cada bloco é um caso (ou uma célula de <code>scaling</code>) "
+                          "e uma repetição, com uma execução de cada variante. A ordem das variantes dentro de cada "
+                          "bloco e a ordem dos blocos são sorteadas com a semente {seed}, por suíte, e as suítes rodam "
+                          "uma depois da outra. Assim, nem a posição dentro do bloco nem uma deriva da máquina ao "
+                          "longo do tempo se alinham com um orquestrador.",
+                          "Runs form blocks: each block is one case (or one <code>scaling</code> cell) and one "
+                          "repetition, with one run of each variant. The order of the variants inside each block and "
+                          "the order of the blocks are drawn with seed {seed}, per suite, and the suites run one "
+                          "after the other. So neither the position inside a block nor a drift of the machine over "
+                          "time lines up with one orchestrator."),
+    "m.order.rotate_h": ("A ordem dos orquestradores gira a cada execução, para que nenhum rode sempre primeiro.",
+                         "The order of the orchestrators rotates on every run, so that none always runs first."),
+    "m.affinity_h": ("O harness e o gateway rodam nas CPUs {h}; os orquestradores, nas CPUs {w} "
+                     "(<code>taskset</code>).",
+                     "The harness and the gateway run on CPUs {h}; the orchestrators, on CPUs {w} "
+                     "(<code>taskset</code>)."),
+    "m.affinity.none_h": ("Sem fixação de CPU: harness, gateway e orquestradores dividem as mesmas CPUs.",
+                          "No CPU pinning: harness, gateway and orchestrators share the same CPUs."),
+    "m.warmup_h": ("As execuções de aquecimento ({n} por orquestrador), que cobrem a classificação e as cadeias, "
+                   "são descartadas.",
+                   "Warm-up runs ({n} per orchestrator), covering the classification and the chains, are "
+                   "discarded."),
+    "m.retries_h": ("Com o Gemini real, o gateway retenta erros transitórios da API (429, 5xx, rede) até 5 vezes, em "
+                    "até 50 s por chamada. Esse tempo conta como espera pelo modelo; uma falha que persiste é contada "
+                    "como erro da API, não do orquestrador.",
+                    "With the live Gemini, the gateway retries transient API errors (429, 5xx, network) up to 5 "
+                    "times, within 50 s per call. That time counts as model wait; a failure that persists counts "
+                    "as an API error, not an orchestrator's."),
+    "m.checkpoints_h": ("Checkpoints ligados nos dois: o MHL grava um checkpoint em disco por passo (o padrão); o "
+                        "LangGraph usa SQLite com <code>durability=\"sync\"</code>.",
+                        "Checkpoints on in both: MHL writes one checkpoint to disk per step (its default); LangGraph "
+                        "uses SQLite with <code>durability=\"sync\"</code>."),
+    "m.faults_h": ("Falhas injetadas na suíte <code>resume</code>:", "Faults injected by the <code>resume</code> suite:"),
+    "m.variants_h": ("Variantes comparadas na retomada: {list}. A retomada roda em um processo novo, a partir do "
+                     "estado salvo; uma chamada é repetida quando a retomada refaz uma chamada que o processo anterior "
+                     "já tinha respondido.",
+                     "Variants compared on resume: {list}. The resume runs in a fresh process from the saved state; "
+                     "a call is repeated when the resume makes again a call the previous process already had an "
+                     "answer for."),
+    "m.equivalence_h": ("A diferença de acurácia entre os orquestradores é pareada: o intervalo de 90% vem de um "
+                        "bootstrap que reamostra frases, com as duas respostas de cada frase juntas. Se o intervalo "
+                        "inteiro fica dentro de (−{m}, +{m}) pp, os dois são equivalentes em acurácia (TOST a 5%). Se "
+                        "não fica, o resultado é inconclusivo, não uma diferença. A margem, δ = {m} pontos "
+                        "percentuais, foi fixada antes das rodadas publicadas.",
+                        "The accuracy difference between the orchestrators is paired: the 90% interval comes from a "
+                        "bootstrap that resamples utterances, with both answers of each utterance together. If the "
+                        "whole interval lies inside (−{m}, +{m}) pp, the two are equivalent in accuracy (TOST at 5%). "
+                        "If not, the result is inconclusive, not a difference. The margin, δ = {m} percentage "
+                        "points, was fixed before the published runs."),
+    "m.drift_h": ("Cada linha de <code>results.jsonl</code> traz <code>seq</code>, a ordem de execução. Uma suíte "
+                  "com ao menos 8 execuções por variante termina com o ρ de Spearman entre essa ordem e a "
+                  "orquestração, para verificar deriva.",
+                  "Each line of <code>results.jsonl</code> carries <code>seq</code>, the run order. A suite with at "
+                  "least 8 runs per variant ends with Spearman's ρ between that order and the orchestration time, "
+                  "to check for drift."),
+    "m.limits": ("O que estes números não dizem", "What these numbers do not say"),
+    "m.limit.cold_h": ("Todas as medidas usam processos frios, como em <code>mhl run</code> ou em um job agendado. "
+                       "Um servidor de longa duração paga a partida uma vez só, como <code>mhl serve</code> ou o "
+                       "LangGraph dentro de uma API. Nesse cenário, desconte a linha <em>Partida</em>.",
+                       "Every measurement uses cold processes, as in <code>mhl run</code> or a scheduled job. A "
+                       "long-running server pays the startup once, like <code>mhl serve</code> or LangGraph inside "
+                       "an API. For that setup, subtract the <em>Startup</em> row."),
+    "m.limit.urllib_h": ("O lado LangGraph chama o modelo com <code>urllib</code>, sem o ChatModel do LangChain, que "
+                         "acrescentaria importações e camadas. É a comparação conservadora: o LangGraph idiomático "
+                         "custaria mais. O MHL usa o pacote oficial <code>mhl.model.google</code>, que roda o SDK "
+                         "genai em um processo de extensão.",
+                         "The LangGraph side calls the model with <code>urllib</code>, without LangChain's "
+                         "ChatModel, which would add imports and layers. It is the conservative comparison: "
+                         "idiomatic LangGraph would cost more. MHL uses the official <code>mhl.model.google</code> "
+                         "package, which runs the genai SDK in an extension process."),
+    "m.limit.gateway_h": ("O gateway padroniza a requisição. Sem ele, o <code>mhl.model.google</code> enviaria o "
+                          "schema como instrução de sistema, e não como <code>responseJsonSchema</code>.",
+                          "The gateway standardizes the request. Without it, <code>mhl.model.google</code> would "
+                          "send the schema as a system instruction rather than as <code>responseJsonSchema</code>."),
+    "m.limit.memory_h": ("A memória só é comparável entre rodadas que usaram o mesmo método "
+                         "(<code>config.memory_method</code>).{this}",
+                         "Memory is only comparable between runs that used the same method "
+                         "(<code>config.memory_method</code>).{this}"),
+    "m.limit.memory.cgroup_h": (" Esta rodada usou <code>cgroup</code>: o pico da árvore de processos inteira.",
+                                " This run used <code>cgroup</code>: the peak of the whole process tree."),
+    "m.limit.memory.rusage_h": (" Esta rodada usou <code>rusage</code>: o pico do maior processo, que favorece o "
+                                "MHL.",
+                                " This run used <code>rusage</code>: the peak of the largest process, which favors "
+                                "MHL."),
+    "m.limit.memory.none_h": (" Esta rodada não mediu a memória (<code>none</code>).",
+                              " This run did not measure memory (<code>none</code>)."),
+    "m.limit.kill_h": ("Na queda por SIGKILL, o MHL refaz o grupo paralelo inteiro, a menos que o cache de agente "
+                       "esteja ligado: o progresso de um grupo só é gravado quando a execução para de forma "
+                       "ordenada. O LangGraph grava a escrita de cada nó ao terminar e não refaz o ramo concluído.",
+                       "On a SIGKILL crash, MHL reruns the whole parallel group unless the agent cache is on: a "
+                       "group's progress is only saved when the run stops in an orderly way. LangGraph saves each "
+                       "node's write as it finishes and does not rerun the completed branch."),
+    "m.limit.kill.data_h": ("Na queda por SIGKILL, as chamadas repetidas por retomada foram: {parts}.",
+                            "On a SIGKILL crash, the calls repeated per resume were: {parts}."),
+    "m.limit.machine_h": ("Os números valem para uma máquina e um momento{where}. Diferenças dentro dos intervalos "
+                          "mostrados não devem ser lidas como reais.",
+                          "The numbers hold for one machine at one moment{where}. Differences within the intervals "
+                          "shown should not be read as real."),
+    "m.limit.machine.ec2_h": (": uma instância {type}", ": one {type} instance"),
+    "m.limit.machine.cpus_h": (", com o harness e os orquestradores em CPUs separadas",
+                               ", with the harness and the orchestrators on separate CPUs"),
+    "m.limit.author_h": ("O benchmark foi escrito e rodado pelo autor do MHL, inclusive o lado LangGraph. Correções "
+                         "são bem-vindas por issue.",
+                         "The benchmark was written and run by the author of MHL, the LangGraph side included. "
+                         "Corrections are welcome as issues."),
+    "m.dirty_h": ("O binário MHL desta rodada foi compilado com alterações locais (<code>{v}</code>).",
+                  "The MHL binary for this run was built with local changes (<code>{v}</code>)."),
+    "m.untagged_h": ("O binário MHL desta rodada não é uma release: foi compilado a partir de <code>{v}</code>.",
+                     "The MHL binary for this run is not a release: it was built from <code>{v}</code>."),
+    "m.release_h": ("O binário MHL desta rodada é o da release <code>{release}</code>, conferido contra o "
+                    "<code>checksums.txt</code> dela.",
+                    "The MHL binary for this run is release <code>{release}</code>'s, checked against its "
+                    "<code>checksums.txt</code>."),
+    "m.data_h": ("Dados brutos: <a href=\"manifest.json\">manifest.json</a> · <a href=\"results.jsonl\">results.jsonl"
+                 "</a>. Regerar esta página: <code>.venv/bin/python report.py {run}{flag}</code>.",
+                 "Raw data: <a href=\"manifest.json\">manifest.json</a> · <a href=\"results.jsonl\">results.jsonl</a>. "
+                 "Regenerate this page: <code>.venv/bin/python report.py {run}{flag}</code>."),
+    "m.site_data_h": ("<a href=\"benchmarks/{run}/manifest.json\">Manifesto da rodada</a> · <a "
+                      "href=\"benchmarks/{run}/results.jsonl\">Resultados por execução (JSONL)</a> · <a "
+                      "href=\"benchmarks/{run}/{page}\">Relatório completo</a> · <a href=\"{source}\">Código e "
+                      "instruções do benchmark</a>",
+                      "<a href=\"benchmarks/{run}/manifest.json\">Run manifest</a> · <a "
+                      "href=\"benchmarks/{run}/results.jsonl\">Per-run results (JSONL)</a> · <a "
+                      "href=\"benchmarks/{run}/{page}\">Full report</a> · <a href=\"{source}\">Benchmark source and "
+                      "instructions</a>"),
+    "m.license_h": ("A amostra de frases vem do <a href=\"{massive}\">MASSIVE 1.1</a>, © Amazon.com Inc. ou suas "
+                    "afiliadas, sob a licença <a href=\"{license}\">CC BY 4.0</a>.",
+                    "The utterance sample comes from <a href=\"{massive}\">MASSIVE 1.1</a>, © Amazon.com Inc. or its "
+                    "affiliates, under the <a href=\"{license}\">CC BY 4.0 license</a>."),
+    # drift
+    "d.line_h": ("Deriva ao longo da suíte (ρ de Spearman entre <code>seq</code> e a orquestração normalizada pela "
+                 "mediana de cada célula): {parts}. Perto de 0, nenhuma tendência; |ρ| ≥ 0,5 indica que a máquina "
+                 "ficou mais lenta ou mais rápida ao longo da suíte.",
+                 "Drift over the suite (Spearman's ρ between <code>seq</code> and the orchestration time normalized "
+                 "by each cell's median): {parts}. Near 0, no trend; |ρ| ≥ 0.5 means the machine got slower or "
+                 "faster over the suite."),
+    "d.part": ("{label} {rho} (n = {n})", "{label} {rho} (n = {n})"),
+    "d.flag": (", possível deriva", ", possible drift"),
+    # page
+    "p.title": ("MHL × LangGraph — relatório do benchmark", "MHL × LangGraph — benchmark report"),
+    "p.other": ("English", "Português"),
+    "nav.resumo": ("Conclusões", "Findings"),
+    "nav.overhead": ("Overhead", "Overhead"),
+    "nav.scaling": ("Custo por passo", "Cost per step"),
+    "nav.resume": ("Retomada", "Recovery"),
+    "nav.quality": ("Qualidade", "Accuracy"),
+    "nav.codigo": ("Código", "Code"),
+    "nav.metodo": ("Método", "Methodology"),
+}
 
 
-# --- formatting (pt-BR) ------------------------------------------------------------------
+# --- formatting ----------------------------------------------------------------------------
+
+class Raw(str):
+    """HTML that Ctx.h puts into a template as is."""
+
 
 def esc(value) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
 
-def fmt_num(value: float, digits: int = 0) -> str:
+def scrub(value) -> str:
+    """The text with every absolute path cut to its last component: no page shows a local path."""
+    text = "" if value is None else str(value)
+    return ABS_PATH.sub(lambda m: "…/" + m.group(0).rstrip("/").rsplit("/", 1)[-1], text)
+
+
+def fmt_num(value: float, digits: int = 0, lang: str = "pt") -> str:
+    """pt: 1.234,5 · en: 1,234.5"""
     text = f"{value:,.{digits}f}"
-    return text.replace(",", "\0").replace(".", ",").replace("\0", ".")
+    if lang == "pt":
+        text = text.replace(",", "\0").replace(".", ",").replace("\0", ".")
+    return text
 
 
-def fmt_ms(value) -> str:
+def fmt_ms(value, lang: str = "pt") -> str:
     if value is None:
         return "—"
     if abs(value) < 0.005:
         value = 0.0
     size = abs(value)
     if size >= 10_000:
-        return fmt_num(value / 1000, 1) + " s"
+        return fmt_num(value / 1000, 1, lang) + " s"
     if size >= 1000:
-        return fmt_num(value / 1000, 2) + " s"
+        return fmt_num(value / 1000, 2, lang) + " s"
     if size >= 100:
-        return fmt_num(value) + " ms"
+        return fmt_num(value, 0, lang) + " ms"
     if size >= 10:
-        return fmt_num(value, 1) + " ms"
-    return fmt_num(value, 2) + " ms"
+        return fmt_num(value, 1, lang) + " ms"
+    return fmt_num(value, 2, lang) + " ms"
 
 
-def fmt_pct(value, digits: int = 0) -> str:
-    return "—" if value is None else fmt_num(100 * value, digits) + "%"
+def fmt_pct(value, digits: int = 0, lang: str = "pt") -> str:
+    return "—" if value is None else fmt_num(100 * value, digits, lang) + "%"
 
 
-def fmt_ratio(value: float) -> str:
-    return fmt_num(value, 1 if value < 10 else 0) + "×"
+def fmt_ratio(value: float, lang: str = "pt") -> str:
+    return fmt_num(value, 1 if value < 10 else 0, lang) + "×"
 
 
-def fmt_mb(value) -> str:
-    return "—" if value is None else fmt_num(value, 0) + " MB"
+def fmt_mb(value, lang: str = "pt") -> str:
+    return "—" if value is None else fmt_num(value, 0, lang) + " MB"
 
 
-def fmt_count(value) -> str:
+def fmt_count(value, lang: str = "pt") -> str:
     if value is None:
         return "—"
-    return fmt_num(value, 0 if float(value).is_integer() else 1)
+    return fmt_num(value, 0 if float(value).is_integer() else 1, lang)
+
+
+def fmt_pp(value, lang: str = "pt") -> str:
+    """A difference of proportions (a fraction) in signed percentage points: +1,5 pp, −2,0 pp, 0,0 pp."""
+    if value is None:
+        return "—"
+    points = round(100 * value, 1)
+    if points == 0:
+        return fmt_num(0, 1, lang) + " pp"
+    return ("+" if points > 0 else "−") + fmt_num(abs(points), 1, lang) + " pp"
+
+
+def fmt_signed(value, digits: int = 2, lang: str = "pt") -> str:
+    """A coefficient with a real minus sign: −0,12."""
+    if value is None:
+        return "—"
+    text = fmt_num(abs(value), digits, lang)
+    return ("−" + text) if value < 0 and text.strip("0,.") else text
+
+
+class Ctx:
+    """One rendering: an analysis (None for compare.py), a language and whether it is the site fragment."""
+
+    def __init__(self, analysis=None, lang: str = "pt", site: bool = False, labels=None, messages=None):
+        if lang not in LANGS:
+            raise ValueError(f"unknown language {lang!r}: expected one of {', '.join(LANGS)}")
+        self.a, self.lang, self.site = analysis, lang, site
+        self.index = LANGS.index(lang)
+        self.labels = labels if labels is not None else (analysis.labels if analysis else {})
+        self.messages = messages or MSG
+
+    def t(self, key: str, **values) -> str:
+        """A plain-text message (escape it before putting it into HTML)."""
+        return self.messages[key][self.index].format(**values)
+
+    def h(self, key: str, **values) -> Raw:
+        """An HTML message: its markup is trusted, every value is escaped unless it is Raw."""
+        return Raw(self.t(key, **{k: v if isinstance(v, Raw) else esc(v) for k, v in values.items()}))
+
+    def word(self, key: str, n: int) -> str:
+        words = self.messages[key][self.index]
+        return words[n - 1] if 0 < n <= len(words) else self.num(n)
+
+    def join(self, items) -> str:
+        """a, b e c · a, b and c"""
+        items = list(items)
+        if len(items) < 2:
+            return "".join(items)
+        return ", ".join(items[:-1]) + self.t("and") + items[-1]
+
+    def num(self, value, digits=0):
+        return fmt_num(value, digits, self.lang)
+
+    def ms(self, value):
+        return fmt_ms(value, self.lang)
+
+    def pct(self, value, digits=0):
+        return fmt_pct(value, digits, self.lang)
+
+    def ratio(self, value):
+        return fmt_ratio(value, self.lang)
+
+    def mb(self, value):
+        return fmt_mb(value, self.lang)
+
+    def count(self, value):
+        return fmt_count(value, self.lang)
+
+    def pp(self, value):
+        return fmt_pp(value, self.lang)
+
+    def signed(self, value, digits=2):
+        return fmt_signed(value, digits, self.lang)
+
+    def label(self, key: str) -> str:
+        text = self.labels.get(key) or DEFAULT_LABELS.get(key, key)
+        return EN_LABELS.get(text, text) if self.lang == "en" else text
+
+
+# --- statistics the report adds ----------------------------------------------------------
+
+def ranks(values) -> list[float]:
+    """1-based ranks, ties sharing their mean rank."""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    result = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            result[order[k]] = (i + j) / 2 + 1
+        i = j + 1
+    return result
+
+
+def spearman(xs, ys):
+    """Spearman's ρ (Pearson on ranks), or None with fewer than 3 points or a constant series."""
+    if len(xs) != len(ys) or len(xs) < 3:
+        return None
+    rx, ry = ranks(xs), ranks(ys)
+    mx, my = sum(rx) / len(rx), sum(ry) / len(ry)
+    sxy = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    sxx = sum((a - mx) ** 2 for a in rx)
+    syy = sum((b - my) ** 2 for b in ry)
+    if sxx == 0 or syy == 0:
+        return None
+    return sxy / sqrt(sxx * syy)
+
+
+def equivalence_verdict(interval, margin_pp, p_value):
+    """'equivalent', 'different' or 'inconclusive' for a paired difference — None without a margin.
+
+    interval: (diff, low, high) as fractions, a 90% CI (TOST at 5%); margin_pp: δ in percentage
+    points. Equivalent when the whole interval lies inside (−δ, δ). Never 'different' unless the
+    interval excludes 0 and the exact McNemar test is significant too; anything else is
+    inconclusive, not a difference.
+    """
+    if margin_pp is None or interval is None:
+        return None
+    if stats.equivalent(interval, margin_pp / 100):
+        return "equivalent"
+    _, low, high = interval
+    if (low > 0 or high < 0) and p_value is not None and p_value < 0.05:
+        return "different"
+    return "inconclusive"
 
 
 # --- analysis ----------------------------------------------------------------------------
+
+DRIFT_CELL = {"overhead": lambda row: (row["variant"],),
+              "scaling": lambda row: (row["variant"], row["kind"], row["steps"]),
+              "resume": lambda row: (row["variant"], row["fault"]),
+              "quality": lambda row: (row["variant"],)}
+
 
 class Analysis:
     def __init__(self, run_dir):
@@ -83,15 +939,35 @@ class Analysis:
         lines = results.read_text(encoding="utf-8").splitlines() if results.exists() else []
         self.rows = [json.loads(line) for line in lines if line.strip()]
         self.config = self.manifest.get("config", {})
+        self.schema = self.manifest.get("schema", 2)
         self.labels = {key: value["label"] for key, value in self.manifest.get("variants", {}).items()}
         self.cases = {case["id"]: case for case in self.manifest.get("dataset", {}).get("cases", [])}
+        # Schema 2 had no memory_method: it was always wait4's largest process.
+        self.memory_method = self.config.get("memory_method") or "rusage"
+        self.mem_field = {"cgroup": "mem_peak_mb", "rusage": "max_rss_mb"}.get(self.memory_method)
+        procs = [p for row in self.rows for p in row.get("processes", [])]
+        self.cpu_tree = any(p.get("cpu_tree_ms") is not None for p in procs)
+        self.margin_pp = self.config.get("equivalence_margin_pp")
         self.overhead = self._overhead()
         self.scaling = self._scaling()
         self.resume = self._resume()
         self.quality = self._quality()
+        if self.overhead and not any(v["summary"]["rss"] for v in self.overhead.values()):
+            self.mem_field = None  # declared but every value is null: say "not measured", never 0
+        if self.memory_method != "cgroup" and self.mem_field is None:
+            self.memory_method = "none"
 
-    def label(self, key: str) -> str:
-        return self.labels.get(key, key)
+    @property
+    def run_id(self) -> str:
+        return self.run_dir.name
+
+    def cpu_of(self, proc: dict):
+        """The cgroup's whole-tree CPU when the run measured it, else wait4's."""
+        value = proc.get("cpu_tree_ms")
+        return value if value is not None else proc.get("cpu_ms")
+
+    def mem_of(self, proc: dict):
+        return proc.get(self.mem_field) if self.mem_field else None
 
     @staticmethod
     def cause(row: dict) -> str:
@@ -109,21 +985,22 @@ class Analysis:
     @staticmethod
     def variants(rows) -> list[str]:
         present = {row["variant"] for row in rows}
-        return [key for key in ORDER if key in present]
+        return [key for key in ORDER if key in present] + sorted(present - set(ORDER))
 
     def _overhead(self):
         rows = self.suite("overhead")
         if not rows:
             return None
         result = {}
+        fields = (("wall", "wall_ms"), ("startup", "startup_ms"), ("model", "model_ms"), ("tail", "tail_ms"),
+                  ("orchestration", "orchestration_ms"), ("overlap", "parallel_overlap"))
         for key in self.variants(rows):
             mine = [row for row in rows if row["variant"] == key]
             ok = [row for row in mine if row["status"] == "ok"]
             procs = [row["processes"][0] for row in ok]
-            metrics = {name: [p[field] for p in procs if p.get(field) is not None]
-                       for name, field in (("wall", "wall_ms"), ("startup", "startup_ms"), ("model", "model_ms"),
-                                           ("tail", "tail_ms"), ("orchestration", "orchestration_ms"),
-                                           ("cpu", "cpu_ms"), ("rss", "max_rss_mb"), ("overlap", "parallel_overlap"))}
+            metrics = {name: [p[field] for p in procs if p.get(field) is not None] for name, field in fields}
+            metrics["cpu"] = [v for v in map(self.cpu_of, procs) if v is not None]
+            metrics["rss"] = [v for v in map(self.mem_of, procs) if v is not None]
             metrics["between"] = [max(0.0, p["orchestration_ms"] - p["startup_ms"] - p["tail_ms"]) for p in procs
                                   if p.get("startup_ms") is not None and p.get("tail_ms") is not None]
             result[key] = {"n": len(mine), "errors": [row.get("error") for row in mine if row["status"] != "ok"],
@@ -149,20 +1026,23 @@ class Analysis:
                 by_steps = defaultdict(list)
                 for steps, wall in points:
                     by_steps[steps].append(wall)
+                fit = stats.linear_fit_ci(points) if len(by_steps) >= 2 else None
+                if fit:
+                    # With one run per chain length the bootstrap only redraws the same line: no interval.
+                    fit["ci"] = min(len(v) for v in by_steps.values()) >= 2
                 result[kind][key] = {"points": points, "errors": len(mine) - len(ok),
                                      "by_steps": {s: stats.summary(v) for s, v in sorted(by_steps.items())},
-                                     "fit": stats.linear_fit_ci(points) if len(by_steps) >= 2 else None}
+                                     "fit": fit}
         return result or None
 
     def _resume(self):
         rows = self.suite("resume")
         if not rows:
             return None
+        present = {row["fault"] for row in rows}
         result = {}
-        for fault in ("intent", "done"):
+        for fault in [f for f in FAULTS if f in present] + sorted(present - set(FAULTS)):
             of_fault = [row for row in rows if row["fault"] == fault]
-            if not of_fault:
-                continue
             result[fault] = {}
             for key in self.variants(of_fault):
                 executions = [self._resume_execution(row) for row in of_fault if row["variant"] == key]
@@ -174,6 +1054,7 @@ class Analysis:
                 result[fault][key] = {
                     "n": len(executions), "ok": len(ok), "errors": [e["error"] for e in executions if not e["ok"]],
                     "recovered": sum(e["recovered"] for e in ok),
+                    "killed": sum(e["killed"] for e in executions),
                     "initial_calls": stats.mean(e["initial_calls"] for e in ok),
                     "resume_calls": stats.mean(e["resume_calls"] for e in ok),
                     "repeated": stats.mean(e["repeated"] for e in ok),
@@ -185,13 +1066,16 @@ class Analysis:
 
     @staticmethod
     def _resume_execution(row):
-        procs = {p["phase"]: p for p in row["processes"]}
-        answered = {c["task"] for c in row["calls"] if c["phase"] == "initial" and c["status"] == 200}
-        resumed = [c for c in row["calls"] if c["phase"] == "resume"]
+        procs = {p["phase"]: p for p in row.get("processes", [])}
+        calls = row.get("calls", [])
+        answered = {c["task"] for c in calls if c["phase"] == "initial" and c["status"] == 200}
+        resumed = [c for c in calls if c["phase"] == "resume"]
         ok = row["status"] == "ok" and "resume" in procs
+        initial = procs.get("initial", {})
         return {"ok": ok, "error": row.get("error"), "row": row,
-                "recovered": ok and all(row["correct"].values()),
-                "initial_calls": sum(c["phase"] == "initial" for c in row["calls"]),
+                "recovered": ok and all((row.get("correct") or {"_": False}).values()),
+                "killed": (initial.get("exit_code") or 0) < 0,
+                "initial_calls": sum(c["phase"] == "initial" for c in calls),
                 "resume_calls": len(resumed),
                 "repeated": sum(c["task"] in answered for c in resumed),
                 "executed": procs.get("resume", {}).get("executed"),
@@ -211,8 +1095,7 @@ class Analysis:
             result["variants"][key] = {
                 "n": len(mine), "ok": len(ok),
                 "errors": Counter(row.get("error", "")[:160] for row in mine if row["status"] != "ok"),
-                "accuracy": {task: stats.wilson(sum(row["correct"][task] for row in ok), len(ok))
-                             for task in ("scenario", "intent")},
+                "accuracy": {task: stats.wilson(sum(row["correct"][task] for row in ok), len(ok)) for task in TASKS},
                 "both": stats.wilson(sum(all(row["correct"].values()) for row in ok), len(ok)),
                 "input_tokens": stats.mean(sum(c.get("input_tokens", 0) for c in row["calls"] if c["status"] == 200)
                                            for row in ok),
@@ -238,152 +1121,248 @@ class Analysis:
             result["paired"] = {"a": a, "b": b, "n": len(pairs), "only_a": only_a, "only_b": only_b,
                                 "agree": sum(x["output"] == y["output"] for x, y in pairs),
                                 "p": stats.mcnemar_exact(only_a, only_b)}
+        result["compare"] = self._compare(by_case)
         result["misses"] = [
             {"case": self.cases.get(case_id, {"id": case_id}), "outputs": {k: r["output"] for k, r in runs.items()},
              "wrong": {k for k, r in runs.items() if not all(r["correct"].values())}}
             for case_id, runs in by_case.items() if any(not all(r["correct"].values()) for r in runs.values())]
         return result
 
+    def _compare(self, by_case):
+        """MHL − LangGraph per task over the cases both answered: paired difference (90% CI), McNemar,
+        equivalence verdict against the manifest's margin, label agreement and Cohen's κ."""
+        a, b = "mhl", "langgraph"
+        pairs = [(case[a], case[b]) for case in by_case.values() if a in case and b in case]
+        if not pairs:
+            return None
+
+        def correct(row, task):
+            return all(row["correct"].values()) if task == "both" else bool(row["correct"].get(task))
+
+        def label(row, task):
+            output = row.get("output") or {}
+            return tuple(output.get(t) for t in TASKS) if task == "both" else output.get(task)
+
+        tasks = {}
+        for task in (*TASKS, "both"):
+            hits = [(correct(x, task), correct(y, task)) for x, y in pairs]
+            only_a = sum(x and not y for x, y in hits)
+            only_b = sum(y and not x for x, y in hits)
+            interval = stats.paired_difference(hits)
+            p = stats.mcnemar_exact(only_a, only_b)
+            agreement, kappa = stats.cohen_kappa([label(x, task) for x, _ in pairs],
+                                                 [label(y, task) for _, y in pairs])
+            tasks[task] = {"n": len(pairs), "only_a": only_a, "only_b": only_b, "diff": interval, "p": p,
+                           "agreement": agreement, "kappa": kappa,
+                           "verdict": equivalence_verdict(interval, self.margin_pp, p)}
+        return {"a": a, "b": b, "margin_pp": self.margin_pp, "tasks": tasks}
+
+    def drift(self, suite: str, minimum: int = 8):
+        """{variant: (ρ, n)}: Spearman's ρ between run order (seq) and the orchestration time, normalized by
+        the median of its cell so a scaling run's chain length or a resume's fault doesn't count as drift."""
+        rows = [row for row in self.suite(suite) if row["status"] == "ok" and row.get("seq") is not None
+                and row.get("processes") and row["processes"][0].get("orchestration_ms") is not None]
+        cell = DRIFT_CELL.get(suite)
+        if not rows or not cell:
+            return None
+        cells = defaultdict(list)
+        for row in rows:
+            cells[cell(row)].append(row["processes"][0]["orchestration_ms"])
+        medians = {key: stats.median(values) for key, values in cells.items()}
+        result = {}
+        for key in self.variants(rows):
+            mine = [row for row in rows if row["variant"] == key]
+            if len(mine) < minimum:
+                continue
+            ys = [row["processes"][0]["orchestration_ms"] / (medians[cell(row)] or 1) for row in mine]
+            rho = spearman([row["seq"] for row in mine], ys)
+            if rho is not None:
+                result[key] = (rho, len(mine))
+        return result or None
+
 
 # --- findings ----------------------------------------------------------------------------
 
-def ci_text(low, high, fmt=fmt_ms, prefix="IC 95% ") -> str:
+def ci_text(c: Ctx, low, high, fmt=None, prefix: str = "ci95") -> str:
     """The interval, or nothing when it collapses to a point (too few runs to estimate it)."""
+    fmt = fmt or c.ms
     if low is None or high is None or fmt(low) == fmt(high):
         return ""
-    return f"{prefix}{fmt(low)}–{fmt(high)}"
+    return f"{c.t(prefix)}{fmt(low)}–{fmt(high)}"
 
 
-def faster(a: Analysis, key_a: str, values_a, key_b: str, values_b) -> str:
+def faster(c: Ctx, key_a: str, values_a, key_b: str, values_b) -> str:
     """'X é N× mais rápido que Y', or no detectable difference, from medians and a bootstrap CI."""
     found = stats.median_ratio(values_b, values_a)
     if not found:
         return ""
     ratio, low, high = found
     if low is not None and high is not None and low <= 1 <= high:
-        return "sem diferença detectável entre os dois"
+        return c.t("f.same")
     if ratio >= 1:
-        return f"o {a.label(key_a)} é {fmt_ratio(ratio)} mais rápido"
-    return f"o {a.label(key_b)} é {fmt_ratio(1 / ratio)} mais rápido"
+        return c.t("f.faster", label=c.label(key_a), ratio=c.ratio(ratio))
+    return c.t("f.faster", label=c.label(key_b), ratio=c.ratio(1 / ratio))
 
 
-def findings(a: Analysis) -> list[tuple[str, str]]:
-    out = []
+def resume_parts(c: Ctx, variants: dict) -> list[str]:
+    parts = []
+    for key, v in variants.items():
+        if not v["ok"]:
+            continue
+        repeated = v["repeated"]
+        what = c.t("f.resume.none") if repeated == 0 else c.t("f.resume.some", n=c.count(repeated))
+        parts.append(c.t("f.resume.part", label=c.label(key), what=what, ms=c.ms(v["resume_wall"]["median"])))
+    return parts
+
+
+def reran_domain(v) -> bool:
+    return bool(v and v["ok"] and any(step.lower() == "domain" for step in v["executed"]))
+
+
+def findings(c: Ctx) -> list[tuple[str, str]]:
+    a, out = c.a, []
     o = a.overhead
     if o and "mhl" in o and "langgraph" in o:
         m, g = o["mhl"]["summary"], o["langgraph"]["summary"]
         if m["startup"] and g["startup"]:
-            out.append(("Custo fixo de partida",
-                        f"Do início do processo até a primeira chamada ao modelo: MHL {fmt_ms(m['startup']['median'])}, "
-                        f"LangGraph {fmt_ms(g['startup']['median'])} (medianas); "
-                        f"{faster(a, 'mhl', o['mhl']['values']['startup'], 'langgraph', o['langgraph']['values']['startup'])}. "
-                        "É o preço pago a cada execução em processo novo: carregar o runtime, ler o workflow e "
-                        "abrir o caminho até o modelo."))
+            out.append((c.t("f.startup.title"),
+                        c.t("f.startup", m=c.ms(m["startup"]["median"]), g=c.ms(g["startup"]["median"]),
+                            faster=faster(c, "mhl", o["mhl"]["values"]["startup"],
+                                          "langgraph", o["langgraph"]["values"]["startup"]))))
         if m["orchestration"] and g["orchestration"]:
-            out.append(("Orquestração por execução",
-                        f"Descontada a espera pelo modelo, uma classificação custa {fmt_ms(m['orchestration']['median'])} "
-                        f"no MHL e {fmt_ms(g['orchestration']['median'])} no LangGraph; CPU de "
-                        f"{fmt_ms(m['cpu']['median'])} contra {fmt_ms(g['cpu']['median'])} e pico de memória de "
-                        f"{fmt_mb(m['rss']['median'])} contra {fmt_mb(g['rss']['median'])}."))
+            if a.mem_field and m["rss"] and g["rss"]:
+                mem = c.t(f"f.orch.mem.{a.memory_method}", mm=c.mb(m["rss"]["median"]), mg=c.mb(g["rss"]["median"]))
+            else:
+                mem = c.t("f.orch.mem.none")
+            out.append((c.t("f.orch.title"),
+                        c.t("f.orch", om=c.ms(m["orchestration"]["median"]), og=c.ms(g["orchestration"]["median"]),
+                            cm=c.ms(m["cpu"]["median"]) if m["cpu"] else "—",
+                            cg=c.ms(g["cpu"]["median"]) if g["cpu"] else "—", mem=mem)))
         if a.config.get("sim_latency_ms", 0) >= 50 and m["overlap"] and g["overlap"]:
             def verdict(value):
-                return "em paralelo" if value >= 0.8 else "em série" if value <= 0.2 else "com paralelismo parcial"
+                return c.t("f.par.parallel" if value >= 0.8 else "f.par.serial" if value <= 0.2 else "f.par.partial")
             vm, vg = m["overlap"]["median"], g["overlap"]["median"]
             if verdict(vm) == verdict(vg):
-                text = (f"Os dois executam as chamadas de Domain e Intent {verdict(vm)}: a sobreposição mediana é "
-                        f"de {fmt_pct(vm)} no MHL e {fmt_pct(vg)} no LangGraph.")
+                text = c.t("f.par.same", v=verdict(vm), pm=c.pct(vm), pg=c.pct(vg))
             else:
-                text = (f"O MHL executa as chamadas de Domain e Intent {verdict(vm)} (sobreposição de {fmt_pct(vm)}); "
-                        f"o LangGraph, {verdict(vg)} ({fmt_pct(vg)}).")
-            out.append(("Paralelismo real", text))
+                text = c.t("f.par.differ", vm=verdict(vm), pm=c.pct(vm), vg=verdict(vg), pg=c.pct(vg))
+            out.append((c.t("f.par.title"), text))
     s = a.scaling
     if s:
-        for kind, noun in (("agent", "com chamada ao modelo"), ("plain", "sem chamada ao modelo")):
+        for kind in ("agent", "plain"):
+            noun = c.t(f"noun.{kind}")
             fits = {k: v["fit"] for k, v in s.get(kind, {}).items() if v["fit"]}
             if "mhl" in fits and "langgraph" in fits:
                 fm, fg = fits["mhl"], fits["langgraph"]
-                ci_m, ci_g = ci_text(fm["slope_low"], fm["slope_high"]), ci_text(fg["slope_low"], fg["slope_high"])
-                text = (f"Cada passo {noun} acrescenta {fmt_ms(fm['slope'])} no MHL{f' ({ci_m})' if ci_m else ''} e "
-                        f"{fmt_ms(fg['slope'])} no LangGraph{f' ({ci_g})' if ci_g else ''}.")
+                ci_m = ci_text(c, fm["slope_low"], fm["slope_high"]) if fm["ci"] else ""
+                ci_g = ci_text(c, fg["slope_low"], fg["slope_high"]) if fg["ci"] else ""
+                text = c.t("f.step", noun=noun, sm=c.ms(fm["slope"]), sg=c.ms(fg["slope"]),
+                           cim=f" ({ci_m})" if ci_m else "", cig=f" ({ci_g})" if ci_g else "")
                 separated = fm["slope_high"] < fg["slope_low"] or fg["slope_high"] < fm["slope_low"]
-                if not separated:
-                    text += (" A diferença por passo está dentro do ruído; o que separa os dois é o custo fixo da "
-                             f"execução: {fmt_ms(fm['intercept'])} no MHL e {fmt_ms(fg['intercept'])} no LangGraph.")
+                if not (fm["ci"] and fg["ci"]):
+                    text += c.t("f.step.noci")
+                elif not separated:
+                    text += c.t("f.step.noise", im=c.ms(fm["intercept"]), ig=c.ms(fg["intercept"]))
                 else:
                     cross = (fg["intercept"] - fm["intercept"]) / (fm["slope"] - fg["slope"])
                     if 1 < cross < 10_000:
                         cheaper_after = "LangGraph" if fm["slope"] > fg["slope"] else "MHL"
-                        text += (f" As retas se cruzam perto de {fmt_num(cross)} passos: acima disso o "
-                                 f"{cheaper_after} fica mais barato por execução.")
-                out.append((f"Custo marginal por passo ({noun})", text))
+                        text += c.t("f.step.cross", n=c.num(cross), who=cheaper_after)
+                out.append((c.t("f.step.title", noun=noun), text))
     r = a.resume
     if r and "intent" in r:
-        parts = []
-        for key, v in r["intent"].items():
-            if not v["ok"]:
-                continue
-            repeated = v["repeated"]
-            what = ("não repete nenhuma chamada" if repeated == 0 else
-                    f"repete {fmt_count(repeated)} chamada(s) ao modelo por retomada")
-            parts.append(f"{a.label(key)} {what} (retomada em {fmt_ms(v['resume_wall']['median'])})")
-        text = "Quando o ramo de intenção falha depois que o de domínio já respondeu: " + "; ".join(parts) + "."
-        mhl = r["intent"].get("mhl")
-        if mhl and mhl["ok"] and any(step.lower() == "domain" for step in mhl["executed"]):
-            text += (" O MHL retoma o grupo parallel inteiro e executa Domain de novo; sem o cache de agente, "
-                     "isso vira uma nova chamada paga.")
-        out.append(("Trabalho perdido na retomada", text))
+        text = c.t("f.resume.intent", parts="; ".join(resume_parts(c, r["intent"])))
+        if reran_domain(r["intent"].get("mhl")):
+            text += c.t("f.resume.domain")
+        out.append((c.t("f.resume.title"), text))
+    if r and "kill" in r:
+        variants = r["kill"]
+        text = c.t("f.kill", parts="; ".join(resume_parts(c, variants)))
+        mhl, cached, lg = variants.get("mhl"), variants.get("mhl-cache"), variants.get("langgraph")
+        if reran_domain(mhl) and mhl["repeated"] > 0:
+            text += c.t("f.kill.mhl")
+            if reran_domain(cached) and cached["repeated"] == 0:
+                text += c.t("f.kill.cache")
+        if lg and lg["ok"] and lg["repeated"] == 0 and not reran_domain(lg):
+            text += c.t("f.kill.langgraph")
+        out.append((c.t("f.kill.title"), text))
     if r and "done" in r:
         repeats = {key: v["repeated"] for key, v in r["done"].items() if v["ok"]}
         if repeats and all(value == 0 for value in repeats.values()):
-            out.append(("Falha depois do grupo paralelo",
-                        "Com a falha no passo final, nenhuma variante repete chamadas: todas retomam a partir "
-                        "do checkpoint posterior ao grupo paralelo."))
+            out.append((c.t("f.done.title"), c.t("f.done.zero")))
         elif repeats:
-            out.append(("Falha depois do grupo paralelo",
-                        "Com a falha no passo final: " + "; ".join(
-                            f"{a.label(k)} repete {fmt_count(v)} chamada(s)" for k, v in repeats.items()) + "."))
+            out.append((c.t("f.done.title"), c.t("f.done.some", parts="; ".join(
+                c.t("f.done.part", label=c.label(k), n=c.count(v)) for k, v in repeats.items()))))
     q = a.quality
     if q and q["variants"]:
         parts = []
         for key, v in q["variants"].items():
             if v["both"]:
                 p, low, high = v["both"]
-                parts.append(f"{a.label(key)} {fmt_pct(p)} (IC 95% {fmt_pct(low)}–{fmt_pct(high)}, n = {v['ok']})")
-        text = "Domínio e intenção corretos: " + "; ".join(parts) + "."
+                parts.append(c.t("f.quality.part", label=c.label(key), p=c.pct(p), low=c.pct(low), high=c.pct(high),
+                                 n=v["ok"]))
+        text = c.t("f.quality", parts="; ".join(parts))
         paired = q.get("paired")
         if paired and paired["n"]:
             significant = paired["p"] < 0.05
-            text += (f" Em {paired['n']} pares, os dois deram o mesmo par de rótulos em "
-                     f"{fmt_pct(paired['agree'] / paired['n'])} dos casos; a diferença de acerto "
-                     f"{'é' if significant else 'não é'} significativa (McNemar exato, p = {fmt_num(paired['p'], 2)}).")
+            text += c.t("f.quality.paired", n=paired["n"], agree=c.pct(paired["agree"] / paired["n"]),
+                        sig=c.t("f.quality.is" if significant else "f.quality.isnot"), p=c.num(paired["p"], 2))
         failed = [row for row in a.suite("quality") if row["status"] != "ok"]
         if failed:
             causes = Counter((row["variant"], a.cause(row)) for row in failed)
-            text += " Execuções com erro: " + "; ".join(
-                f"{a.label(k)} {n} ({CAUSE[c]})" for (k, c), n in sorted(causes.items())) + "."
+            text += c.t("f.quality.errors", parts="; ".join(
+                f"{c.label(k)} {n} ({c.t('cause.' + cause)})" for (k, cause), n in sorted(causes.items())))
             if all(a.cause(row) == "provider" for row in failed):
-                text += (" Nenhuma falha foi do orquestrador: a API recusou a chamada mesmo depois das "
-                         "retentativas do gateway, e essas frases ficam fora da comparação pareada.")
-        out.append(("Qualidade com o Gemini real", text))
+                text += c.t("f.quality.provider")
+        out.append((c.t("f.quality.title"), text))
+        comparison = q.get("compare")
+        if comparison:
+            out.append(equivalence_finding(c, comparison))
         shares = {key: v["model_share"] for key, v in q["variants"].items() if v["model_share"] is not None}
         if shares:
-            out.append(("Onde vai o tempo com o modelo real",
-                        "O modelo responde por " + " e ".join(
-                            f"{fmt_pct(share)} do tempo de parede no {a.label(key)}" for key, share in shares.items())
-                        + " (medianas): o restante é orquestração."))
+            out.append((c.t("f.share.title"), c.t("f.share", parts=c.t("and").join(
+                c.t("f.share.part", share=c.pct(share), label=c.label(key)) for key, share in shares.items()))))
     return out
 
 
-def console_summary(run_dir) -> str:
-    a = Analysis(run_dir)
-    lines = ["Conclusões"]
-    for title, text in findings(a) or [("Sem dados", "nenhuma execução concluída")]:
+def verdict_text(c: Ctx, verdict, margin_pp) -> str:
+    return "" if verdict is None else c.t(f"verdict.{verdict}", m=c.count(margin_pp))
+
+
+def equivalence_finding(c: Ctx, comparison) -> tuple[str, str]:
+    margin = comparison["margin_pp"]
+    parts, kappas, verdicts = [], [], {}
+    for task in ("both", *TASKS):
+        t = comparison["tasks"][task]
+        diff, low, high = t["diff"]
+        parts.append(c.t("f.equiv.part", task=c.t(f"task.{task}"), d=c.pp(diff), low=c.pp(low), high=c.pp(high)))
+        verdicts[task] = verdict_text(c, t["verdict"], margin)
+        if task != "both":
+            kappas.append(c.t("f.equiv.kappa", task=c.t(f"task.{task}"), k=c.signed(t["kappa"])))
+    verdict = ""
+    if margin is not None:
+        if len(set(verdicts.values())) == 1:
+            verdict = c.t("f.equiv.all", verdict=verdicts["both"])
+        else:
+            verdict = c.t("f.equiv.each", parts="; ".join(
+                c.t("f.equiv.each_part", task=c.t(f"task.{task}"), verdict=v) for task, v in verdicts.items()))
+    text = c.t("f.equiv", a=c.label(comparison["a"]), b=c.label(comparison["b"]), parts="; ".join(parts),
+               verdict=verdict, kappas=", ".join(kappas))
+    if margin is None:
+        text += c.t("f.equiv.nomargin")
+    return (c.t("f.equiv.title" if margin is not None else "f.equiv.title_nomargin"), text)
+
+
+def console_summary(run_dir, lang: str = "pt") -> str:
+    c = Ctx(Analysis(run_dir), lang)
+    lines = [c.t("c.title")]
+    for title, body in findings(c) or [(c.t("c.nodata"), c.t("c.nodata_text"))]:
         lines.append(f"\n• {title}")
-        lines += textwrap.wrap(text, width=96, initial_indent="  ", subsequent_indent="  ")
-    causes = Counter(a.cause(row) for row in a.rows if row["status"] != "ok")
+        lines += textwrap.wrap(body, width=96, initial_indent="  ", subsequent_indent="  ")
+    causes = Counter(c.a.cause(row) for row in c.a.rows if row["status"] != "ok")
     if causes:
-        detail = ", ".join(f"{n} por {CAUSE[c]}" for c, n in causes.most_common())
-        lines.append(f"\n{sum(causes.values())} execução(ões) com erro ({detail}): veja a seção de cada suíte.")
+        detail = ", ".join(c.t("c.errors.part", n=n, cause=c.t("cause." + cause)) for cause, n in causes.most_common())
+        lines.append("\n" + c.t("c.errors", n=sum(causes.values()), detail=detail))
     return "\n".join(lines)
 
 
@@ -397,19 +1376,30 @@ def nice_ticks(maximum: float, count: int = 5) -> list[float]:
     return [i * step for i in range(int(ceil(maximum / step - 1e-9)) + 1)]
 
 
-def axis_formatter(ticks, unit: str):
+def axis_formatter(c: Ctx, ticks, unit: str):
     if unit == "pct":
-        return lambda v: fmt_num(100 * v) + "%"
+        return lambda v: c.num(100 * v) + "%"
+    if unit == "mb":
+        return lambda v: c.num(v) + " MB" if v else "0"
     if ticks[-1] >= 2000:
         step = ticks[1] - ticks[0] if len(ticks) > 1 else ticks[-1]
         digits = 0 if step >= 1000 and float(step / 1000).is_integer() else 1
-        return lambda v: fmt_num(v / 1000, digits) + " s" if v else "0"
-    return lambda v: fmt_num(v) + " ms" if v else "0"
+        return lambda v: c.num(v / 1000, digits) + " s" if v else "0"
+    return lambda v: c.num(v) + " ms" if v else "0"
 
 
 def svg(width: int, height: int, label: str, body: list[str]) -> str:
     return (f'<svg class="chart" viewBox="0 0 {width} {height}" width="{width}" role="img" '
             f'aria-label="{esc(label)}">' + "".join(body) + "</svg>")
+
+
+def chart_box(chart: str, label: str) -> str:
+    """The wrapper the site uses around every chart: scrollable on narrow screens."""
+    return f'<div class="chart-scroll" tabindex="0" role="region" aria-label="{esc(label)}">{chart}</div>'
+
+
+def table_box(table: str, label: str) -> str:
+    return f'<div class="table-wrap" tabindex="0" role="region" aria-label="{esc(label)}">{table}</div>'
 
 
 def text(x, y, content, cls="t", anchor="start", extra="") -> str:
@@ -424,40 +1414,44 @@ def x_axis(body, ticks, scale, top, bottom, fmt):
     body.append(f'<line x1="{scale(0):.1f}" x2="{scale(0):.1f}" y1="{top}" y2="{bottom}" class="baseline"/>')
 
 
-def legend(a: Analysis, keys) -> str:
-    items = "".join(f'<span class="key"><i style="background:{COLOR[k]}"></i>{esc(a.label(k))}</span>'
-                    for k in keys)
+def legend(c: Ctx, keys) -> str:
+    items = "".join(f'<span class="key"><i style="background:{COLOR.get(k, "var(--ink-2)")}"></i>{esc(c.label(k))}'
+                    f'</span>' for k in keys)
     return f'<div class="legend">{items}</div>'
 
 
-def dot_range_chart(a: Analysis, rows, keys, unit: str, label: str, maximum=None) -> str:
-    """Rows of lanes: a dot at the middle value and a whisker over a range, one lane per variant.
+def dot_range_chart(c: Ctx, rows, keys, unit: str, label: str, maximum=None, stacked: bool = False) -> str:
+    """Rows of lanes: a dot at the middle value and a whisker over a range, one lane per key.
 
-    rows: [(row label, {variant: (low, middle, high, tooltip)})]
+    rows: [(row label, {key: (low, middle, high, tooltip)})]; unit: "ms", "pct" or "mb". Lane
+    labels and colors come from c.label(key) and COLOR[key]. stacked puts each row label on a
+    line of its own above its lanes, for labels too long to share the line with the first lane.
     """
     width, left, right, lane, gap, top = 760, 200, 96, 22, 16, 8
-    values = [v[2] for _, cells in rows for v in cells.values() if v and v[2] is not None]
+    head = 20 if stacked else 0
+    values = [v[2] if v[2] is not None else v[1] for _, cells in rows for v in cells.values()
+              if v and v[1] is not None]
     ticks = nice_ticks(maximum if maximum is not None else max(values or [1]) * 1.05)
     scale = lambda v: left + (v / ticks[-1]) * (width - left - right)  # noqa: E731
-    fmt = axis_formatter(ticks, unit)
-    value_fmt = fmt_pct if unit == "pct" else fmt_ms
-    block = len(keys) * lane
+    fmt = axis_formatter(c, ticks, unit)
+    value_fmt = {"pct": c.pct, "mb": c.mb}.get(unit, c.ms)
+    block = len(keys) * lane + head
     height = top + len(rows) * (block + gap) + 26
     body = []
     bottom = height - 26
     x_axis(body, ticks, scale, top, bottom, fmt)
     y = top
     for row_label, cells in rows:
-        body.append(text(0, y + lane * 0.5 + 4, row_label, "t strong"))
+        body.append(text(0, y + (14 if stacked else lane * 0.5 + 4), row_label, "t strong"))
         for index, key in enumerate(keys):
-            cy = y + index * lane + lane / 2
-            body.append(text(left - 10, cy + 4, a.label(key), "t muted small", "end"))
+            cy = y + head + index * lane + lane / 2
+            body.append(text(left - 10, cy + 4, c.label(key), "t muted small", "end"))
             cell = cells.get(key)
             if not cell or cell[1] is None:
-                body.append(text(scale(0) + 6, cy + 4, "sem dados", "t muted small"))
+                body.append(text(scale(0) + 6, cy + 4, c.t("no_data"), "t muted small"))
                 continue
             low, middle, high, tip = cell
-            color = COLOR[key]
+            color = COLOR.get(key, "var(--ink-2)")
             if low is not None and high is not None:
                 body.append(f'<line x1="{scale(low):.1f}" x2="{scale(high):.1f}" y1="{cy:.1f}" y2="{cy:.1f}" '
                             f'stroke="{color}" stroke-width="2" stroke-linecap="round" opacity="0.55"/>')
@@ -466,10 +1460,10 @@ def dot_range_chart(a: Analysis, rows, keys, unit: str, label: str, maximum=None
             body.append(f'<rect class="hit" x="{left}" y="{cy - lane / 2:.1f}" width="{width - left}" '
                         f'height="{lane}" tabindex="0" data-tip="{esc(tip)}"/>')
         y += block + gap
-    return legend(a, keys) + svg(width, height, label, body)
+    return legend(c, keys) + chart_box(svg(width, height, label, body), label)
 
 
-def strip_chart(a: Analysis, groups, label: str, reference=None) -> str:
+def strip_chart(c: Ctx, groups, label: str, reference=None) -> str:
     """One lane per variant, a dot per run and a tick at the median."""
     width, left, right, lane, top = 760, 200, 120, 46, 24
     groups = [(key, runs) for key, runs in groups if runs]
@@ -481,47 +1475,48 @@ def strip_chart(a: Analysis, groups, label: str, reference=None) -> str:
     height = top + len(groups) * lane + 30
     bottom = height - 30
     body = []
-    x_axis(body, ticks, scale, top, bottom, axis_formatter(ticks, "ms"))
+    x_axis(body, ticks, scale, top, bottom, axis_formatter(c, ticks, "ms"))
     if reference:
         x = scale(reference)
         body.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{top - 6}" y2="{bottom}" class="refline"/>')
-        body.append(text(x + 4, top - 10, f"latência simulada do modelo ({fmt_ms(reference)})", "t muted small"))
+        body.append(text(x + 4, top - 10, c.t("chart.reference", ms=c.ms(reference)), "t muted small"))
     for index, (key, runs) in enumerate(groups):
         cy = top + index * lane + lane / 2
-        body.append(text(left - 10, cy + 4, a.label(key), "t strong", "end"))
+        body.append(text(left - 10, cy + 4, c.label(key), "t strong", "end"))
         for i, (value, case_id) in enumerate(runs):
             jitter = ((i * 0.618034) % 1 - 0.5) * lane * 0.55
+            tip = c.t("chart.strip_tip", label=c.label(key), case=case_id, ms=c.ms(value))
             body.append(f'<circle cx="{scale(value):.1f}" cy="{cy + jitter:.1f}" r="4" fill="{COLOR[key]}" '
-                        f'opacity="0.6" class="ring" data-tip="{esc(f"{a.label(key)} · caso {case_id}: {fmt_ms(value)}")}"/>')
+                        f'opacity="0.6" class="ring" data-tip="{esc(tip)}"/>')
         middle = stats.median([v for v, _ in runs])
         x = scale(middle)
         body.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{cy - lane * 0.38:.1f}" y2="{cy + lane * 0.38:.1f}" '
                     f'class="median"/>')
-        body.append(text(width - right + 12, cy + 4, f"mediana {fmt_ms(middle)}", "t small"))
-    return svg(width, height, label, body)
+        body.append(text(width - right + 12, cy + 4, c.t("chart.median", ms=c.ms(middle)), "t small"))
+    return chart_box(svg(width, height, label, body), label)
 
 
-def line_panel(a: Analysis, title: str, series: dict, label: str) -> str:
+def line_panel(c: Ctx, title: str, series: dict, label: str) -> str:
     """Wall time against chain length: faint dots per run, the median line per variant."""
     width, height, left, right, top, bottom_pad = 370, 250, 58, 84, 30, 34
     series = {key: v for key, v in series.items() if v["points"]}
     if not series:
-        return f'<p class="note">{esc(title)}: nenhuma execução concluída.</p>'
+        return f'<p class="note">{esc(c.t("chart.no_runs", title=title))}</p>'
     xs = sorted({x for v in series.values() for x, _ in v["points"]})
     ys = [y for v in series.values() for _, y in v["points"]]
     y_ticks = nice_ticks(max(ys) * 1.05)
     x_ticks = nice_ticks(max(xs), 4)
     sx = lambda v: left + v / x_ticks[-1] * (width - left - right)  # noqa: E731
     sy = lambda v: height - bottom_pad - v / y_ticks[-1] * (height - bottom_pad - top)  # noqa: E731
-    fmt = axis_formatter(y_ticks, "ms")
+    fmt = axis_formatter(c, y_ticks, "ms")
     body = [text(0, 14, title, "t strong")]
     for tick in y_ticks:
         y = sy(tick)
         body.append(f'<line x1="{left}" x2="{width - right}" y1="{y:.1f}" y2="{y:.1f}" class="grid"/>')
         body.append(text(left - 6, y + 4, fmt(tick), "axis", "end"))
     for tick in x_ticks:
-        body.append(text(sx(tick), height - bottom_pad + 16, fmt_num(tick), "axis", "middle"))
-    body.append(text((left + width - right) / 2, height - 4, "passos na cadeia", "axis", "middle"))
+        body.append(text(sx(tick), height - bottom_pad + 16, c.num(tick), "axis", "middle"))
+    body.append(text((left + width - right) / 2, height - 4, c.t("chart.steps_axis"), "axis", "middle"))
     body.append(f'<line x1="{left}" x2="{width - right}" y1="{sy(0):.1f}" y2="{sy(0):.1f}" class="baseline"/>')
     ends = []
     for key, v in series.items():
@@ -533,22 +1528,22 @@ def line_panel(a: Analysis, title: str, series: dict, label: str) -> str:
         body.append(f'<polyline points="{path}" fill="none" stroke="{color}" stroke-width="2" '
                     'stroke-linejoin="round" stroke-linecap="round"/>')
         for steps, s in v["by_steps"].items():
-            tip = (f"{a.label(key)} · {steps} passo(s)\nmediana {fmt_ms(s['median'])} "
-                   f"(p25–p75 {fmt_ms(s['p25'])}–{fmt_ms(s['p75'])}, n = {s['n']})")
+            tip = c.t("chart.line_tip", label=c.label(key), steps=steps, m=c.ms(s["median"]), p25=c.ms(s["p25"]),
+                      p75=c.ms(s["p75"]), n=s["n"])
             body.append(f'<circle cx="{sx(steps):.1f}" cy="{sy(s["median"]):.1f}" r="4" fill="{color}" class="ring"/>')
             body.append(f'<circle cx="{sx(steps):.1f}" cy="{sy(s["median"]):.1f}" r="13" class="hit" '
                         f'tabindex="0" data-tip="{esc(tip)}"/>')
-        ends.append((sy(medians[-1][1]), sx(medians[-1][0]), a.label(key)))
+        ends.append((sy(medians[-1][1]), sx(medians[-1][0]), c.label(key)))
     ends.sort()
     if all(b[0] - a_[0] >= 14 for a_, b in zip(ends, ends[1:])):
         for y, x, name in ends:
             body.append(text(x + 8, y + 4, name, "t small"))
-    return svg(width, height, label, body)
+    return chart_box(svg(width, height, label, body), label)
 
 
-def timeline_chart(a: Analysis, executions: dict, label: str) -> str:
+def timeline_chart(c: Ctx, executions: dict, label: str) -> str:
     """A Gantt of one representative resumed execution per variant: processes and model calls."""
-    width, left, right, sub, gap = 760, 210, 110, 15, 10
+    width, left, right, sub, gap = 760, 210, 120, 15, 10
     rows = []
     for key, execution in executions.items():
         rows.append(("head", key, None))
@@ -561,61 +1556,64 @@ def timeline_chart(a: Analysis, executions: dict, label: str) -> str:
     height = 8 + sum(22 if kind == "head" else lane + gap for kind, _, _ in rows) + 28
     bottom = height - 28
     body = []
-    x_axis(body, ticks, scale, 8, bottom, axis_formatter(ticks, "ms"))
+    x_axis(body, ticks, scale, 8, bottom, axis_formatter(c, ticks, "ms"))
+    variants = c.a.manifest.get("variants", {}) if c.a else {}
     y = 8
     for kind, key, proc in rows:
         if kind == "head":
             body.append(f'<rect x="0" y="{y + 5}" width="10" height="10" rx="2" fill="{COLOR[key]}"/>')
-            body.append(text(16, y + 14, a.label(key), "t strong"))
+            body.append(text(16, y + 14, c.label(key), "t strong"))
             y += 22
             continue
         execution = executions[key]
         phase = proc["phase"]
-        body.append(text(16, y + sub - 2, "1º processo" if phase == "initial" else "retomada", "t"))
-        for index, task in enumerate(("scenario", "intent")):
-            body.append(text(left - 8, y + 4 + index * sub + sub / 2 + 3, TASK[task], "t muted small", "end"))
+        body.append(text(16, y + sub - 2, c.t("tl.initial" if phase == "initial" else "tl.resume"), "t"))
+        for index, task in enumerate(TASKS):
+            body.append(text(left - 8, y + 4 + index * sub + sub / 2 + 3, c.t(f"task.{task}"), "t muted small", "end"))
         body.append(f'<rect x="{scale(0):.1f}" y="{y:.1f}" width="{scale(proc["wall_ms"]) - scale(0):.1f}" '
                     f'height="{lane}" rx="4" class="track" tabindex="0" data-tip="'
-                    f'{esc(timeline_tip(a, key, proc))}"/>')
-        answered = {c["task"] for c in execution["row"]["calls"] if c["phase"] == "initial" and c["status"] == 200}
-        calls = [c for c in execution["row"]["calls"] if c["phase"] == phase and "start_ms" in c]
+                    f'{esc(timeline_tip(c, key, proc))}"/>')
+        answered = {x["task"] for x in execution["row"]["calls"] if x["phase"] == "initial" and x["status"] == 200}
+        calls = [x for x in execution["row"]["calls"] if x["phase"] == phase and "start_ms" in x]
         for call in calls:
             index = 0 if call["task"] == "scenario" else 1
             cy = y + 4 + index * sub
             repeated = phase == "resume" and call["task"] in answered
             x1, x2 = scale(call["start_ms"]), max(scale(call["end_ms"]), scale(call["start_ms"]) + 2)
-            tip = (f"{TASK.get(call['task'], call['task'])}: {fmt_ms(call['start_ms'])} → {fmt_ms(call['end_ms'])}"
-                   + ("\nrepetida: o processo anterior já tinha esta resposta" if repeated else ""))
+            name = c.t(f"task.{call['task']}") if f"task.{call['task']}" in c.messages else call["task"]
+            tip = f"{name}: {c.ms(call['start_ms'])} → {c.ms(call['end_ms'])}" + (
+                c.t("tl.repeated_tip") if repeated else "")
             body.append(f'<rect x="{x1:.1f}" y="{cy:.1f}" width="{x2 - x1:.1f}" height="{sub - 3}" rx="2" '
                         f'class="{"call-repeated" if repeated else "call"}" tabindex="0" data-tip="{esc(tip)}"/>')
             if repeated and x2 - x1 >= 64:
-                body.append(text(x1 + 5, cy + sub - 6, "↺ repetida", "t tiny on-fill"))
-        cached = (phase == "resume" and a.manifest.get("variants", {}).get(key, {}).get("agent_cache")
-                  and "scenario" in answered and not any(c["task"] == "scenario" for c in calls)
+                body.append(text(x1 + 5, cy + sub - 6, c.t("tl.repeated"), "t tiny on-fill"))
+        variant = variants.get(key, {})
+        cached = (phase == "resume" and variant.get("agent_cache")
+                  and "scenario" in answered and not any(x["task"] == "scenario" for x in calls)
                   and any(step.lower() == "domain" for step in proc.get("executed") or ()))
         if cached:
-            body.append(text(scale(0) + 6, y + 4 + sub - 5, "do cache", "t muted small",
-                             extra=' data-tip="Domain foi reexecutado e respondido pelo cache de agente, sem chamada '
-                                   'ao modelo"'))
+            engine = variant.get("engine") or ("langgraph" if key.startswith("langgraph") else "mhl")
+            body.append(text(scale(0) + 6, y + 4 + sub - 5, c.t("tl.cached"), "t muted small",
+                             extra=f' data-tip="{esc(c.t("tl.cached_tip." + engine))}"'))
         end = scale(proc["wall_ms"]) + 6
-        failed = proc["exit_code"] != 0
+        code = proc.get("exit_code") or 0
+        status = "tl.killed" if code < 0 else "tl.failed" if code else "tl.done"
         body.append(f'<circle cx="{end + 5:.1f}" cy="{y + lane / 2:.1f}" r="5" '
-                    f'fill="{"var(--critical)" if failed else "var(--good)"}"/>')
-        body.append(text(end + 14, y + lane / 2 + 4, "falhou" if failed else "concluiu", "t small"))
+                    f'fill="{"var(--critical)" if code else "var(--good)"}"/>')
+        body.append(text(end + 14, y + lane / 2 + 4, c.t(status), "t small"))
         y += lane + gap
-    return svg(width, height, label, body)
+    return chart_box(svg(width, height, label, body), label)
 
 
-def timeline_tip(a: Analysis, key: str, proc: dict) -> str:
-    executed = ", ".join(proc.get("executed") or []) or "—"
-    return (f"{a.label(key)} · {'1º processo' if proc['phase'] == 'initial' else 'retomada'}\n"
-            f"parede {fmt_ms(proc['wall_ms'])} · {proc['model_calls']} chamada(s) ao modelo\n"
-            f"passos executados: {executed}")
+def timeline_tip(c: Ctx, key: str, proc: dict) -> str:
+    return c.t("tl.tip", label=c.label(key), phase=c.t("tl.initial" if proc["phase"] == "initial" else "tl.resume"),
+               wall=c.ms(proc["wall_ms"]), calls=proc.get("model_calls"),
+               steps=", ".join(proc.get("executed") or []) or "—")
 
 
 # --- HTML sections -----------------------------------------------------------------------
 
-def cell(summary, fmt=fmt_ms) -> str:
+def cell(summary, fmt) -> str:
     if not summary:
         return '<td class="num">—</td>'
     if summary["n"] < 2:
@@ -624,249 +1622,310 @@ def cell(summary, fmt=fmt_ms) -> str:
             f'<span class="sub">{fmt(summary["p25"])}–{fmt(summary["p75"])} · p95 {fmt(summary["p95"])}</span></td>')
 
 
-def kpi_tiles(a: Analysis) -> str:
-    tiles = []
+def kpi_tiles(c: Ctx) -> str:
+    a, tiles = c.a, []
 
     def tile(title, entries, note):
-        rows = "".join(f'<div class="kv"><i style="background:{COLOR[k]}"></i><span>{esc(a.label(k))}</span>'
-                       f'<b>{esc(v)}</b></div>' for k, v in entries)
+        rows = "".join(f'<div class="kv"><i style="background:{COLOR.get(k, "var(--ink-2)")}"></i>'
+                       f'<span>{esc(c.label(k))}</span><b>{esc(v)}</b></div>' for k, v in entries)
         tiles.append(f'<div class="tile"><div class="tile-label">{esc(title)}</div>{rows}'
                      f'<div class="tile-note">{esc(note)}</div></div>')
 
     if a.overhead:
-        tile("Partida até a 1ª chamada ao modelo",
-             [(k, fmt_ms(v["summary"]["startup"]["median"])) for k, v in a.overhead.items() if v["summary"]["startup"]],
-             "mediana por execução em processo novo")
+        tile(c.t("tile.startup"),
+             [(k, c.ms(v["summary"]["startup"]["median"])) for k, v in a.overhead.items() if v["summary"]["startup"]],
+             c.t("tile.startup.note"))
     if a.scaling and "agent" in a.scaling:
-        tile("Custo de cada passo extra",
-             [(k, fmt_ms(v["fit"]["slope"])) for k, v in a.scaling["agent"].items() if v["fit"]],
-             "inclinação da reta, passo com chamada ao modelo")
-    if a.resume and "intent" in a.resume:
-        tile("Chamadas repetidas ao retomar",
-             [(k, fmt_count(v["repeated"])) for k, v in a.resume["intent"].items() if v["ok"]],
-             "média por retomada, falha no ramo de intenção")
+        tile(c.t("tile.step"), [(k, c.ms(v["fit"]["slope"])) for k, v in a.scaling["agent"].items() if v["fit"]],
+             c.t("tile.step.note"))
+    if a.resume:
+        fault = "kill" if "kill" in a.resume else "intent" if "intent" in a.resume else None
+        if fault:
+            tile(c.t("tile.repeat"), [(k, c.count(v["repeated"])) for k, v in a.resume[fault].items() if v["ok"]],
+                 c.t(f"tile.repeat.{fault}"))
     if a.quality and a.quality["variants"]:
-        tile("Acurácia (domínio e intenção)",
-             [(k, fmt_pct(v["both"][0])) for k, v in a.quality["variants"].items() if v["both"]],
-             f"Gemini real, {max(v['ok'] for v in a.quality['variants'].values())} frases")
+        tile(c.t("tile.accuracy"),
+             [(k, c.pct(v["both"][0])) for k, v in a.quality["variants"].items() if v["both"]],
+             c.t("tile.accuracy.note", n=max(v["ok"] for v in a.quality["variants"].values())))
     return f'<div class="tiles">{"".join(tiles)}</div>' if tiles else ""
 
 
-def section_summary(a: Analysis) -> str:
-    items = "".join(f"<li><strong>{esc(title)}.</strong> {esc(body)}</li>" for title, body in findings(a))
+def section_summary(c: Ctx) -> str:
+    items = "".join(f"<li><strong>{esc(title)}.</strong> {esc(body)}</li>" for title, body in findings(c))
     if not items:
-        items = "<li>Nenhuma execução concluída nesta rodada.</li>"
-    return (f'<section id="resumo"><h2>Conclusões</h2>{kpi_tiles(a)}'
+        items = f"<li>{esc(c.t('s.empty'))}</li>"
+    return (f'<section id="resumo"><h2>{esc(c.t("s.title"))}</h2>{kpi_tiles(c)}'
             f'<ul class="findings">{items}</ul></section>')
 
 
-def section_overhead(a: Analysis) -> str:
-    o = a.overhead
+def drift_note(c: Ctx, suite: str) -> str:
+    found = c.a.drift(suite)
+    if not found:
+        return ""
+    parts = [c.t("d.part", label=c.label(k), rho=c.signed(rho), n=n) + (c.t("d.flag") if abs(rho) >= 0.5 else "")
+             for k, (rho, n) in found.items()]
+    return f'<p class="note">{c.h("d.line_h", parts="; ".join(parts))}</p>'
+
+
+def section_overhead(c: Ctx) -> str:
+    a, o = c.a, c.a.overhead
     if not o:
         return ""
     keys = list(o)
     latency = a.config.get("sim_latency_ms")
-    names = (("startup", "Partida"), ("between", "Entre chamadas"), ("tail", "Encerramento"),
-             ("orchestration", "Orquestração total"), ("cpu", "CPU"))
+    names = [(metric, c.t(f"o.{metric}")) for metric in ("startup", "between", "tail", "orchestration", "cpu")]
     rows = []
     for metric, name in names:
         cells = {}
         for key in keys:
             s = o[key]["summary"][metric]
             cells[key] = (s["p25"], s["median"], s["p75"],
-                          f"{a.label(key)} · {name}\nmediana {fmt_ms(s['median'])}\n"
-                          f"p25–p75 {fmt_ms(s['p25'])}–{fmt_ms(s['p75'])} · p95 {fmt_ms(s['p95'])} · n = {s['n']}"
-                          ) if s else None
+                          c.t("chart.tip_metric", label=c.label(key), name=name, m=c.ms(s["median"]),
+                              p25=c.ms(s["p25"]), p75=c.ms(s["p75"]), p95=c.ms(s["p95"]), n=s["n"])) if s else None
         rows.append((name, cells))
-    breakdown = dot_range_chart(a, rows, keys, "ms", "Custo de orquestração por componente")
-    strip = strip_chart(a, [(k, o[k]["runs"]) for k in keys], "Tempo de parede por execução", latency)
+    breakdown = dot_range_chart(c, rows, keys, "ms", c.t("o.breakdown"))
+    strip = strip_chart(c, [(k, o[k]["runs"]) for k in keys], c.t("o.strip"), latency)
     table_rows = [
-        ("Tempo de parede", "wall", fmt_ms, "do início do processo ao fim"),
-        ("Partida", "startup", fmt_ms, "do início do processo à 1ª requisição ao modelo"),
-        ("Espera pelo modelo", "model", fmt_ms, "tempo com ao menos uma chamada em aberto"),
-        ("Entre chamadas", "between", fmt_ms, "orquestração entre a 1ª requisição e a última resposta"),
-        ("Encerramento", "tail", fmt_ms, "da última resposta ao fim do processo"),
-        ("Orquestração total", "orchestration", fmt_ms, "parede − espera pelo modelo"),
-        ("CPU", "cpu", fmt_ms, "usuário + sistema, árvore de processos"),
-        ("Pico de memória", "rss", fmt_mb, "RSS do maior processo da árvore"),
-        ("Sobreposição dos ramos", "overlap", fmt_pct, "interseção das chamadas Domain e Intent ÷ a mais curta"),
+        (c.t("o.wall"), "wall", c.ms, c.t("o.wall.hint")),
+        (c.t("o.startup"), "startup", c.ms, c.t("o.startup.hint")),
+        (c.t("o.model"), "model", c.ms, c.t("o.model.hint")),
+        (c.t("o.between"), "between", c.ms, c.t("o.between.hint")),
+        (c.t("o.tail"), "tail", c.ms, c.t("o.tail.hint")),
+        (c.t("o.orchestration"), "orchestration", c.ms, c.t("o.orchestration.hint")),
+        (c.t("o.cpu"), "cpu", c.ms, c.t("o.cpu.hint.tree" if a.cpu_tree else "o.cpu.hint.wait4")),
     ]
-    head = "".join(f"<th>{esc(a.label(k))}</th>" for k in keys)
+    if a.mem_field:
+        table_rows.append((c.t("o.memory"), "rss", c.mb, c.t(f"o.memory.hint.{a.memory_method}")))
+    table_rows.append((c.t("o.overlap"), "overlap", c.pct, c.t("o.overlap.hint")))
+    head = "".join(f"<th>{esc(c.label(k))}</th>" for k in keys)
     body = "".join(f'<tr><th scope="row">{esc(name)}<span class="sub">{esc(hint)}</span></th>'
                    + "".join(cell(o[k]["summary"][metric], fmt) for k in keys) + "</tr>"
                    for name, metric, fmt, hint in table_rows)
-    body += ('<tr><th scope="row">Rótulos corretos<span class="sub">o modelo simulado devolve o rótulo esperado: '
-             'menos de 100% é defeito de encanamento</span></th>'
+    body += (f'<tr><th scope="row">{esc(c.t("o.correct"))}<span class="sub">{esc(c.t("o.correct.hint"))}</span></th>'
              + "".join(f'<td class="num">{o[k]["correct"]}/{o[k]["ok"]}</td>' for k in keys) + "</tr>")
-    body += ('<tr><th scope="row">Execuções com erro</th>'
+    body += (f'<tr><th scope="row">{esc(c.t("o.errors"))}</th>'
              + "".join(f'<td class="num">{len(o[k]["errors"])}/{o[k]["n"]}</td>' for k in keys) + "</tr>")
-    return f"""<section id="overhead"><h2>Overhead de orquestração</h2>
-<p class="lede">O workflow de classificação (dois agentes em paralelo e um passo final) roda contra um modelo
-simulado com latência fixa de {fmt_ms(latency)} que sempre devolve o rótulo esperado. Com o modelo constante,
-toda diferença entre as colunas é do orquestrador: partida do processo, despacho dos passos, checkpoints e
-encerramento. Pontos são medianas; a barra vai do p25 ao p75.</p>
-<figure>{breakdown}<figcaption>Componentes do tempo gasto fora da espera pelo modelo, por execução.</figcaption></figure>
-<figure>{strip}<figcaption>Tempo de parede de cada execução. Nenhuma pode ficar abaixo da latência simulada:
-a distância até a linha é o custo do orquestrador.</figcaption></figure>
-<table><thead><tr><th>Métrica (mediana, p25–p75 · p95)</th>{head}</tr></thead><tbody>{body}</tbody></table>
-{errors_block(a, "overhead")}</section>"""
+    table = table_box(f'<table><thead><tr><th>{esc(c.t("o.metric"))}</th>{head}</tr></thead><tbody>{body}</tbody>'
+                      f'</table>', c.t("o.table"))
+    memory_note = "" if a.mem_field else (
+        f'<p class="note">{c.h("o.memory.none_h" if a.memory_method == "none" else "o.memory.missing_h")}</p>')
+    return f"""<section id="overhead"><h2>{esc(c.t("o.title"))}</h2>
+<p class="lede">{c.h("o.lede_h", latency=c.ms(latency))}</p>
+<figure>{breakdown}<figcaption>{esc(c.t("o.breakdown.caption"))}</figcaption></figure>
+<figure>{strip}<figcaption>{esc(c.t("o.strip.caption"))}</figcaption></figure>
+{table}
+{memory_note}{drift_note(c, "overhead")}{errors_block(c, "overhead")}</section>"""
 
 
-def section_scaling(a: Analysis) -> str:
-    s = a.scaling
+def section_scaling(c: Ctx) -> str:
+    s = c.a.scaling
     if not s:
         return ""
-    panels = "".join(f'<div class="panel">{line_panel(a, KIND[kind], series, KIND[kind])}</div>'
+    panels = "".join(f'<div class="panel">{line_panel(c, c.t(f"kind.{kind}"), series, c.t(f"kind.{kind}"))}</div>'
                      for kind, series in s.items())
     keys = [k for k in ORDER if any(k in series for series in s.values())]
-    head = "".join(f"<th>{esc(a.label(k))}</th>" for k in keys)
+    head = "".join(f"<th>{esc(c.label(k))}</th>" for k in keys)
     body = ""
     for kind, series in s.items():
-        body += f'<tr class="group"><th colspan="{len(keys) + 1}">{esc(KIND[kind])}</th></tr>'
+        body += f'<tr class="group"><th colspan="{len(keys) + 1}">{esc(c.t(f"kind.{kind}"))}</th></tr>'
         steps = sorted({x for v in series.values() for x in v["by_steps"]})
         for count in steps:
-            body += (f'<tr><th scope="row">{count} {"passo" if count == 1 else "passos"}</th>'
-                     + "".join(cell(series.get(k, {}).get("by_steps", {}).get(count)) for k in keys) + "</tr>")
-        for name, field in (("Custo fixo", "intercept"), ("Custo por passo", "slope")):
+            body += (f'<tr><th scope="row">{esc(c.t("sc.step1" if count == 1 else "sc.steps", n=c.num(count)))}</th>'
+                     + "".join(cell(series.get(k, {}).get("by_steps", {}).get(count), c.ms) for k in keys) + "</tr>")
+        for field in ("intercept", "slope"):
             cells = ""
             for k in keys:
                 fit = series.get(k, {}).get("fit")
+                interval = ci_text(c, fit[field + "_low"], fit[field + "_high"]) if fit and fit["ci"] else ""
                 cells += ('<td class="num">—</td>' if not fit else
-                          f'<td class="num"><strong>{fmt_ms(fit[field])}</strong><span class="sub">'
-                          f'{ci_text(fit[field + "_low"], fit[field + "_high"])}</span></td>')
-            hint = "intercepto da reta" if field == "intercept" else "inclinação da reta"
-            body += f'<tr class="fit"><th scope="row">{name}<span class="sub">{hint}</span></th>{cells}</tr>'
-    steps_text = ", ".join(str(x) for x in a.config.get("steps", []))
-    return f"""<section id="scaling"><h2>Custo por passo</h2>
-<p class="lede">Uma cadeia de K passos sequenciais roda com K = {esc(steps_text)}, em dois tipos: passos que só
-atualizam o estado (o custo do motor e do checkpoint de cada passo) e passos que fazem uma chamada ao modelo
-simulado, sem latência (soma o caminho até o modelo). A reta ajustada por mínimos quadrados separa o custo fixo
-da execução (intercepto) do custo marginal de cada passo (inclinação), com IC 95% por bootstrap.</p>
-{legend(a, keys)}<div class="panels">{panels}</div>
-<p class="note">Escalas verticais independentes por painel. Pontos claros são execuções; a linha liga as medianas.</p>
-<table><thead><tr><th>Cadeia (mediana, p25–p75 · p95)</th>{head}</tr></thead><tbody>{body}</tbody></table>
-{errors_block(a, "scaling")}</section>"""
+                          f'<td class="num"><strong>{c.ms(fit[field])}</strong><span class="sub">'
+                          f'{esc(interval)}</span></td>')
+            body += (f'<tr class="fit"><th scope="row">{esc(c.t(f"sc.{field}"))}<span class="sub">'
+                     f'{esc(c.t(f"sc.{field}.hint"))}</span></th>{cells}</tr>')
+    steps_text = ", ".join(c.num(x) for x in c.a.config.get("steps", []))
+    table = table_box(f'<table><thead><tr><th>{esc(c.t("sc.head"))}</th>{head}</tr></thead><tbody>{body}</tbody>'
+                      f'</table>', c.t("sc.table"))
+    return f"""<section id="scaling"><h2>{esc(c.t("sc.title"))}</h2>
+<p class="lede">{c.h("sc.lede_h", steps=steps_text)}</p>
+{legend(c, keys)}<div class="panels">{panels}</div>
+<p class="note">{esc(c.t("sc.note"))}</p>
+{table}
+{drift_note(c, "scaling")}{errors_block(c, "scaling")}</section>"""
 
 
-def section_resume(a: Analysis) -> str:
-    r = a.resume
+def section_resume(c: Ctx) -> str:
+    a, r = c.a, c.a.resume
     if not r:
         return ""
-    figure = ""
-    if "intent" in r:
-        executions = {k: v["representative"] for k, v in r["intent"].items() if v["representative"]}
+    figures = ""
+    key_row = (f'<div class="legend"><span class="key"><i class="swatch" style="background:var(--call)"></i>'
+               f'{esc(c.t("r.legend.call"))}</span><span class="key"><i class="swatch" style="background:'
+               f'var(--critical)"></i>{esc(c.t("r.legend.repeated"))}</span><span class="key"><i class="dot" '
+               f'style="background:var(--critical)"></i>{esc(c.t("r.legend.failed"))}</span><span class="key">'
+               f'<i class="dot" style="background:var(--good)"></i>{esc(c.t("r.legend.done"))}</span></div>')
+    for fault in ("intent", "kill"):
+        if fault not in r:
+            continue
+        executions = {k: v["representative"] for k, v in r[fault].items() if v["representative"]}
         if executions:
-            key_row = ('<div class="legend"><span class="key"><i class="swatch" style="background:var(--call)"></i>'
-                       'chamada ao modelo</span><span class="key"><i class="swatch" style="background:var(--critical)">'
-                       '</i>chamada repetida na retomada</span><span class="key"><i class="dot" style="background:'
-                       'var(--critical)"></i>processo falhou</span><span class="key"><i class="dot" style="background:'
-                       'var(--good)"></i>processo concluiu</span></div>')
-            figure = (f'<figure>{key_row}{timeline_chart(a, executions, "Linha do tempo de uma retomada por variante")}'
-                      '<figcaption>Uma execução representativa por variante (a de retomada mediana), com a falha no '
-                      'ramo de intenção. Cada faixa cinza é um processo, medido do seu início; as barras internas '
-                      'são as chamadas ao modelo, por tarefa. “do cache”: Domain foi reexecutado e respondido pelo '
-                      'cache de agente, sem chamada ao modelo.</figcaption></figure>')
+            where = c.t(f"fault_short.{fault}")
+            figures += (f'<figure>{key_row}{timeline_chart(c, executions, c.t("r.timeline", fault=where))}'
+                        f'<figcaption>{esc(c.t("r.timeline.caption", fault=where))}</figcaption></figure>')
     body = ""
     for fault, variants in r.items():
-        body += f'<tr class="group"><th colspan="8">Falha {esc(FAULT[fault])}</th></tr>'
+        head = c.t(f"fault_head.{fault}") if f"fault_head.{fault}" in c.messages else fault
+        body += f'<tr class="group"><th colspan="8">{esc(head)}</th></tr>'
         for key, v in variants.items():
             executed = ", ".join(v["executed"]) or "—"
-            body += (f'<tr><th scope="row">{esc(a.label(key))}</th>'
-                     f'<td class="num">{fmt_count(v["initial_calls"])}</td><td class="num">{fmt_count(v["resume_calls"])}</td>'
-                     f'<td class="num"><strong>{fmt_count(v["repeated"])}</strong></td><td>{esc(executed)}</td>'
-                     f'{cell(v["resume_wall"])}{cell(v["total_wall"])}'
+            body += (f'<tr><th scope="row">{esc(c.label(key))}</th>'
+                     f'<td class="num">{c.count(v["initial_calls"])}</td><td class="num">{c.count(v["resume_calls"])}'
+                     f'</td><td class="num"><strong>{c.count(v["repeated"])}</strong></td><td>{esc(executed)}</td>'
+                     f'{cell(v["resume_wall"], c.ms)}{cell(v["total_wall"], c.ms)}'
                      f'<td class="num">{v["recovered"]}/{v["n"]}</td></tr>')
-    return f"""<section id="resume"><h2>Retomada após falha</h2>
-<p class="lede">Uma execução falha de propósito e é retomada em um processo novo, a partir do estado persistido.
-A falha é injetada em dois pontos: no ramo de intenção, depois que o ramo de domínio já recebeu a resposta do
-modelo, e no passo final, depois das duas classificações. Uma chamada repetida é uma chamada que a retomada refaz
-embora o processo anterior já tivesse a resposta: em produção, custo e latência pagos duas vezes. O modelo é o
-simulado, com {fmt_ms(a.config.get("sim_latency_ms"))} de latência.</p>
-{figure}
-<table><thead><tr><th>Variante</th><th>Chamadas<span class="sub">1º processo</span></th>
-<th>Chamadas<span class="sub">retomada</span></th><th>Repetidas</th><th>Passos executados<span class="sub">na retomada</span></th>
-<th>Retomada<span class="sub">mediana, p25–p75</span></th><th>Total<span class="sub">1º processo + retomada</span></th>
-<th>Correto</th></tr></thead><tbody>{body}</tbody></table>
-<p class="note">Chamadas são médias por execução. O MHL com cache de agente reexecuta os mesmos passos que o MHL sem
-cache, mas responde do cache em disco (<code>cache: {{ ttl: 10m, storage: "disk" }}</code>) a chamada que já tinha
-sido feita.</p>
-{errors_block(a, "resume")}</section>"""
+    present = [f for f in FAULTS if f in r]
+    places = [c.t(f"fault_where.{f}") for f in present]
+    where = (c.t("r.where_one", list=places[0]) if len(places) == 1 else
+             c.t("r.where_many", count=c.word("count_word", len(places)), list="; ".join(places)))
+    resume_variants = {row["variant"] for row in a.suite("resume")}
+    note = c.h("r.note_h")
+    if "langgraph-cache" in resume_variants:
+        note += c.h("r.note.lgcache_h")
+    if "kill" in r:
+        note += c.h("r.note.kill_h")
+    table = table_box(
+        f'<table><thead><tr><th>{esc(c.t("r.variant"))}</th><th>{esc(c.t("r.calls"))}<span class="sub">'
+        f'{esc(c.t("r.first"))}</span></th>\n<th>{esc(c.t("r.calls"))}<span class="sub">{esc(c.t("r.resume"))}'
+        f'</span></th><th>{esc(c.t("r.repeated"))}</th><th>{esc(c.t("r.steps"))}<span class="sub">'
+        f'{esc(c.t("r.on_resume"))}</span></th>\n<th>{esc(c.t("r.recovery"))}<span class="sub">'
+        f'{esc(c.t("r.median_iqr"))}</span></th><th>{esc(c.t("r.total"))}<span class="sub">'
+        f'{esc(c.t("r.total.hint"))}</span></th>\n<th>{esc(c.t("r.correct"))}</th></tr></thead><tbody>{body}'
+        f'</tbody></table>', c.t("r.table"))
+    return f"""<section id="resume"><h2>{esc(c.t("r.title"))}</h2>
+<p class="lede">{c.h("r.lede_h", where=where, latency=c.ms(a.config.get("sim_latency_ms")))}</p>
+{figures}
+{table}
+<p class="note">{note}</p>
+{drift_note(c, "resume")}{errors_block(c, "resume")}</section>"""
 
 
-def section_quality(a: Analysis) -> str:
-    q = a.quality
+def comparison_block(c: Ctx, comparison) -> str:
+    if not comparison:
+        return ""
+    margin = comparison["margin_pp"]
+    names = {"a": c.label(comparison["a"]), "b": c.label(comparison["b"])}
+    verdict_head = (f'<th>{esc(c.t("q.cmp.verdict"))}<span class="sub">'
+                    f'{esc(c.t("q.cmp.verdict.hint", m=c.count(margin)))}</span></th>' if margin is not None else "")
+    body = ""
+    for task in ("both", *TASKS):
+        t = comparison["tasks"][task]
+        diff, low, high = t["diff"]
+        verdict = verdict_text(c, t["verdict"], margin)
+        body += (f'<tr><th scope="row">{esc(c.t(f"Task.{task}"))}</th><td class="num">{t["n"]}</td>'
+                 f'<td class="num"><strong>{c.pp(diff)}</strong><span class="sub">'
+                 f'{esc(c.t("ci90"))}{c.pp(low)} … {c.pp(high)}</span></td>'
+                 f'<td class="num">{c.num(t["p"], 3)}<span class="sub">'
+                 f'{esc(c.t("q.cmp.discordant", a=t["only_a"], b=t["only_b"]))}</span></td>'
+                 + (f'<td><strong>{esc(verdict)}</strong></td>' if margin is not None else "")
+                 + f'<td class="num">{c.pct(t["agreement"])}</td><td class="num">{c.signed(t["kappa"])}</td></tr>')
+    head = (f'<tr><th>{esc(c.t("q.cmp.task"))}</th><th>{esc(c.t("q.cmp.pairs"))}</th>'
+            f'<th>{esc(c.t("q.cmp.diff"))}<span class="sub">{esc(c.t("q.cmp.diff.hint"))}</span></th>'
+            f'<th>{esc(c.t("q.cmp.mcnemar"))}<span class="sub">{esc(c.t("q.cmp.mcnemar.hint"))}</span></th>'
+            f'{verdict_head}<th>{esc(c.t("q.cmp.agree"))}<span class="sub">{esc(c.t("q.cmp.agree.hint"))}</span></th>'
+            f'<th>{esc(c.t("q.cmp.kappa"))}</th></tr>')
+    note = (c.h("q.cmp.note_h", m=c.count(margin), **names) if margin is not None else
+            c.h("q.cmp.note_nomargin_h", **names))
+    return (f'<h3>{esc(c.t("q.cmp.title", **names))}</h3>'
+            + table_box(f'<table><thead>{head}</thead><tbody>{body}</tbody></table>', c.t("q.cmp.table"))
+            + f'<p class="note">{note}</p>')
+
+
+def section_quality(c: Ctx) -> str:
+    a, q = c.a, c.a.quality
     if not q:
         return ""
     keys = list(q["variants"])
     rows = []
-    for task, name in (("scenario", "Domínio"), ("intent", "Intenção"), ("both", "Ambos")):
+    for task in (*TASKS, "both"):
+        name = c.t(f"Task.{task}")
         cells = {}
         for key in keys:
             v = q["variants"][key]
             value = v["both"] if task == "both" else v["accuracy"][task]
             cells[key] = (value[1], value[0], value[2],
-                          f"{a.label(key)} · {name}\n{fmt_pct(value[0], 1)} (IC 95% {fmt_pct(value[1])}–"
-                          f"{fmt_pct(value[2])}, n = {v['ok']})") if value else None
+                          c.t("q.chart.tip", label=c.label(key), name=name, p=c.pct(value[0], 1), low=c.pct(value[1]),
+                              high=c.pct(value[2]), n=v["ok"])) if value else None
         rows.append((name, cells))
-    chart = dot_range_chart(a, rows, keys, "pct", "Acurácia com IC 95%", maximum=1)
+    chart = dot_range_chart(c, rows, keys, "pct", c.t("q.chart"), maximum=1)
     body = ""
     for key in keys:
         v = q["variants"][key]
         both = v["both"]
-        body += (f'<tr><th scope="row">{esc(a.label(key))}</th>'
-                 + "".join(f'<td class="num"><strong>{fmt_pct(v["accuracy"][t][0], 1)}</strong>'
-                           f'<span class="sub">{fmt_pct(v["accuracy"][t][1])}–{fmt_pct(v["accuracy"][t][2])}</span></td>'
-                           if v["accuracy"][t] else '<td class="num">—</td>' for t in ("scenario", "intent"))
-                 + (f'<td class="num"><strong>{fmt_pct(both[0], 1)}</strong><span class="sub">{fmt_pct(both[1])}–'
-                    f'{fmt_pct(both[2])}</span></td>' if both else '<td class="num">—</td>')
+        body += (f'<tr><th scope="row">{esc(c.label(key))}</th>'
+                 + "".join(f'<td class="num"><strong>{c.pct(v["accuracy"][t][0], 1)}</strong>'
+                           f'<span class="sub">{c.pct(v["accuracy"][t][1])}–{c.pct(v["accuracy"][t][2])}</span></td>'
+                           if v["accuracy"][t] else '<td class="num">—</td>' for t in TASKS)
+                 + (f'<td class="num"><strong>{c.pct(both[0], 1)}</strong><span class="sub">{c.pct(both[1])}–'
+                    f'{c.pct(both[2])}</span></td>' if both else '<td class="num">—</td>')
                  + f'<td class="num">{v["ok"]}/{v["n"]}</td>'
-                 + f'<td class="num">{fmt_count(v["input_tokens"])} / {fmt_count(v["output_tokens"])}</td>'
-                 + cell(v["api_ms"]) + cell(v["wall"])
-                 + f'<td class="num">{fmt_pct(v["model_share"])}</td></tr>')
+                 + f'<td class="num">{c.count(v["input_tokens"])} / {c.count(v["output_tokens"])}</td>'
+                 + cell(v["api_ms"], c.ms) + cell(v["wall"], c.ms)
+                 + f'<td class="num">{c.pct(v["model_share"])}</td></tr>')
     paired = q.get("paired")
     paired_text = ""
     if paired and paired["n"]:
-        paired_text = (f'<p class="note">Pares em que os dois responderam: {paired["n"]}. Só o {esc(a.label(paired["a"]))} '
-                       f'acertou os dois rótulos em {paired["only_a"]}; só o {esc(a.label(paired["b"]))}, em '
-                       f'{paired["only_b"]}. McNemar exato: p = {fmt_num(paired["p"], 3)}. Mesmo par de rótulos: '
-                       f'{fmt_pct(paired["agree"] / paired["n"])}.</p>')
+        note = c.h("q.paired_h", n=paired["n"], a=c.label(paired["a"]), oa=paired["only_a"], b=c.label(paired["b"]),
+                   ob=paired["only_b"], p=c.num(paired["p"], 3), agree=c.pct(paired["agree"] / paired["n"]))
+        paired_text = f'<p class="note">{note}</p>'
+    locale = a.manifest.get("dataset", {}).get("locale")
     misses = ""
     if q["misses"]:
         lines = ""
         for miss in q["misses"]:
             case = miss["case"]
-            outs = "".join(
-                f'<td class="{"wrong" if k in miss["wrong"] else ""}">'
-                f'{esc((miss["outputs"].get(k) or {}).get("scenario"))} / {esc((miss["outputs"].get(k) or {}).get("intent"))}'
-                f'</td>' for k in keys)
-            lines += (f'<tr><td>{esc(case.get("utt"))}<span class="sub">caso {esc(case.get("id"))}</span></td>'
+            outs = ""
+            for k in keys:
+                output = miss["outputs"].get(k)
+                if output is None:
+                    outs += f'<td><span class="sub">{esc(c.t("q.failed_run"))}</span></td>'
+                    continue
+                outs += (f'<td class="{"wrong" if k in miss["wrong"] else ""}">'
+                         f'{esc(output.get("scenario"))} / {esc(output.get("intent"))}</td>')
+            lines += (f'<tr><td><span lang="{esc(locale)}">{esc(case.get("utt"))}</span><span class="sub">'
+                      f'{esc(c.t("case"))} {esc(case.get("id"))}</span></td>'
                       f'<td>{esc(case.get("scenario"))} / {esc(case.get("intent"))}</td>{outs}</tr>')
-        head = "".join(f"<th>{esc(a.label(k))}</th>" for k in keys)
-        misses = (f'<details><summary>Frases com algum erro ({len(q["misses"])})</summary><table>'
-                  f'<thead><tr><th>Frase</th><th>Esperado</th>{head}</tr></thead><tbody>{lines}</tbody></table></details>')
+        head = "".join(f"<th>{esc(c.label(k))}</th>" for k in keys)
+        misses = (f'<details><summary>{esc(c.t("q.misses", n=len(q["misses"])))}</summary>'
+                  + table_box(f'<table><thead><tr><th>{esc(c.t("q.utterance", locale=locale))}</th>'
+                              f'<th>{esc(c.t("q.expected"))}</th>{head}</tr></thead><tbody>{lines}</tbody></table>',
+                              c.t("q.misses.table"))
+                  + '</details>')
     model = a.config.get("model")
     versions = sorted({m for v in q["variants"].values() for m in v["model_versions"]} - {model})
-    model_text = esc(model) + (f" (versão {esc(', '.join(versions))})" if versions else "")
-    return f"""<section id="quality"><h2>Qualidade com o modelo real</h2>
-<p class="lede">As duas classificações rodam com {model_text} em frases do MASSIVE {esc(a.manifest.get("dataset", {}).get("locale"))}, estratificadas por intenção. O gateway envia ao
-Gemini a mesma requisição para os dois orquestradores, então uma diferença de acurácia vem do não-determinismo do
-modelo ou de uma falha de encanamento, não do prompt. Intervalos de Wilson a 95%.</p>
-<figure>{chart}<figcaption>Acurácia por tarefa; a barra é o IC 95%.</figcaption></figure>
-<div class="table-wrap"><table><thead><tr><th>Variante</th><th>Domínio</th><th>Intenção</th><th>Ambos</th>
-<th>Respondidas</th><th>Tokens<span class="sub">entrada / saída por execução</span></th>
-<th>Latência da API<span class="sub">por chamada</span></th><th>Tempo de parede</th>
-<th>Fração no modelo</th></tr></thead><tbody>{body}</tbody></table></div>
-{paired_text}{misses}{errors_block(a, "quality")}</section>"""
+    model_text = (model or "") + (c.t("q.version", v=", ".join(versions)) if versions else "")
+    table = table_box(
+        f'<table><thead><tr><th>{esc(c.t("r.variant"))}</th><th>{esc(c.t("Task.scenario"))}</th>'
+        f'<th>{esc(c.t("Task.intent"))}</th><th>{esc(c.t("Task.both"))}</th>\n<th>{esc(c.t("q.answered"))}</th>'
+        f'<th>{esc(c.t("q.tokens"))}<span class="sub">{esc(c.t("q.tokens.hint"))}</span></th>\n'
+        f'<th>{esc(c.t("q.api"))}<span class="sub">{esc(c.t("q.api.hint"))}</span></th><th>{esc(c.t("q.wall"))}</th>'
+        f'\n<th>{esc(c.t("q.share"))}</th></tr></thead><tbody>{body}</tbody></table>', c.t("q.table"))
+    tail = comparison_block(c, q.get("compare")) + misses + drift_note(c, "quality") + errors_block(c, "quality")
+    return f"""<section id="quality"><h2>{esc(c.t("q.title"))}</h2>
+<p class="lede">{c.h("q.lede_h", model=model_text, locale=locale)}</p>
+<figure>{chart}<figcaption>{esc(c.t("q.chart.caption"))}</figcaption></figure>
+{table}
+{paired_text}{tail}</section>"""
 
 
-def errors_block(a: Analysis, suite: str) -> str:
+def errors_block(c: Ctx, suite: str) -> str:
+    a = c.a
     failed = [row for row in a.suite(suite) if row["status"] != "ok"]
     if not failed:
         return ""
-    counts = Counter((row["variant"], a.cause(row), (row.get("error") or "")[:200]) for row in failed)
-    items = "".join(f"<li><strong>{esc(a.label(k))}</strong> × {n} · {esc(CAUSE[cause])}: <code>{esc(msg)}</code></li>"
-                    for (k, cause, msg), n in counts.most_common())
-    return f'<details class="errors"><summary>{len(failed)} execução(ões) com erro</summary><ul>{items}</ul></details>'
+    counts = Counter((row["variant"], a.cause(row), scrub(row.get("error") or "")[:200]) for row in failed)
+    items = "".join(f"<li><strong>{esc(c.label(k))}</strong> × {n} · {esc(c.t('cause.' + cause))}: "
+                    f"<code>{esc(msg)}</code></li>" for (k, cause, msg), n in counts.most_common())
+    return (f'<details class="errors"><summary>{esc(c.t("e.summary", n=len(failed)))}</summary><ul>{items}</ul>'
+            f'</details>')
 
 
 def source_of(a: Analysis, name: str) -> str | None:
@@ -881,92 +1940,258 @@ def loc(source: str) -> int:
                if line.strip() and not line.strip().startswith(("//", "#")))
 
 
-def section_code(a: Analysis) -> str:
-    mh, py = source_of(a, "classify.mh"), source_of(a, "classify_langgraph.py")
+def section_code(c: Ctx) -> str:
+    mh, py = source_of(c.a, "classify.mh"), source_of(c.a, "classify_langgraph.py")
     if not mh or not py:
         return ""
-    return f"""<section id="codigo"><h2>Código do workflow</h2>
-<p class="lede">O mesmo workflow de classificação nos dois orquestradores: {loc(mh)} linhas de código em MHL e
-{loc(py)} em Python com LangGraph (sem linhas vazias e comentários). O MHL declara o acesso ao modelo
-(<code>extension model</code>) e o pacote <code>mhl.model.google</code> faz a chamada; o lado LangGraph escreve a
-chamada HTTP à mão, com <code>urllib</code>, sem o ChatModel do LangChain.</p>
-<div class="code-pair"><details><summary>workflows/classify.mh</summary><pre><code>{esc(mh)}</code></pre></details>
-<details><summary>workflows/classify_langgraph.py</summary><pre><code>{esc(py)}</code></pre></details></div>
+    return f"""<section id="codigo"><h2>{esc(c.t("code.title"))}</h2>
+<p class="lede">{c.h("code.lede_h", mh=loc(mh), py=loc(py))}</p>
+<div class="code-pair"><details><summary>workflows/classify.mh</summary><pre><code>{esc(scrub(mh))}</code></pre></details>
+<details><summary>workflows/classify_langgraph.py</summary><pre><code>{esc(scrub(py))}</code></pre></details></div>
 </section>"""
 
 
-def section_method(a: Analysis) -> str:
-    m, c, env = a.manifest, a.config, a.manifest.get("environment", {})
+def present_faults(a: Analysis) -> list[str]:
+    """The faults the resume suite actually ran, in display order."""
+    found = {row["fault"] for row in a.suite("resume")}
+    return [f for f in FAULTS if f in found] + sorted(found - set(FAULTS))
+
+
+def gib(meminfo_value) -> float | None:
+    """A /proc/meminfo value ('8124452 kB') in GiB, or None when it doesn't parse."""
+    if not meminfo_value:
+        return None
+    match = re.match(r"\s*(\d+)\s*kB", str(meminfo_value))
+    return None if not match else int(match.group(1)) / 1024 / 1024
+
+
+def method_rows(c: Ctx):
+    a = c.a
+    m, cfg, env = a.manifest, a.config, a.manifest.get("environment", {})
     dataset = m.get("dataset", {})
+    order = cfg.get("order")
+    resume_reps = cfg.get("resume_reps", cfg.get("reps"))
     config_rows = [
-        ("Suítes", ", ".join(m.get("suites", []))),
-        ("Semente / locale", f"{c.get('seed')} / {dataset.get('locale')} (partição {dataset.get('partition')})"),
-        ("SHA-256 do arquivo do locale", dataset.get("locale_sha256")),
-        ("Overhead", f"{c.get('runs')} execuções por orquestrador, modelo simulado com {fmt_ms(c.get('sim_latency_ms'))}"),
-        ("Custo por passo", f"K = {', '.join(map(str, c.get('steps', [])))}; {c.get('reps')} repetições por célula"),
-        ("Retomada", f"{c.get('reps')} repetições por ponto de falha e variante"),
-        ("Qualidade", f"até {c.get('quality_cases')} frases, teto de {c.get('max_calls')} chamadas; "
-                      f"{m.get('gemini_api_calls', 0)} feitas"),
-        ("Aquecimento", f"{c.get('warmup')} execução(ões) descartada(s) por orquestrador"),
-        ("Duração", f"{fmt_num(m.get('duration_s') or 0, 1)} s"
-                    + (" (interrompida)" if m.get("interrupted") else "")),
+        (c.t("m.suites"), ", ".join(m.get("suites", []))),
+        (c.t("m.seed"), c.t("m.seed.value", seed=cfg.get("seed"), locale=dataset.get("locale"),
+                            partition=dataset.get("partition"))),
     ]
-    env_rows = [
-        ("mhl", f"{env.get('mhl')} · mhl.model.google {env.get('mhl_model_google')}"),
-        ("LangGraph", f"{env.get('langgraph')} · langgraph-checkpoint-sqlite {env.get('langgraph_checkpoint_sqlite')}"),
-        ("Python", env.get("python")),
-        ("Máquina", f"{env.get('cpu')} · {env.get('cores')} núcleos · {env.get('os')} {env.get('machine')}"),
-        ("Commit do repositório", env.get("repo_commit")),
-    ]
-    table = lambda rows: "".join(f'<tr><th scope="row">{esc(k)}</th><td>{esc(v)}</td></tr>' for k, v in rows)  # noqa: E731
-    return f"""<section id="metodo"><h2>Método</h2>
+    if dataset.get("archive_sha256"):
+        config_rows.append((c.t("m.archive"), dataset["archive_sha256"]))
+    config_rows.append((c.t("m.locale_sha"), dataset.get("locale_sha256")))
+    suites = m.get("suites", [])
+    if "overhead" in suites:
+        config_rows.append((c.t("m.overhead"), c.t("m.overhead.value", runs=cfg.get("runs"),
+                                                   latency=c.ms(cfg.get("sim_latency_ms")))))
+    if "scaling" in suites:
+        config_rows.append((c.t("m.scaling"), c.t("m.scaling.value", steps=", ".join(map(str, cfg.get("steps", []))),
+                                                  reps=cfg.get("scaling_reps", cfg.get("reps")))))
+    if "resume" in suites:
+        config_rows.append((c.t("m.resume"), c.t("m.resume.value", reps=resume_reps,
+                                                 faults=", ".join(present_faults(a)))))
+    if "quality" in suites:
+        config_rows.append((c.t("m.quality"), c.t("m.quality.value", cases=cfg.get("quality_cases"),
+                                                  cap=cfg.get("max_calls"), made=m.get("gemini_api_calls", 0))))
+        if a.margin_pp is not None:
+            config_rows.append((c.t("m.margin"), c.t("m.margin.value", m=c.count(a.margin_pp))))
+    by_suite = defaultdict(list)
+    for suite in suites:
+        names = ", ".join(c.label(k) for k in a.variants(a.suite(suite)))
+        if names:
+            by_suite[names].append(suite)
+    if by_suite:
+        config_rows.append((c.t("m.variants"), " · ".join(f"{', '.join(s)}: {names}" for names, s in by_suite.items())))
+    config_rows.append((c.t("m.warmup"), c.t("m.warmup.value", n=cfg.get("warmup"))))
+    config_rows.append((c.t("m.order"), c.t("m.order.shuffle", seed=cfg.get("order_seed", cfg.get("seed")))
+                        if order == "shuffle" else c.t("m.order.rotate") if order else c.t("m.order.legacy")))
+    config_rows.append((c.t("m.memory"), c.t(f"m.memory.{a.memory_method}")))
+    if a.memory_method == "cgroup":
+        calibration = cfg.get("calibration")
+        config_rows.append((c.t("m.calibration"), c.t("m.calibration.value", launcher=c.ms(calibration["launcher_ms"]),
+                                                      plain=c.ms(calibration.get("plain_start_ms")),
+                                                      n=calibration.get("samples"))
+                            if calibration else c.t("m.calibration.missing")))
+    if "cpus" in cfg:
+        cpus = cfg.get("cpus") or {}
+        config_rows.append((c.t("m.affinity"), c.t("m.affinity.value", h=cpus.get("harness") or c.t("m.affinity.any"),
+                                                   w=cpus.get("workload") or c.t("m.affinity.any"))
+                            if cpus.get("harness") or cpus.get("workload") else c.t("m.affinity.none")))
+    load = m.get("load") or {}
+    if load:
+        parts = [f"{c.t('m.load.start', suite=s)} {c.num(v['start'][0], 2)}" for s, v in load.items()
+                 if s != "end" and isinstance(v, dict) and v.get("start")]
+        if load.get("end"):
+            parts.append(f"{c.t('m.load.end')} {c.num(load['end'][0], 2)}")
+        if parts:
+            config_rows.append((c.t("m.load"), " · ".join(parts)))
+    config_rows.append((c.t("m.duration"), f"{c.num(m.get('duration_s') or 0, 1)} s"
+                        + (c.t("m.interrupted") if m.get("interrupted") else "")))
+
+    mhl = env.get("mhl")
+    env_rows = [("mhl", " · ".join(x for x in (mhl, env.get("mhl_sha256") and f"sha256 {env['mhl_sha256']}") if x))]
+    provenance = env.get("provenance")
+    if isinstance(provenance, dict) and provenance:
+        env_rows.append((c.t("m.provenance"), " · ".join(f"{k} {v}" for k, v in provenance.items())))
+    lock = ((env.get("extensions_lock") or {}).get("extensions") or {}).get("mhl.model.google") or {}
+    tag = re.search(r"/download/([^/]+)/", lock.get("source") or "")
+    extension = " · ".join(x for x in (f"mhl.model.google {env.get('mhl_model_google')}",
+                                       tag and tag.group(1), lock.get("sha256") and f"sha256 {lock['sha256']}") if x)
+    env_rows.append((c.t("m.extension"), extension))
+    if env.get("official_list_sha256"):
+        env_rows.append((c.t("m.official"), f"sha256 {env['official_list_sha256']}"))
+    env_rows.append(("LangGraph", f"{env.get('langgraph')} · langgraph-checkpoint-sqlite "
+                                  f"{env.get('langgraph_checkpoint_sqlite')}"))
+    python = env.get("python")
+    build = env.get("python_build")
+    env_rows.append(("Python", build or python))
+    if env.get("packages_sha256"):
+        env_rows.append((c.t("m.packages"), c.t("m.packages.value", n=len(env.get("packages") or []),
+                                                sha=env["packages_sha256"])))
+    ec2 = env.get("ec2") or {}
+    machine = [ec2.get("instance_type"), env.get("cpu"), env.get("cores") and c.t("m.cores", n=env["cores"]),
+               " ".join(x for x in (env.get("os_release") or env.get("os"), env.get("machine")) if x)]
+    env_rows.append((c.t("m.machine"), " · ".join(str(x) for x in machine if x)))
+    if ec2:
+        env_rows.append(("EC2", " · ".join(str(ec2[k]) for k in ("availability_zone", "region", "ami_id")
+                                           if ec2.get(k) and not (k == "region" and ec2.get("availability_zone")))))
+    details = env.get("cpu_details") or {}
+    if details:
+        env_rows.append((c.t("m.cpu_details"), " · ".join(f"{k}: {v}" for k, v in details.items())))
+    memory = env.get("memory") or {}
+    total = gib(memory.get("MemTotal"))
+    if total:
+        swap = gib(memory.get("SwapTotal"))
+        env_rows.append((c.t("m.ram"), c.t("m.ram.value", total=f"{c.num(total, 1)} GiB")
+                         + (c.t("m.ram.swap", swap=f"{c.num(swap, 1)} GiB") if swap else "")))
+    kernel = [f"clocksource {env['clocksource']}" if env.get("clocksource") else None,
+              f"THP {env['transparent_hugepage']}" if env.get("transparent_hugepage") else None]
+    if any(kernel):
+        env_rows.append((c.t("m.kernel"), " · ".join(x for x in kernel if x)))
+    if env.get("work_dir_fs"):
+        env_rows.append((c.t("m.workfs"), c.t("m.workfs.value", fs=env["work_dir_fs"])))
+    env_rows.append((c.t("m.commit"), env.get("repo_commit")))
+    return config_rows, env_rows
+
+
+def method_items(c: Ctx) -> list[str]:
+    a = c.a
+    cfg, env, suites = a.config, a.manifest.get("environment", {}), a.manifest.get("suites", [])
+    fs = env.get("work_dir_fs")
+    items = [c.h("m.fresh_h", fs=c.h("m.fresh.fs_h", fs=fs) if fs else Raw("")), c.h("m.gateway_h"),
+             c.h(f"m.cpu.{a.memory_method}_h")]
+    if a.memory_method == "cgroup":
+        calibration = cfg.get("calibration")
+        items.append(c.h("m.calibration_h", launcher=c.ms(calibration["launcher_ms"]), n=calibration.get("samples"))
+                     if calibration else c.h("m.calibration_missing_h"))
+    items.append(c.h("m.order.shuffle_h", seed=cfg.get("order_seed", cfg.get("seed")))
+                 if cfg.get("order") == "shuffle" else c.h("m.order.rotate_h"))
+    if "cpus" in cfg:
+        cpus = cfg.get("cpus") or {}
+        items.append(c.h("m.affinity_h", h=cpus.get("harness") or c.t("m.affinity.any"),
+                         w=cpus.get("workload") or c.t("m.affinity.any"))
+                     if cpus.get("harness") or cpus.get("workload") else c.h("m.affinity.none_h"))
+    if cfg.get("warmup"):
+        items.append(c.h("m.warmup_h", n=cfg["warmup"]))
+    if any(row.get("seq") is not None for row in a.rows):
+        items.append(c.h("m.drift_h"))
+    if "quality" in suites:
+        items.append(c.h("m.retries_h"))
+    items.append(c.h("m.checkpoints_h"))
+    faults = present_faults(a)
+    if "resume" in suites and faults:
+        listed = "".join(f"<li>{c.h(f'fault_method.{fault}_h')}</li>" for fault in faults
+                         if f"fault_method.{fault}_h" in c.messages)
+        items.append(Raw(f'{c.h("m.faults_h")}<ul class="plain">{listed}</ul>'))
+        variants = a.variants(a.suite("resume"))
+        if variants:
+            # Schema 3 recorded how each variant runs; before it, only the label is certain.
+            described = [c.h(f"variant_method.{k}_h") if a.schema >= 3 and f"variant_method.{k}_h" in c.messages
+                         else esc(c.label(k)) for k in variants]
+            items.append(c.h("m.variants_h", list=Raw(c.join(described))))
+    if "quality" in suites and a.margin_pp is not None:
+        items.append(c.h("m.equivalence_h", m=c.count(a.margin_pp)))
+    return items
+
+
+def limit_items(c: Ctx) -> list[str]:
+    a = c.a
+    cfg, env = a.config, a.manifest.get("environment", {})
+    items = [c.h("m.limit.cold_h"), c.h("m.limit.urllib_h"), c.h("m.limit.gateway_h"),
+             c.h("m.limit.memory_h", this=c.h(f"m.limit.memory.{a.memory_method}_h"))]
+    kill = (a.resume or {}).get("kill")
+    if kill:
+        mhl, cached, lg = kill.get("mhl"), kill.get("mhl-cache"), kill.get("langgraph")
+        as_documented = (reran_domain(mhl) and mhl["repeated"] > 0
+                         and (not cached or cached["ok"] and cached["repeated"] == 0)
+                         and (not lg or lg["ok"] and lg["repeated"] == 0))
+        if as_documented:
+            items.append(c.h("m.limit.kill_h"))
+        else:
+            items.append(c.h("m.limit.kill.data_h", parts="; ".join(
+                f"{c.label(k)} {c.count(v['repeated'])}" for k, v in kill.items() if v["ok"])))
+    ec2 = (env.get("ec2") or {}).get("instance_type")
+    cpus = cfg.get("cpus") or {}
+    where = Raw("")
+    if ec2:
+        where = Raw(c.h("m.limit.machine.ec2_h", type=ec2)
+                    + (c.h("m.limit.machine.cpus_h") if cpus.get("harness") and cpus.get("workload") else ""))
+    elif cpus.get("harness") and cpus.get("workload"):
+        where = c.h("m.limit.machine.cpus_h")
+    items.append(c.h("m.limit.machine_h", where=where))
+    items.append(c.h("m.limit.author_h"))
+    return items
+
+
+def build_notes(c: Ctx) -> str:
+    env = c.a.manifest.get("environment", {})
+    version = env.get("mhl") or ""
+    provenance = env.get("provenance") if isinstance(env.get("provenance"), dict) else {}
+    notes = []
+    if provenance.get("release"):
+        notes.append(c.h("m.release_h", release=provenance["release"]))
+    elif "dirty" in version:
+        notes.append(c.h("m.dirty_h", v=version.split()[-1]))
+    elif re.search(r"-\d+-g[0-9a-f]+", version):
+        notes.append(c.h("m.untagged_h", v=version.split()[-1]))
+    return "".join(f'<p class="note">{note}</p>' for note in notes)
+
+
+def section_method(c: Ctx) -> str:
+    config_rows, env_rows = method_rows(c)
+    table = lambda rows: "".join(f'<tr><th scope="row">{esc(k)}</th><td>{esc(scrub(v))}</td></tr>'  # noqa: E731
+                                 for k, v in rows)
+    measured = "".join(f"<li>{item}</li>" for item in method_items(c))
+    limits = "".join(f"<li>{item}</li>" for item in limit_items(c))
+    run = c.a.run_id
+    if c.site:
+        page = "report.html" if c.lang == "pt" else f"report-{c.lang}.html"
+        license_url = f"benchmarks/{run}/MASSIVE-LICENSE.txt"
+        data = (f'<p class="note">{c.h("m.site_data_h", run=run, page=page, source=SOURCE_URL)}</p>'
+                f'<p class="note">{c.h("m.license_h", massive=MASSIVE_URL, license=license_url)}</p>')
+    else:
+        data = f'<p class="note">{c.h("m.data_h", run=run, flag="" if c.lang == "pt" else f" --lang {c.lang}")}</p>'
+    return f"""<section id="metodo"><h2>{esc(c.t("m.title"))}</h2>
 <div class="two"><table><tbody>{table(config_rows)}</tbody></table><table><tbody>{table(env_rows)}</tbody></table></div>
-<h3>Como cada execução é medida</h3>
-<ul class="plain">
-<li>Cada execução roda em um processo novo e em um diretório temporário novo; nada é reaproveitado entre execuções,
-salvo o cache do sistema operacional (o aquecimento o deixa quente para os dois).</li>
-<li>Os dois workflows chamam um gateway local no lugar da API do Gemini. Ele registra quando cada requisição chega e
-quando a resposta sai, no mesmo relógio do processo que lança o workflow. Daí vêm a <em>partida</em> (início do
-processo → 1ª requisição), a <em>espera pelo modelo</em> (tempo com ao menos uma chamada em aberto), o
-<em>encerramento</em> (última resposta → fim do processo) e a <em>orquestração</em> (parede − espera pelo modelo).</li>
-<li>CPU e memória vêm de <code>wait4</code>: a CPU soma o processo e os descendentes que ele esperou (o processo da
-extensão do MHL incluído); a memória é o pico do maior processo da árvore, não a soma.</li>
-<li>A ordem dos orquestradores gira a cada execução, para que nenhum rode sempre primeiro.</li>
-<li>Com o Gemini real, o gateway retenta erros transitórios da API (429, 5xx, rede) até 5 vezes, em até 50 s por
-chamada. Esse tempo conta como espera pelo modelo; uma falha que persiste é contada como erro da API, não do
-orquestrador.</li>
-<li>Checkpoints ligados nos dois: o MHL grava um checkpoint em disco por passo (o padrão); o LangGraph usa SQLite
-com <code>durability="sync"</code>.</li>
-</ul>
-<h3>O que estes números não dizem</h3>
-<ul class="plain">
-<li>Todas as medidas são de processo frio, como em <code>mhl run</code> ou num job agendado. Um servidor de longa
-duração (<code>mhl serve</code>, ou o LangGraph dentro de uma API) paga a partida uma vez só: para esse cenário,
-desconte a linha <em>Partida</em>.</li>
-<li>O lado LangGraph chama o modelo com <code>urllib</code>, sem o ChatModel do LangChain, que somaria importações e
-camadas. O MHL passa pelo pacote oficial <code>mhl.model.google</code> (o SDK genai num processo de extensão).</li>
-<li>O gateway normaliza a requisição ao Gemini (prompt, schema e configuração iguais). Sozinho, o
-<code>mhl.model.google</code> mandaria o schema como instrução de sistema e não como <code>responseJsonSchema</code>.</li>
-<li>Uma máquina, um momento: há ruído do sistema operacional. As medianas e os intervalos mostram a dispersão;
-diferenças dentro deles não devem ser lidas como reais.</li>
-</ul>
-<p class="note">Dados brutos: <a href="manifest.json">manifest.json</a> · <a href="results.jsonl">results.jsonl</a>.
-Regerar esta página: <code>.venv/bin/python report.py {esc(a.run_dir.name)}</code>.</p>
+<h3>{esc(c.t("m.measured"))}</h3>
+<ul class="plain">{measured}</ul>
+<h3>{esc(c.t("m.limits"))}</h3>
+<ul class="plain">{limits}</ul>
+{build_notes(c)}{data}
 </section>"""
 
 
 CSS = """
 :root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink-2:#666;--grid:#e7e7e7;--axis:#c2c2c2;
---border:rgba(11,11,11,.10);--series-1:#257de0;--series-2:#f47230;--series-3:#00b894;--track:#efefef;--call:#8a8a8a;
---critical:#dc3c3d;--good:#0aac23;--wash:rgba(37,125,224,.07);--code:#f3f3f3}
+--border:rgba(11,11,11,.10);--series-1:#257de0;--series-2:#f47230;--series-3:#00b894;--series-4:#8a63d2;
+--track:#efefef;--call:#8a8a8a;--critical:#dc3c3d;--good:#0aac23;--wash:rgba(37,125,224,.07);--code:#f3f3f3}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink-2:#9c9c9c;
 --grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);--series-1:#338ced;--series-2:#e76624;--series-3:#00a888;
---track:#2a2a2a;--call:#8c8c8c;--wash:rgba(51,140,237,.12);--code:#222}}
+--series-4:#a387e6;--track:#2a2a2a;--call:#8c8c8c;--wash:rgba(51,140,237,.12);--code:#222}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1000px;margin:0 auto;padding:32px 24px 64px}
 header h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
-header p{margin:0;color:var(--ink-2)}
+header p{margin:0;color:var(--ink-2)}header a{color:var(--ink-2)}
 nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin:18px 0 8px;font-size:14px}
 nav a{color:var(--ink-2);text-decoration:none}nav a:hover{color:var(--ink)}
 section{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px 28px;margin:20px 0}
@@ -985,6 +2210,7 @@ h2{font-size:20px;margin:0 0 10px}h3{font-size:15px;margin:22px 0 6px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink-2);margin:4px 0 8px}
 .key{display:inline-flex;align-items:center;gap:6px}
 figure{margin:12px 0 20px}figcaption{font-size:13px;color:var(--ink-2);margin-top:4px;max-width:80ch}
+.chart-scroll{overflow-x:auto}
 .chart{max-width:100%;height:auto;display:block;overflow:visible}
 .chart .t{fill:var(--ink);font-size:13px}.chart .small{font-size:12px}.chart .muted{fill:var(--ink-2)}
 .chart .strong{font-weight:600}.chart .tiny{font-size:10px}.chart .on-fill{fill:#fff}
@@ -1051,40 +2277,84 @@ SCRIPT = """
 })();
 """
 
+SECTION_IDS = ("resumo", "overhead", "scaling", "resume", "quality", "codigo", "metodo")
 
-def build(run_dir) -> str:
-    a = Analysis(run_dir)
-    m, env = a.manifest, a.manifest.get("environment", {})
-    sections = [section_summary(a), section_overhead(a), section_scaling(a), section_resume(a),
-                section_quality(a), section_code(a), section_method(a)]
-    titles = {"resumo": "Conclusões", "overhead": "Overhead", "scaling": "Custo por passo", "resume": "Retomada",
-              "quality": "Qualidade", "codigo": "Código", "metodo": "Método"}
-    nav = "".join(f'<a href="#{key}">{name}</a>' for key, name in titles.items()
-                  if any(f'<section id="{key}"' in s for s in sections))
-    subtitle = (f"{esc(m.get('started_at', '')[:16].replace('T', ' '))} · {esc(', '.join(m.get('suites', [])))} · "
-                f"{esc(env.get('mhl'))} × LangGraph {esc(env.get('langgraph'))} · {esc(env.get('cpu'))}")
+
+def sections(c: Ctx) -> list[str]:
+    return [section_summary(c), section_overhead(c), section_scaling(c), section_resume(c),
+            section_quality(c), section_code(c), section_method(c)]
+
+
+def page_name(lang: str) -> str:
+    return "report.html" if lang == "pt" else f"report-{lang}.html"
+
+
+def page(title: str, lang: str, header: str, nav: str, body: str) -> str:
+    """The self-contained page shell (CSS, tooltip script) shared with compare.py."""
     return f"""<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MHL × LangGraph — relatório do benchmark</title><style>{CSS}</style></head>
+<html lang="{HTML_LANG[lang]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{esc(title)}</title><style>{CSS}</style></head>
 <body><main>
-<header><h1>MHL × LangGraph</h1><p>{subtitle}</p></header>
+{header}
 <nav>{nav}</nav>
-{"".join(sections)}
+{body}
 </main><div id="tip" role="tooltip" hidden></div><script>{SCRIPT}</script></body></html>
 """
 
 
-def write(run_dir) -> Path:
-    path = Path(run_dir) / "report.html"
-    path.write_text(build(run_dir), encoding="utf-8")
+def build(run_dir, lang: str = "pt", site: bool = False) -> str:
+    """The whole page, or with site=True only the <section> fragments for docs/site."""
+    c = Ctx(Analysis(run_dir), lang, site)
+    parts = sections(c)
+    if site:
+        return "\n\n".join(part for part in parts if part) + "\n"
+    m, env = c.a.manifest, c.a.manifest.get("environment", {})
+    nav = "".join(f'<a href="#{key}">{esc(c.t("nav." + key))}</a>' for key in SECTION_IDS
+                  if any(f'<section id="{key}"' in s for s in parts))
+    other = "en" if lang == "pt" else "pt"
+    subtitle = (f"{esc(m.get('started_at', '')[:16].replace('T', ' '))} · {esc(', '.join(m.get('suites', [])))} · "
+                f"{esc(env.get('mhl'))} × LangGraph {esc(env.get('langgraph'))} · {esc(env.get('cpu'))} · "
+                f'<a href="{page_name(other)}" hreflang="{HTML_LANG[other]}">{esc(c.t("p.other"))}</a>')
+    header = f"<header><h1>MHL × LangGraph</h1><p>{subtitle}</p></header>"
+    return page(c.t("p.title"), lang, header, nav, "".join(parts))
+
+
+def write(run_dir, lang: str = "pt") -> Path:
+    path = Path(run_dir) / page_name(lang)
+    path.write_text(build(run_dir, lang), encoding="utf-8")
     return path
 
 
-if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("uso: report.py <diretório da rodada>")
-    target = Path(sys.argv[1])
+def write_site(run_dir, lang: str = "pt") -> Path:
+    path = Path(run_dir) / f"site-{lang}.html"
+    path.write_text(build(run_dir, lang, site=True), encoding="utf-8")
+    return path
+
+
+def resolve_run(name: str) -> Path:
+    target = Path(name)
     if not target.is_absolute() and not target.exists():
-        target = ROOT / "runs" / sys.argv[1]
-    print(write(target))
-    print(console_summary(target))
+        target = ROOT / "runs" / name
+    return target
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Regenerates a run's report (report.html / report-<lang>.html).")
+    parser.add_argument("run", help="run directory (or its name under runs/)")
+    parser.add_argument("--lang", choices=LANGS, default="pt", help="page language (default: pt)")
+    parser.add_argument("--site", action="store_true",
+                        help="write only the <section> fragments for docs/site to site-<lang>.html")
+    args = parser.parse_args(argv)
+    target = resolve_run(args.run)
+    if not (target / "manifest.json").exists():
+        parser.error(f"no manifest.json in {args.run}")
+    if args.site:
+        print(write_site(target, args.lang))
+        return 0
+    print(write(target, args.lang))
+    print(console_summary(target, args.lang))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
