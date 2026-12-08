@@ -82,17 +82,37 @@ test('both benchmark languages share section links and published run data', () =
   assert.match(portuguese, /<a id="lang-toggle" [^>]*href="benchmark-en\.html" hreflang="en"/);
   const sectionIds = html => [...html.matchAll(/<section id="([^"]+)"/g)].map(([, id]) => id);
   assert.deepEqual(sectionIds(english), sectionIds(portuguese));
-  const run = portuguese.match(/href="(benchmarks\/[\d-]+)\/manifest\.json"/)?.[1];
-  assert.ok(run);
-  for (const page of [english, portuguese]) {
-    for (const file of ['manifest.json', 'results.jsonl', 'MASSIVE-LICENSE.txt']) {
-      assert.ok(page.includes('href="' + run + '/' + file + '"'));
+  // Every published run (one per machine, plus superseded ones), linked from both languages.
+  const runsOf = html => [...new Set([...html.matchAll(/href="(benchmarks\/[\w.-]+)\/manifest\.json"/g)]
+    .map(([, run]) => run))].sort();
+  const runs = runsOf(portuguese);
+  assert.ok(runs.length > 0);
+  assert.deepEqual(runsOf(english), runs);
+  // What a run must never publish: local paths, AWS account and instance ids, private
+  // addresses and hostnames, API keys.
+  const leaks = [
+    /\/(?:Users|home|root|private)\//,
+    /(?<![\w.])\d{12}(?![\w.])/,
+    /\bi-[0-9a-f]{8,17}\b/,
+    /\bip-\d+-\d+-\d+-\d+\b/,
+    /\b(?:10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)\b/,
+    /AIza[\w-]{10,}/,
+  ];
+  for (const run of runs) {
+    for (const page of [english, portuguese]) {
+      for (const file of ['manifest.json', 'results.jsonl', 'MASSIVE-LICENSE.txt']) {
+        assert.ok(page.includes('href="' + run + '/' + file + '"'), run + '/' + file);
+      }
     }
+    const raw = { manifest: read(run + '/manifest.json'), results: read(run + '/results.jsonl') };
+    for (const [name, text] of Object.entries(raw)) {
+      for (const leak of leaks) assert.doesNotMatch(text, leak, run + ' ' + name);
+    }
+    const manifest = JSON.parse(raw.manifest);
+    assert.ok(!Object.hasOwn(manifest.environment, 'mhl_path'), run);
+    const rows = raw.results.trim().split('\n').map(line => JSON.parse(line));
+    assert.deepEqual(new Set(rows.map(row => row.suite)), new Set(manifest.suites), run);
   }
-  const manifest = JSON.parse(read(run + '/manifest.json'));
-  assert.ok(!Object.hasOwn(manifest.environment, 'mhl_path'));
-  const rows = read(run + '/results.jsonl').trim().split('\n').map(line => JSON.parse(line));
-  assert.deepEqual(new Set(rows.map(row => row.suite)), new Set(manifest.suites));
 });
 
 test('previous homepage fragments still open the corresponding content', () => {
