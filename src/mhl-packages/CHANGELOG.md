@@ -7,6 +7,8 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.4.0 — 2026-12-08
+
 ### Added
 
 - **`mhl.model.anthropic` 0.1.0: Claude as an agent's engine.** A new package of the new
