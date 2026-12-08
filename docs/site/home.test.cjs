@@ -8,7 +8,8 @@ const { spawnSync } = require('node:child_process');
 const lessons = require('./playground-lessons.js');
 
 const read = file => fs.readFileSync(path.join(__dirname, file), 'utf8');
-const newPages = ['index.html', 'start.html', 'examples.html', 'docs.html', 'why-mhl.html'];
+const benchmarkPages = ['benchmark-en.html', 'benchmark.html'];
+const newPages = ['index.html', 'start.html', 'examples.html', 'docs.html', 'why-mhl.html', ...benchmarkPages];
 const idsIn = html => [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 const decode = text => text.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) =>
   ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[entity]);
@@ -64,12 +65,34 @@ test('all public documentation and learning pages use the same primary navigatio
   for (const page of pages) {
     const menu = read(page).match(/<nav class="site-menu"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
     assert.ok(menu, page + ' is missing the primary navigation');
-    const playground = page === 'playground.html' ? 'playground.html' : 'playground-en.html';
+    const playground = ['playground.html', 'benchmark.html'].includes(page) ? 'playground.html' : 'playground-en.html';
     assert.deepEqual([...menu.matchAll(/href="([^"]+)"/g)].map(([, href]) => href),
       ['start.html', 'examples.html', playground, 'docs.html', 'download.html'], page);
     if (page.startsWith('playground')) assert.ok(menu.includes(`href="${playground}" aria-current="page"`), page);
-    else assert.match(menu, /href="playground-en\.html" data-playground/, page);
+    else assert.ok(menu.includes('href="' + playground + '" data-playground'), page);
   }
+});
+
+test('both benchmark languages share section links and published run data', () => {
+  for (const source of ['docs.html', 'why-mhl.html']) {
+    assert.match(read(source), /href="benchmark-en\.html" data-pt-href="benchmark\.html"/);
+  }
+  const [english, portuguese] = benchmarkPages.map(read);
+  assert.match(english, /<a id="lang-toggle" [^>]*href="benchmark\.html" hreflang="pt-BR"/);
+  assert.match(portuguese, /<a id="lang-toggle" [^>]*href="benchmark-en\.html" hreflang="en"/);
+  const sectionIds = html => [...html.matchAll(/<section id="([^"]+)"/g)].map(([, id]) => id);
+  assert.deepEqual(sectionIds(english), sectionIds(portuguese));
+  const run = portuguese.match(/href="(benchmarks\/[\d-]+)\/manifest\.json"/)?.[1];
+  assert.ok(run);
+  for (const page of [english, portuguese]) {
+    for (const file of ['manifest.json', 'results.jsonl', 'MASSIVE-LICENSE.txt']) {
+      assert.ok(page.includes('href="' + run + '/' + file + '"'));
+    }
+  }
+  const manifest = JSON.parse(read(run + '/manifest.json'));
+  assert.ok(!Object.hasOwn(manifest.environment, 'mhl_path'));
+  const rows = read(run + '/results.jsonl').trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(new Set(rows.map(row => row.suite)), new Set(manifest.suites));
 });
 
 test('previous homepage fragments still open the corresponding content', () => {

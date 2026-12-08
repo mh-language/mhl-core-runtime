@@ -1,0 +1,312 @@
+{
+  "schema": 2,
+  "started_at": "2026-12-08T13:54:35-03:00",
+  "suites": [
+    "overhead",
+    "scaling",
+    "resume",
+    "quality"
+  ],
+  "config": {
+    "seed": 42,
+    "runs": 20,
+    "reps": 5,
+    "steps": [
+      1,
+      8,
+      32
+    ],
+    "sim_latency_ms": 300,
+    "quality_cases": 40,
+    "max_calls": 160,
+    "model": "gemini-3.5-flash-lite",
+    "warmup": 2,
+    "process_timeout_s": 90,
+    "planned_executions": 210
+  },
+  "dataset": {
+    "name": "MASSIVE 1.1",
+    "locale": "pt-PT",
+    "partition": "test",
+    "locale_sha256": "af89ce740b98e8fe73a0fb3ba69a296837910f037e954b87409ef41d467d3da0",
+    "labels": {
+      "scenario": 18,
+      "intent": 60
+    },
+    "cases": [
+      {
+        "id": "5985",
+        "utt": "mostre-me as últimas notícias da união européia",
+        "scenario": "news",
+        "intent": "news_query"
+      },
+      {
+        "id": "1646",
+        "utt": "há algum alarme a desligar hoje",
+        "scenario": "alarm",
+        "intent": "alarm_query"
+      },
+      {
+        "id": "11764",
+        "utt": "sistema cisco",
+        "scenario": "recommendation",
+        "intent": "recommendation_movies"
+      },
+      {
+        "id": "389",
+        "utt": "ligar a tomada inteligente",
+        "scenario": "iot",
+        "intent": "iot_wemo_on"
+      },
+      {
+        "id": "4982",
+        "utt": "qual a mais engraçada piada de sempre",
+        "scenario": "general",
+        "intent": "general_joke"
+      },
+      {
+        "id": "14126",
+        "utt": "mostra a biografia da amália",
+        "scenario": "qa",
+        "intent": "qa_factoid"
+      },
+      {
+        "id": "8494",
+        "utt": "que tal está a minha agenda hoje",
+        "scenario": "calendar",
+        "intent": "calendar_query"
+      },
+      {
+        "id": "3008",
+        "utt": "aumentar as luzes para mim",
+        "scenario": "iot",
+        "intent": "iot_hue_lightup"
+      },
+      {
+        "id": "7289",
+        "utt": "elimina todos os eventos com o jeff",
+        "scenario": "calendar",
+        "intent": "calendar_remove"
+      },
+      {
+        "id": "9689",
+        "utt": "pausa o livro",
+        "scenario": "play",
+        "intent": "play_audiobook"
+      },
+      {
+        "id": "4442",
+        "utt": "fazer café às três",
+        "scenario": "iot",
+        "intent": "iot_coffee"
+      },
+      {
+        "id": "46",
+        "utt": "o que se passa siri",
+        "scenario": "general",
+        "intent": "general_greet"
+      },
+      {
+        "id": "11563",
+        "utt": "o que há para fazer em braga",
+        "scenario": "recommendation",
+        "intent": "recommendation_events"
+      },
+      {
+        "id": "12254",
+        "utt": "diz-me como está o tráfego na cidade",
+        "scenario": "transport",
+        "intent": "transport_traffic"
+      },
+      {
+        "id": "2551",
+        "utt": "mudar as luzes da minha casa para verde",
+        "scenario": "iot",
+        "intent": "iot_hue_lightchange"
+      },
+      {
+        "id": "13796",
+        "utt": "qual a taxa de câmbio entre os estados unidos e o méxico",
+        "scenario": "qa",
+        "intent": "qa_currency"
+      },
+      {
+        "id": "12469",
+        "utt": "compre um bilhete para lisboa de comboio",
+        "scenario": "transport",
+        "intent": "transport_ticket"
+      },
+      {
+        "id": "15225",
+        "utt": "mostra-me as notificações mais recentes",
+        "scenario": "social",
+        "intent": "social_query"
+      },
+      {
+        "id": "9394",
+        "utt": "ei olly toca rádio",
+        "scenario": "play",
+        "intent": "play_radio"
+      },
+      {
+        "id": "5152",
+        "utt": "por favor salta duas músicas",
+        "scenario": "music",
+        "intent": "music_settings"
+      },
+      {
+        "id": "11947",
+        "utt": "que restaurantes há perto de mim",
+        "scenario": "recommendation",
+        "intent": "recommendation_locations"
+      },
+      {
+        "id": "3116",
+        "utt": "toca a minha canção favorita do ano passado",
+        "scenario": "play",
+        "intent": "play_music"
+      },
+      {
+        "id": "1872",
+        "utt": "excelente música para o caminho",
+        "scenario": "music",
+        "intent": "music_likeness"
+      },
+      {
+        "id": "3829",
+        "utt": "remover alarme que está definido para os dias úteis às nove horas",
+        "scenario": "alarm",
+        "intent": "alarm_remove"
+      },
+      {
+        "id": "660",
+        "utt": "hora atual no japão",
+        "scenario": "datetime",
+        "intent": "datetime_query"
+      },
+      {
+        "id": "15187",
+        "utt": "partilha na publicação do amigo",
+        "scenario": "social",
+        "intent": "social_post"
+      },
+      {
+        "id": "2451",
+        "utt": "sete horas",
+        "scenario": "datetime",
+        "intent": "datetime_convert"
+      },
+      {
+        "id": "16777",
+        "utt": "mostra a informação de contacto do joão",
+        "scenario": "email",
+        "intent": "email_querycontact"
+      },
+      {
+        "id": "13040",
+        "utt": "qual é a raiz quadrada de nove",
+        "scenario": "qa",
+        "intent": "qa_maths"
+      },
+      {
+        "id": "1630",
+        "utt": "aumenta o volume da música atual",
+        "scenario": "audio",
+        "intent": "audio_volume_up"
+      },
+      {
+        "id": "12623",
+        "utt": "você tem o horário do comboio para viseu",
+        "scenario": "transport",
+        "intent": "transport_query"
+      },
+      {
+        "id": "6015",
+        "utt": "baixa a claridade das luzes",
+        "scenario": "iot",
+        "intent": "iot_hue_lightdim"
+      },
+      {
+        "id": "13166",
+        "utt": "soletre e defina oscilar",
+        "scenario": "qa",
+        "intent": "qa_definition"
+      },
+      {
+        "id": "3522",
+        "utt": "liga as luzes da minha varanda",
+        "scenario": "iot",
+        "intent": "iot_hue_lighton"
+      },
+      {
+        "id": "12558",
+        "utt": "chama-me um uber por favor",
+        "scenario": "transport",
+        "intent": "transport_taxi"
+      },
+      {
+        "id": "10696",
+        "utt": "substituir",
+        "scenario": "lists",
+        "intent": "lists_remove"
+      },
+      {
+        "id": "3774",
+        "utt": "desativar a ficha inteligente",
+        "scenario": "iot",
+        "intent": "iot_wemo_off"
+      },
+      {
+        "id": "16353",
+        "utt": "verificar se há emails do esteves",
+        "scenario": "email",
+        "intent": "email_query"
+      },
+      {
+        "id": "2338",
+        "utt": "pede um pacote de massa chinesa faz um pedido takeaway",
+        "scenario": "takeaway",
+        "intent": "takeaway_order"
+      },
+      {
+        "id": "4461",
+        "utt": "a telepizza está no uber eats",
+        "scenario": "takeaway",
+        "intent": "takeaway_query"
+      }
+    ]
+  },
+  "environment": {
+    "mhl": "mhl v3.5.0-dirty",
+    "mhl_model_google": "0.1.0",
+    "python": "3.13.9",
+    "langgraph": "1.2.25",
+    "langgraph_checkpoint_sqlite": "3.1.3",
+    "os": "Darwin 25.6.0",
+    "machine": "arm64",
+    "cpu": "Apple M4",
+    "cores": 10,
+    "repo_commit": "ea9b7aa-dirty"
+  },
+  "variants": {
+    "mhl": {
+      "engine": "mhl",
+      "label": "MHL",
+      "agent_cache": false
+    },
+    "mhl-cache": {
+      "engine": "mhl",
+      "label": "MHL + cache de agente",
+      "agent_cache": true
+    },
+    "langgraph": {
+      "engine": "langgraph",
+      "label": "LangGraph",
+      "agent_cache": false
+    }
+  },
+  "finished_at": "2026-12-08T14:16:37-03:00",
+  "duration_s": 1321.5,
+  "interrupted": false,
+  "gemini_api_calls": 160
+}

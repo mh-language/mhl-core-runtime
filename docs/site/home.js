@@ -7,11 +7,13 @@
   const write = (key, value) => {
     try { localStorage.setItem(key, value); } catch { /* Keep controls usable without storage. */ }
   };
-  let lang = read('mhl-lang') === 'pt' ? 'pt' : 'en';
+  const languageButton = document.querySelector('#lang-toggle');
+  const languageLink = languageButton.matches('a');
+  const pageLanguage = document.documentElement.lang.startsWith('pt') ? 'pt' : 'en';
+  let lang = languageLink ? pageLanguage : (read('mhl-lang') === 'pt' ? 'pt' : 'en');
   const savedTheme = read('mhl-theme');
   let theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme
     : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  const languageButton = document.querySelector('#lang-toggle');
   const themeButton = document.querySelector('#theme-toggle');
   const status = document.querySelector('#copy-status');
   const copyTimers = new WeakMap();
@@ -38,6 +40,10 @@
       const fragment = link.hash;
       link.href = (lang === 'pt' ? 'playground.html' : 'playground-en.html') + fragment;
     });
+    document.querySelectorAll('[data-pt-href]').forEach(link => {
+      if (link.dataset.enHref === undefined) link.dataset.enHref = link.getAttribute('href');
+      link.href = lang === 'pt' ? link.dataset.ptHref : link.dataset.enHref;
+    });
     languageButton.textContent = lang === 'pt' ? 'EN' : 'PT';
     languageButton.setAttribute('aria-label', lang === 'pt' ? 'Switch to English' : 'Mudar para português');
     if (status) status.textContent = '';
@@ -50,11 +56,18 @@
     themeLabel();
   }
 
-  languageButton.addEventListener('click', () => {
-    lang = lang === 'pt' ? 'en' : 'pt';
+  if (languageLink) {
+    const keepSection = () => { languageButton.hash = location.hash; };
+    keepSection();
+    window.addEventListener('hashchange', keepSection);
     write('mhl-lang', lang);
-    applyLanguage();
-  });
+  } else {
+    languageButton.addEventListener('click', () => {
+      lang = lang === 'pt' ? 'en' : 'pt';
+      write('mhl-lang', lang);
+      applyLanguage();
+    });
+  }
   themeButton.addEventListener('click', () => {
     theme = theme === 'dark' ? 'light' : 'dark';
     write('mhl-theme', theme);

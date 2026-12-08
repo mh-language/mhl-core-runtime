@@ -1,0 +1,141 @@
+.benchmark-report {
+  --series-1: #2468b0;
+  --series-2: #b95026;
+  --series-3: #007961;
+  --call: #6f756f;
+  --critical: #af3936;
+  --good: #23773a;
+  --chart-grid: var(--line);
+  --chart-axis: #8f9689;
+  --chart-highlight: color-mix(in srgb, var(--series-1) 12%, transparent);
+  max-width: 1100px;
+  padding-bottom: 48px;
+  overflow-wrap: anywhere;
+}
+
+.dark .benchmark-report {
+  --series-1: #66acf6;
+  --series-2: #ff9c6f;
+  --series-3: #56cfac;
+  --call: #9da69d;
+  --critical: #ff8d84;
+  --good: #82d493;
+  --chart-axis: #778577;
+}
+
+.benchmark-intro { padding-bottom: 18px; }
+.benchmark-language { display: inline-grid; place-items: center; }
+.benchmark-intro h1 { margin-bottom: 18px; }
+.benchmark-intro .hero-description { margin-bottom: 14px; }
+.benchmark-run { color: var(--muted); font: 12px/1.7 var(--mono); }
+.benchmark-sections { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 24px; }
+.benchmark-sections a { font-size: 13px; font-weight: 700; }
+.benchmark-report a:hover { color: var(--accent); }
+
+.benchmark-report > section {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: clamp(15px, 3vw, 32px);
+  margin-bottom: 20px;
+}
+
+.benchmark-report h2 { font-size: clamp(22px, 3vw, 29px); margin: 0 0 12px; }
+.benchmark-report h3 { font-size: 16px; margin: 24px 0 8px; }
+.benchmark-report .lede, .benchmark-report .note { max-width: 78ch; }
+.benchmark-report .note, .benchmark-report figcaption { color: var(--muted); font-size: 13px; }
+.benchmark-report .note a { text-decoration: underline; text-underline-offset: 3px; }
+.benchmark-report .findings, .benchmark-report .plain { padding-left: 20px; }
+.benchmark-report li { margin-bottom: 8px; max-width: 84ch; }
+
+.benchmark-report .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 212px), 1fr));
+  gap: 12px;
+}
+
+.benchmark-report .tile { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.benchmark-report .tile-label { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.benchmark-report .tile-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.benchmark-report .kv { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; }
+.benchmark-report .kv b { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.benchmark-report .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; margin: 4px 0 8px; }
+.benchmark-report .key { display: inline-flex; align-items: center; gap: 6px; }
+.benchmark-report .kv i, .benchmark-report .key i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.benchmark-report figure { margin: 12px 0 20px; }
+.benchmark-report figcaption { margin-top: 4px; }
+.benchmark-report .chart-scroll, .benchmark-report .table-wrap { overflow-x: auto; }
+.benchmark-report .chart { display: block; max-width: 100%; min-width: 600px; height: auto; }
+.benchmark-report .panel .chart { min-width: 325px; }
+.benchmark-report .chart .t { fill: var(--ink); font-size: 13px; }
+.benchmark-report .chart .small { font-size: 12px; }
+.benchmark-report .chart .tiny { font-size: 10px; }
+.benchmark-report .chart .muted, .benchmark-report .chart .axis { fill: var(--muted); }
+.benchmark-report .chart .strong { font-weight: 700; }
+.benchmark-report .chart .on-fill { fill: var(--panel); }
+.benchmark-report .chart .axis { font-size: 11px; font-variant-numeric: tabular-nums; }
+.benchmark-report .chart .grid { stroke: var(--chart-grid); }
+.benchmark-report .chart .baseline { stroke: var(--chart-axis); }
+.benchmark-report .chart .refline { stroke: var(--muted); }
+.benchmark-report .chart .median { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.benchmark-report .chart .ring { stroke: var(--panel); stroke-width: 2; }
+.benchmark-report .chart .track { fill: var(--soft); }
+.benchmark-report .chart .track:hover { fill: var(--line); }
+.benchmark-report .chart .call { fill: var(--call); }
+.benchmark-report .chart .call-repeated { fill: var(--critical); }
+.benchmark-report .chart .hit { fill: transparent; }
+.benchmark-report .chart .hit:hover, .benchmark-report .chart .hit:focus { fill: var(--chart-highlight); }
+.benchmark-report .swatch { display: inline-block; width: 14px; height: 8px; border-radius: 2px; }
+.benchmark-report .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+
+.benchmark-report .panels, .benchmark-report .two, .benchmark-report .code-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 12px 24px;
+}
+
+.benchmark-report table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0; }
+.benchmark-report th, .benchmark-report td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.benchmark-report thead th { color: var(--muted); font-size: 12px; width: auto; border-bottom-color: var(--chart-axis); }
+.benchmark-report td:last-child { background: none; border-left: 0; }
+.benchmark-report .group th { background: var(--soft); color: var(--muted); font-size: 13px; }
+.benchmark-report .num { font-variant-numeric: tabular-nums; }
+.benchmark-report .num strong { white-space: nowrap; }
+.benchmark-report .sub { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.benchmark-report .fit th, .benchmark-report .fit td { background: var(--chart-highlight); }
+.benchmark-report .wrong { color: var(--critical); }
+.benchmark-report .two table { min-width: 0; }
+.benchmark-report .two td { overflow-wrap: anywhere; }
+.benchmark-report .two th { width: 38%; }
+
+.benchmark-report details { margin: 10px 0; min-width: 0; }
+.benchmark-report summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.benchmark-report pre { background: var(--code); color: var(--code-ink); border-radius: 8px; padding: 12px; font-size: 12px; }
+.benchmark-report .errors code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.benchmark-tooltip {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 4px 16px #0002;
+  font-size: 13px;
+  white-space: pre-line;
+}
+
+@media (max-width: 820px) {
+  .benchmark-report > section { scroll-margin-top: 44px; }
+}
+
+@media (max-width: 360px) {
+  .benchmark-report > section { scroll-margin-top: 76px; }
+}
