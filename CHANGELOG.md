@@ -28,8 +28,9 @@ Per-tag release notes are also generated automatically on the
   the properties of a process or an Ollama request (`command`, `args`, `cwd`, `env`,
   `sandbox`, `temperature`, …), and `tools:` on any other agent is an error, in `mhl lint`
   and at run time. The usage the extension reports is on the attempt's span
-  (`mhl.agent.input_tokens`, `mhl.agent.output_tokens`, `mhl.agent.turns`). The engine for
-  Claude is the official package `mhl.model.anthropic`, released with the packages.
+  (`mhl.agent.input_tokens`, `mhl.agent.output_tokens`, `mhl.agent.turns`). The engines are
+  the official packages `mhl.model.anthropic` (Claude), `mhl.model.openai` (the OpenAI
+  Responses API) and `mhl.model.google` (the Gemini API), released with the packages.
 
 - **Per-call sandbox: `sandbox: { image, network, read_only, credentials }`.** A `cli/*` agent property
   and a `cmd.exec`/`cmd.exec_all` argument that runs the process in a fresh container

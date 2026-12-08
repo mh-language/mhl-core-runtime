@@ -13,6 +13,8 @@ studio (`src/mhl-studio`), and are released on their own `packages-vX.Y.Z` tags.
 | [mhl.data.sqlite](mhl.data.sqlite/) | data | `mhl-sql-sqlite` | Rust | SQLite data queries (DQL, read-only by default) |
 | [mhl.mcp](mhl.mcp/) | mcp | `mhl-mcp` | Go | Model Context Protocol client (stdio, HTTP; 2026-07-28 and the 2025 handshake); the only one: the runtime has none built in |
 | [mhl.model.anthropic](mhl.model.anthropic/) | model | `mhl-model-anthropic` | Go | Claude through the Claude API, as an agent's engine (`engine: Claude`): runs the tool-use loop over the agent's `tools:`, each tool run by the runtime |
+| [mhl.model.google](mhl.model.google/) | model | `mhl-model-google` | Go | Gemini through the Gemini API, as an agent's engine (`engine: Gemini`): runs the function-calling loop over the agent's `tools:`, each tool run by the runtime |
+| [mhl.model.openai](mhl.model.openai/) | model | `mhl-model-openai` | Go | OpenAI models through the Responses API, as an agent's engine (`engine: GPT`): runs the function-calling loop over the agent's `tools:`, each tool run by the runtime |
 | [mhl.otel](mhl.otel/) | telemetry | `mhl-otel` | Go | OpenTelemetry: sends the spans of mhl runs over OTLP (http/protobuf, grpc); bound by `MHL_TELEMETRY=mhl.otel`, configured by `OTEL_*` |
 | [mhl.state.postgres](mhl.state.postgres/) | state | `mhl-store-postgres` | Go | PostgreSQL durable runtime state |
 | [mhl.state.redis](mhl.state.redis/) | state | `mhl-store-redis` | Go | Redis durable runtime state |

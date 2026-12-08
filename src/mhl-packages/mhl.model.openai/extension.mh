@@ -1,0 +1,42 @@
+/**
+OpenAI models, through the OpenAI Responses API, as an agent's engine. An
+agent whose engine names a declaration of this package is answered by the
+model it names, and the tools the agent lists are the model's to call: the
+package runs the function-calling loop, and the runtime runs each tool method
+the model asks for. Turns are chained with previous_response_id, so the API
+stores the responses of a call (its default). The process gets no
+environment variable but the proxy and certificate ones: the key is the
+declaration's.
+**/
+extensible model {
+    manifest: {
+        id: "mhl.model.openai",
+        version: "0.1.0",
+        api_version: "1",
+        executable: "bin/mhl-model-openai",
+        permissions: {
+            network: ["*"],
+            secrets: [],
+            environment: [
+                "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
+                "SSL_CERT_FILE", "SSL_CERT_DIR"
+            ]
+        }
+    }
+
+    properties: {
+        api_key: string sensitive /// Required. Use env("OPENAI_API_KEY"); the host resolves and redacts it.
+        model: string /// Required. The model id, e.g. "gpt-6.2-sol".
+        system: string /// A system prompt for every call (the request's instructions).
+        max_tokens: number /// The most tokens of one reply, reasoning included (max_output_tokens). Default: the model's own.
+        max_turns: number /// The most requests of one call: each turn after the first answers the function calls the model made. Default 20.
+        effort: string in ["none", "minimal", "low", "medium", "high", "xhigh", "max"] /// How much a reasoning model thinks (reasoning.effort); a model takes some of these. Default: the model's own.
+        base_url: string /// The API's URL. Default https://api.openai.com/v1. http:// only for a loopback host.
+    }
+
+    generate( /// Runs the model on the prompt, and the tools it asks for, until it answers. The runtime calls it for an agent whose engine is this declaration; a workflow never needs to.
+        prompt: string, /// The prompt, as the agent built it.
+        schema: object = {}, /// The JSON Schema the reply must match, when the agent call passed one.
+        tools: any[] = [] /// The tools the model may call: {name, description, input_schema}.
+    ): object /// {text, usage: {input_tokens, output_tokens, cache_read_input_tokens, reasoning_tokens}, turns}
+}

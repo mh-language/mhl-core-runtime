@@ -56,9 +56,11 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
 
+      # The highest `go` line of the Go packages: mhl.model.openai's (the
+      # OpenAI Go SDK needs 1.26), which builds every other package too.
       - uses: actions/setup-go@v5
         with:
-          go-version-file: src/mhl-packages/mhl.data.redis/go.mod
+          go-version-file: src/mhl-packages/mhl.model.openai/go.mod
           cache-dependency-path: "src/mhl-packages/**/go.sum"
 
       # mhl.data.sqlite is Rust. rustup reads its rust-toolchain.toml (pinned

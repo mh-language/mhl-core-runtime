@@ -20,6 +20,18 @@ release in `release.json`. A version's section here becomes its GitHub Release n
   refusal fallbacks, on by default for the models that take them) and `base_url`. It returns
   the token usage of the call, which the runtime records on the agent's span. It needs a
   runtime with model engines; on an older one its smoke is skipped.
+- **`mhl.model.openai` 0.1.0 and `mhl.model.google` 0.1.0: OpenAI and Gemini models as an
+  agent's engine.** The same `model` engine as `mhl.model.anthropic`, on the official Go SDK
+  of each provider: `mhl.model.openai` answers through the OpenAI Responses API (turns
+  chained with `previous_response_id`, so the API stores the responses of a call),
+  `mhl.model.google` through the Gemini API (`generateContent`, API key only: not Vertex AI).
+  Each runs the function-calling loop over the agent's `tools:`, each tool run by the runtime
+  through `tool.call`. Properties, the same names in all three packages: `api_key` (required,
+  sensitive), `model` (required), `system`, `max_tokens`, `max_turns`, `effort`
+  (`reasoning.effort` / `thinkingConfig.thinkingLevel`) and `base_url` (for
+  `mhl.model.openai`, `http://` only for a loopback host). A refusal, a blocked prompt or a
+  reply cut off at `max_tokens` fails the call. `mhl.model.openai` needs Go 1.26 to build, and
+  the packages CI now sets up the Go of its `go.mod`.
 - **`mhl.otel` 0.1.0: OpenTelemetry tracing for mhl runs.** A new package of the new
   `telemetry` kind. With `MHL_TELEMETRY=mhl.otel`, the runtime hands it the spans of each run
   (run, step, agent call and attempt, `cmd`/`git`/`http` operation, extension call), and it

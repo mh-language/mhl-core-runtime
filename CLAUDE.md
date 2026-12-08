@@ -557,8 +557,8 @@ the ToolCaller stripped from its ctx (an extension the tool calls cannot call th
 named args onto the positional prefix, refuses a control signal, materializes and redacts the
 result. The cache key adds `agentCacheParams.ModelEngine`; usage lands on the attempt span
 (`telemetry.InputTokens`/`OutputTokens`/`Turns`). Lint: `lint/agent_model.go`
-(`checkAgentModel`), and `checkAgentCall` skips its engine switch for a model agent. The Claude
-engine is the package `src/mhl-packages/mhl.model.anthropic`. Tests: `cli/model_engine_test.go`
+(`checkAgentModel`), and `checkAgentCall` skips its engine switch for a model agent. The
+engines are the packages `src/mhl-packages/mhl.model.{anthropic,openai,google}`. Tests: `cli/model_engine_test.go`
 (a fake builtin `model` extension). A `cli/*`/`ollama/*` agent has no `tools:` (an error): when
 it needs a `tool` or `extension`, it is called from a `before`/`after` hook (agent_hooks.go), which are real:
 `before: () -> {...}` runs before the prompt is built — an ordinary zero-param lambda whose body

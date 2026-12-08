@@ -255,7 +255,10 @@ workflow Review {
 }
 ```
 
-- Install the engine first: `mhl extension install mhl.model.anthropic`.
+- Install the engine first: `mhl extension install mhl.model.anthropic`. For OpenAI or
+  Gemini models, `mhl.model.openai` (`api_key: env("OPENAI_API_KEY")`) and
+  `mhl.model.google` (`api_key: env("GEMINI_API_KEY")`) are the same engine with the same
+  properties; they have no default `model`, so name one.
 - The model sees `Repo-read_file`, described by the method's `///` doc, with its
   parameters as the input schema. Write that doc for the model: say what the tool returns.
 - A failing tool, a wrong argument type, an unknown tool: each goes back to the model as an
