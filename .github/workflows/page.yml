@@ -21,13 +21,14 @@ permissions:
   pages: write
   id-token: write
 
+# Build and deploy are separate jobs. deploy-pages finds the artifact through
+# the REST artifact list, which can lag the upload by a few seconds: in one job
+# it asked a second after the upload and got "No artifacts named github-pages".
+# A job boundary gives the list time to catch up, and a failed deploy can be
+# re-run alone, without rebuilding.
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
       - uses: actions/checkout@v4
 
@@ -42,5 +43,12 @@ jobs:
         with:
           path: docs/site
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
