@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -95,6 +96,52 @@ func TestSandboxContainerRun(t *testing.T) {
 				t.Errorf("client env = %+v, want only Set %v (the host's own environment otherwise)", client, tt.wantClient)
 			}
 		})
+	}
+}
+
+func TestSandboxContainerRunMountsCredentials(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	dir := t.TempDir()
+	s := &Sandbox{Runtime: "docker", Image: "alpine:3", Credentials: []string{".codex", ".config/gh"}}
+
+	_, argv, _, _, err := s.containerRun(dir, Env{}, "true", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"-v", filepath.Join(home, ".codex") + ":/tmp/.codex", "-v", filepath.Join(home, ".config", "gh") + ":/tmp/.config/gh", "-e", "HOME=/tmp"}
+	if !containsInOrder(argv, want) {
+		t.Errorf("argv %q lacks %q", argv, want)
+	}
+
+	// The container's home follows a HOME env sets.
+	_, argv, _, _, err = s.containerRun(dir, Env{Set: map[string]string{"HOME": "/home/agent/"}}, "true", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !containsInOrder(argv, []string{"-v", filepath.Join(home, ".codex") + ":/home/agent/.codex"}) {
+		t.Errorf("argv %q does not mount under env's HOME", argv)
+	}
+}
+
+func TestSandboxCredential(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := os.MkdirAll(filepath.Join(home, ".codex"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for p, want := range map[string]string{"~/.codex": ".codex", "~/.codex/": ".codex", "~/.claude.json": ".claude.json"} {
+		if got, err := SandboxCredential(p); err != nil || got != want {
+			t.Errorf("SandboxCredential(%q) = %q, %v; want %q", p, got, err, want)
+		}
+	}
+	if _, err := SandboxCredential("~/.missing"); err == nil || !strings.Contains(err.Error(), `credentials "~/.missing": not found in your home`) {
+		t.Errorf("a missing path: err = %v", err)
 	}
 }
 

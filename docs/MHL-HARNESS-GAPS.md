@@ -90,13 +90,14 @@ Agentes `cli/*`, `cmd.exec` e extensões rodam como processos locais, com as per
 - `deploy/container/check.sh` verifica cada limite numa pilha rodando. O teste é só local, porque o CI não roda Docker.
 - A seção `#container` do Docs-Servers documenta a receita, a variante stdio sem rede e o equivalente em Kubernetes.
 
-**Situação da fase 2.** Feita como proposta: `sandbox: { image, network, read_only }` vale no agente `cli/*` e no `cmd.exec`/`cmd.exec_all`, e o Docker ou o Podman é uma dependência opcional. Estas regras foram acrescentadas:
+**Situação da fase 2.** Feita como proposta: `sandbox: { image, network, read_only, credentials }` vale no agente `cli/*` e no `cmd.exec`/`cmd.exec_all`, e o Docker ou o Podman é uma dependência opcional. Estas regras foram acrescentadas:
 
 - O runtime é `MHL_SANDBOX_RUNTIME`, se definido, senão `docker`, senão `podman`. Sem nenhum, a chamada falha antes de começar, sem retry, e nunca roda no host.
 - O container só vê o diretório de trabalho (`cwd`, ou o do mhl), montado em `/work`. `read_only: true` monta esse diretório só para leitura.
 - O ambiente começa vazio: só entra o que `env` define, mais `HOME=/tmp` e o contexto de trace. Um valor entra pelo nome (`-e NOME`), pelo ambiente do cliente, e não aparece na linha de comando. A exceção são as variáveis que o próprio cliente lê (`PATH`, `HOME`, `DOCKER_*` e outras), que vão com o valor.
 - Sem rede, a não ser com `network: true`. O processo roda com o uid:gid de quem chama (no Podman, `--userns=keep-id`), sem capabilities, sem escalada de privilégio e com um init.
 - `timeout`, `kill_grace`, o timeout do step e o cancelamento chegam ao processo dentro do container. Depois que o processo para, o container é removido à força, porque matar o cliente não o derruba. Todo container leva o label `mhl.sandbox`.
+- `credentials: ["~/.codex"]` monta caminhos do home de quem chama, em leitura e escrita, no mesmo lugar sob o `HOME` do container: o login de um CLI, que ele pode renovar no próprio arquivo. O caminho tem que existir, e `~` sozinho ou `..` são recusados. Um login guardado num cofre do sistema (o Keychain do macOS, onde o Claude Code guarda a assinatura) não é arquivo: nesse caso o token vai pelo `env` (`claude setup-token` → `CLAUDE_CODE_OAUTH_TOKEN`).
 - O sandbox entra na chave do `cache:`. Um comando relativo é procurado sob `/work`, não no diretório do mhl.
 - O CI não roda Docker: os testes herméticos usam um runtime falso, e `make sandbox-test` confere cada limite contra um Docker real. O caminho do Podman não foi verificado com um Podman de verdade.
 
@@ -104,7 +105,7 @@ Continua em aberto:
 
 - Combinar as duas fases exige cuidado: montar o socket do Docker no container do servidor entrega o Docker do host, que equivale a root. O sandbox por chamada serve onde o mhl roda num host ou numa VM só dele.
 - `network: true` libera a rede inteira. Uma lista de hosts por chamada exigiria um proxy, como o da fase 1.
-- Não há limites de memória e CPU nem montagens extras. Ficam para quando houver um caso concreto.
+- Não há limites de memória e CPU nem montagens genéricas, só as de `credentials` sob o home. Ficam para quando houver um caso concreto.
 - As permissões declaradas no manifesto de uma extensão seguem sem aplicação (fase 3). O container limita a extensão, o manifesto não.
 - O proxy da fase 1 filtra por nome de host. Liberar um host libera todos os caminhos dele.
 

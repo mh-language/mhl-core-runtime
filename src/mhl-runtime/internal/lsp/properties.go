@@ -105,7 +105,7 @@ var agentPropertyItems = []completionItem{
 	propertyItem("env", `cli/* engine: object of strings set in the process's environment, e.g. {"DOTNET_CLI_HOME": "/tmp"} — applied after env_clear and env_remove; any expression, evaluated per call; env("NAME") inside it is a credential (fail-closed, masked)`),
 	propertyItem("env_remove", `cli/* engine: array of variable names dropped from the inherited environment, e.g. ["GITHUB_TOKEN"] (case-insensitive on Windows)`),
 	propertyItem("env_clear", "cli/* engine: bool — true starts the process from an empty environment (only what env sets; Windows adds SYSTEMROOT)"),
-	propertyItem("sandbox", `cli/* engine: {image, network?, read_only?} — runs every call in a fresh container (Docker or Podman, MHL_SANDBOX_RUNTIME) with cwd mounted at /work; no network unless network: true, only what env sets, your uid:gid, removed afterwards; e.g. { image: "node:22" }`),
+	propertyItem("sandbox", `cli/* engine: {image, network?, read_only?, credentials?} — runs every call in a fresh container (Docker or Podman, MHL_SANDBOX_RUNTIME) with cwd mounted at /work; no network unless network: true, only what env sets, your uid:gid, removed afterwards; credentials: ["~/.codex"] mounts a CLI's login read-write under the container's HOME; e.g. { image: "node:22" }`),
 	propertyItem("endpoint", "ollama/* engine: server URL"),
 	propertyItem("temperature", "ollama/* engine only"),
 	propertyItem("log", "cli/* engine: file path every call's raw stdout streams into, line by line — a string (interpolated for ${...} spans, e.g. ${context.session_id}) or any expression evaluated per call; \"\" turns it off for that call"),

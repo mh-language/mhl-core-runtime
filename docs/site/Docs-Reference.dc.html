@@ -1283,7 +1283,7 @@ var out = CopilotCoder.run(prompt: task, repo: "/abs/repo", model: "gpt-x", dirs
 <tr><th scope="row"><code>fallback</code></th><td><code>[Backup, agent {...}]</code></td><td>Tries agents in declaration order.</td></tr>
 <tr><th scope="row"><code>timeout</code></th><td><code>30m · "30m" · 1800 · Config.coder_timeout()</code></td><td>Deadline for <em>each attempt</em> (a cli/* process or an ollama/* request). A duration literal, or any expression yielding a duration, a duration string or a number of seconds. On expiry the agent's whole process group receives SIGTERM, then SIGKILL after <code>kill_grace</code>, and the call fails with <code>agent "Name" timeout after 30m: &lt;stderr tail&gt;</code> — even if the process exited 0 on SIGTERM. Absent means no deadline (wait forever, as before). <code>Name.run(..., timeout: 45m)</code> overrides it for one call.</td></tr>
 <tr><th scope="row"><code>kill_grace</code></th><td><code>10s (default) · 0s</code></td><td>cli/* engine: wait between SIGTERM and SIGKILL once <code>timeout</code> elapses, so a CLI can write its final state. <code>0s</code> kills at once. Requires <code>timeout</code>.</td></tr>
-<tr><th scope="row"><code>sandbox</code></th><td><code>{image: "node:22"} · {image: "python:3.12", network: true, read_only: true}</code></td><td>cli/* engine: runs every call in a fresh container instead of on the host, with <code>cwd</code> mounted at <code>/work</code> — see <a href="#sandbox">sandbox</a>. Any expression, evaluated on every call like <code>cwd:</code>. Joins the <code>cache:</code> key. Not valid on an ollama/* agent.</td></tr>
+<tr><th scope="row"><code>sandbox</code></th><td><code>{image: "node:22"} · {image: "agents:1", network: true, credentials: ["~/.codex"]}</code></td><td>cli/* engine: runs every call in a fresh container instead of on the host, with <code>cwd</code> mounted at <code>/work</code> — see <a href="#sandbox">sandbox</a>. Any expression, evaluated on every call like <code>cwd:</code>. Joins the <code>cache:</code> key. Not valid on an ollama/* agent.</td></tr>
 <tr><th scope="row"><code>skills</code></th><td><code>[CodeReview, SecurityReview]</code></td><td>Allow-list of declared <code>skill</code> names this agent may receive via <code>run(skills: [...])</code>. Requires <code>system_prompt</code> — <code>mhl lint</code> rejects a non-empty <code>skills</code> with no way to receive them.</td></tr>
 <tr><th scope="row"><code>system_prompt</code></th><td><code>(skills, prompt) -> "..."</code></td><td>Composes the outgoing prompt when a call selects at least one skill. Its return replaces the plain <code>prompt:</code> text wherever <code>"${prompt}"</code> is used in <code>args</code> (or in the Ollama request body) — see <a href="#skill"><a href="#skill">skills</a> <code>skill</code></a>.</td></tr>
 <tr><th scope="row"><code>before</code></th><td><code>() -> {...}</code></td><td>Runs once, before the prompt is built.</td></tr>
@@ -1330,22 +1330,30 @@ pipeline Ask {
 </details>
 
 <details class="doc-note"><summary id="sandbox">Sandbox</summary>
-<p>A <code>sandbox: { image, network, read_only }</code> on a cli/* agent, or on a <code>cmd.exec</code>/<code>cmd.exec_all</code> call, runs that process in a fresh container instead of on the host, so a command the model chose can touch only the directory it was given.</p>
+<p>A <code>sandbox: { image, network, read_only, credentials }</code> on a cli/* agent, or on a <code>cmd.exec</code>/<code>cmd.exec_all</code> call, runs that process in a fresh container instead of on the host, so a command the model chose can touch only the directory it was given.</p>
 <pre class="code-block"><code class="language-mhl">agent Coder {
     command: "claude"
     args: ["-p", "${prompt}"]
     cwd: "repo"
     env: { ANTHROPIC_API_KEY: env("ANTHROPIC_API_KEY") }
-    sandbox: { image: "ghcr.io/acme/claude-cli:1", network: true }
+    sandbox: { image: "ghcr.io/acme/agents:1", network: true }
+}
+
+agent Codex {
+    command: "codex"
+    args: ["exec", "${prompt}"]
+    cwd: "repo"
+    sandbox: { image: "ghcr.io/acme/agents:1", network: true, credentials: ["~/.codex"] }
 }
 
 tool Build {
     test(): object -> cmd.exec(["npm", "test"], cwd: "repo", sandbox: { image: "node:22" })
 }</code></pre>
 <ul>
-    <li><code>image</code> is required. <code>network</code> (default <code>false</code>) gives the container the runtime's default network; without it the container has none. <code>read_only</code> (default <code>false</code>) mounts the working directory read-only. Any other field is an error, at lint and at run time.</li>
+    <li><code>image</code> is required, and holds the command: a model CLI must be installed in it. <code>network</code> (default <code>false</code>) gives the container the runtime's default network; without it the container has none, so a model CLI needs <code>network: true</code> to reach its API. <code>read_only</code> (default <code>false</code>) mounts the working directory read-only. Any other field is an error, at lint and at run time.</li>
     <li>The container runtime is <code>MHL_SANDBOX_RUNTIME</code> (a name on <code>PATH</code> or a path) when set, else <code>docker</code>, else <code>podman</code>. When none is found the call fails before anything starts, with no retry and no fallback to the host.</li>
     <li>The working directory — <code>cwd</code>, or mhl's own — is the only host path the container sees, mounted at <code>/work</code>, where the command starts. The command is found in the image; a relative one (<code>./gradlew</code>) under <code>/work</code>.</li>
+    <li><code>credentials</code> lists paths under your home, each written <code>"~/..."</code> — a CLI's login, such as <code>["~/.codex"]</code> — mounted read-write at the same place under the container's home, so a token the CLI refreshes is written back to yours. A path must exist, and may not be the home itself nor contain <code>.</code> or <code>..</code>; this is checked before anything starts. The container can read and, with <code>network: true</code>, send what is mounted: mount only the CLI's own login, never <code>~/.ssh</code> or a cloud provider's credentials. A login kept in an OS keychain (the macOS Keychain) is no file to mount: give that CLI a token through <code>env</code> instead.</li>
     <li>The container starts from an empty environment: it gets only what <code>env</code> sets, plus <code>HOME=/tmp</code> unless <code>env</code> sets <code>HOME</code>, and the trace context. <code>env_remove</code> and <code>env_clear</code> change nothing. A value reaches the container by name, through the runtime client's environment, never on its command line — except a variable the client reads itself (<code>PATH</code>, <code>HOME</code>, <code>TMPDIR</code>, <code>DOCKER_*</code>, <code>CONTAINER_*</code>, <code>PODMAN_*</code>, <code>XDG_*</code>), which is passed with its value, so do not put a secret in one.</li>
     <li>The process runs as the caller's uid and gid (Podman: <code>--userns=keep-id</code>; Windows: the image's user), with every capability dropped and no privilege escalation, under an init process. What it writes in <code>/work</code> belongs to the caller.</li>
     <li><code>timeout</code>, <code>kill_grace</code>, a step's <code>timeout</code> and a run cancel apply as on the host: the termination request reaches the process in the container, and once the process is stopped the container is force-removed. Every container is labelled <code>mhl.sandbox</code> and removed when its command exits; one left behind by a killed mhl is found with <code>docker ps -a --filter label=mhl.sandbox</code>.</li>

@@ -34,6 +34,22 @@ func TestSandboxDocker(t *testing.T) {
 		t.Fatalf("sandbox containers already exist, remove them first: %s", left)
 	}
 
+	// A CLI's login under the home, which the container reads and rewrites.
+	// The runtime's client keeps its own config (its context) from the real home.
+	if os.Getenv("DOCKER_CONFIG") == "" {
+		if real, err := os.UserHomeDir(); err == nil {
+			t.Setenv("DOCKER_CONFIG", filepath.Join(real, ".docker"))
+		}
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.MkdirAll(filepath.Join(home, ".fakecli"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".fakecli", "auth.json"), []byte("token-v1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	out, dir, err := runGuardSource(t, `
 agent Boxed {
     command: "sh"
@@ -49,6 +65,11 @@ agent Slow {
     kill_grace: 2s
     sandbox: { image: "alpine:3" }
 }
+agent Login {
+    command: "sh"
+    args: ["-c", "echo login=$(cat $HOME/.fakecli/auth.json); echo token-v2 > $HOME/.fakecli/auth.json"]
+    sandbox: { image: "alpine:3", credentials: ["~/.fakecli"] }
+}
 tool Box {
     readonly(): string -> cmd.exec(["sh", "-c", "touch x 2>/dev/null && echo rw || echo ro"], cwd: "$DIR", sandbox: { image: "alpine:3", read_only: true }).stdout
     slow(): bool -> cmd.exec(["sleep", "60"], timeout: 2s, on_timeout: "result", sandbox: { image: "alpine:3" }).timed_out
@@ -56,6 +77,7 @@ tool Box {
 workflow W {
     step S {
         log.info("boxed: " + Boxed.run(prompt: "x"))
+        log.info(Login.run(prompt: "x"))
         log.info("readonly: " + Box.readonly())
         log.info("slow cmd timed out: ${Box.slow()}")
         try { Slow.run(prompt: "x") } catch (e) { log.info("slow agent: ${e}") }
@@ -68,7 +90,7 @@ workflow W {
 	uid := strconv.Itoa(os.Getuid())
 	for _, want := range []string{
 		"uid=" + uid + " home=/tmp pwd=/work token=s3cr3t", "net=no",
-		"readonly: ro", "slow cmd timed out: true", "got-term",
+		"readonly: ro", "slow cmd timed out: true", "got-term", "login=token-v1",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
@@ -80,6 +102,9 @@ workflow W {
 	}
 	if st, ok := info.Sys().(*syscall.Stat_t); ok && strconv.Itoa(int(st.Uid)) != uid {
 		t.Errorf("out.txt belongs to uid %d, want the caller's %s", st.Uid, uid)
+	}
+	if b, err := os.ReadFile(filepath.Join(home, ".fakecli", "auth.json")); err != nil || string(b) != "token-v2\n" {
+		t.Errorf("the refreshed login did not reach the host: %q, %v", b, err)
 	}
 	if left := leftovers(); left != "" {
 		t.Errorf("containers left behind: %s", left)

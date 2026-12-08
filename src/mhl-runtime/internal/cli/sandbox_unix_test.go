@@ -116,6 +116,40 @@ workflow W {
 	}
 }
 
+func TestSandboxCredentials(t *testing.T) {
+	useFakeSandboxRuntime(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.MkdirAll(filepath.Join(home, ".codex"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := runGuardSource(t, `
+agent Codex {
+    command: "codex"
+    sandbox: { image: "agents:1", network: true, credentials: ["~/.codex"] }
+}
+workflow W { step S { log.info("got: " + Codex.run(prompt: "hi")) } }
+`)
+	if err != nil {
+		t.Fatalf("run: %v\n%s", err, out)
+	}
+	if want := "-v " + filepath.Join(home, ".codex") + ":/tmp/.codex "; !strings.Contains(out, want) {
+		t.Errorf("runtime invocation lacks %q:\n%s", want, out)
+	}
+
+	// A login that is not there fails the call, before anything runs.
+	out, _, err = runGuardSource(t, `
+agent Codex {
+    command: "codex"
+    sandbox: { image: "agents:1", credentials: ["~/.claude"] }
+}
+workflow W { step S { log.info("got: " + Codex.run(prompt: "hi")) } }
+`)
+	if want := `agent "Codex": sandbox: credentials "~/.claude": not found in your home`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v, want %q\n%s", err, want, out)
+	}
+}
+
 func TestSandboxRefusals(t *testing.T) {
 	tests := []struct {
 		name, runtime, src, want string
@@ -152,7 +186,7 @@ workflow W { step S { A.run(prompt: "x") } }
 tool Images { pick(): any -> "alpine:3" }
 workflow W { step S { cmd.exec("ls", sandbox: Images.pick()) } }
 `,
-			want: `cmd.exec: sandbox must be an object {image, network?, read_only?}, got string`,
+			want: `cmd.exec: sandbox must be an object {image, network?, read_only?, credentials?}, got string`,
 		},
 	}
 	for _, tt := range tests {

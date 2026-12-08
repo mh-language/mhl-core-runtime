@@ -29,11 +29,19 @@ func resolveSandbox(owner string, v any) (*tools.Sandbox, error) {
 	if cfg == nil {
 		return nil, nil
 	}
+	var credentials []string
+	for _, p := range cfg.Credentials {
+		rel, err := tools.SandboxCredential(p)
+		if err != nil {
+			return nil, fmt.Errorf("%s: sandbox: %w", owner, err)
+		}
+		credentials = append(credentials, rel)
+	}
 	runtime, err := tools.FindSandboxRuntime()
 	if err != nil {
 		return nil, fmt.Errorf("%s: sandbox: %w", owner, err)
 	}
-	return &tools.Sandbox{Runtime: runtime, Image: cfg.Image, Network: cfg.Network, ReadOnly: cfg.ReadOnly}, nil
+	return &tools.Sandbox{Runtime: runtime, Image: cfg.Image, Network: cfg.Network, ReadOnly: cfg.ReadOnly, Credentials: credentials}, nil
 }
 
 // sandbox reads cmd.exec/cmd.exec_all's optional named `sandbox:`.
@@ -69,11 +77,12 @@ func agentSandboxKey(s *tools.Sandbox) *agentSandboxCacheKey {
 	if s == nil {
 		return nil
 	}
-	return &agentSandboxCacheKey{Image: s.Image, Network: s.Network, ReadOnly: s.ReadOnly}
+	return &agentSandboxCacheKey{Image: s.Image, Network: s.Network, ReadOnly: s.ReadOnly, Credentials: s.Credentials}
 }
 
 type agentSandboxCacheKey struct {
-	Image    string `json:"image"`
-	Network  bool   `json:"network,omitempty"`
-	ReadOnly bool   `json:"read_only,omitempty"`
+	Image       string   `json:"image"`
+	Network     bool     `json:"network,omitempty"`
+	ReadOnly    bool     `json:"read_only,omitempty"`
+	Credentials []string `json:"credentials,omitempty"`
 }

@@ -33,6 +33,11 @@ type Sandbox struct {
 	Network bool
 	// ReadOnly mounts the working directory read-only.
 	ReadOnly bool
+	// Credentials are paths relative to the caller's home, slash-separated
+	// (".codex", as SandboxCredential returns them), each mounted read-write
+	// at the same place under the container's home — a CLI's login, which
+	// the command reads and may refresh in place.
+	Credentials []string
 }
 
 // SandboxWorkdir is where a sandboxed command's working directory is
@@ -50,6 +55,10 @@ const SandboxRuntimeEnv = "MHL_SANDBOX_RUNTIME"
 // ErrNoSandboxRuntime is returned by FindSandboxRuntime when no container
 // runtime is installed.
 var ErrNoSandboxRuntime = errors.New("no container runtime found: install Docker or Podman, or set " + SandboxRuntimeEnv)
+
+// SandboxHome is the container's HOME unless the command's env sets one:
+// the uid a sandboxed command runs as usually has no home in the image.
+const SandboxHome = "/tmp"
 
 // sandboxRemoveTimeout bounds the forced removal of a stopped container.
 const sandboxRemoveTimeout = 30 * time.Second
@@ -118,12 +127,27 @@ func (s *Sandbox) containerRun(dir string, env Env, name string, args []string) 
 		volume += ":ro"
 	}
 	argv = append(argv, "-v", volume, "-w", SandboxWorkdir)
-	client := Env{}
-	home := false
+	home := ""
 	for _, n := range env.SetNames() {
 		if strings.EqualFold(n, "HOME") {
-			home = true
+			home = env.Set[n]
 		}
+	}
+	if len(s.Credentials) > 0 {
+		hostHome, err := os.UserHomeDir()
+		if err != nil {
+			return "", nil, Env{}, "", fmt.Errorf("sandbox: credentials: %w", err)
+		}
+		inside := SandboxHome
+		if home != "" {
+			inside = strings.TrimRight(home, "/")
+		}
+		for _, rel := range s.Credentials {
+			argv = append(argv, "-v", filepath.Join(hostHome, filepath.FromSlash(rel))+":"+inside+"/"+rel)
+		}
+	}
+	client := Env{}
+	for _, n := range env.SetNames() {
 		if sandboxClientReads(n) {
 			argv = append(argv, "-e", n+"="+env.Set[n])
 			continue
@@ -134,12 +158,32 @@ func (s *Sandbox) containerRun(dir string, env Env, name string, args []string) 
 		}
 		client.Set[n] = env.Set[n]
 	}
-	if !home {
-		argv = append(argv, "-e", "HOME=/tmp")
+	if home == "" {
+		argv = append(argv, "-e", "HOME="+SandboxHome)
 	}
 	argv = append(argv, s.Image, name)
 	argv = append(argv, args...)
 	return s.Runtime, argv, client, container, nil
+}
+
+// SandboxCredential checks one `credentials:` path — "~/" and a path under
+// the caller's home, already held to ast.SandboxCredentialProblem's shape —
+// and returns it relative to the home, slash-separated, for
+// Sandbox.Credentials. A path that does not exist is an error: the runtime
+// would otherwise create an empty, root-owned directory in its place.
+func SandboxCredential(p string) (string, error) {
+	rel := strings.TrimRight(strings.TrimPrefix(p, "~/"), "/")
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("credentials %q: %w", p, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, filepath.FromSlash(rel))); err != nil {
+		if os.IsNotExist(err) {
+			return "", fmt.Errorf("credentials %q: not found in your home (%s)", p, home)
+		}
+		return "", fmt.Errorf("credentials %q: %w", p, err)
+	}
+	return rel, nil
 }
 
 // userArgs makes the command run as the caller's uid:gid, so what it writes

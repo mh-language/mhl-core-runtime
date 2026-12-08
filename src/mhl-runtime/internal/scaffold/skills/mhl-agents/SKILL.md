@@ -78,6 +78,14 @@ unless `network: true`. `read_only: true` mounts `cwd` read-only, for a reviewer
 must be in the image, and a model CLI needs `network: true` to reach its API. Without a
 container runtime the call fails; it never falls back to the host.
 
+The container does not see your logins. Give the CLI an API key through `env:`
+(`ANTHROPIC_API_KEY: env("ANTHROPIC_API_KEY")`), or mount a login kept in a file with
+`credentials: ["~/.codex"]`: read-write, under the container's `HOME`, so a refreshed
+token reaches yours. Claude Code keeps a subscription login in the macOS Keychain, which
+cannot be mounted: on a Mac use `claude setup-token` and pass the token as
+`CLAUDE_CODE_OAUTH_TOKEN` in `env:`; on Linux, `credentials: ["~/.claude",
+"~/.claude.json"]` works. Mount only the CLI's own login, never `~/.ssh`.
+
 **Give every network-bound agent a `timeout:`.** Without one, a CLI that hangs on a dead
 connection hangs the step forever. The deadline applies per attempt. When it elapses, the
 agent's whole process group gets SIGTERM, then SIGKILL after `kill_grace:` (default

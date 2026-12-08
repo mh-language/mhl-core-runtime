@@ -57,9 +57,10 @@ that command is still killed, and comes back with `timed_out: true` and `exit_co
 The child inherits mhl's whole environment, `--env-file` included. `env_remove: ["GITHUB_TOKEN"]`
 drops names, `env: {"A": "1"}` sets strings, and `env_clear: true` starts it empty (Windows
 adds `SYSTEMROOT`); they apply clear → remove → set. A `cli/*` agent takes the same three
-as properties. `sandbox: { image, network?, read_only? }` (also an agent property) runs the
-command in a fresh container with `cwd` mounted at `/work`: only what `env:` sets reaches
-it, and it has no network unless `network: true`.
+as properties. `sandbox: { image, network?, read_only?, credentials? }` (also an agent
+property) runs the command in a fresh container with `cwd` mounted at `/work`: only what
+`env:` sets reaches it, it has no network unless `network: true`, and `credentials:
+["~/.codex"]` mounts those paths of your home read-write under its `HOME`.
 
 ### fs and dir
 
