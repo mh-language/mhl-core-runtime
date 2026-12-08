@@ -1,0 +1,206 @@
+# mhl: lacunas frente aos harnesses de agentes
+
+_Atualizado em 2026-12-07, sobre o mhl 3.3.1._
+
+## Resumo
+
+O mhl cobre bem o que fica em volta do modelo: fluxo, estado durável, aprovação humana e exposição via MCP e A2A. Frente aos harnesses da Anthropic, OpenAI e Google, faltam cinco coisas. Nenhuma exige mudar o modelo de execução do mhl, mas duas pedem decisões de desenho antes de qualquer código.
+
+Por impacto, a maior lacuna é um engine que chame as APIs dos modelos com loop de ferramentas. Pela relação entre impacto e esforço, a sequência sugerida é outra:
+
+1. **Tracing com OpenTelemetry.** Esforço médio, nenhuma mudança na linguagem, e serve de base para medir as demais.
+2. **Guardrails de conteúdo.** Esforço baixo: o padrão já existe com `after` e `fail()`, falta um tipo de falha e um evento próprios.
+3. **Evals com score.** Esforço médio, reaproveitando a infraestrutura do `mhl test`.
+4. **Sandbox de execução.** Esforço alto, entregue em fases. A fase 1, isolar o servidor num container, é barata e corre junto com o tracing.
+5. **Engine de API com loop de ferramentas.** Maior impacto e maior esforço; depende de decidir se o agente passa a declarar ferramentas.
+
+## Escopo e método
+
+O mhl é o harness de fora: ele orquestra outros harnesses, não roda o loop do modelo. Um `agent` é um processo `cli/*` (Claude Code, Codex ou qualquer CLI) ou uma chamada `ollama/*` a `/api/generate`. Por isso, o loop entre modelo e ferramentas, a compactação de contexto e a leitura do CLAUDE.md ficam com o agente chamado.
+
+A comparação usa uma tabela de cinco camadas (orquestração, estado, regras, execução, verificação) que descreve Claude Code e Agent SDK, Codex e Agents SDK, e ADK e Vertex Agent Engine. A tabela foi tomada como referência sem conferir as fontes dela.
+
+O lado do mhl foi conferido no código do runtime (`src/mhl-runtime`, versão 3.3.1) e na referência da linguagem (`docs/site/Docs-Reference.dc.html`). Esforço é uma estimativa relativa (baixo, médio, alto), não uma medida em dias.
+
+## O que o mhl já cobre
+
+Nas cinco camadas, o mhl já tem primitivas próprias; as lacunas estão dentro de cada camada, não em camadas inteiras ausentes.
+
+| Camada | Primitivas do mhl | Onde no runtime |
+| --- | --- | --- |
+| Orquestração e loop | `workflow` com `goto` e `entry route`; `loop workflow max N`; `parallel` com `merge`; `spawn` com `concurrency N`; stages; `router` com `.delegate` e `.select` (seleção determinística, cascata por LLM opcional) | `internal/engine/runtime`, `internal/engine/interpreter` |
+| Estado e memória | Checkpoint por step; `--resume` e `--resume --from <stage>`; sessões; variáveis `mem`; memória kv, json, log e jsonl; `extension state` (postgres, redis, sqlite) com lease entre réplicas; `cache:` de resposta do agente | `internal/engine/runtime`, `internal/mcpserver/runlock.go`, `internal/features/memory` |
+| Regras e contexto | `prompt` com composição, frontmatter e variantes por harness (`for "pattern"`); `skill`; `schema`; hook `before` que injeta dados no prompt; `mhl init` gera AGENTS.md e `.mhl/skills` | `interpreter/prompt_variants.go`, `interpreter/agent_hooks.go`, `internal/scaffold` |
+| Execução | Native ops (`cmd`, `fs`, `git`, `http`, `json` e outras); `tool`; cliente MCP (`mhl.mcp`) e servidor (`mhl serve mcp`); cliente A2A (`mhl.a2a`) e servidor (`mhl serve a2a`); extensões fora do processo; `cwd`, `env_clear`, `timeout` com kill do grupo de processos | `internal/features/nativeops`, `internal/extension/external`, `internal/mcpserver`, `internal/a2aserver` |
+| Verificação e segurança | Assinatura tipada e contrato de `output:`; `schema:` na resposta do agente; `mhl lint`; `mhl test`; gate tipado `pause(reason, decision: T)`; redação de segredos; credencial que falha fechado; bearer, principal e Origin no `serve`; métricas Prometheus em `/metrics`; eventos jsonl; `run/logs` | `internal/lang/lint`, `interpreter/gate.go`, `internal/features/auth`, `mcpserver/metrics.go` |
+
+## Lacuna 1: engine de API com loop de ferramentas
+
+O mhl não fala direto com as APIs da Anthropic, da OpenAI ou do Google. Um agente que usa ferramentas precisa de um CLI (Claude Code, Codex) que rode o próprio loop. O engine `ollama/*` faz uma única chamada a `/api/generate`, sem ferramentas.
+
+**Por que importa.** Os três fornecedores põem esse loop no centro do harness (Runner do Agents SDK, ADK Runner, Agent SDK). Sem ele, o mhl depende de um CLI instalado, não controla quais ferramentas o modelo vê e não enxerga tokens nem passos internos.
+
+**Estado atual.**
+
+- `internal/features/adapters` tem dois adapters: `cli.go` (subprocesso) e `ollama.go` (HTTP, uma chamada).
+- O agente não declara ferramentas, por desenho. Uma ferramenta entra pelo hook `before`, que roda antes do prompt e passa o resultado como texto.
+- O contrato de extensão já tem chamadas da extensão para o host (`log`, `secret.resolve`), mas nenhuma para executar uma ferramenta.
+
+**Proposta.** Um engine de API como pacote oficial, fora do runtime, na mesma direção da Fase 4, que tirou MCP e A2A do runtime.
+
+1. Um kind de extensão `model` (por exemplo `mhl.model.anthropic` e `mhl.model.openai`) que recebe prompt, schema e ferramentas, roda o loop e devolve a resposta final e o registro dos passos.
+2. Um engine no agente que delega a chamada a essa extensão. `retry`, `cache`, `fallback`, `timeout` e os hooks continuam valendo.
+3. Ferramentas declaradas no agente, por exemplo `tools: [Repo.read_file, Issues]`, aceitando métodos de `tool` e extensões `mcp`.
+4. Uma chamada nova da extensão para o host, `tool.call`. Cada execução passa pelo runtime, que aplica redação, timeout e log.
+5. O registro dos passos vira eventos jsonl e spans (Lacuna 4).
+
+**Alternativas.**
+
+- Adapter embutido, como o `ollama.go`. É mais simples, mas traz SDKs e mudanças de API dos fornecedores para o ciclo de release da linguagem.
+- Ficar só com o CLI, que é o que existe hoje.
+
+**Esforço.** Alto. O mais caro é o `tool.call` no meio do loop e a mudança de desenho de deixar o agente declarar ferramentas.
+
+## Lacuna 2: sandbox de execução
+
+Agentes `cli/*`, `cmd.exec` e extensões rodam como processos locais, com as permissões do usuário que roda o mhl. O que o runtime controla é o ciclo de vida do processo, não o que ele pode tocar.
+
+**Por que importa.** O Codex executa em ambiente isolado (remoto, container ou local), e o ADK tem execução isolada de código. Um workflow servido por `mhl serve` executa o que o agente decidir com o acesso do servidor inteiro.
+
+**Estado atual.**
+
+- `tools.Cmd` controla `cwd`, variáveis de ambiente (`env`, `env_remove`, `env_clear`) e `timeout`. O kill alcança o grupo de processos (`Setpgid` no Unix, Job Object no Windows).
+- Nas extensões, o host aplica `secrets` e `environment`. `network`, `subprocess` e `filesystem` são declarados no manifesto, mas o código os chama de "advisory, for an external policy layer or a future OS sandbox" (`internal/extension/external/manifest.go`).
+- O único Dockerfile do repositório é o dos testes e2e (`tests_e2e/cloud`).
+
+**Proposta em três fases.**
+
+1. **Isolar o servidor inteiro (esforço baixo).** Documentar e testar `mhl serve` num container sem privilégios, com um volume de trabalho e rede restrita. Não muda a linguagem.
+2. **Sandbox por chamada (esforço médio).** Uma propriedade `sandbox:` no agente e em `cmd.exec`, por exemplo `sandbox: { image: "node:22", network: false }`. O runtime roda o processo num container, monta o `cwd` e falha antes de começar se não houver runtime de container.
+3. **Aplicar as permissões de extensão (esforço alto).** Transformar `filesystem` e `network` do manifesto em restrições reais, com Landlock no Linux e sandbox-exec no macOS. O Windows fica para depois.
+
+**Esforço.** Alto no total. A fase 1 já resolve a maior parte do risco de um servidor exposto.
+
+## Lacuna 3: guardrails de conteúdo
+
+O mhl valida a forma do que entra e sai, mas não tem uma primitiva para validar o conteúdo (PII, assunto fora do escopo, injeção de prompt). Dá para fazer isso hoje, só que sem nome, sem tipo de falha e sem evento próprios.
+
+**Por que importa.** O Agents SDK da OpenAI tem guardrails de entrada e saída como conceito próprio, e o ADK tem guardrails nativos e callbacks. Sem a primitiva, cada workflow escreve a sua versão e uma recusa por política aparece como uma falha comum.
+
+**Estado atual.**
+
+- `schema:` valida a estrutura da resposta, e a assinatura tipada valida a saída do workflow.
+- O hook `after` recebe a resposta em `result`, pode trocar o texto e pode interromper a chamada com `fail()`. O `before` roda antes do prompt.
+- `runtime.StepError.Kind` é um conjunto fechado (`failed`, `timeout`, `cancelled`, `max_step_visits`), com `runtime_error` como resto. Uma recusa por guardrail vira `failed`.
+
+**Proposta.** Uma propriedade `guard:` no agente, com verificações de entrada e de saída.
+
+1. Forma: `guard: { input: [Policy.no_pii], output: [Policy.no_secrets] }`. Cada item é um método de `tool` ou um lambda que recebe o texto e devolve `{ ok, reason }`.
+2. As verificações de entrada rodam depois do `before` e da montagem do prompt, antes da chamada. As de saída rodam sobre a resposta, antes do `after`.
+3. Uma recusa falha a chamada com um novo `Kind`, `guardrail`, que chega ao `stop_failure` como `reason`. `retry_on: ["guardrail"]` permite pedir de novo ao modelo quando a saída é recusada.
+4. Cada verificação gera um evento `guard` no jsonl e um span (Lacuna 4).
+5. Uma verificação pode chamar outro agente, o que cobre moderação por LLM sem uma primitiva extra.
+
+**Alternativa.** Só documentar o padrão com `after` e `fail()`. É o caminho mais barato, mas deixa a recusa indistinguível de um erro comum.
+
+**Esforço.** Baixo a médio. Uma propriedade nova de agente toca `ast/agentprops.go`, o lint, as tabelas do LSP e a referência, como manda o CLAUDE.md.
+
+## Lacuna 4: tracing distribuído com OpenTelemetry
+
+O mhl tem eventos, logs e métricas, mas não tem traces. Não dá para seguir uma execução do cliente que chamou `serve` até o agente e as ferramentas, nem ver onde o tempo foi gasto.
+
+**Por que importa.** O ADK inspeciona traces no próprio estúdio, e a tabela atribui à OpenAI telemetria local com LogQL e PromQL. Num servidor com várias réplicas e execuções simultâneas, log com prefixo não substitui um trace.
+
+**Estado atual.**
+
+- `mhl run --format jsonl` emite `run_start`, `step_start`, `step_end`, `log` e `result`, a partir de `execsvc.Request.OnStart`, `OnStep` e `OnStepEnd`.
+- `trace: true` num agente escreve as linhas "calling..." e "response:" na saída.
+- `serve mcp --http` expõe métricas Prometheus em `/metrics` (`mhl_serve_runs_total`, `mhl_serve_run_duration_seconds`, `mhl_serve_runs_active`, entre outras). O `serve a2a` não tem `/metrics`.
+- Não há dependência de OpenTelemetry no `go.mod`, e nada lê ou propaga `traceparent`.
+
+**Proposta.**
+
+1. Exportador OTLP ligado pelas variáveis padrão (`OTEL_EXPORTER_OTLP_ENDPOINT` e afins). Sem elas, nada é exportado.
+2. Uma hierarquia de spans: execução (workflow, sessão, principal), step (nome, stage, tentativa), chamada de agente (engine, tentativa, cache, código de saída) e, abaixo dela, native ops, chamadas de extensão e de ferramenta.
+3. Propagação: o `traceparent` recebido por `serve mcp --http` e `serve a2a` vira o pai da execução. Na saída, `mhl.mcp` e `mhl.a2a` o repassam, e um agente `cli/*` o recebe numa variável de ambiente, como `TRACEPARENT`.
+4. Os pontos de entrada já existem: os callbacks do `execsvc`, a tentativa de agente no `interpreter` e o `nativeOpCall` em `tool.go`.
+
+**Esforço.** Médio. A decisão principal é aceitar o SDK do OpenTelemetry como dependência do runtime ou isolá-lo atrás de uma build tag.
+
+**Situação (branch `feat/otel-tracing`).** Implementada em duas partes, para que uma mudança de padrão de tracing não force o core a mudar:
+
+- **Core (`internal/features/telemetry`).** Tem modelo de spans próprio e propagação W3C (`traceparent`), sem dependência nova: o binário cresce 50 KB. Entrega os spans em lote a uma extensão do kind novo `telemetry`, escolhida por `MHL_TELEMETRY=<id>`. Sem ela, nada é gravado e o contexto do chamador passa adiante.
+- **Pacote `mhl.otel` (`src/mhl-packages`).** Traduz os spans para OTLP com os clientes oficiais do OpenTelemetry, em `http/protobuf` ou `grpc`, configurado pelas variáveis `OTEL_*`. Outro backend é outro pacote do mesmo kind.
+
+Diferenças em relação à proposta:
+
+- O span de execução não grava o principal, e o de agente não grava o código de saída. Spans não carregam identidade nem conteúdo.
+- Ficam para depois:
+  - o repasse do `traceparent` pelos pacotes `mhl.mcp` e `mhl.a2a`;
+  - o `_meta.traceparent` no `serve mcp` via stdio;
+  - o trace de um `run/start` que a intake durável entrega a outra réplica, que hoje começa um trace novo;
+  - amostragem.
+
+## Lacuna 5: evals com dataset e score
+
+O `mhl test` verifica se um workflow faz o que deveria, mas é binário e determinístico. Falta medir qualidade sobre um conjunto de casos, com nota, limiar e comparação entre versões.
+
+**Por que importa.** O ADK traz suítes de avaliação, e a Anthropic usa um agente avaliador independente. Sem evals, trocar um prompt, um modelo ou uma variante `for "pattern"` não tem como ser medido antes do merge.
+
+**Estado atual.**
+
+- `test` com `describe` e asserções (`are_equal`, `is_true`, `includes` e outras); uma falha marca o caso como falho.
+- `Name.run(inputs)` dentro de um `describe` roda o workflow num ambiente descartável e devolve o resultado como objeto, até quando ele falha. `Name.run(decisions: [...])` responde aos gates.
+- `cache:` no agente e `--no-cache` em `mhl run` já controlam o reuso de respostas.
+
+**Proposta.** Uma declaração `eval` e um comando `mhl eval`.
+
+1. A declaração nomeia o workflow, o arquivo de casos (jsonl com `input` e `expected` por linha), os scorers e os limiares.
+2. Um scorer é um lambda que recebe o caso e o resultado e devolve um número de 0 a 1. Pode chamar um agente, o que cobre o LLM como juiz.
+3. `mhl eval <arquivo|dir>` roda os casos com concorrência limitada, repetindo cada um N vezes para medir variação, e grava um relatório json.
+4. `--baseline <relatório>` compara com uma execução anterior. A saída é diferente de zero abaixo do limiar ou numa regressão, o que permite usar no CI.
+5. A execução de cada caso reaproveita o mesmo caminho de `Name.run` (`interpreter/test_run.go`).
+
+**Esforço.** Médio. As decisões são se `eval` é uma declaração nova ou uma extensão do `test`, e se o cache de agente fica ligado por padrão (economiza, mas esconde variação).
+
+## O que fica de fora por desenho
+
+Dois itens da tabela de referência não são lacunas do mhl, porque pertencem ao agente que ele chama.
+
+- **Compactação de contexto.** Cada step chama o agente do zero, com o contexto passado explicitamente pelo prompt ou pelo `before`, e `parallel` e `spawn` isolam os ramos. A compactação de uma conversa longa é feita pelo CLI chamado. Só passa a ser assunto do mhl com a Lacuna 1, e mesmo então dentro da extensão que roda o loop.
+- **CLAUDE.md, AGENTS.md e GEMINI.md.** Quem lê esses arquivos é o CLI, no diretório em que roda. O papel do mhl é escolher esse diretório (`cwd` por agente) e gerar o AGENTS.md no `mhl init`. Para um agente `ollama/*`, um `prompt` lido de arquivo cumpre a mesma função.
+
+## Priorização
+
+Isolar o servidor num container e ligar o tracing rendem mais por esforço. O engine de API é a aposta grande e fica por último, porque depende das outras peças.
+
+| Item | Impacto | Esforço | Quadrante |
+| --- | --- | --- | --- |
+| Sandbox, fase 1 | alto | baixo | ganho rápido |
+| Tracing (OTel) | médio a alto | médio | ganho rápido |
+| Guardrails | médio | baixo a médio | ganho rápido |
+| Evals com score | médio | médio | ganho rápido |
+| Sandbox, fases 2 e 3 | alto | médio a alto | aposta grande |
+| Engine de API | alto | alto | aposta grande |
+
+Os níveis são estimativas relativas, não medidas. Nenhum item tem impacto baixo.
+
+Sequência sugerida e o que cada passo destrava:
+
+1. **Tracing com OpenTelemetry**, com a fase 1 do sandbox em paralelo, já que esta é só documentação e teste. O tracing dá os spans que os passos seguintes emitem.
+2. **Guardrails de conteúdo.** O evento `guard` e o `Kind` novo já nascem visíveis nos traces.
+3. **Evals com score.** Medem o efeito de guardrails, prompts e modelos antes do merge.
+4. **Sandbox, fases 2 e 3.**
+5. **Engine de API com loop de ferramentas.** Usa o tracing para os passos internos, os guardrails nas ferramentas e os evals para validar a troca de engine.
+
+## Decisões em aberto
+
+Sete decisões destravam as propostas; as três primeiras mudam o desenho da linguagem e vêm antes de qualquer código.
+
+- [ ] O agente passa a declarar ferramentas (`tools:`)? Hoje isso é recusado por desenho, e a Lacuna 1 depende dessa mudança.
+- [ ] O engine de API sai como pacote oficial, com um kind `model`, ou como adapter embutido no runtime?
+- [ ] `guardrail` entra no conjunto fechado de `StepError.Kind`? Isso muda o contrato do `reason` em `stop_failure`.
+- [x] O SDK do OpenTelemetry entra como dependência do runtime ou fica atrás de uma build tag? Nenhum dos dois: o core fica neutro e o OpenTelemetry vive no pacote `mhl.otel`, do kind `telemetry`.
+- [ ] `eval` é uma declaração nova ou uma extensão do `test`? E o cache de agente fica ligado por padrão nos evals?
+- [ ] O sandbox por chamada pode exigir Docker ou Podman como dependência opcional?
+- [ ] Um agente `cli/*` deve poder continuar a mesma conversa em vários steps, em vez de começar do zero a cada chamada?
