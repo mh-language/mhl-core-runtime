@@ -71,6 +71,7 @@ Para rodar numa máquina limpa da AWS (x86 e Graviton), veja [`aws/README.md`](a
 | `--cgroup-root` | `$BENCH_CGROUP_ROOT` | Um cgroup v2 delegado ao harness, como o de uma unit do systemd com `Delegate=yes`. |
 | `--cpus-harness`, `--cpus-workload` | | CPUs do harness e do gateway, e dos orquestradores (via `taskset`). Só no Linux. |
 | `--work-dir` | o temporário do sistema | Onde ficam os diretórios de cada execução e seus checkpoints. |
+| `--langgraph-sync` | `normal` | `PRAGMA synchronous` do SQLite do LangGraph: `normal` dá a garantia do MHL, `full` faz fsync a cada checkpoint. |
 | `--source-commit` | `$BENCH_SOURCE_COMMIT` | Commit do código, quando ele chega sem `.git`. |
 | `--provenance` | | JSON com a origem do binário (tag, sha256 do `checksums.txt`), copiado para o manifest. |
 
@@ -89,7 +90,7 @@ A **orquestração** é o tempo de parede menos a espera pelo modelo.
 
 **Ordem.** Cada execução roda em um processo novo e em um diretório temporário novo. As execuções formam blocos: cada bloco é um caso (ou uma célula de `scaling`) e uma repetição, com uma execução de cada variante. A ordem das variantes dentro de cada bloco e a ordem dos blocos são sorteadas com `--order-seed`, por suíte, e as suítes rodam uma depois da outra. Assim, nem a posição dentro do bloco nem uma deriva da máquina ao longo do tempo se alinham com um orquestrador. Cada linha de `results.jsonl` traz `seq` e `started_s`, para verificar deriva, e o manifest traz a carga da máquina no começo de cada suíte. As execuções de aquecimento, que cobrem a classificação e as cadeias, são descartadas.
 
-Os dois orquestradores gravam checkpoints. O MHL grava um por passo em disco, que é o padrão dele. O LangGraph grava em SQLite com `durability="sync"`.
+Os dois orquestradores gravam checkpoints, com a mesma garantia: sobrevivem à queda do processo, não à do sistema operacional. O MHL grava um por passo num arquivo e o renomeia, sem fsync, que é o padrão dele. O LangGraph grava em SQLite em WAL com `durability="sync"` e `synchronous=NORMAL` (`workflows/checkpoint_db.py`), que também não faz fsync a cada commit. O padrão do SQLite (`FULL`) faz fsync a cada commit: num disco de rede, como o EBS, isso custa cerca de 5 ms por passo e dominaria a medida. `--langgraph-sync full` mede essa variante. As rodadas anteriores a essa opção usaram o padrão `FULL`.
 
 **Workloads.** `workflows/classify.mh` e `workflows/classify_langgraph.py` classificam o domínio e a intenção de uma frase com dois agentes em paralelo e depois executam um passo final. A suíte `scaling` gera cadeias de K passos sequenciais. No MHL, elas ficam em `runs/<rodada>/workflows/chain-*.mh`. No LangGraph, o grafo é montado em `workflows/chain_langgraph.py`. Há dois tipos de passo: um só atualiza o estado, o outro faz uma chamada ao modelo.
 

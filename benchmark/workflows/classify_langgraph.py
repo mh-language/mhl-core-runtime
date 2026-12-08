@@ -7,10 +7,11 @@ import sys
 from typing import TypedDict
 from urllib.request import Request, urlopen
 
-from langgraph.cache.sqlite import SqliteCache
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import CachePolicy
+
+from checkpoint_db import checkpoint_db, node_cache
 
 
 class State(TypedDict, total=False):
@@ -77,8 +78,9 @@ def main():
     config = {"configurable": {"thread_id": "benchmark"}}
     inputs = None if "--resume" in sys.argv else json.loads(sys.argv[1])
     executed = []
-    with SqliteSaver.from_conn_string("state.sqlite") as saver:
-        graph = builder.compile(checkpointer=saver, cache=SqliteCache(path="cache.sqlite") if cached else None)
+    conn = checkpoint_db("state.sqlite")
+    try:
+        graph = builder.compile(checkpointer=SqliteSaver(conn), cache=node_cache("cache.sqlite") if cached else None)
         try:
             for update in graph.stream(inputs, config, stream_mode="updates", durability="sync"):
                 # Na retomada, o LangGraph reemite a escrita salva de um nó já concluído com
@@ -89,6 +91,8 @@ def main():
             print(json.dumps({"ok": False, "error": str(error), "executed": executed}))
             return 1
         values = graph.get_state(config).values
+    finally:
+        conn.close()
     print(json.dumps({"ok": True, "executed": executed, "vars": values}))
     return 0
 

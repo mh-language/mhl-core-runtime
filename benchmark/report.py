@@ -619,6 +619,31 @@ MSG = {
                         "LangGraph usa SQLite com <code>durability=\"sync\"</code>.",
                         "Checkpoints on in both: MHL writes one checkpoint to disk per step (its default); LangGraph "
                         "uses SQLite with <code>durability=\"sync\"</code>."),
+    "m.checkpoints.normal_h": (
+        "Checkpoints ligados nos dois, com a mesma garantia: sobrevivem à queda do processo, não à do sistema "
+        "operacional. O MHL grava um checkpoint por passo num arquivo e o renomeia, sem fsync (o padrão dele); o "
+        "LangGraph usa SQLite em WAL com <code>durability=\"sync\"</code> e <code>synchronous=NORMAL</code>, "
+        "que também não faz fsync a cada commit.",
+        "Checkpoints on in both, with the same guarantee: they survive a crash of the process, not of the "
+        "operating system. MHL writes one checkpoint per step to a file and renames it, without fsync (its "
+        "default); LangGraph uses SQLite in WAL mode with <code>durability=\"sync\"</code> and "
+        "<code>synchronous=NORMAL</code>, which does not fsync each commit either."),
+    "m.checkpoints.full_h": (
+        "Checkpoints ligados nos dois, com garantias diferentes: o MHL grava um checkpoint por passo num arquivo e "
+        "o renomeia, sem fsync; o LangGraph usa SQLite com <code>durability=\"sync\"</code> e o "
+        "<code>synchronous</code> padrão (FULL), que faz fsync a cada commit e sobrevive também à queda do sistema "
+        "operacional.",
+        "Checkpoints on in both, with different guarantees: MHL writes one checkpoint per step to a file and "
+        "renames it, without fsync; LangGraph uses SQLite with <code>durability=\"sync\"</code> and the default "
+        "<code>synchronous</code> (FULL), which fsyncs each commit and also survives a crash of the operating "
+        "system."),
+    "m.limit.fsync_h": (
+        "Nesta rodada o LangGraph faz fsync a cada checkpoint e o MHL não: o custo por passo do LangGraph inclui "
+        "essa sincronização, que num disco de rede (EBS) domina a medida. No macOS o fsync não força a gravação "
+        "no disco, então lá a diferença quase não aparece.",
+        "In this run LangGraph fsyncs every checkpoint and MHL does not: LangGraph's per-step cost includes that "
+        "sync, which dominates the measure on a network disk (EBS). On macOS fsync does not force the write to "
+        "the disk, so the difference barely shows there."),
     "m.faults_h": ("Falhas injetadas na suíte <code>resume</code>:", "Faults injected by the <code>resume</code> suite:"),
     "m.variants_h": ("Variantes comparadas na retomada: {list}. A retomada roda em um processo novo, a partir do "
                      "estado salvo; uma chamada é repetida quando a retomada refaz uma chamada que o processo anterior "
@@ -2096,7 +2121,8 @@ def method_items(c: Ctx) -> list[str]:
         items.append(c.h("m.drift_h"))
     if "quality" in suites:
         items.append(c.h("m.retries_h"))
-    items.append(c.h("m.checkpoints_h"))
+    sync = (c.a.config.get("langgraph_sqlite_synchronous") or "FULL").upper()  # runs before the flag: FULL
+    items.append(c.h("m.checkpoints.normal_h" if sync == "NORMAL" else "m.checkpoints.full_h"))
     faults = present_faults(a)
     if "resume" in suites and faults:
         listed = "".join(f"<li>{c.h(f'fault_method.{fault}_h')}</li>" for fault in faults
@@ -2138,6 +2164,8 @@ def limit_items(c: Ctx) -> list[str]:
     elif cpus.get("harness") and cpus.get("workload"):
         where = c.h("m.limit.machine.cpus_h")
     items.append(c.h("m.limit.machine_h", where=where))
+    if (cfg.get("langgraph_sqlite_synchronous") or "FULL").upper() == "FULL" and env.get("os", "").startswith("Linux"):
+        items.append(c.h("m.limit.fsync_h"))
     items.append(c.h("m.limit.author_h"))
     return items
 

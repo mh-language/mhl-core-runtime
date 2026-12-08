@@ -1,0 +1,2632 @@
+{
+  "schema": 3,
+  "started_at": "2026-12-08T20:48:29+00:00",
+  "suites": [
+    "overhead",
+    "scaling",
+    "resume",
+    "quality"
+  ],
+  "config": {
+    "seed": 42,
+    "runs": 30,
+    "reps": 5,
+    "scaling_reps": 20,
+    "resume_reps": 10,
+    "steps": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32,
+      64,
+      128
+    ],
+    "faults": [
+      "intent",
+      "done",
+      "kill"
+    ],
+    "sim_latency_ms": 300,
+    "quality_cases": 400,
+    "max_calls": 1600,
+    "model": "gemini-3.5-flash-lite",
+    "warmup": 5,
+    "order": "shuffle",
+    "order_seed": 421583918,
+    "memory_method": "cgroup",
+    "cpus": {
+      "harness": "0",
+      "workload": "1-3"
+    },
+    "calibration": {
+      "launcher_ms": 0.916,
+      "plain_start_ms": 0.789,
+      "samples": 30
+    },
+    "equivalence_margin_pp": 3,
+    "process_timeout_s": 90,
+    "planned_executions": 1620
+  },
+  "dataset": {
+    "name": "MASSIVE 1.1",
+    "locale": "pt-PT",
+    "partition": "test",
+    "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+    "locale_sha256": "af89ce740b98e8fe73a0fb3ba69a296837910f037e954b87409ef41d467d3da0",
+    "labels": {
+      "scenario": 18,
+      "intent": 60
+    },
+    "cases": [
+      {
+        "id": "5985",
+        "utt": "mostre-me as últimas notícias da união européia",
+        "scenario": "news",
+        "intent": "news_query"
+      },
+      {
+        "id": "1646",
+        "utt": "há algum alarme a desligar hoje",
+        "scenario": "alarm",
+        "intent": "alarm_query"
+      },
+      {
+        "id": "11764",
+        "utt": "sistema cisco",
+        "scenario": "recommendation",
+        "intent": "recommendation_movies"
+      },
+      {
+        "id": "389",
+        "utt": "ligar a tomada inteligente",
+        "scenario": "iot",
+        "intent": "iot_wemo_on"
+      },
+      {
+        "id": "4982",
+        "utt": "qual a mais engraçada piada de sempre",
+        "scenario": "general",
+        "intent": "general_joke"
+      },
+      {
+        "id": "14126",
+        "utt": "mostra a biografia da amália",
+        "scenario": "qa",
+        "intent": "qa_factoid"
+      },
+      {
+        "id": "8494",
+        "utt": "que tal está a minha agenda hoje",
+        "scenario": "calendar",
+        "intent": "calendar_query"
+      },
+      {
+        "id": "3008",
+        "utt": "aumentar as luzes para mim",
+        "scenario": "iot",
+        "intent": "iot_hue_lightup"
+      },
+      {
+        "id": "7289",
+        "utt": "elimina todos os eventos com o jeff",
+        "scenario": "calendar",
+        "intent": "calendar_remove"
+      },
+      {
+        "id": "9689",
+        "utt": "pausa o livro",
+        "scenario": "play",
+        "intent": "play_audiobook"
+      },
+      {
+        "id": "4442",
+        "utt": "fazer café às três",
+        "scenario": "iot",
+        "intent": "iot_coffee"
+      },
+      {
+        "id": "46",
+        "utt": "o que se passa siri",
+        "scenario": "general",
+        "intent": "general_greet"
+      },
+      {
+        "id": "11563",
+        "utt": "o que há para fazer em braga",
+        "scenario": "recommendation",
+        "intent": "recommendation_events"
+      },
+      {
+        "id": "12254",
+        "utt": "diz-me como está o tráfego na cidade",
+        "scenario": "transport",
+        "intent": "transport_traffic"
+      },
+      {
+        "id": "2551",
+        "utt": "mudar as luzes da minha casa para verde",
+        "scenario": "iot",
+        "intent": "iot_hue_lightchange"
+      },
+      {
+        "id": "13796",
+        "utt": "qual a taxa de câmbio entre os estados unidos e o méxico",
+        "scenario": "qa",
+        "intent": "qa_currency"
+      },
+      {
+        "id": "12469",
+        "utt": "compre um bilhete para lisboa de comboio",
+        "scenario": "transport",
+        "intent": "transport_ticket"
+      },
+      {
+        "id": "15225",
+        "utt": "mostra-me as notificações mais recentes",
+        "scenario": "social",
+        "intent": "social_query"
+      },
+      {
+        "id": "9394",
+        "utt": "ei olly toca rádio",
+        "scenario": "play",
+        "intent": "play_radio"
+      },
+      {
+        "id": "5152",
+        "utt": "por favor salta duas músicas",
+        "scenario": "music",
+        "intent": "music_settings"
+      },
+      {
+        "id": "11947",
+        "utt": "que restaurantes há perto de mim",
+        "scenario": "recommendation",
+        "intent": "recommendation_locations"
+      },
+      {
+        "id": "3116",
+        "utt": "toca a minha canção favorita do ano passado",
+        "scenario": "play",
+        "intent": "play_music"
+      },
+      {
+        "id": "1872",
+        "utt": "excelente música para o caminho",
+        "scenario": "music",
+        "intent": "music_likeness"
+      },
+      {
+        "id": "3829",
+        "utt": "remover alarme que está definido para os dias úteis às nove horas",
+        "scenario": "alarm",
+        "intent": "alarm_remove"
+      },
+      {
+        "id": "660",
+        "utt": "hora atual no japão",
+        "scenario": "datetime",
+        "intent": "datetime_query"
+      },
+      {
+        "id": "15187",
+        "utt": "partilha na publicação do amigo",
+        "scenario": "social",
+        "intent": "social_post"
+      },
+      {
+        "id": "2451",
+        "utt": "sete horas",
+        "scenario": "datetime",
+        "intent": "datetime_convert"
+      },
+      {
+        "id": "16777",
+        "utt": "mostra a informação de contacto do joão",
+        "scenario": "email",
+        "intent": "email_querycontact"
+      },
+      {
+        "id": "13040",
+        "utt": "qual é a raiz quadrada de nove",
+        "scenario": "qa",
+        "intent": "qa_maths"
+      },
+      {
+        "id": "1630",
+        "utt": "aumenta o volume da música atual",
+        "scenario": "audio",
+        "intent": "audio_volume_up"
+      },
+      {
+        "id": "12623",
+        "utt": "você tem o horário do comboio para viseu",
+        "scenario": "transport",
+        "intent": "transport_query"
+      },
+      {
+        "id": "6015",
+        "utt": "baixa a claridade das luzes",
+        "scenario": "iot",
+        "intent": "iot_hue_lightdim"
+      },
+      {
+        "id": "13166",
+        "utt": "soletre e defina oscilar",
+        "scenario": "qa",
+        "intent": "qa_definition"
+      },
+      {
+        "id": "3522",
+        "utt": "liga as luzes da minha varanda",
+        "scenario": "iot",
+        "intent": "iot_hue_lighton"
+      },
+      {
+        "id": "12558",
+        "utt": "chama-me um uber por favor",
+        "scenario": "transport",
+        "intent": "transport_taxi"
+      },
+      {
+        "id": "10696",
+        "utt": "substituir",
+        "scenario": "lists",
+        "intent": "lists_remove"
+      },
+      {
+        "id": "3774",
+        "utt": "desativar a ficha inteligente",
+        "scenario": "iot",
+        "intent": "iot_wemo_off"
+      },
+      {
+        "id": "16353",
+        "utt": "verificar se há emails do esteves",
+        "scenario": "email",
+        "intent": "email_query"
+      },
+      {
+        "id": "2338",
+        "utt": "pede um pacote de massa chinesa faz um pedido takeaway",
+        "scenario": "takeaway",
+        "intent": "takeaway_order"
+      },
+      {
+        "id": "4461",
+        "utt": "a telepizza está no uber eats",
+        "scenario": "takeaway",
+        "intent": "takeaway_query"
+      },
+      {
+        "id": "10263",
+        "utt": "abre a app do xadrez e começa a jogar",
+        "scenario": "play",
+        "intent": "play_game"
+      },
+      {
+        "id": "1554",
+        "utt": "desligue as lâmpadas",
+        "scenario": "iot",
+        "intent": "iot_hue_lightoff"
+      },
+      {
+        "id": "5635",
+        "utt": "assegurar que acordo às seis horas da manhã",
+        "scenario": "alarm",
+        "intent": "alarm_set"
+      },
+      {
+        "id": "7894",
+        "utt": "dar me uma actualização sobre a eleição em uma hora",
+        "scenario": "calendar",
+        "intent": "calendar_set"
+      },
+      {
+        "id": "16947",
+        "utt": "responder ao email",
+        "scenario": "email",
+        "intent": "email_sendemail"
+      },
+      {
+        "id": "10621",
+        "utt": "acrescentar paav bhaji è ementa",
+        "scenario": "lists",
+        "intent": "lists_createoradd"
+      },
+      {
+        "id": "10868",
+        "utt": "olly resta mais alguma coisa na lista",
+        "scenario": "lists",
+        "intent": "lists_query"
+      },
+      {
+        "id": "2995",
+        "utt": "por favor fale-me sobre as notícias do mercado de acções",
+        "scenario": "qa",
+        "intent": "qa_stock"
+      },
+      {
+        "id": "484",
+        "utt": "quem é o cantor da música",
+        "scenario": "music",
+        "intent": "music_query"
+      },
+      {
+        "id": "1715",
+        "utt": "baixa o volume em cinquenta por cento",
+        "scenario": "audio",
+        "intent": "audio_volume_down"
+      },
+      {
+        "id": "3103",
+        "utt": "não toques esta música outra vez",
+        "scenario": "music",
+        "intent": "music_dislikeness"
+      },
+      {
+        "id": "5579",
+        "utt": "podes mudar o volume",
+        "scenario": "audio",
+        "intent": "audio_volume_other"
+      },
+      {
+        "id": "11349",
+        "utt": "olly começa o podcast iniciado na noite passada",
+        "scenario": "play",
+        "intent": "play_podcasts"
+      },
+      {
+        "id": "6503",
+        "utt": "fui perseguido por um cão",
+        "scenario": "general",
+        "intent": "general_quirky"
+      },
+      {
+        "id": "1547",
+        "utt": "qual é o tempo para a minha localização esta semana",
+        "scenario": "weather",
+        "intent": "weather_query"
+      },
+      {
+        "id": "16693",
+        "utt": "adicionar hardware lowes aos meus emails de contacto localizados em madalena gaia",
+        "scenario": "email",
+        "intent": "email_addcontact"
+      },
+      {
+        "id": "9962",
+        "utt": "qual a melhor maneira de cozinhar massa al dente",
+        "scenario": "cooking",
+        "intent": "cooking_recipe"
+      },
+      {
+        "id": "4043",
+        "utt": "ligar o aspirador",
+        "scenario": "iot",
+        "intent": "iot_cleaning"
+      },
+      {
+        "id": "2795",
+        "utt": "silenciar colunas",
+        "scenario": "audio",
+        "intent": "audio_volume_mute"
+      },
+      {
+        "id": "5270",
+        "utt": "qual é a noticia de última hora",
+        "scenario": "news",
+        "intent": "news_query"
+      },
+      {
+        "id": "861",
+        "utt": "meus alarmes definidos",
+        "scenario": "alarm",
+        "intent": "alarm_query"
+      },
+      {
+        "id": "11861",
+        "utt": "qual o filme que saiu agora com melhor avaliação",
+        "scenario": "recommendation",
+        "intent": "recommendation_movies"
+      },
+      {
+        "id": "4201",
+        "utt": "ligar o dispositivo shelly",
+        "scenario": "iot",
+        "intent": "iot_wemo_on"
+      },
+      {
+        "id": "3364",
+        "utt": "truz truz",
+        "scenario": "general",
+        "intent": "general_joke"
+      },
+      {
+        "id": "9138",
+        "utt": "quando a eurocopa inicia oficialmente",
+        "scenario": "qa",
+        "intent": "qa_factoid"
+      },
+      {
+        "id": "8672",
+        "utt": "onde é o concerto dos mão morta",
+        "scenario": "calendar",
+        "intent": "calendar_query"
+      },
+      {
+        "id": "962",
+        "utt": "aumentar a intensidade das luzes",
+        "scenario": "iot",
+        "intent": "iot_hue_lightup"
+      },
+      {
+        "id": "8631",
+        "utt": "apagar isso do meu calendário",
+        "scenario": "calendar",
+        "intent": "calendar_remove"
+      },
+      {
+        "id": "9853",
+        "utt": "alexa começar da minha última sessão de ensaio sobre a cegueira",
+        "scenario": "play",
+        "intent": "play_audiobook"
+      },
+      {
+        "id": "4798",
+        "utt": "quero café todos os dias",
+        "scenario": "iot",
+        "intent": "iot_coffee"
+      },
+      {
+        "id": "11685",
+        "utt": "fico feliz se me atualizar sobre os eventos a acontecer em nossa zona",
+        "scenario": "recommendation",
+        "intent": "recommendation_events"
+      },
+      {
+        "id": "12736",
+        "utt": "trânsito nas estradas",
+        "scenario": "transport",
+        "intent": "transport_traffic"
+      },
+      {
+        "id": "456",
+        "utt": "mudar as luzes do quarto para verde",
+        "scenario": "iot",
+        "intent": "iot_hue_lightchange"
+      },
+      {
+        "id": "13896",
+        "utt": "de dólar para euro",
+        "scenario": "qa",
+        "intent": "qa_currency"
+      },
+      {
+        "id": "12537",
+        "utt": "procura o bilhete de comboio mais barato para espanha",
+        "scenario": "transport",
+        "intent": "transport_ticket"
+      },
+      {
+        "id": "15311",
+        "utt": "diz-me o que se passa com o facebook",
+        "scenario": "social",
+        "intent": "social_query"
+      },
+      {
+        "id": "9541",
+        "utt": "põe a música eu tenho dois amores na rádio",
+        "scenario": "play",
+        "intent": "play_radio"
+      },
+      {
+        "id": "5912",
+        "utt": "cortar as canções nestas músicas",
+        "scenario": "music",
+        "intent": "music_settings"
+      },
+      {
+        "id": "14792",
+        "utt": "onde há uma trilha de caminhada perto de mim",
+        "scenario": "recommendation",
+        "intent": "recommendation_locations"
+      },
+      {
+        "id": "6045",
+        "utt": "adicionar a música selecionada",
+        "scenario": "play",
+        "intent": "play_music"
+      },
+      {
+        "id": "1745",
+        "utt": "gostas da música",
+        "scenario": "music",
+        "intent": "music_likeness"
+      },
+      {
+        "id": "1205",
+        "utt": "desativar o alarme das três da tarde",
+        "scenario": "alarm",
+        "intent": "alarm_remove"
+      },
+      {
+        "id": "1098",
+        "utt": "em que dia calha o dia quinze de março",
+        "scenario": "datetime",
+        "intent": "datetime_query"
+      },
+      {
+        "id": "15626",
+        "utt": "twittar uma queixa à vodafone pelo mau serviço ao cliente",
+        "scenario": "social",
+        "intent": "social_post"
+      },
+      {
+        "id": "5497",
+        "utt": "qual é a diferença horária entre a califórnia e nova york",
+        "scenario": "datetime",
+        "intent": "datetime_convert"
+      },
+      {
+        "id": "16529",
+        "utt": "verificar número de mãe",
+        "scenario": "email",
+        "intent": "email_querycontact"
+      },
+      {
+        "id": "14026",
+        "utt": "se um lápis custa quatro dólares e um livro dez dólares quanto devo pagar se eu comprar dois lápis e três livros",
+        "scenario": "qa",
+        "intent": "qa_maths"
+      },
+      {
+        "id": "443",
+        "utt": "aumenta o volume",
+        "scenario": "audio",
+        "intent": "audio_volume_up"
+      },
+      {
+        "id": "12376",
+        "utt": "qual é o primeiro metro para gaia",
+        "scenario": "transport",
+        "intent": "transport_query"
+      },
+      {
+        "id": "3280",
+        "utt": "baixar as luzes",
+        "scenario": "iot",
+        "intent": "iot_hue_lightdim"
+      },
+      {
+        "id": "14498",
+        "utt": "descreve-me um smartphone",
+        "scenario": "qa",
+        "intent": "qa_definition"
+      },
+      {
+        "id": "14",
+        "utt": "e a escuridão caiu",
+        "scenario": "iot",
+        "intent": "iot_hue_lighton"
+      },
+      {
+        "id": "12452",
+        "utt": "leva-me de uber ao aeroporto",
+        "scenario": "transport",
+        "intent": "transport_taxi"
+      },
+      {
+        "id": "11168",
+        "utt": "jogar fora minha lista",
+        "scenario": "lists",
+        "intent": "lists_remove"
+      },
+      {
+        "id": "5396",
+        "utt": "desliga a ficha",
+        "scenario": "iot",
+        "intent": "iot_wemo_off"
+      },
+      {
+        "id": "17098",
+        "utt": "mostrar me quaisquer emails recebidos na última hora",
+        "scenario": "email",
+        "intent": "email_query"
+      },
+      {
+        "id": "5966",
+        "utt": "pede alguma comida para mim",
+        "scenario": "takeaway",
+        "intent": "takeaway_order"
+      },
+      {
+        "id": "3020",
+        "utt": "o portofino tem takeaway",
+        "scenario": "takeaway",
+        "intent": "takeaway_query"
+      },
+      {
+        "id": "10317",
+        "utt": "joga comigo o jogo do galo",
+        "scenario": "play",
+        "intent": "play_game"
+      },
+      {
+        "id": "1377",
+        "utt": "por favor desligue as luzes no quarto do meu filho",
+        "scenario": "iot",
+        "intent": "iot_hue_lightoff"
+      },
+      {
+        "id": "612",
+        "utt": "acordar-me às oito da manhã no próximo sábado",
+        "scenario": "alarm",
+        "intent": "alarm_set"
+      },
+      {
+        "id": "7461",
+        "utt": "convidar pessoas para o evento no calendário",
+        "scenario": "calendar",
+        "intent": "calendar_set"
+      },
+      {
+        "id": "17011",
+        "utt": "pode enviar um email para",
+        "scenario": "email",
+        "intent": "email_sendemail"
+      },
+      {
+        "id": "10898",
+        "utt": "por favor adiciona lista de coisas para comprar para a festa",
+        "scenario": "lists",
+        "intent": "lists_createoradd"
+      },
+      {
+        "id": "11204",
+        "utt": "informações sobre a casa importantes",
+        "scenario": "lists",
+        "intent": "lists_query"
+      },
+      {
+        "id": "14473",
+        "utt": "abrir preço das acções por nome",
+        "scenario": "qa",
+        "intent": "qa_stock"
+      },
+      {
+        "id": "5261",
+        "utt": "esta canção é da ana moura",
+        "scenario": "music",
+        "intent": "music_query"
+      },
+      {
+        "id": "5611",
+        "utt": "reduzir o volume",
+        "scenario": "audio",
+        "intent": "audio_volume_down"
+      },
+      {
+        "id": "3029",
+        "utt": "eu odeio esta música",
+        "scenario": "music",
+        "intent": "music_dislikeness"
+      },
+      {
+        "id": "5812",
+        "utt": "definir o som padrão",
+        "scenario": "audio",
+        "intent": "audio_volume_other"
+      },
+      {
+        "id": "11259",
+        "utt": "passa para o próximo podcast",
+        "scenario": "play",
+        "intent": "play_podcasts"
+      },
+      {
+        "id": "6485",
+        "utt": "o que eu gosto hoje",
+        "scenario": "general",
+        "intent": "general_quirky"
+      },
+      {
+        "id": "216",
+        "utt": "como está o tempo hoje",
+        "scenario": "weather",
+        "intent": "weather_query"
+      },
+      {
+        "id": "16225",
+        "utt": "abrir contactos",
+        "scenario": "email",
+        "intent": "email_addcontact"
+      },
+      {
+        "id": "10097",
+        "utt": "quero um cheeseburger",
+        "scenario": "cooking",
+        "intent": "cooking_recipe"
+      },
+      {
+        "id": "292",
+        "utt": "liga os aspirador",
+        "scenario": "iot",
+        "intent": "iot_cleaning"
+      },
+      {
+        "id": "317",
+        "utt": "não fales hoje",
+        "scenario": "audio",
+        "intent": "audio_volume_mute"
+      },
+      {
+        "id": "4177",
+        "utt": "dá-me as últimas manchetes políticas em todo o mundo",
+        "scenario": "news",
+        "intent": "news_query"
+      },
+      {
+        "id": "3884",
+        "utt": "lista os alarmes que estão definidos",
+        "scenario": "alarm",
+        "intent": "alarm_query"
+      },
+      {
+        "id": "11871",
+        "utt": "recomenda um filme em exibição na minha área",
+        "scenario": "recommendation",
+        "intent": "recommendation_movies"
+      },
+      {
+        "id": "13548",
+        "utt": "ligar a t. v.",
+        "scenario": "iot",
+        "intent": "iot_wemo_on"
+      },
+      {
+        "id": "1256",
+        "utt": "qual é a anedota mais engraçada que conheces",
+        "scenario": "general",
+        "intent": "general_joke"
+      },
+      {
+        "id": "15056",
+        "utt": "quantos anos tem o mais novo namorado de emma watson",
+        "scenario": "qa",
+        "intent": "qa_factoid"
+      },
+      {
+        "id": "6980",
+        "utt": "dá me lista de afazeres",
+        "scenario": "calendar",
+        "intent": "calendar_query"
+      },
+      {
+        "id": "1804",
+        "utt": "mais luzes",
+        "scenario": "iot",
+        "intent": "iot_hue_lightup"
+      },
+      {
+        "id": "8182",
+        "utt": "pode apagar a consulta no dentista",
+        "scenario": "calendar",
+        "intent": "calendar_remove"
+      },
+      {
+        "id": "9897",
+        "utt": "tocar luís de camões lusíadas",
+        "scenario": "play",
+        "intent": "play_audiobook"
+      },
+      {
+        "id": "5917",
+        "utt": "faz um café por favor",
+        "scenario": "iot",
+        "intent": "iot_coffee"
+      },
+      {
+        "id": "12054",
+        "utt": "o que se passa na cidade",
+        "scenario": "recommendation",
+        "intent": "recommendation_events"
+      },
+      {
+        "id": "12869",
+        "utt": "relatório de transito",
+        "scenario": "transport",
+        "intent": "transport_traffic"
+      },
+      {
+        "id": "1217",
+        "utt": "alexa muda a iluminação para azul",
+        "scenario": "iot",
+        "intent": "iot_hue_lightchange"
+      },
+      {
+        "id": "14029",
+        "utt": "qual é a taxa de câmbio entre dólar americano e o euro",
+        "scenario": "qa",
+        "intent": "qa_currency"
+      },
+      {
+        "id": "12814",
+        "utt": "reserva por favor um bilhete do porto para lisboa na terça-feira",
+        "scenario": "transport",
+        "intent": "transport_ticket"
+      },
+      {
+        "id": "15321",
+        "utt": "alguém comentou o meu estado",
+        "scenario": "social",
+        "intent": "social_query"
+      },
+      {
+        "id": "9565",
+        "utt": "toca rádio com músicas sem parar",
+        "scenario": "play",
+        "intent": "play_radio"
+      },
+      {
+        "id": "2647",
+        "utt": "poderias por favor criar um canal na pandora para o rui veloso",
+        "scenario": "music",
+        "intent": "music_settings"
+      },
+      {
+        "id": "11903",
+        "utt": "procura por lojas locais",
+        "scenario": "recommendation",
+        "intent": "recommendation_locations"
+      },
+      {
+        "id": "2605",
+        "utt": "tocar a minha música favorita agora",
+        "scenario": "play",
+        "intent": "play_music"
+      },
+      {
+        "id": "150",
+        "utt": "eu gosto desta música",
+        "scenario": "music",
+        "intent": "music_likeness"
+      },
+      {
+        "id": "3435",
+        "utt": "apaga o último alarme",
+        "scenario": "alarm",
+        "intent": "alarm_remove"
+      },
+      {
+        "id": "5997",
+        "utt": "que horas são no fuso horário central",
+        "scenario": "datetime",
+        "intent": "datetime_query"
+      },
+      {
+        "id": "15587",
+        "utt": "abre as publicações da galeria de fotos por nome",
+        "scenario": "social",
+        "intent": "social_post"
+      },
+      {
+        "id": "5204",
+        "utt": "converter oito horas da manhã em nova iorque para horas atuais em lisboa",
+        "scenario": "datetime",
+        "intent": "datetime_convert"
+      },
+      {
+        "id": "17111",
+        "utt": "informações de contacto do sérgio",
+        "scenario": "email",
+        "intent": "email_querycontact"
+      },
+      {
+        "id": "13035",
+        "utt": "quanto é duzentos a dividir por dez",
+        "scenario": "qa",
+        "intent": "qa_maths"
+      },
+      {
+        "id": "1374",
+        "utt": "podes aumentar o volume",
+        "scenario": "audio",
+        "intent": "audio_volume_up"
+      },
+      {
+        "id": "12366",
+        "utt": "há algum comboio de ligação entre londres e paris e a que horas",
+        "scenario": "transport",
+        "intent": "transport_query"
+      },
+      {
+        "id": "5988",
+        "utt": "ajustar as luzes para um nível mais baixo",
+        "scenario": "iot",
+        "intent": "iot_hue_lightdim"
+      },
+      {
+        "id": "12963",
+        "utt": "qual é a definição de forense",
+        "scenario": "qa",
+        "intent": "qa_definition"
+      },
+      {
+        "id": "286",
+        "utt": "acender as luzes na cozinha",
+        "scenario": "iot",
+        "intent": "iot_hue_lighton"
+      },
+      {
+        "id": "12213",
+        "utt": "chama um táxi daqui para o aeroporto",
+        "scenario": "transport",
+        "intent": "transport_taxi"
+      },
+      {
+        "id": "11053",
+        "utt": "elimina a lista google",
+        "scenario": "lists",
+        "intent": "lists_remove"
+      },
+      {
+        "id": "5652",
+        "utt": "desliga o dispositivo shelly",
+        "scenario": "iot",
+        "intent": "iot_wemo_off"
+      },
+      {
+        "id": "17051",
+        "utt": "quero ver email novo",
+        "scenario": "email",
+        "intent": "email_query"
+      },
+      {
+        "id": "6112",
+        "utt": "ei pedir duas asinhas de frango com batata frita do restaurante chi fu",
+        "scenario": "takeaway",
+        "intent": "takeaway_order"
+      },
+      {
+        "id": "3021",
+        "utt": "pizzaria caprichosa tem takeaway disponível",
+        "scenario": "takeaway",
+        "intent": "takeaway_query"
+      },
+      {
+        "id": "10399",
+        "utt": "joga xadrez comigo por favor",
+        "scenario": "play",
+        "intent": "play_game"
+      },
+      {
+        "id": "3785",
+        "utt": "desligar a luz da casa de banho",
+        "scenario": "iot",
+        "intent": "iot_hue_lightoff"
+      },
+      {
+        "id": "3986",
+        "utt": "definir um alarme para as seis da manhã",
+        "scenario": "alarm",
+        "intent": "alarm_set"
+      },
+      {
+        "id": "8960",
+        "utt": "criar alerta à noite para a próxima reunião",
+        "scenario": "calendar",
+        "intent": "calendar_set"
+      },
+      {
+        "id": "16282",
+        "utt": "enviar um email para a minha assistente clara a cancelar todas as marcações para amanhã",
+        "scenario": "email",
+        "intent": "email_sendemail"
+      },
+      {
+        "id": "10738",
+        "utt": "pode juntar um produto à minha lista de mercearia",
+        "scenario": "lists",
+        "intent": "lists_createoradd"
+      },
+      {
+        "id": "10957",
+        "utt": "lembrar de quantas listas eu tenho",
+        "scenario": "lists",
+        "intent": "lists_query"
+      },
+      {
+        "id": "14555",
+        "utt": "avisa-me sobre o preço das ações desta empresa",
+        "scenario": "qa",
+        "intent": "qa_stock"
+      },
+      {
+        "id": "2355",
+        "utt": "de que filme a música vem qual é o nome da música",
+        "scenario": "music",
+        "intent": "music_query"
+      },
+      {
+        "id": "3809",
+        "utt": "baixa o volume da coluna",
+        "scenario": "audio",
+        "intent": "audio_volume_down"
+      },
+      {
+        "id": "2056",
+        "utt": "nunca mais quero ouvir aquela música outra vez",
+        "scenario": "music",
+        "intent": "music_dislikeness"
+      },
+      {
+        "id": "4638",
+        "utt": "alterar as definições do volume no negativo alexa",
+        "scenario": "audio",
+        "intent": "audio_volume_other"
+      },
+      {
+        "id": "11286",
+        "utt": "põe o podcast tubo de ensaio",
+        "scenario": "play",
+        "intent": "play_podcasts"
+      },
+      {
+        "id": "2208",
+        "utt": "uuuh",
+        "scenario": "general",
+        "intent": "general_quirky"
+      },
+      {
+        "id": "5465",
+        "utt": "posso usar as minhas sandálias hoje",
+        "scenario": "weather",
+        "intent": "weather_query"
+      },
+      {
+        "id": "16694",
+        "utt": "localize o email do giant eagle e coloque na minha lista de contatos",
+        "scenario": "email",
+        "intent": "email_addcontact"
+      },
+      {
+        "id": "10031",
+        "utt": "preciso de uma receita com ingredientes da minha lista de compras",
+        "scenario": "cooking",
+        "intent": "cooking_recipe"
+      },
+      {
+        "id": "864",
+        "utt": "robot aspira a sala de estar agora",
+        "scenario": "iot",
+        "intent": "iot_cleaning"
+      },
+      {
+        "id": "3582",
+        "utt": "silencia por favor",
+        "scenario": "audio",
+        "intent": "audio_volume_mute"
+      },
+      {
+        "id": "1294",
+        "utt": "faça um resumo das notícias sobre o globo de ouro",
+        "scenario": "news",
+        "intent": "news_query"
+      },
+      {
+        "id": "1862",
+        "utt": "quando o meu alarme toca",
+        "scenario": "alarm",
+        "intent": "alarm_query"
+      },
+      {
+        "id": "11858",
+        "utt": "filmes com boas avaliações",
+        "scenario": "recommendation",
+        "intent": "recommendation_movies"
+      },
+      {
+        "id": "322",
+        "utt": "ativar a minha ficha",
+        "scenario": "iot",
+        "intent": "iot_wemo_on"
+      },
+      {
+        "id": "4216",
+        "utt": "conte me a mais engraçada piada alguma vez dita",
+        "scenario": "general",
+        "intent": "general_joke"
+      },
+      {
+        "id": "13974",
+        "utt": "onde está localizado laos",
+        "scenario": "qa",
+        "intent": "qa_factoid"
+      },
+      {
+        "id": "7927",
+        "utt": "o que é que eu tenho para fazer esta semana",
+        "scenario": "calendar",
+        "intent": "calendar_query"
+      },
+      {
+        "id": "5574",
+        "utt": "aumentar a iluminação na sala comum",
+        "scenario": "iot",
+        "intent": "iot_hue_lightup"
+      },
+      {
+        "id": "7680",
+        "utt": "eventos de golfe mês",
+        "scenario": "calendar",
+        "intent": "calendar_remove"
+      },
+      {
+        "id": "9844",
+        "utt": "continua o último capítulo do audiolivro que estava a ouvir",
+        "scenario": "play",
+        "intent": "play_audiobook"
+      },
+      {
+        "id": "4084",
+        "utt": "faz um café",
+        "scenario": "iot",
+        "intent": "iot_coffee"
+      },
+      {
+        "id": "11969",
+        "utt": "há algo de especial a acontecer perto daqui",
+        "scenario": "recommendation",
+        "intent": "recommendation_events"
+      },
+      {
+        "id": "12838",
+        "utt": "como está o trânsito neste momento",
+        "scenario": "transport",
+        "intent": "transport_traffic"
+      },
+      {
+        "id": "3674",
+        "utt": "gostaria que a cozinha estivesse noutra cor",
+        "scenario": "iot",
+        "intent": "iot_hue_lightchange"
+      },
+      {
+        "id": "13684",
+        "utt": "qual é o valor do dólar em i. n. r.",
+        "scenario": "qa",
+        "intent": "qa_currency"
+      },
+      {
+        "id": "12874",
+        "utt": "bilhete de comboio por favor",
+        "scenario": "transport",
+        "intent": "transport_ticket"
+      },
+      {
+        "id": "15205",
+        "utt": "notificar-me da atualização do meu facebook a cada três horas",
+        "scenario": "social",
+        "intent": "social_query"
+      },
+      {
+        "id": "9519",
+        "utt": "liga qualquer estação f. m. de música pop",
+        "scenario": "play",
+        "intent": "play_radio"
+      },
+      {
+        "id": "4268",
+        "utt": "passa para a próxima música na lista",
+        "scenario": "music",
+        "intent": "music_settings"
+      },
+      {
+        "id": "11778",
+        "utt": "onde é que há um bom bar de vinhos perto de mim",
+        "scenario": "recommendation",
+        "intent": "recommendation_locations"
+      },
+      {
+        "id": "2108",
+        "utt": "toca na cabana junto à praia a seguir",
+        "scenario": "play",
+        "intent": "play_music"
+      },
+      {
+        "id": "4086",
+        "utt": "boa letra",
+        "scenario": "music",
+        "intent": "music_likeness"
+      },
+      {
+        "id": "2983",
+        "utt": "apaga o alarme programado",
+        "scenario": "alarm",
+        "intent": "alarm_remove"
+      },
+      {
+        "id": "4254",
+        "utt": "que horas são na costa leste dos estados unidos",
+        "scenario": "datetime",
+        "intent": "datetime_query"
+      },
+      {
+        "id": "15359",
+        "utt": "abre o tweet à apple a referir que a bateria do meu ipone está sempre em baixo",
+        "scenario": "social",
+        "intent": "social_post"
+      },
+      {
+        "id": "1266",
+        "utt": "são cinco da manhã em berlim que horas são agora",
+        "scenario": "datetime",
+        "intent": "datetime_convert"
+      },
+      {
+        "id": "17095",
+        "utt": "qual é o email do leónidas",
+        "scenario": "email",
+        "intent": "email_querycontact"
+      },
+      {
+        "id": "14757",
+        "utt": "dividir setenta e seis em duas partes",
+        "scenario": "qa",
+        "intent": "qa_maths"
+      },
+      {
+        "id": "4831",
+        "utt": "aumenta o volume da coluna",
+        "scenario": "audio",
+        "intent": "audio_volume_up"
+      },
+      {
+        "id": "12240",
+        "utt": "como estará o trânsito no meu regresso a casa às cinco",
+        "scenario": "transport",
+        "intent": "transport_query"
+      },
+      {
+        "id": "2263",
+        "utt": "mostra-me a cor no mínimo",
+        "scenario": "iot",
+        "intent": "iot_hue_lightdim"
+      },
+      {
+        "id": "13140",
+        "utt": "diga-me tudo sobre furacão",
+        "scenario": "qa",
+        "intent": "qa_definition"
+      },
+      {
+        "id": "12329",
+        "utt": "ligar para táxi amarelo",
+        "scenario": "transport",
+        "intent": "transport_taxi"
+      },
+      {
+        "id": "10895",
+        "utt": "elimina-o da minha lista",
+        "scenario": "lists",
+        "intent": "lists_remove"
+      },
+      {
+        "id": "4966",
+        "utt": "olá desligar a tomada da shelly",
+        "scenario": "iot",
+        "intent": "iot_wemo_off"
+      },
+      {
+        "id": "16563",
+        "utt": "olly verifica meu email",
+        "scenario": "email",
+        "intent": "email_query"
+      },
+      {
+        "id": "1516",
+        "utt": "pede uma pizza com salsicha da telepizza",
+        "scenario": "takeaway",
+        "intent": "takeaway_order"
+      },
+      {
+        "id": "2850",
+        "utt": "o restaurante portofino tem takeaway",
+        "scenario": "takeaway",
+        "intent": "takeaway_query"
+      },
+      {
+        "id": "10339",
+        "utt": "abre o jogo de xadrez por favor quero jogar contigo",
+        "scenario": "play",
+        "intent": "play_game"
+      },
+      {
+        "id": "428",
+        "utt": "desligar as luzes da casa de banho",
+        "scenario": "iot",
+        "intent": "iot_hue_lightoff"
+      },
+      {
+        "id": "8867",
+        "utt": "olly define um alarme lembrete",
+        "scenario": "alarm",
+        "intent": "alarm_set"
+      },
+      {
+        "id": "6902",
+        "utt": "definir um lembrete no próximo mês para mudança de óleo",
+        "scenario": "calendar",
+        "intent": "calendar_set"
+      },
+      {
+        "id": "16437",
+        "utt": "envia isto ao meu amigo por favor",
+        "scenario": "email",
+        "intent": "email_sendemail"
+      },
+      {
+        "id": "11146",
+        "utt": "juntar contactos de trabalho á minha lista de contactos",
+        "scenario": "lists",
+        "intent": "lists_createoradd"
+      },
+      {
+        "id": "10577",
+        "utt": "dá-me todas as minhas listas",
+        "scenario": "lists",
+        "intent": "lists_query"
+      },
+      {
+        "id": "14926",
+        "utt": "quanto custa para comprar ações da apple",
+        "scenario": "qa",
+        "intent": "qa_stock"
+      },
+      {
+        "id": "6013",
+        "utt": "quem é este na rádio",
+        "scenario": "music",
+        "intent": "music_query"
+      },
+      {
+        "id": "1639",
+        "utt": "por favor baixa o volume",
+        "scenario": "audio",
+        "intent": "audio_volume_down"
+      },
+      {
+        "id": "1076",
+        "utt": "não toques rock metal",
+        "scenario": "music",
+        "intent": "music_dislikeness"
+      },
+      {
+        "id": "4166",
+        "utt": "muda o volume para o máximo",
+        "scenario": "audio",
+        "intent": "audio_volume_other"
+      },
+      {
+        "id": "11257",
+        "utt": "olly põe o próximo album",
+        "scenario": "play",
+        "intent": "play_podcasts"
+      },
+      {
+        "id": "6282",
+        "utt": "vamos conversar",
+        "scenario": "general",
+        "intent": "general_quirky"
+      },
+      {
+        "id": "491",
+        "utt": "está frio lá fora",
+        "scenario": "weather",
+        "intent": "weather_query"
+      },
+      {
+        "id": "15987",
+        "utt": "adicionar este novo email com contacto",
+        "scenario": "email",
+        "intent": "email_addcontact"
+      },
+      {
+        "id": "10177",
+        "utt": "como cozinhar esparguete de abóbora",
+        "scenario": "cooking",
+        "intent": "cooking_recipe"
+      },
+      {
+        "id": "2517",
+        "utt": "como ligo o aspirador robot",
+        "scenario": "iot",
+        "intent": "iot_cleaning"
+      },
+      {
+        "id": "5550",
+        "utt": "tira o som",
+        "scenario": "audio",
+        "intent": "audio_volume_mute"
+      },
+      {
+        "id": "2316",
+        "utt": "alexa lê-me as manchetes das noticias",
+        "scenario": "news",
+        "intent": "news_query"
+      },
+      {
+        "id": "1483",
+        "utt": "que alarmes defini",
+        "scenario": "alarm",
+        "intent": "alarm_query"
+      },
+      {
+        "id": "12104",
+        "utt": "o panda do kung fu três",
+        "scenario": "recommendation",
+        "intent": "recommendation_movies"
+      },
+      {
+        "id": "4799",
+        "utt": "por favor liga a tomada de ficha wemo",
+        "scenario": "iot",
+        "intent": "iot_wemo_on"
+      },
+      {
+        "id": "1158",
+        "utt": "conta me uma anedota",
+        "scenario": "general",
+        "intent": "general_joke"
+      },
+      {
+        "id": "14877",
+        "utt": "quais são as condições climáticas nessa área",
+        "scenario": "qa",
+        "intent": "qa_factoid"
+      },
+      {
+        "id": "7314",
+        "utt": "o que se passa hoje",
+        "scenario": "calendar",
+        "intent": "calendar_query"
+      },
+      {
+        "id": "5727",
+        "utt": "aumentar a luz no corredor",
+        "scenario": "iot",
+        "intent": "iot_hue_lightup"
+      },
+      {
+        "id": "7878",
+        "utt": "apaga o meu calendário",
+        "scenario": "calendar",
+        "intent": "calendar_remove"
+      },
+      {
+        "id": "9718",
+        "utt": "continua os lusíadas",
+        "scenario": "play",
+        "intent": "play_audiobook"
+      },
+      {
+        "id": "2512",
+        "utt": "como é que eu ponho a minha máquina de café para fazer café",
+        "scenario": "iot",
+        "intent": "iot_coffee"
+      },
+      {
+        "id": "11720",
+        "utt": "nadar",
+        "scenario": "recommendation",
+        "intent": "recommendation_events"
+      },
+      {
+        "id": "12672",
+        "utt": "como está o transito na cidade",
+        "scenario": "transport",
+        "intent": "transport_traffic"
+      },
+      {
+        "id": "3543",
+        "utt": "eu quero que luz seja um pouco avermelhada",
+        "scenario": "iot",
+        "intent": "iot_hue_lightchange"
+      },
+      {
+        "id": "14142",
+        "utt": "quanto é a libra esterlina britânica",
+        "scenario": "qa",
+        "intent": "qa_currency"
+      },
+      {
+        "id": "12883",
+        "utt": "compra um bilhete de comboio fim de semana de vinte e seis torres vedras para cascais",
+        "scenario": "transport",
+        "intent": "transport_ticket"
+      },
+      {
+        "id": "15511",
+        "utt": "mostra a minha mais recente atividade nas redes sociais",
+        "scenario": "social",
+        "intent": "social_query"
+      },
+      {
+        "id": "9629",
+        "utt": "ajuda-me a ouvir rádio por favor",
+        "scenario": "play",
+        "intent": "play_radio"
+      },
+      {
+        "id": "5911",
+        "utt": "repete as músicas",
+        "scenario": "music",
+        "intent": "music_settings"
+      },
+      {
+        "id": "11942",
+        "utt": "podes encontrar me uma loja de móveis perto de mim",
+        "scenario": "recommendation",
+        "intent": "recommendation_locations"
+      },
+      {
+        "id": "2962",
+        "utt": "por favor toca uma música de marco paulo",
+        "scenario": "play",
+        "intent": "play_music"
+      },
+      {
+        "id": "870",
+        "utt": "guardar opinião",
+        "scenario": "music",
+        "intent": "music_likeness"
+      },
+      {
+        "id": "399",
+        "utt": "apaga o primeiro alarme",
+        "scenario": "alarm",
+        "intent": "alarm_remove"
+      },
+      {
+        "id": "86",
+        "utt": "qual a data de hoje",
+        "scenario": "datetime",
+        "intent": "datetime_query"
+      },
+      {
+        "id": "15503",
+        "utt": "novo tweet ao serviço ao cliente amazon",
+        "scenario": "social",
+        "intent": "social_post"
+      },
+      {
+        "id": "4845",
+        "utt": "quantas horas de distância são entre a minha localização e nova york",
+        "scenario": "datetime",
+        "intent": "datetime_convert"
+      },
+      {
+        "id": "15946",
+        "utt": "encontrar o antónio silva nos meus contactos",
+        "scenario": "email",
+        "intent": "email_querycontact"
+      },
+      {
+        "id": "13122",
+        "utt": "qual é o factorial de dez",
+        "scenario": "qa",
+        "intent": "qa_maths"
+      },
+      {
+        "id": "1640",
+        "utt": "aumenta o volume",
+        "scenario": "audio",
+        "intent": "audio_volume_up"
+      },
+      {
+        "id": "12436",
+        "utt": "quanto tempo demora até ao aeroporto",
+        "scenario": "transport",
+        "intent": "transport_query"
+      },
+      {
+        "id": "5047",
+        "utt": "alexa por favor diminua as luzes da casa",
+        "scenario": "iot",
+        "intent": "iot_hue_lightdim"
+      },
+      {
+        "id": "14767",
+        "utt": "como descreverias uma bola",
+        "scenario": "qa",
+        "intent": "qa_definition"
+      },
+      {
+        "id": "12716",
+        "utt": "chama um uberpool para me levar ao hardrock café",
+        "scenario": "transport",
+        "intent": "transport_taxi"
+      },
+      {
+        "id": "10853",
+        "utt": "tira isso daí",
+        "scenario": "lists",
+        "intent": "lists_remove"
+      },
+      {
+        "id": "321",
+        "utt": "desativar minha okug",
+        "scenario": "iot",
+        "intent": "iot_wemo_off"
+      },
+      {
+        "id": "16719",
+        "utt": "avisar-me de quaisquer novos emails que tenha recebido",
+        "scenario": "email",
+        "intent": "email_query"
+      },
+      {
+        "id": "1830",
+        "utt": "quero comer algo picante",
+        "scenario": "takeaway",
+        "intent": "takeaway_order"
+      },
+      {
+        "id": "1247",
+        "utt": "preciso de saber se o mr. pizza entrega ao domicílio",
+        "scenario": "takeaway",
+        "intent": "takeaway_query"
+      },
+      {
+        "id": "10333",
+        "utt": "abrir xadrez",
+        "scenario": "play",
+        "intent": "play_game"
+      },
+      {
+        "id": "4077",
+        "utt": "desligar as luzes na cozinha",
+        "scenario": "iot",
+        "intent": "iot_hue_lightoff"
+      },
+      {
+        "id": "8731",
+        "utt": "define um lembrete para o evento do facebook que tenho de participar a sete de abril",
+        "scenario": "alarm",
+        "intent": "alarm_set"
+      },
+      {
+        "id": "7499",
+        "utt": "fazer novo agendamento para a reunião de amanhã",
+        "scenario": "calendar",
+        "intent": "calendar_set"
+      },
+      {
+        "id": "16028",
+        "utt": "olá siri inicia um email para um colega",
+        "scenario": "email",
+        "intent": "email_sendemail"
+      },
+      {
+        "id": "11157",
+        "utt": "por favor crair lista nova",
+        "scenario": "lists",
+        "intent": "lists_createoradd"
+      },
+      {
+        "id": "11426",
+        "utt": "lista mais visualizada",
+        "scenario": "lists",
+        "intent": "lists_query"
+      },
+      {
+        "id": "14090",
+        "utt": "actual taxa de câmbio do facebook",
+        "scenario": "qa",
+        "intent": "qa_stock"
+      },
+      {
+        "id": "2365",
+        "utt": "que música está na rádio",
+        "scenario": "music",
+        "intent": "music_query"
+      },
+      {
+        "id": "5481",
+        "utt": "baixa o volume",
+        "scenario": "audio",
+        "intent": "audio_volume_down"
+      },
+      {
+        "id": "1065",
+        "utt": "onde está a definição de volume",
+        "scenario": "audio",
+        "intent": "audio_volume_other"
+      },
+      {
+        "id": "11279",
+        "utt": "vai para o podcast e reproduz o próximo episódio em friends",
+        "scenario": "play",
+        "intent": "play_podcasts"
+      },
+      {
+        "id": "13464",
+        "utt": "porque estamos aqui",
+        "scenario": "general",
+        "intent": "general_quirky"
+      },
+      {
+        "id": "5433",
+        "utt": "vai estar de chuva mais tarde",
+        "scenario": "weather",
+        "intent": "weather_query"
+      },
+      {
+        "id": "16470",
+        "utt": "por favor adicionar este email aos meus contactos",
+        "scenario": "email",
+        "intent": "email_addcontact"
+      },
+      {
+        "id": "10171",
+        "utt": "qual é a receita para sopa de peixe",
+        "scenario": "cooking",
+        "intent": "cooking_recipe"
+      },
+      {
+        "id": "4173",
+        "utt": "ativar o aspirador",
+        "scenario": "iot",
+        "intent": "iot_cleaning"
+      },
+      {
+        "id": "4241",
+        "utt": "por favor pára de falar",
+        "scenario": "audio",
+        "intent": "audio_volume_mute"
+      },
+      {
+        "id": "1533",
+        "utt": "o que aconteceu nas notícias da c. n. n. hoje",
+        "scenario": "news",
+        "intent": "news_query"
+      },
+      {
+        "id": "4145",
+        "utt": "que alarmes defini para hoje",
+        "scenario": "alarm",
+        "intent": "alarm_query"
+      },
+      {
+        "id": "6376",
+        "utt": "diz me um bom filme iraniano de dois mil e dezasseis",
+        "scenario": "recommendation",
+        "intent": "recommendation_movies"
+      },
+      {
+        "id": "1551",
+        "utt": "ligar a shelly",
+        "scenario": "iot",
+        "intent": "iot_wemo_on"
+      },
+      {
+        "id": "1372",
+        "utt": "o que é uma boa piada",
+        "scenario": "general",
+        "intent": "general_joke"
+      },
+      {
+        "id": "14118",
+        "utt": "mostrar detalhes geográficos de pirâmides",
+        "scenario": "qa",
+        "intent": "qa_factoid"
+      },
+      {
+        "id": "6801",
+        "utt": "mostrar me as minhas reuniões nesta sexta feira",
+        "scenario": "calendar",
+        "intent": "calendar_query"
+      },
+      {
+        "id": "2075",
+        "utt": "quero mais luz",
+        "scenario": "iot",
+        "intent": "iot_hue_lightup"
+      },
+      {
+        "id": "6958",
+        "utt": "certificar que não existem eventos no meu calendário",
+        "scenario": "calendar",
+        "intent": "calendar_remove"
+      },
+      {
+        "id": "9768",
+        "utt": "continua a ler o audiolivro",
+        "scenario": "play",
+        "intent": "play_audiobook"
+      },
+      {
+        "id": "2753",
+        "utt": "preciso de uma chávena de café",
+        "scenario": "iot",
+        "intent": "iot_coffee"
+      },
+      {
+        "id": "11644",
+        "utt": "mostrar me eventos em braga",
+        "scenario": "recommendation",
+        "intent": "recommendation_events"
+      },
+      {
+        "id": "12675",
+        "utt": "é um semáforo",
+        "scenario": "transport",
+        "intent": "transport_traffic"
+      },
+      {
+        "id": "2350",
+        "utt": "põe cores escuras em vez de claras dentro de casa",
+        "scenario": "iot",
+        "intent": "iot_hue_lightchange"
+      },
+      {
+        "id": "14620",
+        "utt": "taxas de câmbio internacionais",
+        "scenario": "qa",
+        "intent": "qa_currency"
+      },
+      {
+        "id": "12339",
+        "utt": "compra um bilhete de comboio de apenas ida para terça-feira às nove da manhã",
+        "scenario": "transport",
+        "intent": "transport_ticket"
+      },
+      {
+        "id": "15304",
+        "utt": "alguém seguiu-me hoje no twitter",
+        "scenario": "social",
+        "intent": "social_query"
+      },
+      {
+        "id": "9352",
+        "utt": "põe o rádio por favor",
+        "scenario": "play",
+        "intent": "play_radio"
+      },
+      {
+        "id": "1710",
+        "utt": "mudar o modo da música para rock",
+        "scenario": "music",
+        "intent": "music_settings"
+      },
+      {
+        "id": "13630",
+        "utt": "qual é o zoológico mais perto de onde estou",
+        "scenario": "recommendation",
+        "intent": "recommendation_locations"
+      },
+      {
+        "id": "4152",
+        "utt": "por favor toca a música o barco vai de saída",
+        "scenario": "play",
+        "intent": "play_music"
+      },
+      {
+        "id": "5531",
+        "utt": "a música em segundo plano é legal",
+        "scenario": "music",
+        "intent": "music_likeness"
+      },
+      {
+        "id": "201",
+        "utt": "apaga o alarme que acabei de programar",
+        "scenario": "alarm",
+        "intent": "alarm_remove"
+      },
+      {
+        "id": "1537",
+        "utt": "mostra me as horas agora na alemanha",
+        "scenario": "datetime",
+        "intent": "datetime_query"
+      },
+      {
+        "id": "15197",
+        "utt": "poste no twitter minha visita ao japão",
+        "scenario": "social",
+        "intent": "social_post"
+      },
+      {
+        "id": "5332",
+        "utt": "diferença horária entre us e canadá",
+        "scenario": "datetime",
+        "intent": "datetime_convert"
+      },
+      {
+        "id": "16711",
+        "utt": "são os meus contactos maioritariamente femininos ou masculinos",
+        "scenario": "email",
+        "intent": "email_querycontact"
+      },
+      {
+        "id": "13552",
+        "utt": "quanto é seis a dividir por dois",
+        "scenario": "qa",
+        "intent": "qa_maths"
+      },
+      {
+        "id": "3590",
+        "utt": "fala mais alto",
+        "scenario": "audio",
+        "intent": "audio_volume_up"
+      },
+      {
+        "id": "12835",
+        "utt": "a que horas parte o comboio para o local",
+        "scenario": "transport",
+        "intent": "transport_query"
+      },
+      {
+        "id": "5349",
+        "utt": "alexa tornar a luz fraca",
+        "scenario": "iot",
+        "intent": "iot_hue_lightdim"
+      },
+      {
+        "id": "14690",
+        "utt": "ok google o que é um presidente",
+        "scenario": "qa",
+        "intent": "qa_definition"
+      },
+      {
+        "id": "12779",
+        "utt": "reserva o uber mais próximo",
+        "scenario": "transport",
+        "intent": "transport_taxi"
+      },
+      {
+        "id": "10579",
+        "utt": "redefinir a minha lista de locais",
+        "scenario": "lists",
+        "intent": "lists_remove"
+      },
+      {
+        "id": "4024",
+        "utt": "desligar",
+        "scenario": "iot",
+        "intent": "iot_wemo_off"
+      },
+      {
+        "id": "16666",
+        "utt": "tenho algum email recebido",
+        "scenario": "email",
+        "intent": "email_query"
+      },
+      {
+        "id": "2480",
+        "utt": "liga a pedir takeaway",
+        "scenario": "takeaway",
+        "intent": "takeaway_order"
+      },
+      {
+        "id": "4125",
+        "utt": "onde é que posso pedir um shot de tequila e comida mexicana para levar",
+        "scenario": "takeaway",
+        "intent": "takeaway_query"
+      },
+      {
+        "id": "10338",
+        "utt": "joga o jogo harry potter e a câmara dos segredos",
+        "scenario": "play",
+        "intent": "play_game"
+      },
+      {
+        "id": "2230",
+        "utt": "desligar a luz da cozinha",
+        "scenario": "iot",
+        "intent": "iot_hue_lightoff"
+      },
+      {
+        "id": "8741",
+        "utt": "programar um aviso para duas da tarde",
+        "scenario": "alarm",
+        "intent": "alarm_set"
+      },
+      {
+        "id": "8125",
+        "utt": "criar um evento de reunião em meu calendário",
+        "scenario": "calendar",
+        "intent": "calendar_set"
+      },
+      {
+        "id": "15995",
+        "utt": "enviar um e-mail à carolina sobre a reunião de orçamento",
+        "scenario": "email",
+        "intent": "email_sendemail"
+      },
+      {
+        "id": "10915",
+        "utt": "iniciar uma lista nova",
+        "scenario": "lists",
+        "intent": "lists_createoradd"
+      },
+      {
+        "id": "10759",
+        "utt": "lê-me a minha lista de compras",
+        "scenario": "lists",
+        "intent": "lists_query"
+      },
+      {
+        "id": "14644",
+        "utt": "preço da acção",
+        "scenario": "qa",
+        "intent": "qa_stock"
+      },
+      {
+        "id": "5615",
+        "utt": "qual é o nome da peça que estás a tocar",
+        "scenario": "music",
+        "intent": "music_query"
+      },
+      {
+        "id": "5219",
+        "utt": "por favor reduz o volume da coluna",
+        "scenario": "audio",
+        "intent": "audio_volume_down"
+      },
+      {
+        "id": "4155",
+        "utt": "muda o volume para trinta e cinco por cento",
+        "scenario": "audio",
+        "intent": "audio_volume_other"
+      },
+      {
+        "id": "11455",
+        "utt": "mude para a próxima seção",
+        "scenario": "play",
+        "intent": "play_podcasts"
+      },
+      {
+        "id": "6446",
+        "utt": "existe um tosquiador só de gatos na cidade",
+        "scenario": "general",
+        "intent": "general_quirky"
+      },
+      {
+        "id": "3784",
+        "utt": "dá me a previsão de tempo para o porto",
+        "scenario": "weather",
+        "intent": "weather_query"
+      },
+      {
+        "id": "16455",
+        "utt": "adicione um novo email para minnha lista de contatos matilda arroba gmail ponto com",
+        "scenario": "email",
+        "intent": "email_addcontact"
+      },
+      {
+        "id": "10053",
+        "utt": "como faço pizza",
+        "scenario": "cooking",
+        "intent": "cooking_recipe"
+      },
+      {
+        "id": "1941",
+        "utt": "limpar minha casa",
+        "scenario": "iot",
+        "intent": "iot_cleaning"
+      },
+      {
+        "id": "3812",
+        "utt": "silencia durante um quarto de hora",
+        "scenario": "audio",
+        "intent": "audio_volume_mute"
+      },
+      {
+        "id": "1301",
+        "utt": "falar-me sobre a nova política externa de antónio costa",
+        "scenario": "news",
+        "intent": "news_query"
+      },
+      {
+        "id": "5902",
+        "utt": "verificar se o alarme está programado para as seis da manhã",
+        "scenario": "alarm",
+        "intent": "alarm_query"
+      },
+      {
+        "id": "11987",
+        "utt": "procuras filmes perto de mim",
+        "scenario": "recommendation",
+        "intent": "recommendation_movies"
+      },
+      {
+        "id": "4618",
+        "utt": "ativar a tomada inteligente",
+        "scenario": "iot",
+        "intent": "iot_wemo_on"
+      },
+      {
+        "id": "4913",
+        "utt": "já conheces esta piada",
+        "scenario": "general",
+        "intent": "general_joke"
+      },
+      {
+        "id": "14653",
+        "utt": "qual é a população da rússia",
+        "scenario": "qa",
+        "intent": "qa_factoid"
+      },
+      {
+        "id": "9121",
+        "utt": "que dias tenho ocupados",
+        "scenario": "calendar",
+        "intent": "calendar_query"
+      },
+      {
+        "id": "2591",
+        "utt": "aumenta a luminosidade",
+        "scenario": "iot",
+        "intent": "iot_hue_lightup"
+      },
+      {
+        "id": "7890",
+        "utt": "eliminar cortar o cabelo hoje",
+        "scenario": "calendar",
+        "intent": "calendar_remove"
+      },
+      {
+        "id": "9767",
+        "utt": "põe o audiolivro dos lusíadas",
+        "scenario": "play",
+        "intent": "play_audiobook"
+      },
+      {
+        "id": "3138",
+        "utt": "faz-me um café com natas com sabor a caramelo e sal",
+        "scenario": "iot",
+        "intent": "iot_coffee"
+      },
+      {
+        "id": "11845",
+        "utt": "olly mostra me alguns eventos interessantes na zona do porto",
+        "scenario": "recommendation",
+        "intent": "recommendation_events"
+      },
+      {
+        "id": "12717",
+        "utt": "como está o trânsito neste momento",
+        "scenario": "transport",
+        "intent": "transport_traffic"
+      },
+      {
+        "id": "4826",
+        "utt": "mudar as luzes para cor de rosa",
+        "scenario": "iot",
+        "intent": "iot_hue_lightchange"
+      },
+      {
+        "id": "14763",
+        "utt": "quanto vale o dólar comparado ao euro",
+        "scenario": "qa",
+        "intent": "qa_currency"
+      },
+      {
+        "id": "5128",
+        "utt": "confirma um bilhete de viagem para a alemanha",
+        "scenario": "transport",
+        "intent": "transport_ticket"
+      },
+      {
+        "id": "15445",
+        "utt": "diz-me o que se passa pelo instagram",
+        "scenario": "social",
+        "intent": "social_query"
+      },
+      {
+        "id": "9364",
+        "utt": "sucessos de música",
+        "scenario": "play",
+        "intent": "play_radio"
+      },
+      {
+        "id": "11706",
+        "utt": "quais lojas tem próximas daqui",
+        "scenario": "recommendation",
+        "intent": "recommendation_locations"
+      },
+      {
+        "id": "5318",
+        "utt": "toca músicas do carlos paredes",
+        "scenario": "play",
+        "intent": "play_music"
+      },
+      {
+        "id": "5198",
+        "utt": "avalie esta música com cinco estrelas",
+        "scenario": "music",
+        "intent": "music_likeness"
+      },
+      {
+        "id": "2985",
+        "utt": "cancelar o alarme",
+        "scenario": "alarm",
+        "intent": "alarm_remove"
+      },
+      {
+        "id": "5774",
+        "utt": "tempo atual em lisboa",
+        "scenario": "datetime",
+        "intent": "datetime_query"
+      },
+      {
+        "id": "15401",
+        "utt": "abrir twitter enviar mensagem",
+        "scenario": "social",
+        "intent": "social_post"
+      },
+      {
+        "id": "5523",
+        "utt": "converter o horário de oito e trinta gtm mais quatro para gmt mais cinco e trinta",
+        "scenario": "datetime",
+        "intent": "datetime_convert"
+      },
+      {
+        "id": "16907",
+        "utt": "número de telefone do jaime",
+        "scenario": "email",
+        "intent": "email_querycontact"
+      },
+      {
+        "id": "13192",
+        "utt": "qual é a raíz quadrade de seiscentos e vinte e cinco",
+        "scenario": "qa",
+        "intent": "qa_maths"
+      },
+      {
+        "id": "4702",
+        "utt": "por favor liga as minhas colunas para o máximo",
+        "scenario": "audio",
+        "intent": "audio_volume_up"
+      },
+      {
+        "id": "12629",
+        "utt": "a que horas parte o primeiro comboio de castelo branco",
+        "scenario": "transport",
+        "intent": "transport_query"
+      },
+      {
+        "id": "5201",
+        "utt": "diminuir as minhas luzes para um nível de luminosidade mais baixo",
+        "scenario": "iot",
+        "intent": "iot_hue_lightdim"
+      },
+      {
+        "id": "12986",
+        "utt": "verificar definição de caprichoso",
+        "scenario": "qa",
+        "intent": "qa_definition"
+      },
+      {
+        "id": "12553",
+        "utt": "reserve um táxi para localização",
+        "scenario": "transport",
+        "intent": "transport_taxi"
+      },
+      {
+        "id": "10508",
+        "utt": "remover artigo da lista",
+        "scenario": "lists",
+        "intent": "lists_remove"
+      },
+      {
+        "id": "5888",
+        "utt": "desligar por favor",
+        "scenario": "iot",
+        "intent": "iot_wemo_off"
+      },
+      {
+        "id": "16648",
+        "utt": "por favor vericar os meus emails para mim",
+        "scenario": "email",
+        "intent": "email_query"
+      },
+      {
+        "id": "89",
+        "utt": "podes pedir sushi para o jantar de hoje à noite",
+        "scenario": "takeaway",
+        "intent": "takeaway_order"
+      },
+      {
+        "id": "3671",
+        "utt": "posso levar a cabo com este restaurante",
+        "scenario": "takeaway",
+        "intent": "takeaway_query"
+      },
+      {
+        "id": "10308",
+        "utt": "jogar ping pong",
+        "scenario": "play",
+        "intent": "play_game"
+      },
+      {
+        "id": "4347",
+        "utt": "apagar as luzes em funcionamento",
+        "scenario": "iot",
+        "intent": "iot_hue_lightoff"
+      },
+      {
+        "id": "3694",
+        "utt": "preciso de um alarme definido para amanhã às cinco e meia da manhã",
+        "scenario": "alarm",
+        "intent": "alarm_set"
+      },
+      {
+        "id": "8992",
+        "utt": "mostra reuniões",
+        "scenario": "calendar",
+        "intent": "calendar_set"
+      },
+      {
+        "id": "16162",
+        "utt": "enviar resposta",
+        "scenario": "email",
+        "intent": "email_sendemail"
+      },
+      {
+        "id": "10600",
+        "utt": "por favor atualiza a minha lista de mercearia com um pacote de leite magro",
+        "scenario": "lists",
+        "intent": "lists_createoradd"
+      },
+      {
+        "id": "11174",
+        "utt": "mostrar todas as listas neste dispositivo",
+        "scenario": "lists",
+        "intent": "lists_query"
+      },
+      {
+        "id": "14874",
+        "utt": "verifica o preço das acções da e. d. p.",
+        "scenario": "qa",
+        "intent": "qa_stock"
+      },
+      {
+        "id": "6014",
+        "utt": "que artista é este",
+        "scenario": "music",
+        "intent": "music_query"
+      },
+      {
+        "id": "1048",
+        "utt": "baixa o volume da coluna",
+        "scenario": "audio",
+        "intent": "audio_volume_down"
+      },
+      {
+        "id": "11442",
+        "utt": "reproduz o mais recente podcast do rui unas por favor",
+        "scenario": "play",
+        "intent": "play_podcasts"
+      },
+      {
+        "id": "14246",
+        "utt": "como é que se pode arranjar basalto",
+        "scenario": "general",
+        "intent": "general_quirky"
+      },
+      {
+        "id": "4486",
+        "utt": "dá me a previsão do tempo para a próxima semana",
+        "scenario": "weather",
+        "intent": "weather_query"
+      },
+      {
+        "id": "15747",
+        "utt": "adicionar o email desta pessoa",
+        "scenario": "email",
+        "intent": "email_addcontact"
+      },
+      {
+        "id": "10220",
+        "utt": "que ingredientes preciso para confecionar uma bolo grande",
+        "scenario": "cooking",
+        "intent": "cooking_recipe"
+      },
+      {
+        "id": "2960",
+        "utt": "iniciar a aspirar",
+        "scenario": "iot",
+        "intent": "iot_cleaning"
+      },
+      {
+        "id": "3837",
+        "utt": "tira o som da música",
+        "scenario": "audio",
+        "intent": "audio_volume_mute"
+      },
+      {
+        "id": "441",
+        "utt": "quais são as últimas manchetes de notícias",
+        "scenario": "news",
+        "intent": "news_query"
+      },
+      {
+        "id": "3162",
+        "utt": "mostrar os alarmes que eu defini",
+        "scenario": "alarm",
+        "intent": "alarm_query"
+      }
+    ]
+  },
+  "environment": {
+    "mhl": "mhl 3.5.1",
+    "mhl_sha256": "98ef4653c17a5c2eebefc7ec498038f99fd705bb3f807ffa4db99fd590cd1e91",
+    "mhl_model_google": "0.1.0",
+    "extensions_lock": {
+      "lockfile_version": 2,
+      "extensions": {
+        "mhl.model.google": {
+          "version": "0.1.0",
+          "sha256": "c081901468b15a29e923536827f0f4f07353c23d4b350164fd2c8ba27acd2710",
+          "package_sha256": "b5e3c9b638686e0a29be50b0421da0ffef6bc4c159015625f3de0682805c94a8",
+          "source": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.4.0/mhl-model-google.tar.gz#sha256=7ccf690bbea01e35f29ad94b7eb744a26e9ea9b23521c9bdfdba05cc719cd14f"
+        }
+      }
+    },
+    "official_list_sha256": "a4bcacf709473e9c0a74529f1e3e6d255a212a43f01d8e14ccb9878d313a7032",
+    "python": "3.13.9",
+    "python_build": "3.13.9 (main, Oct 28 2025, 12:10:42) [Clang 20.1.4 ]",
+    "langgraph": "1.2.25",
+    "langgraph_checkpoint_sqlite": "3.1.3",
+    "packages": [
+      "aiosqlite==0.22.1",
+      "annotated-types==0.8.0",
+      "anyio==4.16.0",
+      "certifi==2026.11.20",
+      "charset-normalizer==3.5.3",
+      "distro==1.9.0",
+      "h11==0.16.0",
+      "httpcore2==2.18.1",
+      "httpcore==1.0.9",
+      "httpx2==2.18.1",
+      "httpx==0.29.0",
+      "idna==3.21",
+      "jsonpatch==1.48",
+      "jsonpointer==3.12",
+      "langchain-core==1.9.2",
+      "langchain-protocol==0.0.22",
+      "langgraph-checkpoint-sqlite==3.1.3",
+      "langgraph-checkpoint==4.3.2",
+      "langgraph-prebuilt==1.1.3",
+      "langgraph-sdk==0.4.14",
+      "langgraph==1.2.25",
+      "langsmith==0.16.10",
+      "orjson==3.13.0",
+      "ormsgpack==1.13.1",
+      "packaging==26.4",
+      "pydantic==2.14.4",
+      "pydantic_core==2.50.5",
+      "pyyaml==6.0.4",
+      "requests-toolbelt==1.0.0",
+      "requests==2.34.2",
+      "sniffio==1.3.1",
+      "sqlite-vec==0.1.9",
+      "tenacity==9.2.1",
+      "truststore==0.10.5",
+      "typing-inspection==0.4.5",
+      "typing_extensions==4.16.0",
+      "urllib3==2.8.0",
+      "uuid_utils==0.20.0",
+      "websockets==17.4",
+      "xxhash==4.1.0",
+      "zstandard==0.26.0"
+    ],
+    "packages_sha256": "df9047ae6a79505565d181e1ceeaf622ccfbb57766f956c9e99b6d515d744373",
+    "os": "Linux 6.18.65-130.183.amzn2023.x86_64",
+    "os_release": "Amazon Linux 2023.12.20261204",
+    "machine": "x86_64",
+    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
+    "cpu_details": {
+      "Vendor ID": "GenuineIntel",
+      "Model name": "Intel(R) Xeon(R) Platinum 8488C",
+      "BIOS Model name": "Intel(R) Xeon(R) Platinum 8488C",
+      "Thread(s) per core": "1",
+      "Core(s) per socket": "4",
+      "Socket(s)": "1",
+      "L2 cache": "8 MiB (4 instances)",
+      "L3 cache": "105 MiB (1 instance)"
+    },
+    "cores": 4,
+    "memory": {
+      "MemTotal": "16082248 kB",
+      "SwapTotal": "0 kB"
+    },
+    "affinity": {
+      "harness": "0",
+      "workload": "1-3"
+    },
+    "clocksource": "tsc",
+    "transparent_hugepage": "always [madvise] never",
+    "work_dir_fs": "xfs",
+    "ec2": {
+      "instance_type": "c7i.2xlarge",
+      "ami_id": "ami-0ce4f1126caa48782",
+      "region": "sa-east-1",
+      "availability_zone": "sa-east-1a"
+    },
+    "repo_commit": "b4534cd7d0574e2d005bbfbc178f1217a1701903",
+    "provenance": {
+      "release": "v3.5.1",
+      "asset": "mhl-3.5.1-linux-amd64.tar.gz",
+      "asset_sha256": "b58848a774ebc5964326ab866398e8bac708b34f297e05d44bad3ee71e6dbf5a",
+      "checksums_sha256": "eefc016543fed0cc059278d5fdab25eccdd9884200a87fdfc37b88de6c3094b9",
+      "uv": "0.9.8",
+      "python": "3.13.9"
+    }
+  },
+  "variants": {
+    "mhl": {
+      "engine": "mhl",
+      "label": "MHL",
+      "agent_cache": false
+    },
+    "mhl-cache": {
+      "engine": "mhl",
+      "label": "MHL + cache de agente",
+      "agent_cache": true
+    },
+    "langgraph": {
+      "engine": "langgraph",
+      "label": "LangGraph",
+      "agent_cache": false
+    },
+    "langgraph-cache": {
+      "engine": "langgraph",
+      "label": "LangGraph + cache de nó",
+      "agent_cache": true
+    }
+  },
+  "load": {
+    "overhead": {
+      "start": [
+        0.87,
+        0.25,
+        0.08
+      ]
+    },
+    "scaling": {
+      "start": [
+        0.76,
+        0.29,
+        0.11
+      ]
+    },
+    "resume": {
+      "start": [
+        1.14,
+        0.8,
+        0.38
+      ]
+    },
+    "quality": {
+      "start": [
+        0.48,
+        0.65,
+        0.39
+      ]
+    },
+    "end": [
+      0.04,
+      0.05,
+      0.0
+    ]
+  },
+  "finished_at": "2026-12-08T22:23:44+00:00",
+  "duration_s": 5714.8,
+  "interrupted": true,
+  "gemini_api_calls": 880
+}

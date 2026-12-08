@@ -10,7 +10,7 @@ playground runs the MHL runtime compiled to WebAssembly in a browser worker.
 | `examples.html`, `examples-runner.js` | Six examples that run in the browser, including a resumable approval and contract tests. The model-backed refinement example runs in a terminal. |
 | `docs.html` | Architecture diagram and index of task guides, the language reference, and advanced documentation. |
 | `why-mhl.html` | Comparison with framework-based orchestration and an overview of how MHL works with agent harnesses, including capability gaps. |
-| `benchmark.html`, `benchmark-en.html` | Portuguese and English reports from the MHL × LangGraph run of 2026-12-08, with interactive charts, workflow source, methodology, and raw results. Both pages share the benchmark styles, chart script, and data files. |
+| `benchmark.html`, `benchmark-en.html` | Portuguese and English MHL × LangGraph comparison of four AWS runs on x86 and Graviton on 2026-12-08, with charts, architecture diagrams, methodology, cost estimates, and raw results. Both pages share the benchmark styles, chart script, and data files. |
 | `home.css`, `home.js` | Responsive layout, light/dark themes, en/pt translation, and copy controls for the introductory pages. Reuses the playground tokenizer without its editor UI. |
 | `home-redirects.js` | Compatibility redirects for links to sections previously hosted on the homepage. |
 | `home.test.cjs` | Checks navigation, links, copy targets and legacy fragments. Optional runtime checks run the first workflow, routing, loop ceilings, fan-out/wait policies, parallel steps, pause/resume, and typed contracts. |
@@ -112,10 +112,10 @@ report a parse or "not found" error and are fine.)
 
 The GitHub Pages workflow builds the runtime assets before uploading `docs/site`.
 
-`benchmark.html` uses the sections from the generated report in
-`benchmark/runs/20261208-135435/report.html`. `benchmark-en.html` translates the
-same snapshot and uses the same section anchors. Keep both pages in sync when
-updating the report. The published data in
-`benchmarks/20261208-135435/` include the original results, the MASSIVE license,
-and the manifest with `environment.mhl_path` removed. For future runs, follow
-the instructions in [the benchmark README](../../benchmark/README.md).
+`benchmark.html` integrates the full comparative report from
+`benchmark/runs/aws-relatorio-20261208/relatorio.html`. `benchmark-en.html`
+translates the same snapshot and uses the same section anchors. The four
+`benchmarks/aws-*/` directories hold the manifests and raw results. The
+previous Mac run's data and the shared MASSIVE license are in
+`benchmarks/20261208-135435/`. See the [benchmark README](../../benchmark/README.md)
+for running the harness again.

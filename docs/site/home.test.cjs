@@ -86,8 +86,12 @@ test('both benchmark languages share section links and published run data', () =
   const runsOf = html => [...new Set([...html.matchAll(/href="(benchmarks\/[\w.-]+)\/manifest\.json"/g)]
     .map(([, run]) => run))].sort();
   const runs = runsOf(portuguese);
-  assert.ok(runs.length > 0);
+  assert.equal(runs.filter(run => run.startsWith('benchmarks/aws-')).length, 4);
+  assert.ok(runs.includes('benchmarks/20261208-135435'));
   assert.deepEqual(runsOf(english), runs);
+  for (const page of [english, portuguese]) {
+    assert.ok(page.includes('href="benchmarks/20261208-135435/MASSIVE-LICENSE.txt"'));
+  }
   // What a run must never publish: local paths, AWS account and instance ids, private
   // addresses and hostnames, API keys.
   const leaks = [
@@ -100,7 +104,7 @@ test('both benchmark languages share section links and published run data', () =
   ];
   for (const run of runs) {
     for (const page of [english, portuguese]) {
-      for (const file of ['manifest.json', 'results.jsonl', 'MASSIVE-LICENSE.txt']) {
+      for (const file of ['manifest.json', 'results.jsonl']) {
         assert.ok(page.includes('href="' + run + '/' + file + '"'), run + '/' + file);
       }
     }
@@ -112,6 +116,19 @@ test('both benchmark languages share section links and published run data', () =
     assert.ok(!Object.hasOwn(manifest.environment, 'mhl_path'), run);
     const rows = raw.results.trim().split('\n').map(line => JSON.parse(line));
     assert.deepEqual(new Set(rows.map(row => row.suite)), new Set(manifest.suites), run);
+  }
+});
+
+test('both AWS benchmark pages include all sections, tables, charts, and architecture diagrams', () => {
+  const sections = ['resumo', 'rodadas', 'metodologia', 'arquitetura', 'sobrecarga', 'escala', 'retomada',
+    'qualidade', 'memoria', 'cpu', 'tokens', 'custo', 'limites', 'fontes'];
+  for (const file of benchmarkPages) {
+    const html = read(file);
+    assert.deepEqual([...html.matchAll(/<section id="([^"]+)"/g)].map(([, id]) => id), sections, file);
+    assert.equal([...html.matchAll(/<table\b/g)].length, 11, file);
+    assert.equal([...html.matchAll(/<svg class="chart"/g)].length, 13, file);
+    assert.equal([...html.matchAll(/<svg class="diagram"/g)].length, 3, file);
+    assert.equal([...html.matchAll(/\bdata-tip="/g)].length, 249, file);
   }
 });
 

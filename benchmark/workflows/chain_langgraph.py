@@ -9,6 +9,8 @@ from typing import Annotated, TypedDict
 from urllib.request import Request, urlopen
 
 from langgraph.checkpoint.sqlite import SqliteSaver
+
+from checkpoint_db import checkpoint_db
 from langgraph.graph import END, START, StateGraph
 
 
@@ -45,11 +47,14 @@ def main():
     builder.add_edge(previous, END)
     config = {"configurable": {"thread_id": "benchmark"}}
     executed = []
-    with SqliteSaver.from_conn_string("state.sqlite") as saver:
-        graph = builder.compile(checkpointer=saver)
+    conn = checkpoint_db("state.sqlite")
+    try:
+        graph = builder.compile(checkpointer=SqliteSaver(conn))
         for update in graph.stream(inputs, config, stream_mode="updates", durability="sync"):
             executed.extend(name for name in update if not name.startswith("__"))
         values = graph.get_state(config).values
+    finally:
+        conn.close()
     print(json.dumps({"ok": True, "executed": executed, "vars": values}))
     return 0
 

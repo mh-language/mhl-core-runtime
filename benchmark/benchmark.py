@@ -254,6 +254,7 @@ class Context:
                     and not k.startswith("AWS_")}
         self.env.setdefault("HOME", str(Path.home()))
         self.env.update(BENCH_GATEWAY=gateway.url, BENCH_MODEL=gateway.model,
+                        BENCH_SQLITE_SYNC=args.langgraph_sync.upper(),
                         MHL_BUNDLED_EXTENSIONS=str(args.extensions_dir), NO_PROXY="127.0.0.1,localhost",
                         no_proxy="127.0.0.1,localhost", LANGSMITH_TRACING="false",
                         LANGCHAIN_TRACING_V2="false")
@@ -688,6 +689,9 @@ def parse_args(argv=None):
     parser.add_argument("--cpus-harness", help="CPUs do harness e do gateway (ex.: 0)")
     parser.add_argument("--cpus-workload", help="CPUs dos orquestradores, via taskset (ex.: 1-3)")
     parser.add_argument("--work-dir", type=Path, help="onde ficam os diretórios de cada execução")
+    parser.add_argument("--langgraph-sync", choices=("normal", "full"), default="normal",
+                        help="PRAGMA synchronous do SQLite do LangGraph: normal = a garantia do MHL "
+                             "(sobrevive à queda do processo), full = fsync a cada checkpoint")
     parser.add_argument("--source-commit", default=os.environ.get("BENCH_SOURCE_COMMIT"),
                         help="commit do código do benchmark, quando ele chega sem .git")
     parser.add_argument("--provenance", type=Path,
@@ -755,6 +759,7 @@ def main(argv=None) -> int:
                    "sim_latency_ms": args.sim_latency_ms, "quality_cases": args.quality_cases,
                    "max_calls": args.max_calls, "model": args.model, "warmup": args.warmup,
                    "order": args.order, "order_seed": args.order_seed,
+                   "langgraph_sqlite_synchronous": args.langgraph_sync.upper(),
                    "memory_method": args.memory_method,
                    "cpus": {"harness": args.cpus_harness, "workload": args.cpus_workload},
                    "calibration": calibration, "equivalence_margin_pp": EQUIVALENCE_MARGIN_PP,
