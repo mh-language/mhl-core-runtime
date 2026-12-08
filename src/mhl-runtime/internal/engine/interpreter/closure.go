@@ -85,7 +85,9 @@ func invokeClosureWithValues(c *Closure, args []any, depth int) (any, error) {
 }
 
 // callCtx builds the evalCtx a closure body runs in: the defining context's
-// program/stores/scopes, but with env swapped for the per-call one.
+// program/stores/scopes and Go context, but with env swapped for the per-call
+// one. The Go context is read now, not when the closure was made, so a span
+// the defining context has since entered (enterSpan) parents the body's work.
 func (c *Closure) callCtx(callEnv Env) *evalCtx {
 	return &evalCtx{
 		prog:         c.definingCtx.prog,
@@ -103,6 +105,7 @@ func (c *Closure) callCtx(callEnv Env) *evalCtx {
 		constNames:   c.definingCtx.constNames,
 		registry:     c.definingCtx.registry,
 		prompts:      promptsOf(c.definingCtx),
+		goctx:        c.definingCtx.goctx,
 	}
 }
 

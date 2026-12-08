@@ -96,9 +96,10 @@ type evalCtx struct {
 	// `describe` block, a stop_when condition), where `self` has no meaning.
 	selfTool *ast.Tool
 	// goctx is the Go context governing blocking work started from this
-	// evaluation — today only an agent subprocess/HTTP call (see
-	// runAgentAttempt in agent.go). It is nil on the many evalCtx literals
-	// built outside a pipeline run (tool method childCtx, describe blocks,
+	// evaluation — an agent call, a cmd/git/http op, an extension call — and
+	// carrying the run's cancel, trace span and options (--no-cache). A tool
+	// method's childCtx and a closure's callCtx inherit it. It is nil on the
+	// evalCtx literals built outside a pipeline run (describe blocks,
 	// EvalCondition) and on the nil *evalCtx agent_test.go passes straight
 	// into runAgentAttempt; goctxOf normalizes that to context.Background().
 	// A spawned agent goroutine (spawn.go) swaps in a cancellable child so a

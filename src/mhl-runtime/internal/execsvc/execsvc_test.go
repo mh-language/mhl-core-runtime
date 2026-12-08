@@ -259,6 +259,41 @@ pipeline P {
 	}
 }
 
+// The same holds inside a tool method and a lambda: their bodies run under
+// the step's context, so a step timeout aborts a cmd.exec there too.
+func TestStepTimeoutReachesToolMethodsAndLambdas(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("relies on POSIX `sleep`")
+	}
+	for name, body := range map[string]string{
+		"tool method": "var r = Slow.wait()",
+		"lambda":      `var r = [1].filter((x) -> cmd.exec(["sleep", "30"]).exit_code == 0)`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			src := writeFile(t, dir, "main.mh", `
+tool Slow {
+    wait(): number {
+        return cmd.exec(["sleep", "30"]).exit_code
+    }
+}
+
+pipeline P {
+    step S timeout 200ms { `+body+` }
+}
+`)
+			start := time.Now()
+			_, err := execsvc.Run(execsvc.Request{Source: src, BaseDir: dir})
+			if !errors.Is(err, mhlruntime.ErrStepTimeout) {
+				t.Fatalf("err = %v, want the step timeout", err)
+			}
+			if elapsed := time.Since(start); elapsed > 10*time.Second {
+				t.Fatalf("run took %s: the sleep was not aborted", elapsed)
+			}
+		})
+	}
+}
+
 // A step that declares `timeout <dur>` self-terminates when it runs over,
 // with no run-level cancel — the derived per-step context aborts the
 // in-flight cmd.exec and Run surfaces runtime.ErrStepTimeout.

@@ -190,3 +190,54 @@ workflow W {
 		t.Errorf("cmd.exec saw TRACEPARENT %q, want the caller's %q", res.Vars["op"], callerTP)
 	}
 }
+
+// Work inside a tool method or a lambda belongs to the run: its spans join
+// the step's trace instead of starting their own.
+func TestToolMethodAndLambdaSpansJoinTheRun(t *testing.T) {
+	rec := telemetrytest.Record(t)
+	dir := t.TempDir()
+	src := writeFile(t, dir, "main.mh", `
+tool Repo {
+    head(): string {
+        return cmd.exec(["sh", "-c", "printf in-tool"]).stdout
+    }
+}
+
+agent Echo {
+    command: "echo"
+    before: () -> { return { got: cmd.exec(["sh", "-c", "printf in-hook"]).stdout } }
+}
+
+workflow W {
+    var a = ""
+    var b = ""
+    step First {
+        a = Repo.head()
+        b = Echo.run(prompt: "p")
+    }
+}
+`)
+	if _, err := execsvc.Run(execsvc.Request{Context: callerCtx(), Source: src, BaseDir: dir}); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	var ops []telemetry.SpanData
+	for _, s := range rec.Spans() {
+		if s.Name == "mhl.op cmd.exec" {
+			ops = append(ops, s)
+		}
+	}
+	if len(ops) != 2 {
+		t.Fatalf("want 2 cmd.exec spans, got %d: %v", len(ops), ops)
+	}
+	spans := rec.Trace(callerTrace)
+	step, agent := spans["mhl.step First"], spans["mhl.agent Echo"]
+	for _, op := range ops {
+		if op.TraceID != callerTrace {
+			t.Errorf("a cmd.exec span started its own trace %s", op.TraceID)
+			continue
+		}
+		if op.ParentSpanID != step.SpanID && op.ParentSpanID != agent.SpanID {
+			t.Errorf("a cmd.exec span's parent %s is neither the step nor the agent call", op.ParentSpanID)
+		}
+	}
+}
