@@ -57,7 +57,9 @@ jobs:
           persist-credentials: false
 
       # The highest `go` line of the Go packages: mhl.model.openai's (the
-      # OpenAI Go SDK needs 1.26), which builds every other package too.
+      # OpenAI Go SDK needs 1.26; pinned to the runtime's patch release, as
+      # setup-go installs that exact version), which builds every other
+      # package too.
       - uses: actions/setup-go@v5
         with:
           go-version-file: src/mhl-packages/mhl.model.openai/go.mod
