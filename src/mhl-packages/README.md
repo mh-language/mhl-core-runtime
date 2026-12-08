@@ -12,6 +12,7 @@ studio (`src/mhl-studio`), and are released on their own `packages-vX.Y.Z` tags.
 | [mhl.data.redis](mhl.data.redis/) | data | `mhl-cache-redis` | Go | Redis cache with TTL |
 | [mhl.data.sqlite](mhl.data.sqlite/) | data | `mhl-sql-sqlite` | Rust | SQLite data queries (DQL, read-only by default) |
 | [mhl.mcp](mhl.mcp/) | mcp | `mhl-mcp` | Go | Model Context Protocol client (stdio, HTTP; 2026-07-28 and the 2025 handshake); the only one: the runtime has none built in |
+| [mhl.otel](mhl.otel/) | telemetry | `mhl-otel` | Go | OpenTelemetry: sends the spans of mhl runs over OTLP (http/protobuf, grpc); bound by `MHL_TELEMETRY=mhl.otel`, configured by `OTEL_*` |
 | [mhl.state.postgres](mhl.state.postgres/) | state | `mhl-store-postgres` | Go | PostgreSQL durable runtime state |
 | [mhl.state.redis](mhl.state.redis/) | state | `mhl-store-redis` | Go | Redis durable runtime state |
 | [mhl.state.sqlite](mhl.state.sqlite/) | state | `mhl-store-sqlite` | Go | Local SQLite durable runtime state |

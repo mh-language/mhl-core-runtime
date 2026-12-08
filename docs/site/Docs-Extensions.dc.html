@@ -132,6 +132,7 @@
               <a href="#layout" data-toc data-pt="Instalar e usar">Install and use</a>
               <a href="#model" data-toc data-pt="Como o runtime chama extensões">How the runtime calls extensions</a>
               <a href="#provider" data-toc data-pt="Escolher um provedor">Choose a provider</a>
+              <a href="#telemetry-kind" data-toc data-pt="Kind telemetry">Telemetry kind</a>
             </div>
             <div class="toc-group">
               <p data-pt="Criar extensões">Building extensions</p>
@@ -344,6 +345,15 @@ workflow Calculate {
                 <figcaption><strong>Example deployment.</strong> The host binds a pinned executable over JSON-RPC/stdio. The extension uses the host secret service for credentials. Network access follows the process’s OS permissions.</figcaption>
               </figure>
             </details>
+
+            <h3 id="telemetry-kind" data-pt="Kind telemetry: receber spans">Kind <code>telemetry</code>: receive spans</h3>
+            <p>An extension of kind <code>telemetry</code> receives the spans of runs; no workflow declares it. When <code>MHL_TELEMETRY</code> names its <code>id</code>, <code>mhl run</code> and <code>mhl serve</code> bind it themselves, with no properties, and call one method with each batch of finished spans: <code>export(spans)</code>, the spans as the named argument <code>spans</code>. An error fails nothing: the runtime reports it on stderr. The official <code>mhl.otel</code> sends the spans over OpenTelemetry OTLP; another backend is another extension of this kind.</p>
+            <pre><code class="language-mhl">extensible telemetry {
+    manifest: { id: "com.acme.traces", version: "0.1.0", api_version: "1", executable: "bin/traces" }
+    properties: {}
+    export(spans: any[]): void
+}</code></pre>
+            <p>Each record has <code>trace_id</code> (32 lower-case hex digits), <code>span_id</code> (16), <code>parent_span_id</code> (absent on a root), <code>trace_state</code> (W3C, as received), <code>name</code>, <code>start_unix_nano</code>, <code>end_unix_nano</code>, <code>attributes</code> (strings, numbers, booleans, keyed <code>mhl.*</code>), <code>status</code> (<code>ok</code> or <code>error</code>) and <code>error</code> (the redacted message). Batches come one at a time, at most 512 spans, about once a second. Spans carry no prompts, responses or argument values.</p>
           </section>
 
           <section class="doc-section" id="manifest" data-title="manifest manifesto extension.mh extensible api_version executable declaration signature">

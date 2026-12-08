@@ -3,13 +3,12 @@ package telemetry
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
-
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	"go.opentelemetry.io/otel/sdk/trace/tracetest"
-	"go.opentelemetry.io/otel/trace"
+	"time"
 
 	"github.com/mh-language/mhl-core-runtime/internal/features/auth"
 )
@@ -17,106 +16,189 @@ import (
 const (
 	parent  = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 	traceID = "4bf92f3577b34da6a3ce929d0e0e4736"
+	spanID  = "00f067aa0ba902b7"
 )
 
-func envOf(vars map[string]string) func(string) string {
-	return func(name string) string { return vars[name] }
+// memSink keeps what it is given; fail makes Export fail.
+type memSink struct {
+	mu     sync.Mutex
+	spans  []SpanData
+	fail   error
+	closed bool
 }
 
-func TestConfigured(t *testing.T) {
-	cases := []struct {
-		name string
-		env  map[string]string
-		want bool
-	}{
-		{"nothing set", nil, false},
-		{"endpoint", map[string]string{"OTEL_EXPORTER_OTLP_ENDPOINT": "http://c:4318"}, true},
-		{"traces endpoint", map[string]string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://c:4318/v1/traces"}, true},
-		{"sdk disabled", map[string]string{"OTEL_EXPORTER_OTLP_ENDPOINT": "http://c:4318", "OTEL_SDK_DISABLED": "TRUE"}, false},
-		{"exporter none", map[string]string{"OTEL_EXPORTER_OTLP_ENDPOINT": "http://c:4318", "OTEL_TRACES_EXPORTER": "none"}, false},
-		{"exporter otlp", map[string]string{"OTEL_EXPORTER_OTLP_ENDPOINT": "http://c:4318", "OTEL_TRACES_EXPORTER": "otlp"}, true},
-		{"exporter alone", map[string]string{"OTEL_TRACES_EXPORTER": "otlp"}, false},
+func (m *memSink) Export(_ context.Context, spans []SpanData) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.fail != nil {
+		return m.fail
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := configured(envOf(tc.env)); got != tc.want {
-				t.Errorf("configured = %v, want %v", got, tc.want)
-			}
-		})
-	}
+	m.spans = append(m.spans, spans...)
+	return nil
 }
 
-func TestProtocol(t *testing.T) {
+func (m *memSink) Close(context.Context) error { m.closed = true; return nil }
+
+func (m *memSink) byName() map[string]SpanData {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]SpanData{}
+	for _, s := range m.spans {
+		out[s.Name] = s
+	}
+	return out
+}
+
+func install(t *testing.T, sink Sink, errw io.Writer) *Exporter {
+	t.Helper()
+	e := Install(sink, errw)
+	t.Cleanup(func() { _ = e.Shutdown(context.Background()) })
+	return e
+}
+
+func TestParseTraceparent(t *testing.T) {
 	cases := []struct {
-		env  map[string]string
-		want string
+		in      string
+		ok      bool
+		sampled bool
 	}{
-		{nil, ""},
-		{map[string]string{"OTEL_EXPORTER_OTLP_PROTOCOL": "grpc"}, "grpc"},
-		{map[string]string{"OTEL_EXPORTER_OTLP_PROTOCOL": "grpc", "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL": "HTTP/Protobuf"}, "http/protobuf"},
+		{parent, true, true},
+		{"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00", true, false},
+		{"01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-future", true, true}, // a later version, by its 00 prefix
+		{"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-extra", false, false},
+		{"ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", false, false},
+		{"00-00000000000000000000000000000000-00f067aa0ba902b7-01", false, false},
+		{"00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000000-01", false, false},
+		{"00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01", false, false},
+		{"garbage", false, false},
+		{"", false, false},
 	}
 	for _, tc := range cases {
-		if got := protocol(envOf(tc.env)); got != tc.want {
-			t.Errorf("protocol(%v) = %q, want %q", tc.env, got, tc.want)
+		sc, ok := parseTraceparent(tc.in)
+		if ok != tc.ok || (ok && sc.Sampled != tc.sampled) {
+			t.Errorf("parseTraceparent(%q) = %+v, %v; want ok=%v sampled=%v", tc.in, sc, ok, tc.ok, tc.sampled)
 		}
 	}
-}
-
-// Init refuses an OTLP protocol it does not export and leaves things as
-// they were; with no endpoint it is a no-op.
-func TestInitProtocolAndNoop(t *testing.T) {
-	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")
-	shutdown, err := Init(context.Background(), "test", &strings.Builder{})
-	if err != nil {
-		t.Fatalf("Init without an endpoint: %v", err)
-	}
-	if err := shutdown(context.Background()); err != nil {
-		t.Errorf("no-op shutdown: %v", err)
-	}
-
-	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:1")
-	t.Setenv("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc")
-	if _, err := Init(context.Background(), "test", &strings.Builder{}); err == nil || !strings.Contains(err.Error(), `"grpc"`) {
-		t.Errorf("Init with grpc: err = %v, want one naming the protocol", err)
+	sc, _ := parseTraceparent(parent)
+	if got := formatTraceparent(sc); got != parent {
+		t.Errorf("round trip = %q", got)
 	}
 }
 
-// A TRACEPARENT read from the environment comes back out as the same trace,
-// and a context with no trace context injects nothing.
-func TestEnvRoundTrip(t *testing.T) {
-	ctx := ExtractEnv(context.Background(), envOf(map[string]string{"TRACEPARENT": parent, "TRACESTATE": "k=v"}))
-	sc := trace.SpanContextFromContext(ctx)
-	if !sc.IsValid() || !sc.IsRemote() || sc.TraceID().String() != traceID {
-		t.Fatalf("extracted span context = %+v, want remote trace %s", sc, traceID)
+// With no sink, nothing is recorded and a caller's trace context passes
+// through to child processes unchanged.
+func TestNoSinkPassesThrough(t *testing.T) {
+	ctx := ExtractEnv(context.Background(), func(k string) string {
+		return map[string]string{"TRACEPARENT": parent, "TRACESTATE": "k=v"}[k]
+	})
+	got, span := Start(ctx, "mhl.step S")
+	if span != nil || got != ctx {
+		t.Fatal("Start without a sink recorded a span")
 	}
-	vars := InjectEnv(ctx)
+	vars := InjectEnv(got)
 	if vars["TRACEPARENT"] != parent || vars["TRACESTATE"] != "k=v" {
-		t.Errorf("InjectEnv = %v, want the variables back", vars)
+		t.Errorf("InjectEnv = %v, want the caller's context back", vars)
+	}
+	if InjectEnv(context.Background()) != nil {
+		t.Error("InjectEnv without a trace returned variables")
+	}
+	End(span, errors.New("nil span")) // must not panic
+	span.SetAttributes(Step.String("x"))
+	Annotate(got, "renamed", Step.String("x"))
+}
+
+// Spans nest under the caller's, end up at the sink with their parents, and
+// the env a child gets names the innermost one.
+func TestSpansReachSink(t *testing.T) {
+	sink := &memSink{}
+	e := install(t, sink, io.Discard)
+	h := http.Header{}
+	h.Set("Traceparent", parent)
+	ctx := ExtractHTTP(context.Background(), h)
+
+	runCtx, run := Start(ctx, "mhl.run", Resumed.Bool(false))
+	Annotate(runCtx, "mhl.run W", Workflow.String("W"))
+	stepCtx, step := Start(runCtx, "mhl.step S", StepIndex.Int(1))
+	env := InjectEnv(stepCtx)
+	End(step, nil)
+	End(run, errors.New("boom"))
+	if err := e.Flush(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 
-	if got := InjectEnv(context.Background()); got != nil {
-		t.Errorf("InjectEnv without a trace = %v, want nil", got)
+	got := sink.byName()
+	r, s := got["mhl.run W"], got["mhl.step S"]
+	if r.TraceID != traceID || r.ParentSpanID != spanID {
+		t.Errorf("run = %+v, want a child of the caller's span", r)
 	}
-	bad := ExtractEnv(context.Background(), envOf(map[string]string{"TRACEPARENT": "garbage"}))
-	if trace.SpanContextFromContext(bad).IsValid() {
-		t.Error("an invalid TRACEPARENT produced a span context")
+	if s.TraceID != traceID || s.ParentSpanID != r.SpanID {
+		t.Errorf("step = %+v, want a child of the run", s)
+	}
+	if env["TRACEPARENT"] != "00-"+traceID+"-"+s.SpanID+"-01" {
+		t.Errorf("env = %v, want the step's span", env)
+	}
+	if r.Attributes["mhl.workflow"] != "W" || r.Attributes["mhl.resumed"] != false || s.Attributes["mhl.step.index"] != 1 {
+		t.Errorf("attributes = %v / %v", r.Attributes, s.Attributes)
+	}
+	if r.Status != StatusError || r.Error != "boom" || s.Status != StatusOK || s.Error != "" {
+		t.Errorf("status = %s %q / %s %q", r.Status, r.Error, s.Status, s.Error)
+	}
+	if r.End < r.Start || s.Start < r.Start {
+		t.Errorf("times: run %d..%d, step from %d", r.Start, r.End, s.Start)
 	}
 }
 
-func TestExtractHTTPAndInherit(t *testing.T) {
+// A root span starts a trace of its own; a caller that did not sample its
+// trace gets no spans, and its context passes through.
+func TestRootAndUnsampled(t *testing.T) {
+	sink := &memSink{}
+	e := install(t, sink, io.Discard)
+
+	_, root := Start(context.Background(), "root")
+	End(root, nil)
+
+	unsampled := ExtractEnv(context.Background(), func(k string) string {
+		if k == "TRACEPARENT" {
+			return "00-" + traceID + "-" + spanID + "-00"
+		}
+		return ""
+	})
+	got, span := Start(unsampled, "child")
+	if span != nil || got != unsampled {
+		t.Error("an unsampled caller's trace was recorded")
+	}
+	_ = e.Flush(context.Background())
+	r := sink.byName()["root"]
+	if len(r.TraceID) != 32 || len(r.SpanID) != 16 || r.ParentSpanID != "" {
+		t.Errorf("root span = %+v", r)
+	}
+}
+
+func TestEndRedactsAndIsIdempotent(t *testing.T) {
+	sink := &memSink{}
+	e := install(t, sink, io.Discard)
+	secret := "s3cr3t-telemetry-value"
+	auth.Register(secret)
+	_, span := Start(context.Background(), "op")
+	End(span, errors.New("call failed with "+secret))
+	End(span, nil)
+	span.SetAttributes(Step.String("late"))
+	_ = e.Flush(context.Background())
+	if len(sink.spans) != 1 {
+		t.Fatalf("spans = %d, want 1", len(sink.spans))
+	}
+	if d := sink.spans[0]; strings.Contains(d.Error, secret) || !strings.Contains(d.Error, "[REDACTED]") || d.Attributes["mhl.step"] != nil {
+		t.Errorf("span = %+v", d)
+	}
+}
+
+func TestInherit(t *testing.T) {
 	h := http.Header{}
 	h.Set("Traceparent", parent)
 	reqCtx := ExtractHTTP(context.Background(), h)
-	if got := trace.SpanContextFromContext(reqCtx).TraceID().String(); got != traceID {
-		t.Fatalf("trace id = %s, want %s", got, traceID)
-	}
-
-	// The run context keeps its own cancellation and takes only the trace.
 	runCtx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 	got := Inherit(runCtx, reqCtx)
-	if trace.SpanContextFromContext(got).TraceID().String() != traceID {
+	if SpanContextFrom(got).TraceID.String() != traceID {
 		t.Error("Inherit dropped the trace context")
 	}
 	cancel()
@@ -128,30 +210,66 @@ func TestExtractHTTPAndInherit(t *testing.T) {
 	}
 }
 
-// End marks the span failed with the error's message redacted.
-func TestEndRedactsError(t *testing.T) {
-	rec := tracetest.NewSpanRecorder()
-	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
-	defer func() { _ = tp.Shutdown(context.Background()) }()
-
-	secret := "s3cr3t-telemetry-value"
-	auth.Register(secret)
-	_, span := tp.Tracer("t").Start(context.Background(), "op")
-	End(span, errors.New("call failed with "+secret))
-
-	spans := rec.Ended()
-	if len(spans) != 1 {
-		t.Fatalf("ended spans = %d, want 1", len(spans))
-	}
-	desc := spans[0].Status().Description
-	if strings.Contains(desc, secret) || !strings.Contains(desc, "[REDACTED]") {
-		t.Errorf("status description = %q, want the secret redacted", desc)
-	}
-	for _, ev := range spans[0].Events() {
-		for _, a := range ev.Attributes {
-			if strings.Contains(a.Value.Emit(), secret) {
-				t.Errorf("event %s attribute %s leaks the secret", ev.Name, a.Key)
-			}
-		}
+func TestExtractHTTPRejectsAmbiguous(t *testing.T) {
+	h := http.Header{}
+	h.Add("Traceparent", parent)
+	h.Add("Traceparent", "00-"+strings.Repeat("1", 32)+"-"+strings.Repeat("2", 16)+"-01")
+	if SpanContextFrom(ExtractHTTP(context.Background(), h)).IsValid() {
+		t.Error("two traceparent headers were accepted")
 	}
 }
+
+// A failing sink is reported once until it recovers, and Shutdown closes
+// the sink, stops recording and reports drops.
+func TestExporterFailureAndShutdown(t *testing.T) {
+	sink := &memSink{fail: errors.New("collector down")}
+	var errw strings.Builder
+	e := Install(sink, &errw)
+	for range 2 {
+		_, s := Start(context.Background(), "x")
+		End(s, nil)
+		_ = e.Flush(context.Background())
+	}
+	if n := strings.Count(errw.String(), "collector down"); n != 1 {
+		t.Errorf("failure reported %d times, want once:\n%s", n, errw.String())
+	}
+	sink.mu.Lock()
+	sink.fail = nil
+	sink.mu.Unlock()
+	_, s := Start(context.Background(), "y")
+	End(s, nil)
+	e.dropped.Add(3)
+	if err := e.Shutdown(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !sink.closed || len(sink.byName()) != 1 {
+		t.Errorf("closed=%v spans=%v", sink.closed, sink.byName())
+	}
+	if !strings.Contains(errw.String(), "exporting again") || !strings.Contains(errw.String(), "dropped 3 span(s)") {
+		t.Errorf("errw = %s", errw.String())
+	}
+	if _, after := Start(context.Background(), "after"); after != nil {
+		t.Error("a span started after Shutdown is recording")
+	}
+}
+
+// Shutdown is bounded by its ctx when the sink hangs.
+func TestShutdownBounded(t *testing.T) {
+	e := Install(hangSink{}, io.Discard)
+	_, s := Start(context.Background(), "x")
+	End(s, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if err := e.Shutdown(ctx); err == nil {
+		t.Error("Shutdown of a hanging sink returned no error")
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Error("Shutdown waited past its ctx")
+	}
+}
+
+type hangSink struct{}
+
+func (hangSink) Export(ctx context.Context, _ []SpanData) error { <-ctx.Done(); return ctx.Err() }
+func (hangSink) Close(context.Context) error                    { return nil }

@@ -1,28 +1,18 @@
 package a2aserver_test
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 
-	"go.opentelemetry.io/otel"
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	"go.opentelemetry.io/otel/sdk/trace/tracetest"
-	"go.opentelemetry.io/otel/trace/noop"
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry/telemetrytest"
 )
 
 // A message/send carrying a traceparent header runs its task as a child of
 // the caller's span, though the task outlives the request.
 func TestMessageSendJoinsCallerTrace(t *testing.T) {
-	rec := tracetest.NewSpanRecorder()
-	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
-	otel.SetTracerProvider(tp)
-	t.Cleanup(func() {
-		otel.SetTracerProvider(noop.NewTracerProvider())
-		_ = tp.Shutdown(context.Background())
-	})
+	rec := telemetrytest.Record(t)
 
 	ts := newTestServer(t, map[string]string{"g.mh": greet})
 	body, _ := json.Marshal(map[string]any{
@@ -41,14 +31,14 @@ func TestMessageSendJoinsCallerTrace(t *testing.T) {
 	}
 	resp.Body.Close()
 
-	for _, s := range rec.Ended() {
-		if s.Name() != "mhl.run Greet" {
+	for _, s := range rec.Spans() {
+		if s.Name != "mhl.run Greet" {
 			continue
 		}
-		if got := s.SpanContext().TraceID().String(); got != "4bf92f3577b34da6a3ce929d0e0e4736" {
+		if got := s.TraceID; got != "4bf92f3577b34da6a3ce929d0e0e4736" {
 			t.Errorf("run trace id = %s, want the caller's", got)
 		}
-		if got := s.Parent().SpanID().String(); got != "00f067aa0ba902b7" {
+		if got := s.ParentSpanID; got != "00f067aa0ba902b7" {
 			t.Errorf("run parent span = %s, want the caller's", got)
 		}
 		return

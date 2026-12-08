@@ -16,7 +16,7 @@
 # convention) and vendors only that one; the lock pins its sha256:
 #   mhl extension install <asset-url>/<name>.tar.gz#sha256=<hex from SHA256SUMS>
 
-EXTENSIONS := mhl.a2a mhl.mcp mhl.data.redis mhl.data.postgres mhl.data.sqlite mhl.state.postgres mhl.state.redis mhl.state.sqlite
+EXTENSIONS := mhl.a2a mhl.mcp mhl.otel mhl.data.redis mhl.data.postgres mhl.data.sqlite mhl.state.postgres mhl.state.redis mhl.state.sqlite
 .DEFAULT_GOAL := dist
 DIST       := dist
 DIST_OSARCH ?= linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64 windows/arm64

@@ -7,6 +7,16 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+### Added
+
+- **`mhl.otel` 0.1.0: OpenTelemetry tracing for mhl runs.** A new package of the new
+  `telemetry` kind. With `MHL_TELEMETRY=mhl.otel`, the runtime hands it the spans of each run
+  (run, step, agent call and attempt, `cmd`/`git`/`http` operation, extension call), and it
+  sends them over OTLP with the OpenTelemetry Go exporters' clients, `http/protobuf` or
+  `grpc`. The standard `OTEL_*` variables configure it: endpoint, headers, timeout,
+  compression, TLS, service name and resource attributes. It needs a runtime with
+  `MHL_TELEMETRY`; on an older one its smoke is skipped.
+
 ## 1.3.0 — 2026-12-07
 
 ### Added

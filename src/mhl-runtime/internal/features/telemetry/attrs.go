@@ -1,39 +1,55 @@
 package telemetry
 
-import "go.opentelemetry.io/otel/attribute"
+// Key names a span attribute.
+type Key string
+
+// Attr is one span attribute: a string, an int or a bool.
+type Attr struct {
+	Key   Key
+	Value any
+}
+
+// String is the attribute k = v.
+func (k Key) String(v string) Attr { return Attr{k, v} }
+
+// Int is the attribute k = v.
+func (k Key) Int(v int) Attr { return Attr{k, v} }
+
+// Bool is the attribute k = v.
+func (k Key) Bool(v bool) Attr { return Attr{k, v} }
 
 // Attribute keys of mhl spans. A span carries names, counts and outcomes, never
 // a prompt, a response, an argument value or a caller's principal: those can
 // hold private data that redaction does not know about.
 const (
 	// Run span ("mhl.run <workflow>").
-	Workflow   = attribute.Key("mhl.workflow")
-	Kind       = attribute.Key("mhl.workflow.kind") // "pipeline" | "workflow"
-	SessionID  = attribute.Key("mhl.session_id")
-	Resumed    = attribute.Key("mhl.resumed")
-	State      = attribute.Key("mhl.run.state") // "completed" | "broke" | "paused" | "failed"
-	Iterations = attribute.Key("mhl.loop.iterations")
+	Workflow   = Key("mhl.workflow")
+	Kind       = Key("mhl.workflow.kind") // "pipeline" | "workflow"
+	SessionID  = Key("mhl.session_id")
+	Resumed    = Key("mhl.resumed")
+	State      = Key("mhl.run.state") // "completed" | "broke" | "paused" | "failed"
+	Iterations = Key("mhl.loop.iterations")
 
 	// Step span ("mhl.step <step>").
-	Step       = attribute.Key("mhl.step")
-	Stage      = attribute.Key("mhl.stage")
-	StepIndex  = attribute.Key("mhl.step.index")
-	StepStatus = attribute.Key("mhl.step.status") // "ok" | "break" | "pause" | "complete" | "goto" | "failed"
-	GotoTarget = attribute.Key("mhl.step.goto")
+	Step       = Key("mhl.step")
+	Stage      = Key("mhl.stage")
+	StepIndex  = Key("mhl.step.index")
+	StepStatus = Key("mhl.step.status") // "ok" | "break" | "pause" | "complete" | "goto" | "failed"
+	GotoTarget = Key("mhl.step.goto")
 
 	// Agent call span ("mhl.agent <agent>") and its attempts
 	// ("mhl.agent.attempt").
-	Agent      = attribute.Key("mhl.agent")
-	Engine     = attribute.Key("mhl.agent.engine")
-	AnsweredBy = attribute.Key("mhl.agent.answered_by") // the fallback leg that answered
-	Leg        = attribute.Key("mhl.agent.leg")         // the agent this attempt ran: the primary or a fallback
-	Attempt    = attribute.Key("mhl.agent.attempt")     // 1-based, per leg
-	CacheHit   = attribute.Key("mhl.agent.cache_hit")
+	Agent      = Key("mhl.agent")
+	Engine     = Key("mhl.agent.engine")
+	AnsweredBy = Key("mhl.agent.answered_by") // the fallback leg that answered
+	Leg        = Key("mhl.agent.leg")         // the agent this attempt ran: the primary or a fallback
+	Attempt    = Key("mhl.agent.attempt")     // 1-based, per leg
+	CacheHit   = Key("mhl.agent.cache_hit")
 
 	// Native op span ("mhl.op <namespace.op>") and extension call span
 	// ("mhl.extension <Name>.<method>").
-	Op            = attribute.Key("mhl.op")
-	Extension     = attribute.Key("mhl.extension")
-	ExtensionKind = attribute.Key("mhl.extension.kind")
-	Method        = attribute.Key("mhl.extension.method")
+	Op            = Key("mhl.op")
+	Extension     = Key("mhl.extension")
+	ExtensionKind = Key("mhl.extension.kind")
+	Method        = Key("mhl.extension.method")
 )

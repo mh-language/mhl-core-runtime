@@ -146,13 +146,14 @@ it needs `--single-replica`.
 
 ## Tracing
 
-Set `OTEL_EXPORTER_OTLP_ENDPOINT` (OTLP/HTTP, e.g. `http://collector:4318`) and
-`OTEL_SERVICE_NAME` to export a trace per run: a span per run, step, agent call and
-attempt, `cmd`/`git`/`http` op and extension call. Spans carry names and outcomes, never
-prompts, responses or arguments. A caller's `traceparent` header on `tools/call`,
-`run/start`, `run/resume` or A2A `message/send` makes the run its child. `cli/*` agents and
-`cmd.exec` get `TRACEPARENT`, so a traced tool nests under the step that called it. Only
-`http/protobuf` is supported, not gRPC.
+Set `MHL_TELEMETRY` to the id of an installed `telemetry` extension to record a span per run,
+step, agent call and attempt, `cmd`/`git`/`http` op and extension call. For OpenTelemetry,
+`mhl extension install mhl.otel`, then `MHL_TELEMETRY=mhl.otel` with
+`OTEL_EXPORTER_OTLP_ENDPOINT` (http/protobuf or grpc) and `OTEL_SERVICE_NAME`. Spans carry
+names and outcomes, never prompts, responses or arguments. A caller's `traceparent` header
+on `tools/call`, `run/start`, `run/resume` or A2A `message/send` makes the run its child.
+`cli/*` agents and `cmd.exec` get `TRACEPARENT`, so a traced tool nests under the step that
+called it.
 
 ## Sealed deployments
 

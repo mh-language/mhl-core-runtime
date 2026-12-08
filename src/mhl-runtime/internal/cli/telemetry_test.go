@@ -2,32 +2,20 @@ package cli_test
 
 import (
 	"bytes"
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"go.opentelemetry.io/otel"
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	"go.opentelemetry.io/otel/sdk/trace/tracetest"
-	"go.opentelemetry.io/otel/trace/noop"
-
 	"github.com/mh-language/mhl-core-runtime/internal/cli"
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry/telemetrytest"
 )
 
 // `mhl run` started with a TRACEPARENT runs as a child of that span.
 func TestRunJoinsTraceparentFromEnv(t *testing.T) {
-	rec := tracetest.NewSpanRecorder()
-	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
-	otel.SetTracerProvider(tp)
-	t.Cleanup(func() {
-		otel.SetTracerProvider(noop.NewTracerProvider())
-		_ = tp.Shutdown(context.Background())
-	})
+	rec := telemetrytest.Record(t)
 	t.Setenv("TRACEPARENT", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
-	// No endpoint: Init must leave the recording provider in place.
-	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")
+	// No MHL_TELEMETRY: the command must leave the recorder in place.
+	t.Setenv("MHL_TELEMETRY", "")
 
 	dir := t.TempDir()
 	file := filepath.Join(dir, "p.mh")
@@ -38,10 +26,10 @@ func TestRunJoinsTraceparentFromEnv(t *testing.T) {
 	if err := cli.Run([]string{"run", file, "--state-dir", dir}, &out); err != nil {
 		t.Fatalf("run: %v\n%s", err, out.String())
 	}
-	for _, s := range rec.Ended() {
-		if s.Name() == "mhl.run W" {
-			if s.SpanContext().TraceID().String() != "4bf92f3577b34da6a3ce929d0e0e4736" || s.Parent().SpanID().String() != "00f067aa0ba902b7" {
-				t.Errorf("run span trace/parent = %s/%s, want the TRACEPARENT's", s.SpanContext().TraceID(), s.Parent().SpanID())
+	for _, s := range rec.Spans() {
+		if s.Name == "mhl.run W" {
+			if s.TraceID != "4bf92f3577b34da6a3ce929d0e0e4736" || s.ParentSpanID != "00f067aa0ba902b7" {
+				t.Errorf("run span trace/parent = %s/%s, want the TRACEPARENT's", s.TraceID, s.ParentSpanID)
 			}
 			return
 		}

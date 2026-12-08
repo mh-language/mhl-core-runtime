@@ -141,7 +141,7 @@
               <a href="#server-state" data-toc data-pt="Estado e réplicas">State and replicas</a>
               <a href="#workflows-pack" data-toc data-pt="Pacote criptografado">Encrypted workflow pack</a>
               <a href="#operations" data-toc data-pt="Configuração e métricas">Settings and metrics</a>
-              <a href="#tracing" data-toc data-pt="Tracing OpenTelemetry">OpenTelemetry tracing</a>
+              <a href="#tracing" data-toc data-pt="Tracing">Tracing</a>
             </div>
           </nav>
         </details>
@@ -707,12 +707,15 @@ mhl pack ./workflows -o workflows.dmpk</code></pre>
             </details>
           </section>
 
-          <section class="doc-section" id="tracing" data-title="tracing opentelemetry otel otlp traceparent spans collector jaeger tempo observability">
-            <h2 data-pt="Tracing OpenTelemetry">Trace runs with OpenTelemetry</h2>
-            <p><code>mhl run</code>, <code>mhl serve mcp</code> and <code>mhl serve a2a</code> export traces when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> (or <code>OTEL_EXPORTER_OTLP_TRACES_ENDPOINT</code>) is set, over OTLP/HTTP with protobuf. Without it nothing is exported. <code>OTEL_SDK_DISABLED=true</code> or an <code>OTEL_TRACES_EXPORTER</code> other than <code>otlp</code> turns export off. Only <code>http/protobuf</code> is supported: with <code>OTEL_EXPORTER_OTLP_PROTOCOL=grpc</code> mhl warns on stderr and runs without exporting.</p>
-            <pre><code class="language-sh">OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+          <section class="doc-section" id="tracing" data-title="tracing telemetry opentelemetry otel otlp traceparent spans collector jaeger tempo observability MHL_TELEMETRY">
+            <h2 data-pt="Tracing">Trace runs</h2>
+            <p><code>mhl run</code>, <code>mhl serve mcp</code> and <code>mhl serve a2a</code> record a span per run, step, agent call and attempt, <code>cmd</code>/<code>git</code>/<code>http</code> operation and extension call. The runtime knows no tracing backend: it hands finished spans, in batches, to the extension that <code>MHL_TELEMETRY</code> names, an extension of kind <a href="Docs-Extensions.dc.html#telemetry-kind"><code>telemetry</code></a>. The official one, <code>mhl.otel</code>, sends them to an OpenTelemetry collector over OTLP and reads the standard <code>OTEL_*</code> variables. Without <code>MHL_TELEMETRY</code> nothing is recorded.</p>
+            <pre><code class="language-sh">mhl extension install mhl.otel
+MHL_TELEMETRY=mhl.otel \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
 OTEL_SERVICE_NAME=triage-server \
 mhl serve mcp --http ./workflows</code></pre>
+            <p>The extension is found like any other: the project lock in the working directory, then the runtime bundle. One that is missing or fails to start is reported on stderr, and the command runs without tracing. A run never fails because of its traces: spans the extension cannot take fast enough are dropped and counted, an export failure is reported once until one succeeds, and on exit mhl waits at most 5 seconds for queued spans.</p>
             <div class="table-scroll">
               <table class="doc-table">
                 <thead><tr><th scope="col">Span</th><th scope="col" data-pt="Pai">Parent</th><th scope="col" data-pt="Atributos">Attributes</th></tr></thead>
@@ -726,12 +729,11 @@ mhl serve mcp --http ./workflows</code></pre>
                 </tbody>
               </table>
             </div>
-            <p>A failed span has status <code>Error</code> and an <code>exception</code> event with the error message, redacted as run output is. Spans record no prompts, responses, argument values or caller identity.</p>
-            <p>A run joins its caller's trace from a W3C <code>traceparent</code> header on <code>tools/call</code>, <code>run/start</code>, <code>run/resume</code> and A2A <code>message/send</code>, or from the <code>TRACEPARENT</code> variable for <code>mhl run</code>. A <code>cli/*</code> agent and a <code>cmd.exec</code> or <code>cmd.exec_all</code> process receive <code>TRACEPARENT</code> (and <code>TRACESTATE</code>) for the span that started them, so a traced tool reports under it. That happens even when mhl exports nothing. A call that sets or removes <code>TRACEPARENT</code> in <code>env</code> or <code>env_remove</code> keeps its choice, and <code>env_clear: true</code> gets only what it sets.</p>
+            <p>A failed span carries the error message, redacted as run output is. Spans record no prompts, responses, argument values or caller identity.</p>
+            <p>Trace context crosses process boundaries as W3C Trace Context, whatever the extension. A run joins its caller's trace from a <code>traceparent</code> header on <code>tools/call</code>, <code>run/start</code>, <code>run/resume</code> and A2A <code>message/send</code>, or from the <code>TRACEPARENT</code> variable for <code>mhl run</code>. A <code>cli/*</code> agent and a <code>cmd.exec</code> or <code>cmd.exec_all</code> process receive <code>TRACEPARENT</code> (and <code>TRACESTATE</code>) for the span that started them, so a traced tool reports under it. Without <code>MHL_TELEMETRY</code> they receive the caller's context unchanged. A call that sets or removes <code>TRACEPARENT</code> in <code>env</code> or <code>env_remove</code> keeps its choice, and <code>env_clear: true</code> gets only what it sets. A caller whose <code>traceparent</code> marks the trace as not sampled gets no spans.</p>
             <details class="doc-note">
-              <summary id="tracing-env" data-pt="Variáveis lidas">Variables read</summary>
-              <p>Each <code>OTEL_EXPORTER_OTLP_TRACES_*</code> variable overrides its <code>OTEL_EXPORTER_OTLP_*</code> counterpart: <code>ENDPOINT</code> (a traces endpoint is used as given; <code>/v1/traces</code> is appended to the general one), <code>HEADERS</code> (<code>key=value</code> pairs, comma-separated, values percent-encoded), <code>TIMEOUT</code> (milliseconds, default 10000), <code>COMPRESSION</code> (<code>gzip</code> or <code>none</code>), <code>CERTIFICATE</code>, <code>CLIENT_CERTIFICATE</code> and <code>CLIENT_KEY</code> (PEM files). The resource takes <code>OTEL_SERVICE_NAME</code> (default <code>mhl</code>) and <code>OTEL_RESOURCE_ATTRIBUTES</code>. Sampling follows <code>OTEL_TRACES_SAMPLER</code>, batching <code>OTEL_BSP_*</code>.</p>
-              <p>A collector answering 429, 502, 503 or 504, or a dropped connection, is retried until the timeout. A refused connection is not. On exit, mhl waits up to 5 seconds for queued spans. An export failure is reported on stderr and never fails a run. A run that durable intake hands to another replica (<code>run/start</code> with a <code>cas</code> state extension) starts a new trace.</p>
+              <summary id="tracing-otel" data-pt="Configurar o mhl.otel">Configure mhl.otel</summary>
+              <p><code>mhl.otel</code> speaks OTLP over <code>http/protobuf</code> (default) or <code>grpc</code>, chosen by <code>OTEL_EXPORTER_OTLP_PROTOCOL</code>. It reads <code>OTEL_EXPORTER_OTLP_ENDPOINT</code>, <code>HEADERS</code>, <code>TIMEOUT</code>, <code>COMPRESSION</code>, <code>INSECURE</code>, <code>CERTIFICATE</code>, <code>CLIENT_CERTIFICATE</code> and <code>CLIENT_KEY</code>, each <code>OTEL_EXPORTER_OTLP_TRACES_*</code> over its general form. The resource takes <code>OTEL_SERVICE_NAME</code> (default <code>mhl</code>) and <code>OTEL_RESOURCE_ATTRIBUTES</code>; <code>service.version</code> is the runtime's. <code>OTEL_SDK_DISABLED=true</code> sends nothing. Every trace is exported: there is no sampler. A run that durable intake hands to another replica (<code>run/start</code> with a <code>cas</code> state extension) starts a new trace.</p>
             </details>
           </section>
         </article>

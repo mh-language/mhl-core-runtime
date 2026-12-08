@@ -1,0 +1,42 @@
+/**
+Exports the spans of mhl runs to an OpenTelemetry collector or backend over
+OTLP (http/protobuf or grpc). The runtime records spans in its own neutral
+form and hands them to the extension MHL_TELEMETRY names; this package is the
+OpenTelemetry one. Configured by the standard OTEL_* environment variables
+(endpoint, headers, protocol, timeout, compression, TLS, service name and
+resource attributes), not by a declaration: set MHL_TELEMETRY=mhl.otel and
+OTEL_EXPORTER_OTLP_ENDPOINT, and nothing in the .mh files changes.
+**/
+extensible telemetry {
+    manifest: {
+        id: "mhl.otel",
+        version: "0.1.0",
+        api_version: "1",
+        executable: "bin/mhl-otel",
+        permissions: {
+            network: ["*"],
+            secrets: [],
+            environment: [
+                "OTEL_SDK_DISABLED", "OTEL_TRACES_EXPORTER",
+                "OTEL_SERVICE_NAME", "OTEL_RESOURCE_ATTRIBUTES",
+                "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+                "OTEL_EXPORTER_OTLP_PROTOCOL", "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL",
+                "OTEL_EXPORTER_OTLP_HEADERS", "OTEL_EXPORTER_OTLP_TRACES_HEADERS",
+                "OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_EXPORTER_OTLP_TRACES_TIMEOUT",
+                "OTEL_EXPORTER_OTLP_COMPRESSION", "OTEL_EXPORTER_OTLP_TRACES_COMPRESSION",
+                "OTEL_EXPORTER_OTLP_INSECURE", "OTEL_EXPORTER_OTLP_TRACES_INSECURE",
+                "OTEL_EXPORTER_OTLP_CERTIFICATE", "OTEL_EXPORTER_OTLP_TRACES_CERTIFICATE",
+                "OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE", "OTEL_EXPORTER_OTLP_TRACES_CLIENT_CERTIFICATE",
+                "OTEL_EXPORTER_OTLP_CLIENT_KEY", "OTEL_EXPORTER_OTLP_TRACES_CLIENT_KEY",
+                "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
+                "SSL_CERT_FILE", "SSL_CERT_DIR"
+            ]
+        }
+    }
+
+    properties: {}
+
+    export( /// Sends one batch of finished spans. The runtime calls it; a workflow never needs to.
+        spans: any[] /// Span records: trace_id, span_id, parent_span_id, trace_state, name, start_unix_nano, end_unix_nano, attributes, status ("ok" | "error"), error.
+    ): void
+}

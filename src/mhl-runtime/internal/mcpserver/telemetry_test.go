@@ -1,26 +1,16 @@
 package mcpserver_test
 
 import (
-	"context"
 	"testing"
 
-	"go.opentelemetry.io/otel"
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	"go.opentelemetry.io/otel/sdk/trace/tracetest"
-	"go.opentelemetry.io/otel/trace/noop"
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry/telemetrytest"
 )
 
 // A traceparent header makes the run a request starts a child of the
 // caller's span: a synchronous tools/call, and a run/start whose run
 // outlives the request.
 func TestHTTPRunJoinsCallerTrace(t *testing.T) {
-	rec := tracetest.NewSpanRecorder()
-	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
-	otel.SetTracerProvider(tp)
-	t.Cleanup(func() {
-		otel.SetTracerProvider(noop.NewTracerProvider())
-		_ = tp.Shutdown(context.Background())
-	})
+	rec := telemetrytest.Record(t)
 
 	const traceID = "4bf92f3577b34da6a3ce929d0e0e4736"
 	header := func(parent string) map[string]string {
@@ -45,9 +35,9 @@ func TestHTTPRunJoinsCallerTrace(t *testing.T) {
 	}
 
 	parents := map[string]bool{}
-	for _, s := range rec.Ended() {
-		if s.Name() == "mhl.run Greet" && s.SpanContext().TraceID().String() == traceID {
-			parents[s.Parent().SpanID().String()] = true
+	for _, s := range rec.Spans() {
+		if s.Name == "mhl.run Greet" && s.TraceID == traceID {
+			parents[s.ParentSpanID] = true
 		}
 	}
 	for _, want := range []string{"1111111111111111", "2222222222222222"} {

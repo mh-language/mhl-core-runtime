@@ -4,14 +4,18 @@ import (
 	"context"
 	"testing"
 
-	"go.opentelemetry.io/otel/propagation"
-
+	"github.com/mh-language/mhl-core-runtime/internal/features/telemetry"
 	"github.com/mh-language/mhl-core-runtime/internal/features/tools"
 )
 
 func TestWithTraceEnv(t *testing.T) {
 	const parent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
-	traced := propagation.TraceContext{}.Extract(context.Background(), propagation.MapCarrier{"traceparent": parent})
+	traced := telemetry.ExtractEnv(context.Background(), func(k string) string {
+		if k == "TRACEPARENT" {
+			return parent
+		}
+		return ""
+	})
 
 	cases := []struct {
 		name  string
