@@ -106,7 +106,6 @@ test('legacy URLs route directly to the matching topic in the unified reference'
       '#extensions': '#extension', '#pipelines': '#pipeline',
       '#context': '#context', '#parallel-join': '#parallel-join', '#annex-a': '#annex-a',
     },
-    'reference.html': { '': '', '#syntax': '#syntax', '#pipeline': '#pipeline' },
   };
   const base = 'https://example.test/mhl/';
   for (const [page, mapping] of Object.entries(cases)) {
@@ -124,6 +123,25 @@ test('legacy URLs route directly to the matching topic in the unified reference'
       assert.equal(destination, base + reference + '?tag=docs' + after);
       if (after) assert.ok(html.includes(`id="${after.slice(1)}"`), after);
     }
+  }
+});
+
+test('reference.html sends a fragment it does not have to the unified reference', () => {
+  // reference.html used to forward every link to Docs-Reference.dc.html; it is the summary now.
+  const page = read('reference.html');
+  const ids = [...page.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id);
+  const script = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, body]) => body)
+    .find(body => body.includes('Docs-Reference.dc.html'));
+  assert.ok(script, 'reference.html lost its forwarder');
+  const base = 'https://example.test/mhl/';
+  for (const [hash, forwarded] of [['', false], ['#stdlib', false], ['#cli', false], ['#syntax', true], ['#pipeline', true]]) {
+    let destination;
+    const location = new URL('reference.html?tag=docs' + hash, base);
+    location.replace = href => { destination = new URL(href, location.href).href; };
+    const document = { getElementById: id => (ids.includes(id) ? {} : null) };
+    vm.runInNewContext(script, { location, document, decodeURIComponent });
+    assert.equal(destination, forwarded ? base + reference + '?tag=docs' + hash : undefined, hash);
+    if (forwarded) assert.ok(html.includes(`id="${hash.slice(1)}"`), hash);
   }
 });
 

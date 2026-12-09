@@ -10,11 +10,6 @@
   const editor = $("#editor");
   let storage;
   try { storage = window.localStorage; } catch { /* Editing remains available. */ }
-  document.querySelectorAll('.site-menu a, .topbar .brand').forEach(link => {
-    link.addEventListener('click', () => {
-      try { storage.setItem('mhl-lang', english ? 'en' : 'pt'); } catch { /* Links still work. */ }
-    });
-  });
   const state = core.readState(storage, lessons, storageKey);
   let current = lessons.findIndex(lesson => lesson.id === state.current);
   let saveTimer;
@@ -379,16 +374,6 @@
     state.completed = state.completed.includes(id) ? state.completed.filter(value => value !== id) : [...state.completed, id];
     progress(); renderNav(); save();
   });
-  $("#theme-toggle").addEventListener("click", () => {
-    const dark = document.documentElement.classList.toggle("dark");
-    $("#theme-toggle").setAttribute("aria-pressed", String(dark));
-    try { storage.setItem("mhl-theme", dark ? "dark" : "light"); } catch { /* Theme still works. */ }
-  });
-  let theme;
-  try { theme = storage.getItem("mhl-theme"); } catch { /* Use system preference. */ }
-  const dark = theme === "dark" || (!theme && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.classList.toggle("dark", dark);
-  $("#theme-toggle").setAttribute("aria-pressed", String(dark));
   window.addEventListener("pagehide", save);
   window.addEventListener("hashchange", () => {
     const index = lessons.findIndex(lesson => "#" + lesson.id === location.hash);

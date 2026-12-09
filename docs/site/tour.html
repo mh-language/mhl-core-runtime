@@ -1,0 +1,2367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Language tour — MHL</title>
+  <meta name="description" content="A complete tour of the MHL language: values, types, tools, prompts, agents, workflows, concurrency, durable runs, human gates, contracts, tests, evals, serving and safety. Every program is checked by the runtime.">
+  <link rel="canonical" href="https://mh-language.github.io/mhl-core-runtime/tour.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MHL — Meta-Harness Language">
+  <meta property="og:title" content="Language tour — MHL">
+  <meta property="og:description" content="A complete tour of the MHL language: values, types, tools, prompts, agents, workflows, concurrency, durable runs, human gates, contracts, tests, evals, serving and safety. Every program is checked by the runtime.">
+  <meta property="og:url" content="https://mh-language.github.io/mhl-core-runtime/tour.html">
+  <meta property="og:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/mhl-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>try{var t=localStorage.getItem('mhl-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html" aria-label="MHL home">
+      <img src="assets/mhl-logo.png" alt="" width="30" height="30">
+      <div><b>MHL</b><span>Meta-Harness Language</span></div>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="why-mhl.html">Why MHL</a>
+      <a href="tour.html" aria-current="page">Tour</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="examples.html">Examples</a>
+      <a href="ecosystem.html">Ecosystem</a>
+      <a href="reference.html">Reference</a>
+      <a href="playground-en.html">Playground</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
+      <a class="icon-btn gh" href="https://github.com/mh-language/mhl-core-runtime" aria-label="GitHub">↗</a>
+      <a class="btn btn-primary btn-sm" href="ecosystem.html#install">Install</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<section class="page-head">
+  <div class="wrap">
+    <span class="eyebrow">Language tour</span>
+    <h1>A tour of the MHL language</h1>
+    <p class="lead">Twenty-four short chapters cover the whole language, from values to a workflow served over MCP. Read them in order the first time; each one also stands alone. Every complete program on this page is checked with <code>mhl lint</code>, and every program with a <code>test</code> block passes <code>mhl test</code>.</p>
+    <div class="pills">
+      <span class="pill accent">24 chapters</span>
+      <span class="pill">about 60 minutes</span>
+      <span class="pill green">29 checked programs</span>
+      <span class="pill">runnable without a model</span>
+    </div>
+  </div>
+</section>
+
+<div class="wrap doc">
+<nav class="toc" aria-label="Chapters">
+  <p class="toc-title">Chapters</p>
+  <div class="grp">Basics</div>
+  <ol>
+    <li><a href="#hello"><span class="num">01</span>Hello, MHL</a></li>
+    <li><a href="#values"><span class="num">02</span>Values</a></li>
+    <li><a href="#types"><span class="num">03</span>Types and enums</a></li>
+    <li><a href="#control-flow"><span class="num">04</span>Expressions and control flow</a></li>
+    <li><a href="#tools"><span class="num">05</span>Tools and native operations</a></li>
+  </ol>
+  <div class="grp">Working with models</div>
+  <ol>
+    <li><a href="#prompts"><span class="num">06</span>Prompts</a></li>
+    <li><a href="#agents"><span class="num">07</span>Agents</a></li>
+    <li><a href="#model-agents"><span class="num">08</span>Model agents and tools</a></li>
+    <li><a href="#routers"><span class="num">09</span>Routers, skills, schemas</a></li>
+  </ol>
+  <div class="grp">Orchestration</div>
+  <ol>
+    <li><a href="#workflows"><span class="num">10</span>Pipelines and workflows</a></li>
+    <li><a href="#loops"><span class="num">11</span>Loops</a></li>
+    <li><a href="#concurrency"><span class="num">12</span>Concurrency</a></li>
+    <li><a href="#durable"><span class="num">13</span>Durable runs</a></li>
+    <li><a href="#humans"><span class="num">14</span>People and stages</a></li>
+    <li><a href="#contracts"><span class="num">15</span>Contracts</a></li>
+    <li><a href="#hooks"><span class="num">16</span>Lifecycle hooks</a></li>
+  </ol>
+  <div class="grp">State and integrations</div>
+  <ol>
+    <li><a href="#state"><span class="num">17</span>Memory and state</a></li>
+    <li><a href="#extensions"><span class="num">18</span>Extensions</a></li>
+  </ol>
+  <div class="grp">Quality</div>
+  <ol>
+    <li><a href="#testing"><span class="num">19</span>Tests</a></li>
+    <li><a href="#evals"><span class="num">20</span>Evals</a></li>
+  </ol>
+  <div class="grp">Shipping</div>
+  <ol>
+    <li><a href="#serving"><span class="num">21</span>Serving</a></li>
+    <li><a href="#safety"><span class="num">22</span>Safety</a></li>
+    <li><a href="#observability"><span class="num">23</span>Observability</a></li>
+    <li><a href="#modules"><span class="num">24</span>Modules and style</a></li>
+  </ol>
+</nav>
+
+<div class="content">
+
+<!-- ===================================================== 01 -->
+<section id="hello">
+  <h2><span class="num">01 · Basics</span>Hello, MHL</h2>
+  <p class="lead">An MHL program is a <code>.mh</code> file. You run it with the <code>mhl</code> CLI, which also lints it, tests it and serves it. <code>mhl init</code> creates a project whose sample works before you connect any model.</p>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl init hello
+created hello/main.mh
+created hello/mhlproj.json
+created hello/AGENTS.md
+created hello/.gitignore
+created hello/.mhl/skills: mhl-agents, mhl-language, mhl-serving, mhl-testing, mhl-tools, mhl-workflows
+$ cd hello
+$ mhl run main.mh --input name=World
+session: 176bd1928b641dc3943a2bcf3bb11fff
+step: Greet
+Hello, World!
+executed 1 step(s)</code></pre></figure>
+  <p>Here is the program it generated, without its header comment:</p>
+<figure class="code"><div class="code-head"><span class="file">main.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-hello.mh">agent Greeter {
+    command: "echo"
+    args: ["${prompt}"]
+}
+
+pipeline Main {
+    input name: string
+
+    step Greet {
+        var response = Greeter.run(prompt: "Hello, ${name}!")
+        log(response)
+    }
+}
+
+test greeter {
+    describe says_hello {
+        is_true(Greeter.run(prompt: "Hello, World!").contains("World"))
+    }
+}</code></pre></figure>
+  <p>Three declarations, three ideas:</p>
+  <ul>
+    <li><strong><code>agent Greeter</code></strong> wraps a command. Here it is <code>echo</code>, which prints the prompt back; change <code>command</code> to <code>"claude"</code> or <code>"codex"</code> and the rest of the file stays the same.</li>
+    <li><strong><code>pipeline Main</code></strong> takes an <code>input</code> and runs its <code>step</code>s in order. The run gets a session id and a checkpoint after every step.</li>
+    <li><strong><code>test greeter</code></strong> holds <code>describe</code> blocks of ordinary statements plus assertions. Tests live in the same language and the same file.</li>
+  </ul>
+  <h3>The shape of a file</h3>
+  <p>A file is a flat list of declarations: <code>import</code>, <code>agent</code>, <code>router</code>, <code>prompt</code>, <code>skill</code>, <code>schema</code>, <code>memory</code>, <code>tool</code>, <code>extension</code>, <code>pipeline</code>, <code>workflow</code>, <code>type</code>, <code>enum</code>, <code>test</code> and <code>eval</code>. Statements only appear inside a step, a tool method, a lambda body or a <code>describe</code> block. Comments start with <code>//</code>; a <code>///</code> comment documents the declaration below it. There are no semicolons and no block comments.</p>
+  <h3>The verification loop</h3>
+  <p>The runtime is the source of truth, so check every change in this order:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Command</th><th>What it proves</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr><td class="nowrap"><code>mhl lint .</code></td><td>Syntax, types, names, imports, agent configuration, every <code>goto</code> target.</td><td>Instant</td></tr>
+      <tr><td class="nowrap"><code>mhl test .</code></td><td>The behavior of tools, prompts and control flow, with stand-in agents.</td><td>Fast, no model calls</td></tr>
+      <tr><td class="nowrap"><code>mhl run x.mh --dry-run</code></td><td>The input contract and the static step plan. Nothing executes.</td><td>Instant</td></tr>
+      <tr><td class="nowrap"><code>mhl run x.mh</code></td><td>The real thing: real agents, real side effects.</td><td>Model calls</td></tr>
+    </tbody>
+  </table></div>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl run main.mh --dry-run
+pipeline Main  (main.mh)
+  steps (1):
+     1. Greet
+  inputs:
+    [ ] name: string
+  MISSING inputs: [name]
+  checkpoint: enabled (per_step, ttl 30d)
+dry-run: validated parse, imports, lint and the input contract (names and declared value types), and projected the static step plan. No step ran, no agent or tool was called, and any branching that depends on a step's output is not evaluated.
+mhl: dry-run found 1 problem(s)</code></pre></figure>
+  <p><code>mhl run file.mh</code> runs the first pipeline or workflow in the file; <code>--workflow Name</code> picks another. <code>mhl init</code> also writes <code>.mhl/skills/</code> and an <code>AGENTS.md</code>, which teach a coding agent such as Claude Code or Codex to write correct MHL.</p>
+  <p class="try"><a href="playground-en.html#valores">Playground: values and variables</a><a href="Docs-Reference.dc.html#program">Reference: programs and modules</a></p>
+</section>
+
+<!-- ===================================================== 02 -->
+<section id="values">
+  <h2><span class="num">02 · Basics</span>Values</h2>
+  <p class="lead">Every value is JSON-shaped: strings, numbers, booleans, <code>null</code>, arrays and objects. That is what makes any state checkpointable, and any result returnable to a caller as JSON.</p>
+<figure class="code"><div class="code-head"><span class="file">values.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-values.mh">// Statements live inside a step, a tool method, a lambda or a describe block.
+test values {
+    describe literals_and_interpolation {
+        var name = "Ada"
+        var count = 3
+        var ratio = 0.5
+        var ready = true
+        var nothing = null
+
+        are_equal("${name} has ${count * 2} tasks", "Ada has 6 tasks")
+        are_equal(
+            "ratio=${ratio}, ready=${ready}, missing=${nothing}",
+            "ratio=0.5, ready=true, missing=null"
+        )
+        are_equal("${[1, 2].size()} items", "2 items")
+    }
+
+    describe triple_quoted_strings_span_lines {
+        var text = """
+            First line
+            Second line
+            """
+
+        is_true(text.starts_with("First line"))
+        is_true(text.ends_with("Second line"))
+        are_equal(text.split("\n").size(), 2)
+    }
+
+    describe arrays_and_objects {
+        var tags = ["api", "auth", "cli"]
+        var user = {name: "Ada", roles: ["admin"], address: {city: "Recife"}}
+
+        are_equal(tags[0], "api")
+        are_equal(tags[1..], ["auth", "cli"])
+        are_equal(tags[^1..], ["cli"])
+        are_equal(user.address.city, "Recife")
+        are_equal(user["name"], "Ada")
+        are_equal(["first", ...tags, "last"].size(), 5)
+    }
+
+    describe optional_access_and_defaults {
+        var config = {retries: 0}
+
+        are_equal(config?.retries ?? 3, 0)
+        are_equal(config?.timeout?.seconds ?? 30, 30)
+    }
+
+    describe values_are_copied_on_every_read {
+        var a = {items: [1]}
+        var b = a
+        b.items = [1, 2]
+
+        are_equal(a.items, [1])
+    }
+
+    describe with_copies_and_overrides {
+        var draft = {title: "Notes", status: "draft"}
+        var final = draft with { status: "final" }
+
+        are_equal(draft.status, "draft")
+        are_equal(final, {title: "Notes", status: "final"})
+    }
+
+    describe ref_shares_one_object {
+        var counter = ref { hits: 0 }
+        var alias = counter
+        alias.hits = 1
+
+        are_equal(counter.hits, 1)
+    }
+}</code></pre></figure>
+  <ul>
+    <li><strong>Interpolation</strong> <code>"${expr}"</code> takes any expression, nested quotes included: <code>"${items.join(", ")}"</code>. It renders <code>null</code> as <code>null</code>, while <code>"x" + null</code> raises.</li>
+    <li><strong>Triple quotes</strong> <code>"""…"""</code> span lines. The text is trimmed at both ends; inner lines keep their indentation as written.</li>
+    <li><strong>Slices</strong>: <code>xs[1..4]</code>, <code>xs[..3]</code>, <code>xs[3..]</code>, and <code>^n</code> counts from the end (<code>xs[1..^1]</code>). <strong>Spread</strong> <code>...xs</code> works inside an array literal only.</li>
+    <li><strong><code>?.</code> and <code>??</code></strong>: <code>a?.b</code> yields <code>null</code> when <code>a</code> or the field is missing; <code>x ?? d</code> replaces only <code>null</code>, so <code>0 ?? 3</code> is <code>0</code>.</li>
+    <li><strong>Durations</strong> such as <code>200ms</code>, <code>30s</code>, <code>10m</code>, <code>2h</code>, <code>7d</code> are literals written where they are used (<code>timeout: 30s</code>). They are not values: <code>var t = 30s</code> is an error.</li>
+  </ul>
+  <h3>Copies, <code>with</code> and <code>ref</code></h3>
+  <p>Reading a variable copies its value, so two names never share an object, and a write changes only the variable it names. <code>obj with { field: value }</code> builds a modified copy. When sharing <em>is</em> the point, <code>ref { … }</code> creates an object with identity: every alias sees the same fields, parallel branches merge it field by field, and the identity survives a checkpoint and a resume. A <code>ref</code> never leaves the program: native operations, extensions, memory writes and results receive plain copies.</p>
+  <p class="try"><a href="playground-en.html#colecoes">Playground: collections and optional data</a><a href="Docs-Reference.dc.html#literals">Reference: literals</a><a href="Docs-Reference.dc.html#values-and-references">Reference: values and references</a></p>
+</section>
+
+<!-- ===================================================== 03 -->
+<section id="types">
+  <h2><span class="num">03 · Basics</span>Types and enums</h2>
+  <p class="lead">Types check data where it crosses a boundary: a workflow input, a tool parameter, a human decision, a workflow's result. The same declarations become the JSON Schema that MCP and A2A callers see.</p>
+<figure class="code"><div class="code-head"><span class="file">types.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-types.mh">enum Severity { Low, Medium, High }
+
+type Finding = { file: string, line?: number, severity: Severity }
+type Findings = Finding[]
+
+tool Report {
+    worst(items: Findings): Severity {
+        if (items.any((f) -&gt; f.severity == Severity.High)) {
+            return Severity.High
+        }
+
+        return Severity.Low
+    }
+
+    label(level: Severity): string -&gt; match level {
+        Severity.High -&gt; "block the merge"
+        Severity.Medium -&gt; "fix soon"
+        _ -&gt; "note"
+    }
+}
+
+/// Labels a list of findings by their worst severity.
+pipeline Audit {
+    input findings: Findings = []
+    input threshold: Severity = Severity.Medium
+
+    step Summarize {
+        log(Report.label(Report.worst(findings)))
+    }
+}
+
+test types {
+    describe absent_fields_read_with_optional_chaining {
+        var finding = {file: "api.go", severity: Severity.Low}
+
+        are_equal(finding?.line ?? 0, 0)
+        are_equal(finding.get("line", 0), 0)
+    }
+
+    describe enums_are_tagged_values {
+        are_equal(Severity.parse("High"), Severity.High)
+        are_equal("${Severity.Medium}", "Medium")
+        are_equal(Severity.values().size(), 3)
+        is_false(Severity.High == "High")
+    }
+
+    describe match_is_an_expression {
+        are_equal(Report.label(Severity.High), "block the merge")
+        are_equal(Report.label(Severity.Low), "note")
+    }
+
+    describe typed_inputs_are_checked_at_the_boundary {
+        var message = ""
+
+        try {
+            Audit.run(inputs: {threshold: "Critical"})
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("Critical"))
+    }
+}</code></pre></figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>string</code>, <code>number</code>, <code>bool</code></td><td>Primitives. There is no implicit conversion between them.</td></tr>
+      <tr><td><code>any</code>, <code>object</code></td><td>Anything; any object.</td></tr>
+      <tr><td><code>T[]</code></td><td>An array of <code>T</code>; <code>string[][]</code> nests.</td></tr>
+      <tr><td><code>{a: T, b?: U}</code></td><td>An object shape. <code>b?</code> is optional; extra fields are allowed.</td></tr>
+      <tr><td><code>type Name = …</code></td><td>An alias, usable anywhere a type is.</td></tr>
+      <tr><td><code>enum Name { A, B }</code></td><td>A closed set of tagged values.</td></tr>
+      <tr><td><code>prompt</code></td><td>A prompt parameter that takes another prompt's rendered text.</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>There are no unions and no generics. <code>null</code> is assignable to every type.</li>
+    <li><strong>Enums are tagged values</strong>, not strings: compare with <code>Severity.High</code>, never <code>"High"</code>. Convert with <code>Severity.parse("High")</code> and <code>"${Severity.High}"</code>; <code>Severity.values()</code> lists them. On the command line and over MCP an enum input is passed by variant name, and its schema lists the variants.</li>
+    <li><strong><code>match</code></strong> is an expression: each arm holds one expression, and <code>_</code> matches the rest. For longer logic, call a tool method from the arm.</li>
+    <li><strong>Optional fields.</strong> In a typed workflow signature (chapter <a href="#contracts">15</a>) an omitted optional field reads as <code>null</code>, so <code>req.base ?? "main"</code> works. Anywhere else, read a field that may be absent with <code>?.</code> or <code>.get(key, default)</code>: a plain <code>.field</code> on a missing field raises.</li>
+    <li>Prefer an enum to a free-form <code>string</code> whenever the set of values is closed: a wrong value then fails at the boundary, with the legal values in the message.</li>
+  </ul>
+  <p class="try"><a href="playground-en.html#decisoes">Playground: types, enum and match</a><a href="Docs-Reference.dc.html#declarable-types">Reference: types</a><a href="Docs-Reference.dc.html#enums">Reference: enums</a></p>
+</section>
+
+<!-- ===================================================== 04 -->
+<section id="control-flow">
+  <h2><span class="num">04 · Basics</span>Expressions and control flow</h2>
+  <p class="lead">The expression language is small and reads like TypeScript: <code>if</code> and <code>match</code> are expressions, lambdas are arrows, and arrays have the usual pipeline methods. A handful of familiar habits behave differently, listed below.</p>
+<figure class="code"><div class="code-head"><span class="file">control.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-control.mh">tool Stats {
+    total(xs: number[]): number -&gt; xs.reduce((sum, x) -&gt; sum + x, 0)
+
+    first_failing(results: any[]): any -&gt; results.find((r) -&gt; !r.ok)
+}
+
+test control_flow {
+    describe if_is_an_expression {
+        var score = 72
+        var grade = if (score &gt;= 70) "pass" else "fail"
+
+        are_equal(grade, "pass")
+    }
+
+    describe lambdas_and_array_pipelines {
+        var files = [
+            {name: "b.go", lines: 120},
+            {name: "a.go", lines: 40},
+            {name: "c.md", lines: 9}
+        ]
+
+        var go = files
+            .filter((f) -&gt; f.name.ends_with(".go"))
+            .sort_by((f) -&gt; f.name)
+            .map((f) -&gt; f.name)
+
+        are_equal(go, ["a.go", "b.go"])
+        are_equal(Stats.total(files.map((f) -&gt; f.lines)), 169)
+        is_true(files.any((f) -&gt; f.lines &gt; 100))
+        is_false(files.all((f) -&gt; f.lines &gt; 10))
+        are_equal(Stats.first_failing([{ok: true}, {ok: false, id: 2}]).id, 2)
+    }
+
+    describe destructuring_and_shorthand {
+        var review = {verdict: "ok", notes: ["tidy"]}
+        var {verdict, notes: comments} = review
+
+        are_equal({verdict, comments}, {verdict: "ok", comments: ["tidy"]})
+    }
+
+    describe for_and_while {
+        var seen = []
+
+        for (var item in ["a", "b"].enumerate()) {
+            seen += ["${item.index}:${item.value}"]
+        }
+
+        var n = 0
+
+        while (n &lt; 3) {
+            n += 1
+        }
+
+        are_equal(seen, ["0:a", "1:b"])
+        are_equal(n, 3)
+    }
+
+    describe try_catch_finally {
+        var message = ""
+        var cleaned = false
+
+        try {
+            fail("disk full")
+        } catch (e) {
+            message = "${e}"
+        } finally {
+            cleaned = true
+        }
+
+        is_true(message.contains("disk full"))
+        is_true(cleaned)
+    }
+}</code></pre></figure>
+  <ul>
+    <li><code>if (c) a else b</code> is the conditional expression; there is no <code>?:</code>, and <code>else</code> is required.</li>
+    <li>Lambdas are <code>(x) -&gt; expr</code> or <code>(x) -&gt; { …; return v }</code>. They see a snapshot of the enclosing scope, so assignments inside one never reach the caller: return the value, or use <code>.reduce()</code>.</li>
+    <li>Array methods return new arrays: <code>map</code>, <code>filter</code>, <code>flat_map</code>, <code>reduce</code>, <code>find</code>, <code>any</code>, <code>all</code>, <code>sort_by</code>, <code>unique</code>, <code>enumerate</code>, <code>append</code>, <code>join</code>. As a statement of its own, <code>xs.append(x)</code> means <code>xs = xs.append(x)</code>.</li>
+    <li><code>for (var x in array)</code> walks arrays only; use <code>.keys()</code> or <code>.enumerate()</code> for keys and indexes. <code>while</code> fails the run after 10,000 iterations.</li>
+    <li><code>try</code>/<code>catch (e)</code>/<code>finally</code> handles failures only; render the error with <code>"${e}"</code>.</li>
+  </ul>
+  <h3>Ways to leave</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Statement</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>return value</code></td><td>Leaves a tool method or lambda. In a step, ends the step and the run continues with the next one.</td></tr>
+      <tr><td><code>fail("message")</code></td><td>Raises an error. Catchable; uncaught, it fails the run with a non-zero exit.</td></tr>
+      <tr><td><code>break "reason"</code></td><td>A clean stop of the <strong>whole run</strong>, exit 0, state kept, even when written inside a <code>for</code> or <code>while</code>.</td></tr>
+      <tr><td><code>complete()</code></td><td>Finishes the run as completed, right here. In a loop, it ends only the current iteration.</td></tr>
+      <tr><td><code>pause("reason")</code></td><td>Suspends the run for a person; a resume re-enters this step.</td></tr>
+      <tr><td><code>var d = pause(reason, decision: T)</code></td><td>A typed gate that returns the decision a resume passes.</td></tr>
+      <tr><td><code>goto Step</code></td><td>Jumps to another step. Only in a <code>workflow</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>catch</code> never intercepts <code>break</code>, <code>pause</code>, <code>complete</code> or <code>goto</code>: they pass through, and <code>finally</code> still runs. Keep those four in step bodies; they belong to the run, not to a tool.</p>
+  <h3>Habits that break</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>From other languages</th><th>In MHL</th></tr></thead>
+    <tbody>
+      <tr><td><code>continue</code></td><td>Does not exist. Filter first, or wrap the body in an <code>if</code>.</td></tr>
+      <tr><td><code>break</code> leaves a loop</td><td>It ends the whole run. Use <code>.find()</code>, <code>.filter()</code> or a <code>while</code> with a flag.</td></tr>
+      <tr><td>Named arguments bind by name</td><td>Only for prompts, <code>Agent.run</code> and native-op options. Tool methods and lambdas bind <strong>by position</strong>; names are ignored.</td></tr>
+      <tr><td>A newline ends a statement</td><td>Newlines are whitespace: a line starting with <code>-</code>, <code>(</code> or <code>[</code> continues the previous expression.</td></tr>
+      <tr><td><code>if (x) return</code> then more code</td><td>A bare <code>return</code> takes the next statement as its value. Write <code>if (x) { return }</code>.</td></tr>
+      <tr><td><code>len(x)</code>, <code>.length</code>, <code>print</code></td><td><code>x.size()</code>, <code>log(...)</code>.</td></tr>
+      <tr><td><code>;</code> and <code>/* */</code></td><td>Lexer errors.</td></tr>
+      <tr><td>A trailing comma in a call</td><td>A parse error. Fine in array and object literals.</td></tr>
+      <tr><td>A tool method called <code>run</code></td><td>Avoid it: <code>X.run(...)</code> is the call syntax of agents and workflows, and the call fails with <code>undefined variable</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="try"><a href="playground-en.html#lacos">Playground: for and while</a><a href="Docs-Reference.dc.html#expressions">Reference: expressions</a><a href="Docs-Reference.dc.html#statements">Reference: control flow</a></p>
+</section>
+
+<!-- ===================================================== 05 -->
+<section id="tools">
+  <h2><span class="num">05 · Basics</span>Tools and native operations</h2>
+  <p class="lead">A <code>tool</code> is a namespace of typed methods: the deterministic part of a program. Steps orchestrate and tools hold the logic, which keeps it reusable, testable, and callable by models (chapter <a href="#model-agents">08</a>).</p>
+<figure class="code"><div class="code-head"><span class="file">tools.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-tools.mh">/// Shell helpers with one failure convention: a non-zero exit fails the step.
+tool Shell {
+    must(argv: string[]): string {
+        var result = cmd.exec(argv, timeout: 30s)
+
+        if (result.exit_code != 0) {
+            fail(self.explain(argv, result.stderr))
+        }
+
+        return result.stdout.trim()
+    }
+
+    // internal: callable through self. and from this file's tests only.
+    internal explain(argv: string[], stderr: string): string -&gt;
+        "${argv.join(" ")} failed: ${stderr.trim()}"
+}
+
+tool Notes {
+    const root = ".mhl/tour-notes"
+
+    save(name: string, data: any): string {
+        dir.create(root)
+
+        var path = fs.join(root, "${name}.json")
+        fs.write(path, json.stringify(data))
+
+        return path
+    }
+
+    load(name: string): any -&gt; json.parse(fs.read(fs.join(root, "${name}.json")))
+}
+
+test tools {
+    describe commands_return_their_output {
+        are_equal(Shell.must(["echo", "hello"]), "hello")
+    }
+
+    describe a_failing_command_raises {
+        var message = ""
+
+        try {
+            Shell.must(["sh", "-c", "echo boom &gt;&amp;2; exit 3"])
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("boom"))
+    }
+
+    describe files_and_json_round_trip {
+        Notes.save("run", {id: uuid.v7(), at: time.now(), tags: ["a"]})
+
+        are_equal(Notes.load("run").tags, ["a"])
+        is_true(uuid.is_valid(Notes.load("run").id, version: 7))
+
+        dir.clear(".mhl/tour-notes")
+    }
+
+    describe time_is_plain_rfc3339_text {
+        var start = "2026-12-08T10:00:00Z"
+        var later = time.add(start, 90m)
+
+        are_equal(time.diff(later, start), 5400)
+        are_equal(time.format(later, "yyyy-MM-dd HH:mm"), "2026-12-08 11:30")
+    }
+}</code></pre></figure>
+  <ul>
+    <li>A method has an expression body (<code>name(x: T): R -&gt; expr</code>) or a block (<code>name(x: T): R { … }</code>). Parameters may have defaults: <code>list(path: string = ".")</code>.</li>
+    <li><code>internal</code> methods are callable through <code>self.</code> and from tests in the same file, and never offered to a model.</li>
+    <li><code>const</code> and <code>var</code> in the tool body are shared by its methods.</li>
+    <li>Arguments bind by position. Annotate parameter and return types: <code>mhl lint</code> checks calls where it can see them.</li>
+  </ul>
+  <h3>Native operations</h3>
+  <p>Ten reserved namespaces give any expression access to the host. They come in two failure styles, and the difference matters:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Namespace</th><th>Operations</th><th>On failure</th></tr></thead>
+    <tbody>
+      <tr><td><code>cmd</code></td><td><code>exec</code>, <code>exec_all</code> (concurrent), with <code>timeout</code>, <code>cwd</code>, <code>env</code>, <code>env_remove</code>, <code>env_clear</code>, <code>sandbox</code></td><td><strong>value</strong>: check <code>exit_code</code></td></tr>
+      <tr><td><code>git</code></td><td><code>status</code>, <code>add</code>, <code>commit</code> · <code>diff</code>, <code>log</code>, <code>rev_parse</code>, each with <code>dir:</code></td><td>value · raises</td></tr>
+      <tr><td><code>http</code></td><td><code>get</code>, <code>post</code>, <code>put</code>, <code>patch</code>, <code>delete</code>, <code>head</code>, <code>options</code>, <code>download</code></td><td><strong>value</strong> on non-2xx (check <code>.ok</code>) · raises on transport errors</td></tr>
+      <tr><td><code>fs</code>, <code>dir</code></td><td><code>read</code>, <code>write</code>, <code>append</code>, <code>exists</code>, <code>delete</code>, <code>join</code>, <code>list</code> · <code>create</code>, <code>exists</code>, <code>list</code>, <code>clear</code>, <code>delete</code></td><td>raises</td></tr>
+      <tr><td><code>json</code></td><td><code>parse</code>, <code>parse_lines</code>, <code>stringify</code></td><td>raises on invalid JSON</td></tr>
+      <tr><td><code>time</code></td><td><code>now</code>, <code>parse</code>, <code>format</code>, <code>add</code>, <code>diff</code>, <code>compare</code>, <code>sleep</code></td><td>raises</td></tr>
+      <tr><td><code>log</code></td><td><code>log(...)</code>, <code>log.info</code>, <code>log.warn</code>, <code>log.error</code> (which does not raise)</td><td>—</td></tr>
+      <tr><td><code>uuid</code>, <code>os</code>, <code>html</code></td><td><code>v4</code>, <code>v7</code>, <code>is_valid</code> · host facts (<code>user</code>, <code>platform</code>, <code>cwd</code>, …) · <code>parse</code>, <code>get_element(s)</code>, <code>get_text</code>, <code>escape</code>, …</td><td>raises</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>Pass commands as argv arrays, <code>cmd.exec(["git", "log", "-1"])</code>: each element stays one argument, so input can never become shell syntax. Use a string only for a fixed pipe or redirect.</li>
+    <li>An unchecked <code>cmd.exec</code> is the classic silent bug. Wrap it once, as <code>Shell.must</code> does above, and reuse the wrapper.</li>
+    <li>Give every <code>cmd</code> and <code>http</code> call a <code>timeout:</code>. Datetimes are plain RFC 3339 strings. Relative paths resolve against the process working directory, not the <code>.mh</code> file.</li>
+  </ul>
+  <p class="try"><a href="playground-en.html#ferramentas-testes">Playground: tools and tests</a><a href="Docs-Reference.dc.html#tool">Reference: tool</a><a href="reference.html#stdlib">Standard library at a glance →</a></p>
+</section>
+
+<!-- ===================================================== 06 -->
+<section id="prompts">
+  <h2><span class="num">06 · Working with models</span>Prompts</h2>
+  <p class="lead">A <code>prompt</code> is a typed template. A missing or unknown argument fails before any model is called, instead of sending a broken prompt. Prompts compose, live in Markdown files when they grow, and can carry a different wording for each harness or model.</p>
+<figure class="code"><div class="code-head"><span class="file">prompts.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-prompts.mh">prompt Role() {
+    "You are a careful security reviewer."
+}
+
+// A `prompt`-typed parameter takes another prompt's rendered text.
+prompt Review(role: prompt, file: string, lang: string = "English") {
+    """
+    ${role}
+    Review ${file}. Answer in ${lang}.
+    &lt;file_name&gt;${file}&lt;/file_name&gt;
+    """
+}
+
+// One default arm and per-harness arms; the agent picks one.
+prompt Summarize(text: string) {
+    default            { "Summarize: ${text}" }
+    for "claude/*"     { "&lt;task&gt;Summarize&lt;/task&gt;&lt;text&gt;${text}&lt;/text&gt;" }
+    for "codex/gpt-5*" { "codex: summarize ${text}" }
+}
+
+agent Claude {
+    input model: string = "sonnet"
+
+    command: "sh"
+    args: ["-c", "cat"]
+    stdin: prompt.target("claude/" + model)
+}
+
+agent Plain {
+    command: "echo"
+    args: ["${prompt}"]
+}
+
+test prompts {
+    describe typed_templates_compose {
+        var text = Review(role: Role(), file: "auth.go")
+
+        is_true(text.starts_with("You are a careful security reviewer."))
+        is_true(text.contains("Answer in English."))
+    }
+
+    describe each_agent_picks_its_variant {
+        var p = Summarize(text: "notes")
+
+        are_equal(Claude.run(prompt: p), "&lt;task&gt;Summarize&lt;/task&gt;&lt;text&gt;notes&lt;/text&gt;")
+        are_equal(Plain.run(prompt: p), "Summarize: notes")
+    }
+}</code></pre></figure>
+  <ul>
+    <li>Prompts are called with <strong>named</strong> arguments, <code>Review(file: "x")</code>; a parameter default must be a string.</li>
+    <li>A long prompt moves to Markdown, resolved relative to the declaring file. Write <code>\${NAME}</code> in the file for a literal placeholder.</li>
+  </ul>
+<figure class="code"><div class="code-head"><span class="file">prompts.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl">prompt Review(file: string, code: string) from "review.prompt.md"
+
+// review.prompt.md may open with flat frontmatter:
+// ---
+// version: 2
+// ---
+// It is stripped from the text and readable as Review.frontmatter.version.</code></pre></figure>
+  <h3>Variants per harness or model</h3>
+  <p>Claude and Codex prefer different prompt styles. A prompt can hold one <code>default</code> arm and <code>for "pattern"</code> arms (inline or <code>from</code> a file); the <em>agent</em> chooses the arm with <code>prompt.target(...)</code>, so call sites never change. Selection takes the exact pattern, then the longest prefix ending in <code>*</code>, then <code>default</code>. <code>"${prompt}"</code> is always the default text, and transforming a rendered prompt (concatenating it, say) yields plain default text.</p>
+  <p class="try"><a href="playground-en.html#agentes">Playground: prompts and agents</a><a href="Docs-Reference.dc.html#prompt">Reference: prompt</a><a href="Docs-Reference.dc.html#variants-per-harness-model">Reference: variants</a></p>
+</section>
+
+<!-- ===================================================== 07 -->
+<section id="agents">
+  <h2><span class="num">07 · Working with models</span>Agents</h2>
+  <p class="lead">An <code>agent</code> takes a prompt and returns a string. Behind it is a CLI process (<code>cli/*</code>, the default), an Ollama request (<code>ollama/*</code>), or a model API through an engine package (next chapter). Limits, retries, caching and fallbacks are properties of the declaration, so every call site gets them.</p>
+<figure class="code"><div class="code-head"><span class="file">agents.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-agents.mh">tool Repo {
+    diff(): string -&gt; "- old\n+ new"
+}
+
+// Stands in for a coding CLI: prints its working directory and arguments.
+agent Coder {
+    input repo: string
+    input effort: string = ""
+
+    command: "sh"
+    args: [
+        "-c", "echo \"$(pwd -P) $*\"", "sh",
+        ...(if (effort.is_empty()) [] else ["--effort", effort])
+    ]
+    stdin: "${prompt}"
+    cwd: repo
+    timeout: 10m
+}
+
+// Large prompts travel on stdin instead of argv.
+agent Summarizer {
+    command: "sh"
+    args: ["-c", "cat"]
+    stdin: "${prompt}"
+}
+
+agent Reviewer {
+    command: "echo"
+    args: ["${prompt}"]
+
+    timeout: 5m
+    retry: { max_attempts: 3, delay: 2s, retry_on: [500, 503, "timeout", "rate_limit"] }
+    cache: { ttl: 10m, storage: "disk" }
+    rate_limit: { requests_per_minute: 20, concurrency: 2 }
+
+    // Runs before the prompt is built; its fields become ${...} bindings.
+    before: () -&gt; {
+        return { diff: Repo.diff() }
+    }
+
+    // Runs once on the final reply, bound as `result`.
+    after: () -&gt; {
+        return result.trim().to_upper()
+    }
+}
+
+agent Flaky {
+    command: "sh"
+    args: ["-c", "echo overloaded &gt;&amp;2; exit 1"]
+    retry: { max_attempts: 2, delay: 10ms }
+    fallback: [Summarizer]
+}
+
+test agents {
+    describe inputs_shape_each_call {
+        are_equal(Coder.run(prompt: "fix", repo: "/"), "/")
+        var out = Coder.run(prompt: "fix", repo: "/", effort: "high")
+        are_equal(out, "/ --effort high")
+    }
+
+    describe stdin_carries_the_prompt {
+        are_equal(Summarizer.run(prompt: "a long document"), "a long document")
+    }
+
+    describe hooks_feed_and_shape_the_call {
+        is_true(Reviewer.run(prompt: "Review: ${diff}").contains("+ NEW"))
+    }
+
+    describe a_fallback_answers_after_retries {
+        are_equal(Flaky.run(prompt: "still answered"), "still answered")
+    }
+}</code></pre></figure>
+  <h3>How a call reaches the process</h3>
+  <ul>
+    <li><code>"${prompt}"</code> and <code>"${schema}"</code> are recognized only as a <strong>whole</strong> <code>args</code> element; <code>"pre ${prompt}"</code> is a lint error. Without either, the prompt is appended as the last argument.</li>
+    <li>Large prompts go through <code>stdin:</code>, where placeholders are substituted anywhere. Whole documents in argv hit the command-line limit on Windows.</li>
+    <li><strong>Per-call inputs</strong> (<code>input repo: string</code>) are filled by name at the call, <code>Coder.run(prompt: task, repo: "/abs")</code>, and read by <code>args</code>, <code>cwd</code>, <code>stdin</code>, <code>log</code>, <code>timeout</code> and the hooks. A <code>...expr</code> spread inside <code>args</code> adds or drops flags.</li>
+    <li><code>cwd:</code> must exist; <code>log:</code> streams stdout to a file (<code>log_mode: "truncate"</code> restarts it on each retry); <code>env</code>, <code>env_remove</code>, <code>env_clear</code> shape the child's environment; <code>sandbox:</code> runs the call in a container (chapter <a href="#safety">22</a>).</li>
+  </ul>
+  <h3>Limits and recovery</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Property</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>timeout: 10m</code></td><td>A deadline per attempt. The process group gets SIGTERM, then SIGKILL after <code>kill_grace</code> (default 10s). <code>Name.run(…, timeout: 45m)</code> overrides it for one call.</td></tr>
+      <tr><td><code>retry: { max_attempts, delay, retry_on }</code></td><td>Retries a failed attempt with exponential backoff. <code>retry_on</code> lists HTTP statuses and <code>"timeout"</code>, <code>"rate_limit"</code>, <code>"guardrail"</code>; leave <code>"timeout"</code> out for agents that edit files.</td></tr>
+      <tr><td><code>cache: { ttl, storage }</code></td><td>Reuses a reply for the same call. <code>ttl</code> defaults to 1d; <code>storage: "disk"</code> survives the process, which is what makes a resumed or repeated call free.</td></tr>
+      <tr><td><code>rate_limit: { requests_per_minute, concurrency }</code></td><td>Queues calls beyond the limit.</td></tr>
+      <tr><td><code>fallback: [A, B]</code></td><td>After the retries, tries each fallback in order with the same inputs; then raises a catchable error.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Hooks: <code>before</code> and <code>after</code></h3>
+  <p>A CLI model cannot call back into MHL in the middle of a generation, so the program does the deterministic work around it. <code>before: () -&gt; { … }</code> runs real tool, extension or memory calls before the prompt is built, and its returned fields become <code>${…}</code> bindings in the prompt. <code>after: () -&gt; { … }</code> runs once on the final reply, bound as <code>result</code>; returning a string replaces the reply. Both take no parameters.</p>
+  <p>The full property list is <code>engine</code>, <code>command</code>, <code>args</code>, <code>stdin</code>, <code>cwd</code>, <code>env</code>, <code>env_remove</code>, <code>env_clear</code>, <code>endpoint</code>, <code>temperature</code>, <code>log</code>, <code>log_mode</code>, <code>trace</code>, <code>retry</code>, <code>cache</code>, <code>rate_limit</code>, <code>fallback</code>, <code>timeout</code>, <code>kill_grace</code>, <code>sandbox</code>, <code>tools</code>, <code>skills</code>, <code>system_prompt</code>, <code>before</code>, <code>after</code>, <code>guard</code> and <code>description</code>. Anything else, including <code>api_key</code>, fails both <code>mhl lint</code> and the call. <code>Name.run</code> accepts <code>prompt</code>, <code>schema</code>, <code>skills</code>, <code>timeout</code> and the agent's declared inputs.</p>
+  <p class="try"><a href="playground-en.html#agentes">Playground: prompts and agents</a><a href="playground-en.html#falhas">Playground: retries and errors</a><a href="Docs-Reference.dc.html#agent">Reference: agent</a></p>
+</section>
+
+<!-- ===================================================== 08 -->
+<section id="model-agents">
+  <h2><span class="num">08 · Working with models</span>Model agents and tools</h2>
+  <p class="lead">When the model itself must decide what data it needs, give it tools. An agent whose <code>engine</code> names an <code>extension model</code> declaration is answered by a model API, and <code>tools:</code> lists the tool methods that model may call. MHL runs every call the model asks for, so the tools are your typed, tested methods.</p>
+<figure class="code term"><div class="code-head"><span class="tag">once</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl extension install mhl.model.anthropic</code></pre></figure>
+<figure class="code"><div class="code-head"><span class="file">review.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-model.mh">extension model Claude from "mhl.model.anthropic" {
+    api_key: env("ANTHROPIC_API_KEY")
+    model: "claude-opus-5-5"
+}
+
+tool Repo {
+    /// Reads a file of the repository and returns its text.
+    read_file(path: string): string -&gt; fs.read(path)
+
+    /// Lists the files under a directory, sorted.
+    list(path: string = "."): string[] -&gt; fs.list(path)
+
+    // Never offered to the model: internal methods are excluded.
+    internal token(): string -&gt; env("REPO_TOKEN")
+}
+
+agent Reviewer {
+    engine: Claude
+    tools: [Repo]               // read_file and list
+    timeout: 5m                 // the whole call, every tool turn included
+    retry: { max_attempts: 2 }
+}
+
+/// Lets the model read the code it needs before answering.
+workflow Review {
+    input question: string = "Is the error handling in src/main.go complete?"
+
+    step Ask timeout 10m {
+        log(Reviewer.run(prompt: question))
+    }
+}</code></pre></figure>
+  <ol>
+    <li>The engine sends the prompt with one tool per method, named <code>Repo-read_file</code>, described by the method's <code>///</code> comment, with its parameters as the input schema. Write that comment for the model: say what the tool returns.</li>
+    <li>When the model asks for a tool, MHL runs the method in the agent's scope, checks the arguments against the parameter types, and returns the redacted result. Calls run one at a time, each under its own trace span.</li>
+    <li>A failing tool, a wrong argument or an unknown tool goes back to the model as an error it can react to. The call itself fails only on an API error, a timeout or too many turns.</li>
+  </ol>
+  <ul>
+    <li>Three engines are official: <code>mhl.model.anthropic</code>, <code>mhl.model.openai</code> (the Responses API) and <code>mhl.model.google</code> (Gemini). They share properties such as <code>api_key</code>, <code>model</code>, <code>system</code>, <code>max_tokens</code> and <code>max_turns</code>; the OpenAI and Gemini engines have no default model, so name one.</li>
+    <li><code>tools: [Repo]</code> offers every method that is not <code>internal</code>; <code>tools: [Repo.read_file]</code> offers one. A tool may not <code>pause</code>, <code>break</code> or <code>goto</code>.</li>
+    <li>Process properties (<code>command</code>, <code>args</code>, <code>stdin</code>, <code>cwd</code>, <code>env</code>, <code>sandbox</code>, <code>log</code>, <code>endpoint</code>, <code>temperature</code>…) do not apply to a model agent, and <code>tools:</code> on a CLI agent is an error: a CLI runs its own tools. <code>timeout</code>, <code>retry</code>, <code>cache</code>, <code>fallback</code>, <code>guard</code> and the hooks work as on any agent.</li>
+    <li>When the data is known up front, a <code>before</code> hook is cheaper: it costs no model turn.</li>
+  </ul>
+  <p class="try"><a href="Docs-Reference.dc.html#model-engine">Reference: model engine</a><a href="Docs-Extensions.dc.html#model">Guide: the model extension kind</a></p>
+</section>
+
+<!-- ===================================================== 09 -->
+<section id="routers">
+  <h2><span class="num">09 · Working with models</span>Routers, skills and schemas</h2>
+  <p class="lead">Three declarations help pick and steer agents. A <code>router</code> chooses one agent per prompt, deterministically first. A <code>skill</code> is a Markdown instruction package an agent may load. A <code>schema</code> is a JSON Schema file for structured output.</p>
+  <h3>Routers</h3>
+<figure class="code"><div class="code-head"><span class="file">router.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-router.mh">agent Billing {
+    command: "echo"
+    args: ["billing:", "${prompt}"]
+    description: "Invoices, charges and refunds"
+}
+
+agent Support {
+    command: "echo"
+    args: ["support:", "${prompt}"]
+    description: "Account access and technical issues"
+}
+
+// Stands in for an LLM that answers with one agent's name.
+agent Judge {
+    command: "sh"
+    args: ["-c", "printf Support"]
+}
+
+router Frontdesk {
+    agents: [Billing, Support]
+
+    // Deterministic first: return a name, or null to ask the decider.
+    select: (prompt) -&gt; {
+        if (prompt.contains("invoice")) {
+            return nameof(Billing)
+        }
+
+        return null
+    }
+
+    decider: Judge
+}
+
+test frontdesk {
+    describe keywords_skip_the_model {
+        are_equal(Frontdesk.select(prompt: "my invoice"), "Billing")
+        are_equal(Frontdesk.delegate(prompt: "my invoice"), "billing: my invoice")
+    }
+
+    describe the_rest_reaches_the_decider {
+        var reply = Frontdesk.delegate(prompt: "cannot log in")
+        are_equal(reply, "support: cannot log in")
+    }
+}</code></pre></figure>
+  <ul>
+    <li><code>select</code> returns an agent name, or <code>null</code> to cascade to the <code>decider</code>, an agent that answers with a name. Return <code>nameof(Billing)</code> rather than <code>"Billing"</code> so lint catches typos.</li>
+    <li>Each agent's <code>description</code> is what the decider reads. A router without a <code>decider</code> needs a <code>select</code> that always answers.</li>
+    <li><code>Frontdesk.select(prompt: …)</code> runs only the selection; <code>Frontdesk.delegate(prompt: …)</code> calls the chosen agent. A router call cannot be spawned.</li>
+  </ul>
+  <h3>Skills</h3>
+<figure class="code"><div class="code-head"><span class="file">reviewer.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl">skill CodeReview from "./skills/code-review/SKILL.md"
+
+agent Reviewer {
+    command: "claude"
+    args: ["-p", "${prompt}"]
+    skills: [CodeReview]                 // the allow-list
+
+    // The only path from a selected skill into the request.
+    system_prompt: (skills, prompt) -&gt; {
+        var text = ""
+
+        for (var s in skills) {
+            text += "## ${s.frontmatter.name}\n${s.content}\n\n"
+        }
+
+        return text + prompt
+    }
+}
+
+// In a step:
+Reviewer.run(skills: [CodeReview], prompt: "Review this diff.")</code></pre></figure>
+  <p>A skill file has flat <code>name</code> and <code>description</code> frontmatter and is never executed. <code>system_prompt</code> runs only when the call passes <code>skills:</code>. The <code>SKILL.md</code> files that <code>mhl init</code> installs are valid skill declarations too.</p>
+  <h3>Structured output</h3>
+  <p><code>Agent.run</code> always returns a string. Pass a schema to CLIs that accept one, parse the reply, and check it before trusting it. <code>schema Finding from "finding.schema.json"</code> gives <code>Finding.content</code> (inline JSON) and <code>Finding.path</code> (a file path), and lint validates the file.</p>
+<figure class="code"><div class="code-head"><span class="file">structured.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-structured.mh">// Stands in for: claude -p "${prompt}" --output-format json --json-schema "${schema}"
+agent Extractor {
+    command: "sh"
+    args: [
+        "-c",
+        "printf '{\"structured_output\":{\"severity\":\"high\"}}'",
+        "sh",
+        "${schema}"
+    ]
+}
+
+tool Parse {
+    // Each CLI wraps its answer differently; test this against a real sample.
+    finding(raw: string): any {
+        var envelope = {}
+
+        try {
+            envelope = json.parse(raw)
+        } catch (e) {
+            fail("model returned invalid JSON: ${e}")
+        }
+
+        var finding = envelope?.structured_output
+
+        if (finding == null) {
+            fail("no structured_output in: ${raw}")
+        }
+
+        return finding
+    }
+}
+
+/// Extracts one finding as typed data.
+pipeline Extract {
+    input text: string
+
+    var finding = null
+
+    step Ask timeout 2m {
+        var shape = json.stringify({
+            type: "object",
+            properties: {severity: {type: "string"}}
+        })
+        var raw = Extractor.run(prompt: "Extract the finding: ${text}", schema: shape)
+
+        self.finding = Parse.finding(raw)
+    }
+}
+
+test extract {
+    describe the_envelope_is_unwrapped {
+        var run = Extract.run(inputs: {text: "SQL injection in login"})
+
+        are_equal(run.vars.finding.severity, "high")
+    }
+
+    describe prose_is_rejected {
+        var message = ""
+
+        try {
+            Parse.finding("Sure! Here is the JSON")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("invalid JSON"))
+    }
+}</code></pre></figure>
+  <p class="try"><a href="playground-en.html#roteador">Playground: routers and delegation</a><a href="Docs-Reference.dc.html#router">Reference: router</a><a href="Docs-Reference.dc.html#skill">Reference: skill</a><a href="Docs-Reference.dc.html#schema">Reference: schema</a></p>
+</section>
+
+<!-- ===================================================== 10 -->
+<section id="workflows">
+  <h2><span class="num">10 · Orchestration</span>Pipelines and workflows</h2>
+  <p class="lead">The executable unit. A <code>pipeline</code> runs its steps top to bottom, once each. A <code>workflow</code> adds <code>goto</code>, so it can branch and cycle like a state machine. Both checkpoint after every step, and both can be tested, run, resumed and served the same way.</p>
+<figure class="code"><div class="code-head"><span class="file">pipeline.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-pipeline.mh">agent Writer {
+    command: "echo"
+    args: ["${prompt}"]
+}
+
+/// Drafts a summary, then checks its length. Runs top to bottom.
+pipeline Summarize {
+    input text: string
+    input max_words: number = 50
+
+    const style = "plain"
+
+    var summary = ""
+    var words = 0
+
+    output: { summary: summary, words: words }
+
+    step Draft {
+        self.summary = Writer.run(prompt: "Summarize in ${style} words: ${text}")
+    }
+
+    step Measure {
+        // A `var` here is local to the step; self.x is the pipeline's.
+        var parts = summary.split(" ")
+
+        self.words = parts.size()
+
+        if (words &gt; max_words) {
+            fail("summary too long: ${words} words")
+        }
+    }
+}
+
+test summarize {
+    describe runs_every_step_in_order {
+        var run = Summarize.run(inputs: {text: "a short note"})
+
+        are_equal(run.state, "completed")
+        are_equal(run.executed, ["Draft", "Measure"])
+        are_equal(run.output.words, 7)
+    }
+
+    describe a_failed_step_is_reported_not_raised {
+        var run = Summarize.run(inputs: {text: "a short note", max_words: 3})
+
+        are_equal(run.state, "failed")
+        are_equal(run.step, "Measure")
+        is_true(run.error.contains("too long"))
+    }
+}</code></pre></figure>
+  <h3>Where values live</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Declaration</th><th>Where</th><th>Lifetime</th></tr></thead>
+    <tbody>
+      <tr><td><code>input x: T = default</code></td><td>pipeline body</td><td>The whole run, read-only. Without a default it is required.</td></tr>
+      <tr><td><code>const x = e</code></td><td>pipeline, step, tool</td><td>Assigned once.</td></tr>
+      <tr><td><code>var x = e</code></td><td>pipeline body</td><td>Shared by every step; survives <code>goto</code>, <code>pause</code> and <code>--resume</code>; reset on each loop iteration.</td></tr>
+      <tr><td><code>mem x = e</code></td><td>pipeline body</td><td>Saved in the checkpoint; survives loop iterations and <code>--resume</code>. A new run starts from <code>e</code>.</td></tr>
+      <tr><td><code>var x = e</code></td><td>step, method, lambda</td><td>That block only.</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>Write pipeline state with <code>self.x = value</code>; the target may be a field or element, <code>self.spec.attempts += 1</code>. A <code>var x</code> inside a step declares a new local that hides the pipeline's <code>x</code>, and lint does not warn about it.</li>
+    <li><code>output: { … }</code> is exactly what a caller receives, evaluated once when the run ends. Without it, every variable is returned.</li>
+    <li>A step falls through to the next declared step. Give a step <code>timeout 5m</code> in its header to cap everything inside it, retries included; the call in flight is aborted when it elapses.</li>
+    <li>Pipeline state must stay JSON-shaped: a lambda or spawn handle in a pipeline <code>var</code> fails at the next checkpoint.</li>
+  </ul>
+  <h3>Branching with <code>goto</code></h3>
+<figure class="code"><div class="code-head"><span class="file">workflow.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-workflow.mh">enum Kind { Bug, Feature, Question }
+
+/// Sends an issue to the right handler and retries a fix twice at most.
+workflow Handle {
+    input kind: Kind
+    input max_attempts: number = 2
+
+    var attempts = 0
+    var outcome = ""
+
+    output: { outcome: outcome, attempts: attempts }
+
+    // The run starts here: the arm picks the first step.
+    entry route Dispatch(kind: Kind) {
+        Kind.Bug      -&gt; Fix
+        Kind.Feature  -&gt; Plan
+        Kind.Question -&gt; Answer
+    }
+
+    step Fix {
+        self.attempts += 1
+    }
+
+    step Check {
+        var fixed = attempts &gt;= max_attempts
+
+        goto match fixed {
+            true  -&gt; Done
+            false -&gt; Fix
+        }
+    }
+
+    step Plan {
+        self.outcome = "planned"
+        goto Done
+    }
+
+    step Answer {
+        self.outcome = "answered"
+        complete()
+    }
+
+    // A convergence step calls complete() so it stays terminal.
+    step Done {
+        if (outcome == "") {
+            self.outcome = "fixed"
+        }
+
+        complete()
+    }
+}
+
+test handle {
+    describe a_bug_cycles_until_fixed {
+        var run = Handle.run(inputs: {kind: "Bug"})
+
+        are_equal(run.executed, ["Dispatch", "Fix", "Check", "Fix", "Check", "Done"])
+        are_equal(run.output, {outcome: "fixed", attempts: 2})
+    }
+
+    describe a_feature_is_planned {
+        var run = Handle.run(inputs: {kind: "Feature"})
+
+        are_equal(run.executed, ["Dispatch", "Plan", "Done"])
+    }
+
+    describe a_question_completes_early {
+        var run = Handle.run(inputs: {kind: "Question"})
+
+        are_equal(run.executed, ["Dispatch", "Answer"])
+        are_equal(run.output.outcome, "answered")
+    }
+}</code></pre></figure>
+  <ul>
+    <li><code>entry route Dispatch(kind: Kind) { … }</code> starts the run at a routing table whose parameter binds to the input of the same name. It runs as a step called <code>Dispatch</code>, and there is one per workflow. A plain <code>route</code> is the same table without <code>entry</code>, reached with <code>goto Handle(kind)</code>.</li>
+    <li><code>goto match value { a -&gt; StepA  _ -&gt; fail("…") }</code> picks a step from a value. Lint checks every destination.</li>
+    <li>Give every backward <code>goto</code> a counter. The only built-in bound is 10,000 visits per step, which fails the run with reason <code>max_step_visits</code>.</li>
+    <li>A convergence step that several branches reach should call <code>complete()</code>, so it stays terminal wherever it lands in the step order.</li>
+  </ul>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Need</th><th>Declaration</th></tr></thead>
+    <tbody>
+      <tr><td>Steps top to bottom, each once</td><td><code>pipeline</code></td></tr>
+      <tr><td>Branches, retry cycles, a state machine</td><td><code>workflow</code></td></tr>
+      <tr><td>Repeat until a condition holds</td><td><code>loop pipeline</code> / <code>loop workflow … max N</code></td></tr>
+      <tr><td>The same flow with a few inputs fixed</td><td><code>workflow B = A with { … }</code></td></tr>
+      <tr><td>A flow that is not an entry point</td><td><code>internal workflow</code></td></tr>
+      <tr><td>One workflow across several files</td><td><code>partial workflow</code></td></tr>
+    </tbody>
+  </table></div>
+  <p class="try"><a href="playground-en.html#pipeline">Playground: inputs, steps and output</a><a href="Docs-Reference.dc.html#pipeline">Reference: pipeline and workflow</a><a href="Docs-Reference.dc.html#entry-routing">Reference: entry routes</a></p>
+</section>
+
+<!-- ===================================================== 11 -->
+<section id="loops">
+  <h2><span class="num">11 · Orchestration</span>Loops</h2>
+  <p class="lead">Refinement, polling and review rounds repeat a whole sequence of steps. <code>loop workflow</code> (or <code>loop pipeline</code>) runs its steps again after the last one, up to the <code>max</code> in its header, until a step calls <code>break</code>.</p>
+<figure class="code"><div class="code-head"><span class="file">poll.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-loop.mh">/// Polls a build until it reports done, five checks at most.
+loop workflow PollBuild max 5 {
+    mem checks = 0
+    var status = ""
+
+    output: { checks: checks, status: status }
+
+    step Check timeout 30s {
+        self.checks += 1
+        self.status = if (checks &gt;= 3) "done" else "pending"
+    }
+
+    step Decide {
+        log("check ${checks}: ${status}")
+
+        if (status == "done") {
+            break "build finished"
+        }
+    }
+}</code></pre></figure>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl run poll.mh
+session: cfc4bbdc4775e7bfea53cd0b6ee70860
+step: Check
+step: Decide
+check 1: pending
+step: Check
+step: Decide
+check 2: pending
+step: Check
+step: Decide
+check 3: done
+loop "PollBuild" ran 3 iteration(s), stopped: break
+"PollBuild" stopped by break: build finished</code></pre></figure>
+  <ul>
+    <li><code>mem</code> carries a value across iterations; a pipeline <code>var</code> starts over on each one. Here <code>checks</code> counts up, <code>status</code> is recomputed.</li>
+    <li><code>break "reason"</code> is a clean stop. <code>complete()</code> in a loop ends only the current iteration.</li>
+    <li>Reaching <code>max</code> is a soft stop too. In <code>--format json</code> the result says why: <code>"terminal_reason": "break"</code> (with <code>break_reason</code>) or <code>"max_iterations"</code>, plus <code>iterations</code>.</li>
+    <li>A loop with neither <code>max</code> nor a <code>break</code> never stops, and lint warns about it. The older <code>repeat: { … }</code> block is deprecated.</li>
+    <li><code>Name.run</code> in a test refuses a loop: test its steps' tool methods, and run the loop end to end with <code>mhl run</code>.</li>
+  </ul>
+  <p class="try"><a href="playground-en.html#loop-max">Playground: execution limits</a><a href="playground-en.html#loop-condicao">Playground: loop until a condition</a><a href="Docs-Reference.dc.html#bounded-loop">Reference: loops</a></p>
+</section>
+
+<!-- ===================================================== 12 -->
+<section id="concurrency">
+  <h2><span class="num">12 · Orchestration</span>Concurrency</h2>
+  <p class="lead">There are two shapes. <code>spawn</code> starts agent calls inside one step and <code>wait</code> joins them. <code>parallel</code> runs whole steps side by side, each on its own copy of the state, and merges them at a barrier.</p>
+  <h3><code>spawn</code> and <code>wait</code></h3>
+<figure class="code"><div class="code-head"><span class="file">spawn.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-spawn.mh">agent Checker {
+    command: "echo"
+    args: ["${prompt}"]
+}
+
+// Fails for one input, to show how a join policy reacts.
+agent Picky {
+    command: "sh"
+    args: [
+        "-c",
+        "case \"$0\" in *bad*) echo refused &gt;&amp;2; exit 1;; *) echo \"ok $0\";; esac",
+        "${prompt}"
+    ]
+}
+
+/// Checks every file, at most two calls in flight.
+pipeline FanOut {
+    input files: string[] = ["api.go", "auth.go", "cli.go"]
+
+    var results = []
+    var first = ""
+    var problems = []
+
+    step CheckAll timeout 2m {
+        spawn checks concurrency 2 =
+            Checker.run(prompt: "check ${file}") for file in files
+        wait checks timeout 90s
+
+        self.results = checks.map((c) -&gt; c.result)
+    }
+
+    step FirstAnswer timeout 1m {
+        spawn a = Checker.run(prompt: "mirror A")
+        spawn b = Checker.run(prompt: "mirror B")
+        wait any a, b
+
+        self.first = if (a.ok) a.result else b.result
+    }
+
+    step Tolerant timeout 1m {
+        spawn tries = Picky.run(prompt: name) for name in ["good", "bad"]
+        wait tries collect
+
+        self.problems = tries.filter((t) -&gt; !t.ok).map((t) -&gt; t.status)
+    }
+}
+
+test fan_out {
+    describe every_file_is_checked_in_order {
+        var run = FanOut.run()
+
+        are_equal(run.vars.results, ["check api.go", "check auth.go", "check cli.go"])
+        is_true(run.vars.first.starts_with("mirror"))
+        are_equal(run.vars.problems, ["failed"])
+    }
+}</code></pre></figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Syntax</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>spawn h = A.run(…)</code></td><td>Starts one call and returns a handle. Only an agent's <code>run</code> can be spawned.</td></tr>
+      <tr><td><code>spawn hs concurrency 2 = A.run(…) for x in xs</code></td><td>One call per item, at most two in flight. Without <code>concurrency</code>, spawns share a run-wide limit of 4.</td></tr>
+      <tr><td><code>wait a, b</code></td><td>Waits for all of them and fails fast on the first failure.</td></tr>
+      <tr><td><code>wait any a, b</code></td><td>Returns on the first success and cancels the rest.</td></tr>
+      <tr><td><code>wait 2 of a, b, c</code></td><td>A quorum: returns after two successes and cancels the rest.</td></tr>
+      <tr><td><code>wait xs timeout 90s collect</code></td><td>Options follow the names. <code>collect</code> keeps the step alive when calls fail; each handle then has <code>.ok</code>, <code>.result</code>, <code>.error</code> and <code>.status</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Read <code>handle.result</code> into a variable before the step ends: a handle itself cannot be stored in pipeline state.</p>
+  <h3><code>parallel</code> groups</h3>
+<figure class="code"><div class="code-head"><span class="file">parallel.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-parallel.mh">agent Claude {
+    command: "echo"
+    args: ["claude:", "${prompt}"]
+}
+
+agent Codex {
+    command: "echo"
+    args: ["codex:", "${prompt}"]
+}
+
+/// Asks two harnesses side by side, then combines their answers.
+workflow Panel {
+    input question: string = "caching"
+
+    var answers = []
+    var votes = []
+
+    // Group vars are fresh each time the group starts; each branch fills one.
+    parallel Ask timeout 5m {
+        var from_claude = ""
+        var from_codex = ""
+
+        step AskClaude {
+            self.from_claude = Claude.run(prompt: question)
+        }
+
+        step AskCodex {
+            self.from_codex = Codex.run(prompt: question)
+        }
+
+        merge {
+            self.answers = [self.from_claude, self.from_codex]
+        }
+    }
+
+    // Branches that append to one var resolve it in merge (branches).
+    parallel Vote {
+        step VoteClaude {
+            self.votes = [...self.votes, Claude.run(prompt: "yes")]
+        }
+
+        step VoteCodex {
+            self.votes = [...self.votes, Codex.run(prompt: "no")]
+        }
+
+        merge (branches) {
+            self.votes = [...branches.VoteClaude.votes, ...branches.VoteCodex.votes]
+        }
+    }
+}
+
+test panel {
+    describe both_answers_and_votes_are_kept {
+        var run = Panel.run()
+
+        are_equal(run.vars.answers, ["claude: caching", "codex: caching"])
+        are_equal(run.vars.votes, ["claude: yes", "codex: no"])
+    }
+}</code></pre></figure>
+  <ul>
+    <li>Each branch works on a copy of the workflow variables. At the barrier, a variable two branches set to different values fails the run, unless a <code>merge</code> block assigns it.</li>
+    <li><strong>Group vars</strong>, declared before the branches, start fresh each time the group runs and disappear after it: the cleanest way to hand each branch one slot to fill.</li>
+    <li><code>merge { … }</code> runs once after every branch, in the workflow's scope. <code>merge (branches) { … }</code> also sees what each branch left, as <code>branches.&lt;Step&gt;.&lt;var&gt;</code>. A merge may end with <code>goto</code> or <code>complete()</code>, never <code>break</code> or <code>pause</code>.</li>
+    <li>A group header takes a <code>timeout</code>. <code>goto</code> and <code>break</code> are not allowed inside a branch; <code>goto Ask</code> from elsewhere re-runs every branch.</li>
+    <li>After a failure, <code>--resume</code> runs only the branches that had not finished and restores the others.</li>
+  </ul>
+  <p class="try"><a href="playground-en.html#spawn-wait">Playground: spawn and wait</a><a href="playground-en.html#fan-out">Playground: fan-out policies</a><a href="playground-en.html#parallel">Playground: parallel steps</a><a href="Docs-Reference.dc.html#spawn-wait">Reference: spawn and wait</a><a href="Docs-Reference.dc.html#parallel-steps">Reference: parallel</a></p>
+</section>
+
+<!-- ===================================================== 13 -->
+<section id="durable">
+  <h2><span class="num">13 · Orchestration</span>Durable runs</h2>
+  <p class="lead">Agent pipelines fail halfway: a service is down, a deadline passes, a laptop sleeps. Every run is checkpointed after every step, with nothing to declare, so a failed run continues from the step that failed instead of starting over and paying for every model call again.</p>
+<figure class="code"><div class="code-head"><span class="file">release.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-durable.mh">agent Writer {
+    command: "echo"
+    args: ["${prompt}"]
+    timeout: 10m
+    cache: { ttl: 1d, storage: "disk" }
+}
+
+/// Drafts release notes, then publishes them.
+pipeline Release {
+    input version: string
+
+    var notes = ""
+
+    step Draft timeout 15m {
+        self.notes = Writer.run(prompt: "Release notes for ${version}")
+    }
+
+    step Publish timeout 1m {
+        // Stands in for an HTTP call that is down the first time.
+        if (!fs.exists("service-up")) {
+            fail("publish failed: HTTP 503")
+        }
+
+        log("published: ${notes}")
+    }
+}</code></pre></figure>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl run release.mh --input version=3.6.0
+session: b67a78e1912aba46542363035c42f0ed
+step: Draft
+step: Publish
+mhl: runtime: step "Publish" failed: release.mh:21:13: publish failed: HTTP 503
+# the service comes back
+$ mhl run release.mh --input version=3.6.0 --resume
+session: b67a78e1912aba46542363035c42f0ed
+step: Publish
+published: Release notes for 3.6.0
+resumed pipeline "Release"; skipped 1 completed step(s)
+executed 1 step(s)</code></pre></figure>
+  <p>A checkpoint records the workflow's shape. Resuming after an edit is refused, because the saved state may no longer fit; <code>--force</code> accepts the risk when you know the edit is safe:</p>
+<figure class="code term"><div class="code-head"><span class="tag">after</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl run release.mh --input version=3.6.0 --resume
+session: 1d0424224ed1c95d1801f2608169a1c4
+mhl: runtime: checkpoint was written for a different pipeline definition (checkpoint 42255458..., current 4295cec7...); restore the original .mh or re-run without --resume
+$ mhl run release.mh --input version=3.6.0 --resume --force
+session: 1d0424224ed1c95d1801f2608169a1c4
+warning: resuming across a changed pipeline definition (--force): runtime: checkpoint was written for a different pipeline definition (checkpoint 42255458..., current 4295cec7...); restore the original .mh or re-run without --resume
+step: Publish
+published: Release notes for 3.6.0
+resumed pipeline "Release"; skipped 1 completed step(s)
+executed 1 step(s)</code></pre></figure>
+  <h3>Designing for a step that runs twice</h3>
+  <p>Execution is <strong>at least once</strong>: a step that fails, times out or dies with the process runs again from its first line. Ask of every step: <em>what happens if this runs twice?</em></p>
+  <ul>
+    <li>Give each externally visible effect its own step, so a resume repeats as little as possible. Split prepare, approve and apply.</li>
+    <li>Make effects idempotent: pass your own idempotency key, or check before acting.</li>
+    <li>Give an agent a disk <code>cache:</code> when a resume may repeat its call; <code>--no-cache</code> forces fresh replies.</li>
+  </ul>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Flag</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>--resume</code></td><td>Continues the last stopped run of this file from the step it stopped at. Checkpoints are kept for 30 days.</td></tr>
+      <tr><td><code>--session &lt;id&gt;</code></td><td>Names the session, to run or resume a specific one.</td></tr>
+      <tr><td><code>--resume --from &lt;stage&gt;</code></td><td>Re-enters a whole stage at its first step, with the variables as of the stop.</td></tr>
+      <tr><td><code>--resume --force</code></td><td>Resumes across a changed definition, with a warning.</td></tr>
+      <tr><td><code>--state-dir &lt;path&gt;</code></td><td>Keeps the run's checkpoints under <code>&lt;path&gt;/.mhl/state</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Ctrl-C cancels at the next step boundary with a checkpoint saved; a second Ctrl-C kills the run. The <code>checkpoint: { … }</code> block of older versions no longer changes anything, and lint asks you to remove it.</p>
+  <p class="try"><a href="playground-en.html#falhas">Playground: retries and failures</a><a href="Docs-Reference.dc.html#workflow-resume">Reference: resume</a><a href="Docs-Reference.dc.html#checkpoint-timing-and-retention">Reference: checkpoints</a></p>
+</section>
+
+<!-- ===================================================== 14 -->
+<section id="humans">
+  <h2><span class="num">14 · Orchestration</span>People and stages</h2>
+  <p class="lead">Some decisions belong to a person. <code>pause()</code> parks a run with its state; a resume continues it, minutes or days later. A <em>typed gate</em> also says what decision it expects, so any client can ask for it and the runtime can validate it.</p>
+<figure class="code"><div class="code-head"><span class="file">approvals.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-gate.mh">enum Action { Approve, Revise, Reject }
+type Review = { action: Action, feedback?: string }
+
+/// Prepares a deploy, waits for approval, then applies it.
+workflow Deploy {
+    input approved: bool = false
+
+    var plan = ""
+
+    step Prepare {
+        self.plan = "deploy v2 to production"
+    }
+
+    // A gate does nothing before its pause: resuming re-enters it from the top.
+    step Gate {
+        if (!approved) {
+            pause("approve: ${plan}")
+        }
+    }
+
+    step Apply {
+        log("applying", plan)
+    }
+}
+
+/// Drafts until an editor approves or rejects.
+workflow Publish {
+    var drafts = 0
+    var status = "drafting"
+
+    output: { status: status, drafts: drafts }
+
+    step Draft {
+        self.drafts += 1
+    }
+
+    step Edit {
+        // Approve publishes, Revise drafts again, Reject stops.
+        var review = pause("review draft ${drafts}", decision: Review)
+
+        goto match review.action {
+            Action.Approve -&gt; Approved
+            Action.Revise  -&gt; Draft
+            Action.Reject  -&gt; Rejected
+        }
+    }
+
+    step Rejected {
+        self.status = "rejected"
+        complete()
+    }
+
+    step Approved {
+        self.status = "approved"
+    }
+}
+
+test human_gates {
+    describe an_unapproved_deploy_parks_at_the_gate {
+        var run = Deploy.run()
+
+        are_equal(run.state, "paused")
+        are_equal(run.executed, ["Prepare", "Gate"])
+        are_equal(run.pause_reason, "approve: deploy v2 to production")
+    }
+
+    describe the_approval_arrives_as_an_input {
+        var run = Deploy.run(inputs: {approved: true})
+
+        are_equal(run.executed, ["Prepare", "Gate", "Apply"])
+    }
+
+    describe a_gate_reports_what_it_waits_for {
+        var run = Publish.run()
+
+        are_equal(run.state, "paused")
+        are_equal(run.awaiting.type, "Review")
+        are_equal(run.awaiting.step, "Edit")
+    }
+
+    describe each_decision_answers_one_round {
+        var run = Publish.run(decisions: [{action: "Revise"}, {action: "Approve"}])
+
+        are_equal(run.state, "completed")
+        are_equal(run.output, {status: "approved", drafts: 2})
+    }
+}</code></pre></figure>
+  <ul>
+    <li>Resuming re-enters the paused step <strong>from its first line</strong>. A gate does nothing before its <code>pause</code>, or that work happens twice.</li>
+    <li>A plain <code>pause(reason)</code> takes the decision as an input: <code>mhl run approvals.mh --input approved=true --resume</code>. Give that input a default meaning “not yet”.</li>
+    <li>A gate, <code>pause(reason, decision: T)</code>, returns the decision. <code>T</code> is a declared type or enum, or <code>string</code>, <code>number</code> or <code>bool</code>. The answer is validated before anything runs and answers <strong>that gate once</strong>: the next gate reached pauses again, so an old approval can never approve a later round.</li>
+    <li>The <code>///</code> comment above the gate statement becomes the decision's description. In tests, <code>Name.run(decisions: [...])</code> answers successive gates.</li>
+  </ul>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl run approvals.mh --workflow Publish
+session: 337461461be50749ffb94f2f60a92d01
+step: Draft
+step: Edit
+executed 2 step(s)
+"Publish" paused (resume with --resume): review draft 1
+awaiting a decision of type Review at "Edit": resume with --resume --decision '&lt;json&gt;'
+decision: review — Approve publishes, Revise drafts again, Reject stops.
+decision schema: {"additionalProperties":true,"description":"Approve publishes, Revise drafts again, Reject stops.","properties":{"action":{"description":"mhl enum Action","enum":["Approve","Revise","Reject"],"type":"string"},"feedback":{"type":"string"}},"required":["action"],"title":"Review","type":"object"}
+$ mhl run approvals.mh --workflow Publish --resume --decision '{"action":"Maybe"}'
+mhl: decision: Review.action: "Maybe" is not a variant of enum Action (use Approve | Revise | Reject)
+$ mhl run approvals.mh --workflow Publish --resume --decision '{"action":"Revise","feedback":"shorter"}'
+session: 337461461be50749ffb94f2f60a92d01
+step: Edit
+step: Draft
+step: Edit
+resumed pipeline "Publish"; skipped 1 completed step(s)
+executed 3 step(s)
+"Publish" paused (resume with --resume): review draft 2</code></pre></figure>
+  <p>Over MCP the same gate appears as <code>awaiting</code> in <code>mhl_run_status</code>, answered with <code>mhl_run_resume {runId, decision}</code>; mhl studio renders it as a form. A gate is not allowed in a <code>loop</code> workflow yet.</p>
+  <h3>Stages: phases of a large workflow</h3>
+  <p>A long workflow splits into <code>partial</code> fragments, one file per phase, and each fragment can name its <strong>stage</strong>. Steps run exactly as without stages; what changes is that <code>goto Plan</code> enters the stage at its first step, observers see the stage (<code>step.stage</code>, run events, a box in mhl studio), and <code>--resume --from Plan</code> can redo the phase. A stage may also ask for its own inputs: the run pauses on entering it until they are given.</p>
+<figure class="code"><div class="code-head"><span class="file">onboarding.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-onboarding/onboarding.mh">import "onboarding.plan.mh"
+
+partial workflow Onboarding {
+    input customer: string
+
+    var steps = []
+
+    output: { steps: steps }
+
+    entry step Welcome {
+        self.steps.append("welcome ${customer}")
+        goto Plan
+    }
+
+    step Done {
+        complete()
+    }
+}
+
+test onboarding {
+    describe the_plan_stage_waits_for_its_input {
+        var run = Onboarding.run(inputs: {customer: "acme"})
+
+        are_equal(run.state, "paused")
+        are_equal(run.awaiting_inputs.inputs, ["plan"])
+    }
+
+    describe given_up_front_it_runs_through {
+        var run = Onboarding.run(inputs: {customer: "acme", plan: "pro"})
+
+        are_equal(run.output.steps, ["welcome acme", "plan pro"])
+    }
+}</code></pre></figure>
+<figure class="code"><div class="code-head"><span class="file">onboarding.plan.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-onboarding/onboarding.plan.mh">partial workflow Onboarding stage Plan {
+    /// The plan the customer chose, decided after the welcome call.
+    input plan: string
+
+    step Choose {
+        base.steps.append("plan ${plan}")
+        goto Done
+    }
+}</code></pre></figure>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl run onboarding.mh --input customer=acme
+session: bab9a9f14b42193c83be617192d60604
+step: Welcome
+executed 1 step(s)
+"Onboarding" paused (resume with --resume): awaiting inputs for stage "Plan": plan
+awaiting inputs for stage "Plan": plan — resume with --resume --input plan=&lt;value&gt;
+$ mhl run onboarding.mh --resume --input plan=pro
+session: bab9a9f14b42193c83be617192d60604
+step: Choose
+step: Done
+resumed pipeline "Onboarding"; skipped 1 completed step(s)
+executed 2 step(s)</code></pre></figure>
+  <ul>
+    <li>Exactly one <code>entry step</code> (or <code>entry route</code>) exists across all fragments; it marks the <em>base</em> fragment. A bare <code>import "file.mh"</code> merges a fragment in.</li>
+    <li>In a stage fragment, write the base's state as <code>base.name</code>, which lint checks. All fragments share one set of names, so each <code>input</code>, <code>var</code>, <code>const</code> and <code>mem</code> is declared once.</li>
+    <li>From another stage, <code>goto</code> the stage, not one of its steps; lint warns about a jump into the middle of a stage. The last step of a fragment must end in an unconditional exit.</li>
+  </ul>
+  <p class="try"><a href="playground-en.html#retomada">Playground: workflow and human approval</a><a href="Docs-Reference.dc.html#pause-resume">Reference: pause and resume</a><a href="Docs-Reference.dc.html#stages">Reference: stages</a></p>
+</section>
+
+<!-- ===================================================== 15 -->
+<section id="contracts">
+  <h2><span class="num">15 · Orchestration</span>Contracts</h2>
+  <p class="lead">A workflow is an API as soon as something else calls it: a test, a CI job, an MCP client, another agent. A typed signature, an <code>output</code> projection and <code>///</code> comments make that API explicit, and the runtime checks it at both ends.</p>
+<figure class="code"><div class="code-head"><span class="file">contracts.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-contracts.mh">enum Level { Brief, Full }
+
+type ReportInput = { topic: string, level: Level, audience?: string }
+type ReportOutput = { title: string, sections: number }
+
+/// Writes a report outline for a topic.
+///
+/// Read-only: never publishes anything.
+workflow Report(req: ReportInput): ReportOutput {
+    var sections = 0
+
+    output: {
+        title: "${req.topic} for ${req.audience ?? "everyone"}"
+        sections: sections
+    }
+
+    step Outline {
+        self.sections = if (req.level == Level.Full) 8 else 3
+    }
+}
+
+/// A short outline: the Report workflow with level fixed to Brief.
+workflow BriefReport = Report with { level: Level.Brief }
+
+/// Plain inputs carry their own docs into the published schema.
+workflow Tag {
+    /// The text to tag, in any language.
+    input text: string
+
+    /// How many tags to return, from 1 to 10.
+    input limit: number = 3
+
+    var tags = []
+
+    output: { tags: tags }
+
+    step Split {
+        self.tags = Helpers.first_words(text, limit)
+    }
+}
+
+tool Helpers {
+    first_words(text: string, n: number): string[] -&gt; text.split(" ")[..n]
+}
+
+/// Shared by other workflows, never published as a tool.
+internal workflow Cleanup {
+    step Sweep {
+        log("sweeping")
+    }
+}
+
+test contracts {
+    describe the_output_is_the_projection {
+        var run = Report.run(inputs: {topic: "Caching", level: "Full"})
+
+        are_equal(run.output, {title: "Caching for everyone", sections: 8})
+    }
+
+    describe an_alias_fixes_an_input {
+        var run = BriefReport.run(inputs: {topic: "Caching", audience: "SREs"})
+
+        are_equal(run.output, {title: "Caching for SREs", sections: 3})
+    }
+
+    describe plain_inputs_take_defaults {
+        var run = Tag.run(inputs: {text: "fast safe simple durable"})
+
+        are_equal(run.output.tags, ["fast", "safe", "simple"])
+    }
+}</code></pre></figure>
+  <ul>
+    <li><strong>Signature.</strong> <code>workflow X(req: In): Out</code> turns the fields of <code>In</code> into inputs, bound as one read-only object. <code>Out</code> requires an <code>output:</code>, checked when the run completes. Use named aliases in the header. A workflow uses either a signature or <code>input</code> lines, not both.</li>
+    <li><strong><code>///</code> above the declaration</strong> is its description: the MCP tool and A2A skill description, the editor hover, the graph label. It must touch the header; an empty <code>///</code> line starts a paragraph. Say what the workflow does and what it never does.</li>
+    <li><strong><code>///</code> above an <code>input</code></strong> becomes that argument's description in the schema; above a gate, the decision's.</li>
+    <li><strong>Aliases</strong> publish one flow as several narrow tools. An alias without its own <code>///</code> uses its target's description.</li>
+    <li><strong><code>internal workflow</code></strong> is shared logic that is never published and never the default entry point.</li>
+  </ul>
+  <p>Served with <code>mhl serve mcp</code>, the file above publishes three tools; <code>Cleanup</code> stays private. This is what a client sees for <code>Report</code>:</p>
+<figure class="code"><div class="code-head"><span class="tag">tools/list</span></div><pre><code class="language-json">{
+  "name": "Report",
+  "description": "Writes a report outline for a topic.\n\nRead-only: never publishes anything.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "audience": { "type": "string" },
+      "level": { "type": "string", "enum": ["Brief", "Full"], "description": "mhl enum Level" },
+      "topic": { "type": "string" }
+    },
+    "required": ["level", "topic"],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "title": "ReportOutput",
+    "type": "object",
+    "properties": {
+      "sections": { "type": "number" },
+      "title": { "type": "string" }
+    },
+    "required": ["sections", "title"]
+  }
+}</code></pre></figure>
+  <p class="try"><a href="Docs-Reference.dc.html#typed-signature">Reference: typed signatures</a><a href="Docs-Reference.dc.html#output">Reference: output</a><a href="Docs-Reference.dc.html#workflow-alias">Reference: aliases</a></p>
+</section>
+
+<!-- ===================================================== 16 -->
+<section id="hooks">
+  <h2><span class="num">16 · Orchestration</span>Lifecycle hooks</h2>
+  <p class="lead">Audit trails, metrics and alerts need to see every run without changing what it does. A workflow can handle five lifecycle events with <code>on &lt;event&gt;</code>; each handler only observes.</p>
+<figure class="code"><div class="code-head"><span class="file">ship.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-hooks.mh">memory Audit {
+    type: "jsonl"
+    path: ".mhl/audit.jsonl"
+}
+
+/// Builds and ships, recording every step in an audit log.
+workflow Release {
+    input fail_ship: bool = false
+
+    on session_start(session) {
+        log("start ${session.pipeline} (resumed: ${session.resumed})")
+    }
+
+    on step_end(step) {
+        Audit.append({step: step.step, error: step.error})
+    }
+
+    on stop_failure(failure) {
+        log("failed at ${failure.step}: ${failure.reason}")
+    }
+
+    on session_end {
+        log("done")
+    }
+
+    step Build {
+        log("built")
+    }
+
+    step Ship {
+        if (fail_ship) {
+            fail("registry unavailable")
+        }
+
+        log("shipped")
+    }
+}</code></pre></figure>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl run ship.mh
+session: 0acdd806b320416c46ffd44071665302
+start Release (resumed: false)
+step: Build
+built
+step: Ship
+shipped
+done
+executed 2 step(s)
+$ mhl run ship.mh --input fail_ship=true
+session: 521d5dfb547a35e7a7b8d5e439a90274
+start Release (resumed: false)
+step: Build
+built
+step: Ship
+failed at Ship: failed
+mhl: runtime: step "Ship" failed: ship.mh:32:13: registry unavailable</code></pre></figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Event</th><th>Parameter</th><th>Fires</th></tr></thead>
+    <tbody>
+      <tr><td><code>session_start</code></td><td><code>SessionContext</code>: <code>pipeline</code>, <code>kind</code>, <code>session_id</code>, <code>resumed</code>, <code>inputs</code></td><td>Once per run, resumes included.</td></tr>
+      <tr><td><code>step_start</code>, <code>step_end</code></td><td><code>StepContext</code>: <code>pipeline</code>, <code>step</code>, <code>index</code>, <code>total</code>, <code>error</code>, <code>stage</code></td><td>Once per step execution, per loop iteration and per parallel branch.</td></tr>
+      <tr><td><code>session_end</code></td><td><code>SessionContext</code>, adding <code>vars</code>, <code>broke</code>, <code>break_reason</code>, <code>iterations</code></td><td>When the run completes or breaks, not on a pause or failure.</td></tr>
+      <tr><td><code>stop_failure</code></td><td><code>FailureContext</code>: <code>pipeline</code>, <code>kind</code>, <code>step</code>, <code>error</code>, <code>reason</code></td><td>When the run fails. <code>reason</code> is <code>failed</code>, <code>timeout</code>, <code>cancelled</code>, <code>guardrail</code>, <code>max_step_visits</code> or <code>runtime_error</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>The parameter is optional (<code>on session_end { … }</code>), and each event has at most one handler.</li>
+    <li>Returning a value is an error, and an error inside a hook fails the run, except inside <code>stop_failure</code>, where it is only logged.</li>
+    <li>Reaching a loop's <code>max</code> is not a failure: it fires <code>session_end</code>. Hooks do not fire under <code>Name.run</code> in tests.</li>
+  </ul>
+  <p class="try"><a href="Docs-Reference.dc.html#lifecycle-hooks">Reference: lifecycle hooks</a></p>
+</section>
+
+<!-- ===================================================== 17 -->
+<section id="state">
+  <h2><span class="num">17 · State and integrations</span>Memory and state</h2>
+  <p class="lead">Different state has different lifetimes. MHL gives each one a construct, so it is clear from the declaration what survives a resume, a new run, or another server replica.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Need</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td>Passed between steps of one run</td><td>a pipeline <code>var</code></td></tr>
+      <tr><td>Carried across loop iterations and a <code>--resume</code></td><td><code>mem x = init</code> (<code>x.reset()</code> starts it over)</td></tr>
+      <tr><td>A named store with keys, or a file another program reads</td><td>a <code>memory</code> declaration</td></tr>
+      <tr><td>An audit trail</td><td><code>memory</code> with <code>type: "append_log"</code> or <code>"jsonl"</code></td></tr>
+      <tr><td>Shared across runs or <code>mhl serve</code> replicas</td><td>an <code>extension</code> backed by a database</td></tr>
+    </tbody>
+  </table></div>
+<figure class="code"><div class="code-head"><span class="file">preferences.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-memory.mh">// Lives in memory for one execution.
+memory Scratch {
+    type: "kv"
+    store: "memory"
+}
+
+// A JSON file per session; a caller-controlled path needs path_guard.
+memory Session {
+    type: "json"
+    path: ".mhl/session.${context.session_id}.json"
+    path_guard: "no_traversal"
+}
+
+// An append-only audit trail: each value is stamped {value, ts}.
+memory Audit {
+    type: "jsonl"
+    path: ".mhl/audit.jsonl"
+}
+
+/// Remembers preferences for the current session and audits each change.
+pipeline Preferences {
+    input theme: string = "dark"
+
+    step Save {
+        Session.set("ui", {theme: theme, density: "compact"})
+        Audit.append({event: "theme", value: theme})
+    }
+
+    step Read {
+        log(Session.get("ui::theme"))                 // :: walks nested keys
+        log(Session.get("ui::font", "system"))        // a default for a missing key
+
+        Session.remove("ui::density")
+    }
+}
+
+test memory {
+    describe kv_reads_back_with_a_default {
+        Scratch.set("attempt", 1)
+
+        are_equal(Scratch.get("attempt"), 1)
+        are_equal(Scratch.get("other", 0), 0)
+    }
+}</code></pre></figure>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl run preferences.mh
+session: caa0e93e39613cee7169c57a4e4fb7df
+step: Save
+step: Read
+dark
+system
+executed 2 step(s)</code></pre></figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th><code>type</code></th><th>Methods</th><th>Persists</th></tr></thead>
+    <tbody>
+      <tr><td><code>kv</code> with <code>store: "memory"</code></td><td><code>set</code>, <code>get</code></td><td>No, one execution</td></tr>
+      <tr><td><code>json</code> with <code>path:</code></td><td><code>set</code>, <code>get</code>, <code>remove</code>; <code>::</code> walks nested keys</td><td>Yes</td></tr>
+      <tr><td><code>append_log</code> with <code>path:</code></td><td><code>append</code> (a text line)</td><td>Yes</td></tr>
+      <tr><td><code>jsonl</code> with <code>path:</code></td><td><code>append</code> (any value, stamped <code>{value, ts}</code>)</td><td>Yes</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>A <code>memory</code> store is local to one process. Scope its path with <code>${context.session_id}</code> so concurrent runs never share a file, and add <code>path_guard: "no_traversal"</code> whenever a caller controls part of the path.</li>
+    <li>For servers with several replicas, one <code>extension state</code> declaration in the served folder moves sessions, checkpoints and run ownership into a shared database. A store with the <code>cas</code> capability (the official SQLite, Postgres and Redis packages) also coordinates which replica runs which step.</li>
+  </ul>
+<figure class="code"><div class="code-head"><span class="file">state.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-state.mh">extension state Runs from "mhl.state.postgres" {
+    dsn: env("DATABASE_URL")
+    table: "mhl_runs"
+}</code></pre></figure>
+  <p class="try"><a href="playground-en.html#memoria">Playground: memory and sessions</a><a href="Docs-Reference.dc.html#memory">Reference: memory</a><a href="Docs-Servers.dc.html#server-state">Guide: state and replicas</a></p>
+</section>
+
+<!-- ===================================================== 18 -->
+<section id="extensions">
+  <h2><span class="num">18 · State and integrations</span>Extensions</h2>
+  <p class="lead">An <code>extension</code> declaration uses a capability that lives outside the runtime: an MCP server, an A2A agent, a database, a model API. Each kind is served by an installed package, a separate process that the runtime talks to over JSON-RPC.</p>
+<figure class="code term"><div class="code-head"><span class="tag">once</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl extension install mhl.mcp
+$ mhl extension install mhl.a2a
+$ mhl extension install mhl.data.sqlite
+$ mhl extension list</code></pre></figure>
+<figure class="code"><div class="code-head"><span class="file">sync.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-extensions.mh">// mhl extension install mhl.mcp mhl.a2a mhl.data.sqlite (once per project)
+
+extension mcp Issues from "mhl.mcp" {
+    transport: "stdio"
+    command: "npx"
+    // The server reads GITHUB_TOKEN itself.
+    args: ["-y", "@modelcontextprotocol/server-github"]
+}
+
+extension a2a Translator from "mhl.a2a" {
+    url: env("TRANSLATOR_URL", sensitive: false)
+    timeout: 30s
+    poll_timeout: 120s
+}
+
+extension data Db from "mhl.data.sqlite" {
+    path: "triage.sqlite"
+    read_only: false
+}
+
+/// Pulls open issues, translates their titles and stores them.
+workflow Sync {
+    var issues = []
+
+    step Prepare {
+        Db.execScript("CREATE TABLE IF NOT EXISTS titles (id INTEGER, text TEXT)")
+    }
+
+    step Fetch timeout 1m {
+        var found = Issues.call("search_issues", {query: "repo:acme/api is:open"})
+        self.issues = found?.items ?? []
+    }
+
+    step Translate timeout 5m {
+        for (var issue in issues) {
+            var reply = Translator.send("Translate to Portuguese: ${issue.title}")
+
+            Db.exec(
+                "INSERT INTO titles (id, text) VALUES (?1, ?2)",
+                issue.number,
+                reply.text
+            )
+        }
+    }
+
+    step Count {
+        log(Db.queryValue("SELECT count(*) FROM titles"))
+    }
+}</code></pre></figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Kind</th><th>Official packages</th><th>Calls</th></tr></thead>
+    <tbody>
+      <tr><td><code>mcp</code></td><td><code>mhl.mcp</code> (stdio or HTTP)</td><td><code>call(tool, args)</code>, <code>list_tools()</code>, <code>discover()</code></td></tr>
+      <tr><td><code>a2a</code></td><td><code>mhl.a2a</code></td><td><code>send(message)</code> (with <code>skill:</code>, <code>input:</code>, <code>wait:</code>), <code>agent_card()</code>, <code>get_task(id)</code>, <code>cancel(id)</code>; <code>on_error: "result"</code> returns failures as data</td></tr>
+      <tr><td><code>data</code></td><td><code>mhl.data.sqlite</code>, <code>mhl.data.postgres</code>, <code>mhl.data.redis</code></td><td>e.g. SQLite <code>query</code>, <code>queryRow</code>, <code>queryValue</code>, <code>exec</code>, <code>execScript</code>, with bound parameters</td></tr>
+      <tr><td><code>state</code></td><td><code>mhl.state.sqlite</code>, <code>mhl.state.postgres</code>, <code>mhl.state.redis</code></td><td>Used by <code>mhl serve</code> for durable run state</td></tr>
+      <tr><td><code>model</code></td><td><code>mhl.model.anthropic</code>, <code>mhl.model.openai</code>, <code>mhl.model.google</code></td><td>An agent's <code>engine</code> (chapter <a href="#model-agents">08</a>)</td></tr>
+      <tr><td><code>telemetry</code></td><td><code>mhl.otel</code></td><td>No declaration: bound by <code>MHL_TELEMETRY</code> (chapter <a href="#observability">23</a>)</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>Installation pins the package in <code>.mhl/extensions.lock</code>, the allow-list the runtime loads from; <code>mhl extension doctor</code> checks it. Without the package, lint warns and every call fails with the install command in the message.</li>
+    <li>An extension only receives the environment variables its manifest asks for. Credentials go through <code>env()</code> in the declaration and are masked.</li>
+    <li>A CLI agent cannot call an MCP tool mid-generation. Call it from a <code>before</code> hook, or wrap the call in a tool method and give that to a model agent.</li>
+    <li>Your own packages use the same protocol: <code>mhl extension init</code>, <code>test</code> and <code>package</code> scaffold, check and ship one.</li>
+  </ul>
+  <p class="try"><a href="playground-en.html#integracoes">Playground: MCP, A2A and external services</a><a href="Docs-Reference.dc.html#extension">Reference: extension</a><a href="Docs-Extensions.dc.html">Guide: writing extensions</a></p>
+</section>
+
+<!-- ===================================================== 19 -->
+<section id="testing">
+  <h2><span class="num">19 · Quality</span>Tests</h2>
+  <p class="lead">Tests are MHL code. A <code>test</code> holds <code>describe</code> blocks, each a fresh scope of ordinary statements plus assertions. Keep them hermetic, with no model and no network, so they run on every change.</p>
+<figure class="code"><div class="code-head"><span class="file">triage.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-testing.mh">// 1. Echo: returns the prompt it was given, so a test can read it.
+agent Reviewer {
+    command: "echo"
+    args: ["${prompt}"]
+}
+
+// 2. A canned answer, for parsing and branching logic.
+agent Classifier {
+    command: "sh"
+    args: ["-c", "printf '{\"label\":\"bug\"}'"]
+}
+
+// 3. A failure, for error paths.
+agent Broken {
+    command: "sh"
+    args: ["-c", "echo overloaded &gt;&amp;2; exit 1"]
+}
+
+/// Labels an issue, then asks for a review.
+workflow Triage {
+    input title: string
+
+    var label = ""
+
+    output: { label: label }
+
+    step Classify {
+        self.label = json.parse(Classifier.run(prompt: title)).label
+    }
+
+    step Review {
+        log(Broken.run(prompt: title))
+    }
+}
+
+test mocks {
+    describe echo_exposes_the_built_prompt {
+        is_true(Reviewer.run(prompt: "look at ${1 + 1}").contains("look at 2"))
+    }
+
+    describe a_failing_agent_raises_when_called_directly {
+        var message = ""
+
+        try {
+            Broken.run(prompt: "x")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("overloaded"))
+    }
+
+    describe a_failed_step_is_data_in_a_run {
+        var run = Triage.run(inputs: {title: "crash on save"})
+
+        is_false(run.ok)
+        are_equal(run.state, "failed")
+        are_equal(run.step, "Review")
+        are_equal(run.executed, ["Classify", "Review"])
+        includes(["failed", "broke"], run.state)
+    }
+
+    describe not_written_yet {
+        incomplete("cover the retry path")
+    }
+}</code></pre></figure>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl test triage.mh
+test mocks
+  describe echo_exposes_the_built_prompt
+    ✓ PASS is_true(true)
+  ✓ 1 passed, 0 failed, 0 incomplete
+  …
+  describe not_written_yet
+    ○ SKIP cover the retry path
+  ✓ 0 passed, 0 failed, 1 incomplete</code></pre></figure>
+  <p><strong>Mocking an agent</strong> means giving it a cheap command: <code>echo</code> returns the prompt, <code>sh -c "printf …"</code> returns a canned answer, a non-zero exit exercises failures. For a production agent, make the command swappable, <code>command: env("REVIEWER_CMD", "claude")</code>, and run <code>REVIEWER_CMD=echo mhl test .</code>.</p>
+  <h3>Running a workflow from a test</h3>
+  <p>Inside a <code>describe</code>, <code>Name.run(inputs: {…})</code> runs a pipeline or workflow and <em>returns</em> its outcome. The workflow's own <code>fail()</code>, <code>break</code> and <code>pause</code> are data here; only a bad call, such as a missing or mistyped input, raises.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>state</code></td><td><code>"completed"</code>, <code>"paused"</code>, <code>"broke"</code> or <code>"failed"</code></td></tr>
+      <tr><td><code>ok</code></td><td><code>false</code> only when the run failed</td></tr>
+      <tr><td><code>executed</code></td><td>Step names in order, the failed step included: the best view of the path taken</td></tr>
+      <tr><td><code>output</code>, <code>vars</code></td><td>What a caller receives; the final state</td></tr>
+      <tr><td><code>error</code>, <code>step</code></td><td>Set when the run failed</td></tr>
+      <tr><td><code>break_reason</code>, <code>pause_reason</code></td><td>Set when it broke or paused</td></tr>
+      <tr><td><code>awaiting</code>, <code>awaiting_inputs</code></td><td>The gate (<code>step</code>, <code>type</code>, …) or the stage inputs a paused run waits for</td></tr>
+    </tbody>
+  </table></div>
+  <p>Assertions: <code>are_equal</code> (deep, order-sensitive), <code>are_not_equal</code>, <code>is_true</code>, <code>is_false</code>, <code>is_null</code>, <code>not_null</code>, <code>greater_than</code>, <code>less_than</code>, <code>greater_than_or_equal</code>, <code>less_than_or_equal</code>, <code>includes</code>, and <code>incomplete(reason)</code>, which records a skip. There is no <code>raises</code>: use <code>try</code>/<code>catch</code> and assert the message.</p>
+  <ul>
+    <li>Cover each terminal state a workflow can reach, each <code>goto</code> target and route arm, each bound, and the <code>output</code> shape.</li>
+    <li><code>Name.run</code> works only inside <code>describe</code>, refuses loops, covers one run (not <code>--resume</code>), and does not fire hooks. Only <code>mem</code> and checkpoints are sandboxed: files, commands and agents are real.</li>
+  </ul>
+  <p class="try"><a href="playground-en.html#ferramentas-testes">Playground: tools and tests</a><a href="Docs-Reference.dc.html#tests">Reference: tests</a></p>
+</section>
+
+<!-- ===================================================== 20 -->
+<section id="evals">
+  <h2><span class="num">20 · Quality</span>Evals</h2>
+  <p class="lead">A test asserts; an eval measures. An <code>eval</code> runs a workflow over a set of cases with the real agents, scores each run from 0 to 1, and fails when a mean drops below its threshold or below an earlier report. It is how a prompt, model or engine change is judged before it merges.</p>
+<figure class="code"><div class="code-head"><span class="file">routing.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-eval.mh">// Stands in for a model: answers "billing" for invoices, "bug" otherwise.
+agent Classifier {
+    command: "sh"
+    args: [
+        "-c",
+        "case \"$0\" in *invoice*) echo billing;; *) echo bug;; esac",
+        "${prompt}"
+    ]
+}
+
+/// Routes a ticket to the team that owns it.
+workflow Route {
+    input ticket: string
+
+    var team = ""
+
+    output: { team: team }
+
+    step Classify {
+        self.team = Classifier.run(prompt: ticket).trim()
+    }
+}
+
+tool Rubric {
+    exact(c: object, run: object): number {
+        if (!run.ok) {
+            return 0
+        }
+
+        return if (run.output.team == c.expected) 1 else 0
+    }
+}
+
+eval RoutingQuality {
+    workflow: Route
+    cases: [
+        { id: "invoice", input: { ticket: "wrong invoice" }, expected: "billing" },
+        { id: "crash", input: { ticket: "the app crashes" }, expected: "bug" },
+        { id: "refund", input: { ticket: "I want a refund" }, expected: "billing" }
+    ]
+    repeat: 3
+    score: {
+        exact: Rubric.exact
+        fast: (c, run) -&gt; run.ms &lt; 30000
+    }
+    threshold: { exact: 0.9 }
+}</code></pre></figure>
+  <p>Here the stand-in classifier misroutes refunds, and the eval says so:</p>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl eval routing.mh -o main.json
+eval RoutingQuality (Route) — 3 case(s) × 3 run(s), 24ms
+  exact  0.67   variation 0.00   threshold 0.90   ✗ below threshold
+  fast   1.00   variation 0.00   ✓
+1 eval(s), 1 failed, in 25ms
+mhl: 1 eval(s) failed
+$ mhl eval routing.mh --baseline main.json --tolerance 0.05
+eval RoutingQuality (Route) — 3 case(s) × 3 run(s), 23ms
+  exact  0.67   variation 0.00   threshold 0.90   baseline 0.67 (+0.00)   ✗ below threshold
+  fast   1.00   variation 0.00   baseline 1.00 (+0.00)   ✓
+1 eval(s), 1 failed, in 24ms
+mhl: 1 eval(s) failed</code></pre></figure>
+  <ul>
+    <li><code>cases</code> is an array or, usually, a JSON Lines file beside the program: one <code>{"id", "input", "expected"}</code> object per line, plus <code>decisions</code> for a gated workflow.</li>
+    <li>A scorer is a <code>(case, run) -&gt; …</code> lambda or a <code>Tool.method</code>. <code>run</code> is what <code>Name.run</code> returns, plus <code>ms</code>. It returns a number from 0 to 1 or a boolean; anything else, or an error, scores 0 and is reported. A scorer may call an agent, to use a model as a judge.</li>
+    <li><code>repeat</code> exposes nondeterminism: <code>variation</code> is how much a case's runs disagree.</li>
+    <li>Agents skip their <code>cache:</code> unless <code>--cache</code> is given. <code>--eval Name</code>, <code>--repeat N</code>, <code>--concurrency N</code>, <code>-o report.json</code>, <code>--baseline</code> and <code>--tolerance</code> shape a run; <code>-v</code> lists every run.</li>
+    <li><code>mhl run</code> and <code>mhl test</code> ignore evals. A loop workflow cannot be evaluated yet.</li>
+  </ul>
+  <p class="try"><a href="Docs-Reference.dc.html#evals">Reference: evals</a></p>
+</section>
+
+<!-- ===================================================== 21 -->
+<section id="serving">
+  <h2><span class="num">21 · Shipping</span>Serving</h2>
+  <p class="lead"><code>mhl serve</code> turns a folder of <code>.mh</code> files into a server with no server code. Each pipeline, workflow or alias becomes one MCP tool or A2A skill, described by its <code>///</code> comment and typed by its signature.</p>
+<figure class="code term"><div class="code-head"><span class="tag">smoke</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ printf '%s\n' \
+  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"Report","arguments":{"topic":"Caching","level":"Brief"}}}' \
+  | mhl serve mcp ./workflows</code></pre></figure>
+<figure class="code"><div class="code-head"><span class="tag">the</span></div><pre><code class="language-json">{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "content": [{ "type": "text", "text": "{\n  \"sections\": 3,\n  \"title\": \"Caching for everyone\"\n}" }],
+    "isError": false,
+    "structuredContent": { "sections": 3, "title": "Caching for everyone" }
+  }
+}</code></pre></figure>
+  <h3>Transports</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Command</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td class="nowrap"><code>mhl serve mcp ./workflows</code></td><td>stdio, when the client spawns the server.</td></tr>
+      <tr><td class="nowrap"><code>mhl serve mcp --http ./workflows</code></td><td>Streamable HTTP at <code>POST /mcp</code> (default <code>127.0.0.1:8711</code>), plus <code>/healthz</code>, <code>/readyz</code> and <code>/metrics</code>.</td></tr>
+      <tr><td class="nowrap"><code>mhl serve a2a ./workflows</code></td><td>A2A skills over HTTP JSON-RPC (default <code>127.0.0.1:8710</code>).</td></tr>
+    </tbody>
+  </table></div>
+<figure class="code"><div class="code-head"><span class="file">client</span><button class="copy" type="button">Copy</button></div><pre><code class="language-json">{ "mcpServers": { "workflows": { "command": "mhl", "args": ["serve", "mcp", "/abs/path/workflows"] } } }</code></pre></figure>
+  <h3>Long runs and approvals</h3>
+  <p>A plain <code>tools/call</code> blocks until the run ends, which suits short workflows. Over HTTP, every client also gets six control tools, so even a stock MCP client can start a run, poll it, and answer its gates:</p>
+<figure class="code term"><div class="code-head"><span class="tag">tools/list</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">['BriefReport', 'Report', 'Tag', 'mhl_run_start', 'mhl_run_status', 'mhl_run_resume', 'mhl_run_cancel', 'mhl_run_list', 'mhl_run_logs']</code></pre></figure>
+  <ul>
+    <li><code>mhl_run_start</code> returns a <code>runId</code> at once, with links to the run's <code>mhl://run/&lt;id&gt;/logs</code> and <code>/result</code> resources; <code>mhl_run_status</code> reports the current step, the state and, at a gate, <code>awaiting</code>.</li>
+    <li><code>mhl_run_resume {runId, decision}</code> answers a typed gate; <code>{runId, arguments}</code> merges new inputs for a plain pause; <code>{runId, from}</code> redoes a stage.</li>
+    <li>A gated workflow must go through the async path: a synchronous call that hits <code>pause()</code> cannot be continued.</li>
+    <li><code>mhl://workflow/&lt;name&gt;</code> resources describe each workflow's steps and inputs. The <code>.mh</code> source is never served.</li>
+  </ul>
+  <h3>Hardening</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Flag (environment)</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>--token</code> (<code>MHL_SERVE_TOKEN</code>)</td><td>Bearer token; required before binding beyond loopback.</td></tr>
+      <tr><td><code>--principal-header</code></td><td>Trust a gateway's identity header, so runs are owned per caller; recorded as <code>context.principal</code>.</td></tr>
+      <tr><td><code>--state-dir</code> (<code>MHL_SERVE_STATE_DIR</code>)</td><td>Paused and running state survives a restart.</td></tr>
+      <tr><td><code>--max-concurrent-runs</code>, <code>--drain-timeout</code></td><td>Bound load and shut down gracefully.</td></tr>
+      <tr><td><code>--single-replica</code></td><td>Acknowledges a state store without <code>cas</code>.</td></tr>
+      <tr><td><code>--workflows-pack</code></td><td>Serves an encrypted pack made by <code>mhl pack</code>, from memory only.</td></tr>
+    </tbody>
+  </table></div>
+<figure class="code term"><div class="code-head"><span class="tag">sealed</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl pack ./workflows -o workflows.dmpk --new-key      # prints the key once
+$ MHL_SERVE_WORKFLOWS_KEY=&lt;key&gt; mhl serve mcp --http --workflows-pack workflows.dmpk .</code></pre></figure>
+  <p>Every served workflow runs with the server's credentials and filesystem, and a client retry is a second run. Treat inputs as untrusted, keep steps safe to repeat, and declare <code>output:</code> on every served workflow so intermediate state never leaks. The repository's <code>deploy/container</code> recipe runs the server unprivileged behind an egress allowlist.</p>
+  <p class="try"><a href="Docs-Servers.dc.html">Guide: serving workflows</a><a href="Docs-Servers.dc.html#async">Guide: async runs</a><a href="Docs-Reference.dc.html#serve">Reference: serve</a></p>
+</section>
+
+<!-- ===================================================== 22 -->
+<section id="safety">
+  <h2><span class="num">22 · Shipping</span>Safety</h2>
+  <p class="lead">Agent pipelines hold credentials, run commands a model chose, and pass text between systems. MHL puts the safety rules in the program, where they are enforced by the runtime instead of requested in a prompt.</p>
+<figure class="code"><div class="code-head"><span class="file">safety.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-safety.mh" data-env="TOUR_API_TOKEN=abc123456789">tool Policy {
+    no_keys(text: string) -&gt; {
+        if (text.contains("sk-")) {
+            return { ok: false, reason: "quotes an API key" }
+        }
+
+        return true
+    }
+}
+
+agent Writer {
+    command: "echo"
+
+    guard: {
+        input: [(text) -&gt; !text.contains("password")]
+        output: [Policy.no_keys]
+    }
+
+    retry: { max_attempts: 2, delay: 10ms, retry_on: ["guardrail"] }
+}
+
+tool Child {
+    // The child process sees PATH and nothing else of ours.
+    visible(name: string): string {
+        var result = cmd.exec(
+            ["sh", "-c", "printenv ${name} || echo unset"],
+            env_clear: true,
+            env: {PATH: env("PATH")},
+            timeout: 5s
+        )
+
+        return result.stdout.trim()
+    }
+}
+
+test safety {
+    describe an_input_guard_stops_the_call_before_it_starts {
+        var message = ""
+
+        try {
+            Writer.run(prompt: "my password is hunter2")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("input guard"))
+    }
+
+    describe an_output_guard_refuses_the_reply {
+        var message = ""
+
+        try {
+            Writer.run(prompt: "use sk-123")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        var refusal = "output guard Policy.no_keys refused: quotes an API key"
+        is_true(message.contains(refusal))
+    }
+
+    describe a_cleared_environment_hides_secrets {
+        is_false(env("TOUR_API_TOKEN").is_empty())
+        are_equal(Child.visible("TOUR_API_TOKEN"), "unset")
+    }
+}</code></pre></figure>
+  <h3>Guardrails</h3>
+  <ul>
+    <li><code>guard.input</code> checks read the final prompt once, before anything starts; a refusal fails the call with no attempt, retry or fallback.</li>
+    <li><code>guard.output</code> checks read every reply, cached ones included. A refusal fails that attempt: <code>retry_on: ["guardrail"]</code> asks again, then each fallback is tried through the same guard. A refused reply is never cached.</li>
+    <li>A check is a one-parameter lambda or a <code>Tool.method</code> returning <code>true</code>, <code>false</code> or <code>{ok, reason}</code>. A check that raises fails the call outright. An uncaught refusal fails the step with reason <code>guardrail</code>.</li>
+  </ul>
+  <h3>Credentials</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Where <code>env("KEY")</code> appears</th><th>When the variable is unset or blank</th></tr></thead>
+    <tbody>
+      <tr><td>An agent's <code>command</code>, <code>args</code>, <code>env</code>; an extension's properties</td><td>Fails closed, and the value is always masked.</td></tr>
+      <tr><td>Anywhere in a step or tool</td><td>Returns <code>""</code>, so check it yourself.</td></tr>
+      <tr><td><code>env("KEY", "default")</code>, anywhere</td><td>Returns the default; not fail-closed.</td></tr>
+    </tbody>
+  </table></div>
+  <p>A value read from the environment is masked as <code>[REDACTED]</code> in every later log, error and checkpoint when its name looks like a secret (<code>TOKEN</code>, <code>SECRET</code>, <code>PASSWORD</code>, <code>API</code>…<code>KEY</code> and similar) and the value has six characters or more, or when you ask with <code>sensitive: true</code>:</p>
+<figure class="code"><div class="code-head"><span class="file">mask.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl">pipeline Mask {
+    step Show {
+        var token = env("TOUR_API_TOKEN")
+        var pin = env("DB_SENHA", sensitive: true)
+
+        log("token=${token} pin=${pin} plain=${env("TOUR_REGION")}")
+    }
+}</code></pre></figure>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ TOUR_API_TOKEN=abc123456789 DB_SENHA=4242 TOUR_REGION=sa-east-1 mhl run mask.mh
+session: b06e472c319820bc8278af282c43f181
+step: Show
+token=[REDACTED] pin=[REDACTED] plain=sa-east-1
+executed 1 step(s)</code></pre></figure>
+  <h3>Processes and files</h3>
+  <ul>
+    <li>A child process inherits mhl's whole environment, <code>--env-file</code> included. <code>env_remove: ["GITHUB_TOKEN"]</code> drops names; <code>env_clear: true</code> with <code>env: {…}</code> is an allowlist.</li>
+    <li><code>sandbox: { image: "node:22" }</code>, on a CLI agent or a <code>cmd.exec</code>, runs the call in a fresh Docker or Podman container: only <code>cwd</code> is mounted (at <code>/work</code>, read-only with <code>read_only: true</code>), only <code>env:</code> reaches it, there is no network unless <code>network: true</code>, and every capability is dropped. <code>credentials: ["~/.codex"]</code> mounts a CLI's login. Without a container runtime the call fails; it never falls back to the host.</li>
+    <li>Pass argv arrays, add <code>path_guard: "no_traversal"</code> to memory paths built from input, and keep secrets out of source, <code>args</code>, <code>stdin</code> and prompts.</li>
+  </ul>
+<figure class="code"><div class="code-head"><span class="file">sandbox.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl">agent Coder {
+    command: "codex"
+    args: ["exec", "${prompt}"]
+    cwd: "./repo"
+    sandbox: { image: "node:22", network: true, credentials: ["~/.codex"] }
+    timeout: 20m
+}
+
+// In a step: run the tests the agent wrote, isolated and offline.
+var result = cmd.exec(
+    ["npm", "test"],
+    cwd: "./repo",
+    sandbox: { image: "node:22" },
+    timeout: 10m
+)</code></pre></figure>
+  <p class="try"><a href="Docs-Reference.dc.html#security">Reference: security</a><a href="Docs-Reference.dc.html#guardrails">Reference: guardrails</a><a href="Docs-Reference.dc.html#sandbox">Reference: sandbox</a></p>
+</section>
+
+<!-- ===================================================== 23 -->
+<section id="observability">
+  <h2><span class="num">23 · Shipping</span>Observability</h2>
+  <p class="lead">A run should be easy to follow from a terminal, a CI log, a UI or a tracing backend. The CLI has three output formats, the program has <code>log</code> and lifecycle hooks, and the runtime records trace spans that an extension exports.</p>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl run release.mh --input version=3.6.0 --format jsonl
+{"text":"session: 3f35e3e9130569f39204b114f56dd6cf","ts":"2026-12-09T01:38:31.351861Z","type":"log"}
+{"pipeline":"Release","session":"3f35e3e9130569f39204b114f56dd6cf","steps":["Draft","Publish"],"ts":"2026-12-09T01:38:31.351891Z","type":"run_start"}
+{"text":"step: Draft","ts":"2026-12-09T01:38:31.352051Z","type":"log"}
+{"index":1,"step":"Draft","total":2,"ts":"2026-12-09T01:38:31.352057Z","type":"step_start"}
+{"index":1,"ms":0,"status":"ok","step":"Draft","ts":"2026-12-09T01:38:31.352194Z","type":"step_end"}
+{"text":"step: Publish","ts":"2026-12-09T01:38:31.352587Z","type":"log"}
+{"index":2,"step":"Publish","total":2,"ts":"2026-12-09T01:38:31.352592Z","type":"step_start"}
+{"text":"published: Release notes for 3.6.0","ts":"2026-12-09T01:38:31.352621Z","type":"log"}
+{"index":2,"ms":0,"status":"ok","step":"Publish","ts":"2026-12-09T01:38:31.352627Z","type":"step_end"}
+{"executed":["Draft","Publish"],"file":"release.mh","ok":true,"pipeline":"Release","session":"3f35e3e9130569f39204b114f56dd6cf","type":"result","vars":{"notes":"Release notes for 3.6.0","version":"3.6.0"}}</code></pre></figure>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Source</th><th>What you get</th></tr></thead>
+    <tbody>
+      <tr><td><code>--format text</code></td><td>The default: <code>session:</code> and <code>step:</code> lines, <code>log()</code> output, a summary.</td></tr>
+      <tr><td><code>--format json</code></td><td>One result object: <code>ok</code>, <code>executed</code>, <code>skipped</code>, <code>vars</code>, loop and pause fields, or a typed error with <code>kind</code>, <code>step</code> and a hint.</td></tr>
+      <tr><td><code>--format jsonl</code></td><td>A stream of events: <code>run_start</code>, <code>step_start</code>, <code>step_end</code>, <code>guard</code>, <code>log</code>, <code>result</code>. mhl studio draws runs from it.</td></tr>
+      <tr><td><code>log</code>, <code>log.info/warn/error</code></td><td>Lines in the run's output, redacted like everything else.</td></tr>
+      <tr><td>Lifecycle hooks</td><td>Your own audit trail or metrics (chapter <a href="#hooks">16</a>).</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Traces</h3>
+  <p>The runtime records a span for each run, step, agent call and attempt, guard check, tool call made by a model, <code>cmd</code>/<code>git</code>/<code>http</code> operation and extension call. Spans carry names and outcomes, never prompts, replies or argument values. To export them over OTLP, install the official package and point it at a collector:</p>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl extension install mhl.otel
+$ MHL_TELEMETRY=mhl.otel OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 OTEL_SERVICE_NAME=reviews mhl run review.mh</code></pre></figure>
+  <p>A caller's <code>traceparent</code> (the <code>TRACEPARENT</code> variable for <code>mhl run</code>, the header for <code>mhl serve</code>) makes the run its child, and CLI agents and <code>cmd.exec</code> receive <code>TRACEPARENT</code>, so a traced tool nests under the step that called it. Model-agent attempts carry the provider's token usage.</p>
+  <p class="try"><a href="Docs-Servers.dc.html#tracing">Guide: trace runs</a><a href="Docs-Extensions.dc.html#model">Guide: telemetry and model kinds</a></p>
+</section>
+
+<!-- ===================================================== 24 -->
+<section id="modules">
+  <h2><span class="num">24 · Shipping</span>Modules and style</h2>
+  <p class="lead">Programs grow past one file. Imports share declarations; partial workflows and stages (chapter <a href="#humans">14</a>) split one flow; a few conventions keep everything readable to people and to the agents that edit it.</p>
+<figure class="code"><div class="code-head"><span class="file">shared.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-modules/shared.mh">export agent Echo {
+    command: "echo"
+    args: ["${prompt}"]
+}
+
+export prompt Hello(name: string) {
+    "Hello, ${name}!"
+}
+
+export type Greeting = { text: string }</code></pre></figure>
+<figure class="code"><div class="code-head"><span class="file">main.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-modules/main.mh">import {Echo, Hello as Hi, Greeting} from "shared.mh"
+
+tool Format {
+    loud(g: Greeting): string -&gt; g.text.to_upper()
+}
+
+/// Greets someone with the shared agent and prompt.
+workflow Greet {
+    input name: string = "Ada"
+
+    var text = ""
+
+    output: { text: text }
+
+    step Say {
+        var greeting = {text: Echo.run(prompt: Hi(name: name))}
+
+        self.text = Format.loud(greeting)
+    }
+}
+
+test greet {
+    describe imports_resolve {
+        var run = Greet.run()
+
+        are_equal(run.output.text, "HELLO, ADA!")
+    }
+}</code></pre></figure>
+  <ul>
+    <li>A named import, <code>import {Echo, Hello as Hi} from "shared.mh"</code>, needs <code>export</code> on each declaration and resolves relative to the importing file.</li>
+    <li>Imports merge into one flat namespace, transitively, so keep declaration names unique across the program.</li>
+    <li>A bare <code>import "file.mh"</code> merges everything, exported or not. It exists for <code>partial</code> workflow fragments.</li>
+    <li>A workflow imported by several files is published once by <code>mhl serve</code>, by the file that declares it.</li>
+  </ul>
+  <h3>Conventions</h3>
+  <ul>
+    <li><code>PascalCase</code> for declarations, enum variants and steps; <code>snake_case</code> for inputs, variables, tool methods, tests and describes. Name each <code>describe</code> as a behavior, so the test report reads as a specification.</li>
+    <li>Inside a workflow body: the <code>///</code> description above the header, then inputs, <code>const</code>/<code>var</code>/<code>mem</code>, hooks, <code>output</code>, steps.</li>
+    <li>Four-space indents, method signatures on one line, braces on their own lines for statement blocks, and one blank line between the phases of a step: guards, preparation, calls, validation, the final <code>goto</code> or <code>complete()</code>.</li>
+    <li>Keep steps thin and put logic in tools. Commit <code>.mhl/skills</code> and <code>.mhl/extensions.lock</code>; ignore <code>.mhl/state/</code> and <code>.env</code>, as <code>mhl init</code> already does.</li>
+  </ul>
+  <p class="try"><a href="Docs-Reference.dc.html#program">Reference: programs and modules</a><a href="Docs-Reference.dc.html#splitting-across-files">Reference: splitting across files</a></p>
+  <hr>
+  <h3>Where next</h3>
+  <div class="grid grid-2">
+    <a class="card" href="concepts.html"><span class="kicker">Mental model</span><h3>Concepts</h3><p class="muted small">How a run executes, where state lives, and what is guaranteed.</p><span class="more">Read →</span></a>
+    <a class="card" href="examples.html"><span class="kicker">Copy and run</span><h3>Examples</h3><p class="muted small">Complete programs for review, triage, refinement, data and serving.</p><span class="more">Browse →</span></a>
+    <a class="card" href="reference.html"><span class="kicker">Look it up</span><h3>Reference</h3><p class="muted small">Every declaration, property, operator, function and command on one page.</p><span class="more">Open →</span></a>
+    <a class="card" href="playground-en.html"><span class="kicker">Practice</span><h3>Playground</h3><p class="muted small">Eighteen lessons that run the real runtime in your browser.</p><span class="more">Open ↗</span></a>
+  </div>
+</section>
+
+</div>
+</div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div><a class="brand" href="index.html"><img src="assets/mhl-logo.png" alt="" width="30" height="30"><div><b>MHL</b><span>Meta-Harness Language</span></div></a><p style="margin-top:14px">A typed language and runtime for AI agent workflows. MIT licensed.</p></div>
+      <div><h4>Learn</h4><ul><li><a href="tour.html">Language tour</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="examples.html">Examples</a></li><li><a href="playground-en.html">Playground</a></li></ul></div>
+      <div><h4>Reference</h4><ul><li><a href="reference.html">Language at a glance</a></li><li><a href="reference.html#stdlib">Standard library</a></li><li><a href="reference.html#cli">CLI</a></li><li><a href="Docs-Reference.dc.html">Full specification</a></li></ul></div>
+      <div><h4>Guides</h4><ul><li><a href="Docs-Servers.dc.html">Serving workflows</a></li><li><a href="Docs-Studio.dc.html">mhl studio</a></li><li><a href="Docs-Extensions.dc.html">Writing extensions</a></li><li><a href="why-mhl.html">Why MHL</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a></li><li><a href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">Changelog ↗</a></li><li><a href="benchmark-en.html">Benchmark</a></li><li><a href="download.html">Downloads</a></li></ul></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

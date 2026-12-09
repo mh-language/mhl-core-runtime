@@ -24,60 +24,63 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="home.css">
+  <script>try{var t=localStorage.getItem('mhl-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+  <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="language-docs.css">
-  <script src="playground-core.js" defer></script>
   <script src="language-docs.js" defer></script>
-  <script src="home.js" defer></script>
+  <script src="site.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#main" data-pt="Ir para o conteúdo">Skip to content</a>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="index.html" aria-label="MHL — Meta-Harness Language">
-        <img src="assets/mhl-logo.png" alt="" width="36" height="36">
-        <span>MHL<small>Meta-Harness Language</small></span>
-      </a>
-      <nav class="site-menu" aria-label="Main navigation" data-pt-aria-label="Navegação principal">
-        <a href="start.html" data-pt="Começar">Get started</a>
-        <a href="examples.html" data-pt="Exemplos">Examples</a>
-        <a href="playground-en.html" data-playground>Playground</a>
-        <a href="docs.html" aria-current="true" data-pt="Documentação">Documentation</a>
-        <a href="download.html" data-pt="Download">Download</a>
-      </nav>
-      <div class="header-actions">
-        <button id="lang-toggle" class="icon-button" type="button" aria-label="Mudar para português">PT</button>
-        <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Switch to dark theme">◐</button>
-        <a class="github-link" href="https://github.com/mh-language/mhl-core-runtime" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
-      </div>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html" aria-label="MHL home">
+      <img src="assets/mhl-logo.png" alt="" width="30" height="30">
+      <div><b>MHL</b><span>Meta-Harness Language</span></div>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="why-mhl.html">Why MHL</a>
+      <a href="tour.html">Tour</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="examples.html">Examples</a>
+      <a href="ecosystem.html" aria-current="true">Ecosystem</a>
+      <a href="reference.html">Reference</a>
+      <a href="playground-en.html">Playground</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
+      <a class="icon-btn gh" href="https://github.com/mh-language/mhl-core-runtime" aria-label="GitHub">↗</a>
+      <a class="btn btn-primary btn-sm" href="ecosystem.html#install">Install</a>
     </div>
-  </header>
+  </div>
+</header>
 
   <main id="main" class="language-docs">
     <div class="docs-nav-band">
-      <nav class="container docs-pages" aria-label="Documentation pages" data-pt-aria-label="Páginas da documentação">
-        <a href="Docs-Reference.dc.html" data-pt="Referência">Reference</a>
-        <a href="Docs-Extensions.dc.html" data-pt="Extensões">Extensions</a>
-        <a href="Docs-Servers.dc.html" aria-current="page" data-pt="Servidores">Servers</a>
-        <a href="Docs-Studio.dc.html" data-pt="Studio">Studio</a>
+      <nav class="container docs-pages" aria-label="Documentation pages">
+        <a href="Docs-Reference.dc.html">Reference</a>
+        <a href="Docs-Extensions.dc.html">Extensions</a>
+        <a href="Docs-Servers.dc.html" aria-current="page">Servers</a>
+        <a href="Docs-Studio.dc.html">Studio</a>
       </nav>
     </div>
 
     <section class="container docs-intro" id="intro" aria-labelledby="docs-title">
       <div class="docs-intro-copy">
-        <p class="eyebrow"><a href="docs.html" data-pt="DOCUMENTAÇÃO">DOCUMENTATION</a></p>
-        <h1 id="docs-title" data-pt="Servidores MHL">Serving workflows</h1>
-        <p class="docs-lede" data-pt="Exponha workflows como ferramentas MCP ou skills A2A. Acompanhe execuções, pause para aprovação e retome pelo cliente.">Expose workflows as MCP tools or A2A skills. Follow a run, pause for approval, and resume from a client.</p>
+        <p class="eyebrow"><a href="ecosystem.html">GUIDES</a></p>
+        <h1 id="docs-title">Serving workflows</h1>
+        <p class="docs-lede">Expose workflows as MCP tools or A2A skills. Follow a run, pause for approval, and resume from a client.</p>
         <form class="docs-search" role="search" hidden>
-          <label class="visually-hidden" for="site-search" data-pt="Buscar no guia de servidores">Search the server guide</label>
+          <label class="visually-hidden" for="site-search">Search the server guide</label>
           <span class="search-icon" aria-hidden="true"></span>
-          <input id="site-search" type="search" placeholder="Search transports, run status, or state" data-pt-placeholder="Busque transportes, execuções ou estado" autocomplete="off" aria-controls="search-results" aria-keyshortcuts="/">
+          <input id="site-search" type="search" placeholder="Search transports, run status, or state" autocomplete="off" aria-controls="search-results" aria-keyshortcuts="/">
           <kbd aria-hidden="true">/</kbd>
         </form>
-        <nav class="docs-shortcuts" aria-label="Popular topics" data-pt-aria-label="Tópicos em destaque">
-          <a href="#quickstart" data-pt="Primeira chamada">First call</a>
+        <nav class="docs-shortcuts" aria-label="Popular topics">
+          <a href="#quickstart">First call</a>
           <a href="#mcp-http">MCP HTTP</a>
-          <a href="#resume" data-pt="Pausar e retomar">Pause and resume</a>
+          <a href="#resume">Pause and resume</a>
           <a href="#a2a">A2A</a>
         </nav>
       </div>
@@ -85,13 +88,13 @@
       <figure class="workflow-trace" data-trace>
         <div class="trace-header">
           <div class="trace-heading">
-            <p class="trace-label" data-pt="Simulação">Simulation</p>
-            <figcaption><span data-pt="Acompanhar uma execução MCP">Follow a run over MCP</span></figcaption>
+            <p class="trace-label">Simulation</p>
+            <figcaption><span>Follow a run over MCP</span></figcaption>
           </div>
-          <label class="trace-input" hidden><span data-pt="Cenário">Scenario</span>
+          <label class="trace-input" hidden><span>Scenario</span>
             <select data-trace-input>
-              <option value="complete" data-pt="Aguardar conclusão">Let the run finish</option>
-              <option value="cancel" data-pt="Cancelar durante a execução">Cancel while running</option>
+              <option value="complete">Let the run finish</option>
+              <option value="cancel">Cancel while running</option>
             </select>
           </label>
         </div>
@@ -101,19 +104,19 @@
           <div class="trace-row"><code class="trace-node" data-node="completed">completed</code><code class="trace-node" data-node="canceled">canceled</code></div>
         </div>
         <ol class="trace-frames">
-          <li data-active="start"><span data-pt="O cliente inicia Report e recebe um runId antes do fim da execução.">The client starts Report and receives its runId before the workflow finishes.</span></li>
-          <li data-active="working" data-done="start"><span data-pt="Com o runId, o cliente consulta o estado e vê a etapa Gather em andamento.">The client polls with the runId and sees Gather in progress.</span></li>
-          <li data-path="complete" data-active="completed" data-done="start working" data-skip="canceled"><span data-pt="Report termina em Publish. A consulta de estado agora inclui o resultado em vars.">Report finishes at Publish. Status now includes the result in vars.</span></li>
-          <li data-path="cancel" data-active="canceled" data-done="start working" data-skip="completed"><span data-pt="O cliente chama mhl_run_cancel. A execução parada aparece como canceled.">The client calls mhl_run_cancel. The stopped run is reported as canceled.</span></li>
+          <li data-active="start"><span>The client starts Report and receives its runId before the workflow finishes.</span></li>
+          <li data-active="working" data-done="start"><span>The client polls with the runId and sees Gather in progress.</span></li>
+          <li data-path="complete" data-active="completed" data-done="start working" data-skip="canceled"><span>Report finishes at Publish. Status now includes the result in vars.</span></li>
+          <li data-path="cancel" data-active="canceled" data-done="start working" data-skip="completed"><span>The client calls mhl_run_cancel. The stopped run is reported as canceled.</span></li>
         </ol>
         <p class="trace-status" aria-live="polite" aria-atomic="true" hidden></p>
         <div class="trace-footer">
           <div class="trace-controls" hidden>
-            <button type="button" data-trace-play data-pt="Reproduzir">Play</button>
-            <button type="button" data-trace-next data-pt="Avançar">Next</button>
-            <button type="button" data-trace-reset data-pt="Reiniciar">Reset</button>
+            <button type="button" data-trace-play>Play</button>
+            <button type="button" data-trace-next>Next</button>
+            <button type="button" data-trace-reset>Reset</button>
           </div>
-          <a href="#run-example" class="trace-source" data-pt="Ver chamadas MCP">View MCP calls</a>
+          <a href="#run-example" class="trace-source">View MCP calls</a>
         </div>
       </figure>
     </section>
@@ -121,28 +124,28 @@
     <div class="container docs-layout">
       <aside class="docs-index">
         <details class="docs-toc" open>
-          <summary id="on-this-page" data-pt="Índice desta página">On this page</summary>
+          <summary id="on-this-page">On this page</summary>
           <nav aria-labelledby="on-this-page">
             <div class="toc-group">
-              <p data-pt="Primeira execução">First run</p>
-              <a href="#overview" data-toc data-pt="Escolher um transporte">Choose a transport</a>
-              <a href="#quickstart" data-toc data-pt="Workflows de exemplo">Example workflows</a>
+              <p>First run</p>
+              <a href="#overview" data-toc>Choose a transport</a>
+              <a href="#quickstart" data-toc>Example workflows</a>
               <a href="#mcp-stdio" data-toc>MCP over stdio</a>
               <a href="#mcp-http" data-toc>MCP over HTTP</a>
-              <a href="#a2a" data-toc data-pt="Skills A2A">A2A skills</a>
-              <a href="#clients" data-toc data-pt="Configurar um cliente">Connect a client</a>
+              <a href="#a2a" data-toc>A2A skills</a>
+              <a href="#clients" data-toc>Connect a client</a>
             </div>
             <div class="toc-group">
-              <p data-pt="Execução e operação">Runs and operations</p>
-              <a href="#async" data-toc data-pt="Execuções assíncronas">Async runs</a>
-              <a href="#resume" data-toc data-pt="Pausar e retomar">Pause and resume</a>
-              <a href="#resources" data-toc data-pt="Recursos MCP">MCP resources</a>
-              <a href="#server-auth" data-toc data-pt="Autenticação e identidade">Authentication and identity</a>
-              <a href="#container" data-toc data-pt="Isolar num container">Isolate in a container</a>
-              <a href="#server-state" data-toc data-pt="Estado e réplicas">State and replicas</a>
-              <a href="#workflows-pack" data-toc data-pt="Pacote criptografado">Encrypted workflow pack</a>
-              <a href="#operations" data-toc data-pt="Configuração e métricas">Settings and metrics</a>
-              <a href="#tracing" data-toc data-pt="Tracing">Tracing</a>
+              <p>Runs and operations</p>
+              <a href="#async" data-toc>Async runs</a>
+              <a href="#resume" data-toc>Pause and resume</a>
+              <a href="#resources" data-toc>MCP resources</a>
+              <a href="#server-auth" data-toc>Authentication and identity</a>
+              <a href="#container" data-toc>Isolate in a container</a>
+              <a href="#server-state" data-toc>State and replicas</a>
+              <a href="#workflows-pack" data-toc>Encrypted workflow pack</a>
+              <a href="#operations" data-toc>Settings and metrics</a>
+              <a href="#tracing" data-toc>Tracing</a>
             </div>
           </nav>
         </details>
@@ -150,23 +153,23 @@
 
       <div class="docs-reading">
         <p id="search-status" class="visually-hidden" role="status"></p>
-        <section class="search-results" id="search-results" aria-labelledby="search-title" data-empty="No results. Try session, pause, or state-dir." data-pt-empty="Nenhum resultado. Tente sessão, pausa ou state-dir." hidden>
+        <section class="search-results" id="search-results" aria-labelledby="search-title" data-empty="No results. Try session, pause, or state-dir." hidden>
           <div class="search-heading">
-            <h2 id="search-title" data-pt="Resultados da busca" tabindex="-1">Search results</h2>
-            <button type="button" class="docs-button" data-clear-search data-pt="Limpar busca">Clear search</button>
+            <h2 id="search-title" tabindex="-1">Search results</h2>
+            <button type="button" class="docs-button" data-clear-search>Clear search</button>
           </div>
           <p data-search-summary></p>
           <ol data-search-list></ol>
-          <button type="button" class="docs-button" data-more-results data-pt="Ver mais resultados">Show more results</button>
+          <button type="button" class="docs-button" data-more-results>Show more results</button>
         </section>
 
         <article class="docs-content" aria-labelledby="docs-title" lang="en-US">
           <section class="doc-section" id="overview" data-title="serve server transport publish discovery schema workflow alias declaration description typed input">
-            <h2 data-pt="Escolher um transporte">Choose a transport</h2>
+            <h2>Choose a transport</h2>
             <p class="feature-lede"><code>mhl serve</code> publishes the public workflows, pipelines, and workflow aliases declared in a directory. MCP clients see tools. A2A clients see skills.</p>
             <div class="table-scroll">
               <table class="doc-table">
-                <thead><tr><th scope="col" data-pt="Transporte">Transport</th><th scope="col" data-pt="Comando">Command</th><th scope="col" data-pt="Conexão">Connection</th></tr></thead>
+                <thead><tr><th scope="col">Transport</th><th scope="col">Command</th><th scope="col">Connection</th></tr></thead>
                 <tbody>
                   <tr><th scope="row"><a href="#mcp-stdio">MCP stdio</a></th><td><code>mhl serve mcp ./workflows</code></td><td>Client launches a process.</td></tr>
                   <tr><th scope="row"><a href="#mcp-http">MCP HTTP</a></th><td><code>mhl serve mcp --http ./workflows</code></td><td><code>POST /mcp</code> on port <code>8711</code>.</td></tr>
@@ -175,7 +178,7 @@
               </table>
             </div>
             <details class="doc-note">
-              <summary id="published-interface" data-pt="Visibilidade e contrato de entrada">Visibility and input contracts</summary>
+              <summary id="published-interface">Visibility and input contracts</summary>
               <p>The directory defaults to <code>.</code>. Each file publishes the declarations it owns. Imported copies and declarations marked <code>internal</code> stay private to the program.</p>
               <p>The server derives its input schema from the workflow's declarations. Supply required inputs using their declared types. Unknown keys are rejected. Put <code>///</code> lines above the declaration to describe it. The older <code>description: "..."</code> property is deprecated and still accepted.</p>
               <p>To call a remote server from an MHL program, see the <a href="Docs-Reference.dc.html#mcp">MCP client</a> and <a href="Docs-Reference.dc.html#a2a">A2A client</a> sections of the language reference.</p>
@@ -183,9 +186,9 @@
           </section>
 
           <section class="doc-section" id="quickstart" data-title="first run quickstart sample example workflows triage summarize report approval mhl lint">
-            <h2 data-pt="Workflows de exemplo">Example workflows</h2>
+            <h2>Example workflows</h2>
             <p class="feature-lede">Save <code>triage.mh</code> inside <code>workflows/</code> to try a first call. Add <code>report.mh</code> for <a href="#async">async progress</a> and <code>approval.mh</code> for <a href="#resume">pause and resume</a>.</p>
-            <div class="code-examples" data-label="Server example files" data-pt-label="Arquivos de exemplo do servidor">
+            <div class="code-examples" data-label="Server example files">
               <div>
                 <span>triage.mh</span>
                 <pre><code class="language-mhl" data-example="triage.mh">/// Classify an issue as normal or urgent.
@@ -246,12 +249,12 @@ workflow Summarize {
           </section>
 
           <section class="doc-section" id="mcp-stdio" data-title="stdio stdin stdout stderr subprocess initialize notifications initialized stateless server/discover">
-            <h2 data-pt="MCP via stdio">MCP over stdio</h2>
+            <h2>MCP over stdio</h2>
             <p class="feature-lede">The client starts <code>mhl serve mcp ./workflows</code> and speaks newline-delimited JSON-RPC on stdin and stdout. Server diagnostics go to stderr.</p>
             <p>Try <code>Triage</code> with either protocol mode. A successful <code>tools/call</code> returns <code>priority: "urgent"</code> for these inputs.</p>
-            <div class="code-examples" data-label="Stdio protocol modes" data-pt-label="Modos do protocolo stdio">
+            <div class="code-examples" data-label="Stdio protocol modes">
               <div>
-                <span data-pt="Com handshake">Handshake</span>
+                <span>Handshake</span>
                 <pre><code class="language-sh">printf '%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{}}}' \
   '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
@@ -260,7 +263,7 @@ workflow Summarize {
   | mhl serve mcp ./workflows</code></pre>
               </div>
               <div>
-                <span data-pt="Sem sessão">Stateless</span>
+                <span>Stateless</span>
                 <pre><code class="language-sh">printf '%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"server/discover"}' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"Triage","arguments":{"title":"API outage","body":"it is down"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}' \
@@ -268,21 +271,21 @@ workflow Summarize {
               </div>
             </div>
             <details class="doc-note">
-              <summary id="mcp-versions" data-pt="Versões e metadados do protocolo">Protocol revisions and metadata</summary>
+              <summary id="mcp-versions">Protocol revisions and metadata</summary>
               <p>The runtime accepts handshake revisions <code>2025-11-25</code>, <code>2025-06-18</code>, and <code>2025-03-26</code>. The stateless revision <code>2026-07-28</code> uses <code>server/discover</code> and requires protocol version and client capabilities in <code>params._meta</code> on each tool request. Missing required metadata returns <code>-32602</code>.</p>
             </details>
           </section>
 
           <section class="doc-section" id="mcp-http" data-title="streamable http curl post mcp addr session id bearer stateless startup initialization">
-            <h2 data-pt="MCP via Streamable HTTP">MCP over Streamable HTTP</h2>
+            <h2>MCP over Streamable HTTP</h2>
             <p class="feature-lede">Run the server in one terminal. In a second, initialize a session to use the <code>mcp</code> shell helper throughout this guide, or send the self-contained stateless request.</p>
-            <div class="code-examples" data-label="MCP HTTP connection" data-pt-label="Conexão MCP HTTP">
+            <div class="code-examples" data-label="MCP HTTP connection">
               <div>
-                <span data-pt="Iniciar servidor">Start server</span>
+                <span>Start server</span>
                 <pre><code class="language-sh">mhl serve mcp --http --addr 127.0.0.1:8711 ./workflows</code></pre>
               </div>
               <div>
-                <span data-pt="Abrir sessão">Open a session</span>
+                <span>Open a session</span>
                 <pre><code class="language-sh">url=http://127.0.0.1:8711/mcp
 sid=$(curl -fsS -D - -o /dev/null "$url" \
   -H 'Content-Type: application/json' \
@@ -297,7 +300,7 @@ mcp() {
 mcp '{"jsonrpc":"2.0","method":"notifications/initialized"}'</code></pre>
               </div>
               <div>
-                <span data-pt="Listar e chamar">List and call</span>
+                <span>List and call</span>
                 <pre><code class="language-sh">mcp '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
 
 mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{
@@ -305,7 +308,7 @@ mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{
 }}'</code></pre>
               </div>
               <div>
-                <span data-pt="Sem sessão">Stateless</span>
+                <span>Stateless</span>
                 <pre><code class="language-sh">curl -fsS http://127.0.0.1:8711/mcp \
   -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
@@ -315,44 +318,44 @@ mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{
   }}'</code></pre>
               </div>
               <div>
-                <span data-pt="Encerrar sessão">Close the session</span>
+                <span>Close the session</span>
                 <pre><code class="language-sh">curl -fsS -X DELETE "$url" -H "Mcp-Session-Id: $sid"</code></pre>
               </div>
             </div>
             <details class="doc-note">
-              <summary id="http-methods" data-pt="Métodos HTTP, sessões e respostas">HTTP methods, sessions, and responses</summary>
+              <summary id="http-methods">HTTP methods, sessions, and responses</summary>
               <p>Send one JSON-RPC message per <code>POST /mcp</code>. The server returns JSON responses. <code>GET /mcp</code> returns <code>405</code>. <code>DELETE /mcp</code> ends a session with <code>204</code>, and an unknown session id returns <code>404</code>. Read <code>Mcp-Session-Id</code> from the initialize response and send it on subsequent session requests.</p>
               <p>For per-method gateway routing, use <code>POST /mcp/&lt;method&gt;</code> with the matching JSON-RPC method in the body. Apply the deployment's <a href="#server-auth">authentication</a> to these endpoints too.</p>
             </details>
           </section>
 
           <section class="doc-section" id="async" data-title="async run start status cancel list logs progress execution runId queued pending working terminal structuredContent">
-            <h2 data-pt="Acompanhar execuções assíncronas">Follow async runs</h2>
+            <h2>Follow async runs</h2>
             <p class="feature-lede">Use <code>mhl_run_start</code> over MCP HTTP to get a <code>runId</code> immediately. Poll <code>mhl_run_status</code> until the run finishes or pauses. Control tools return their data in <code>result.structuredContent</code> and mirror it in a text block.</p>
             <p>Synchronous <code>tools/call</code> uses disposable state. It returns final values on success and <code>isError: true</code> on failure. Successful typed results follow the workflow's <code>outputSchema</code>. Async runs preserve the state needed to inspect and resume them. See <a href="#server-state">state and replicas</a> for persistence across restarts.</p>
-            <h3 id="run-example" data-pt="Iniciar, acompanhar e cancelar Report">Start, follow, and cancel Report</h3>
+            <h3 id="run-example">Start, follow, and cancel Report</h3>
             <p>Use the <code>mcp</code> helper from <a href="#mcp-http">Open a session</a> and save <code>report.mh</code> before starting the server. Python extracts the id from the first response. Run the cancel command while the report is still working.</p>
-            <div class="code-examples" data-label="Async run calls" data-pt-label="Chamadas assíncronas">
+            <div class="code-examples" data-label="Async run calls">
               <div>
-                <span data-pt="Iniciar">Start</span>
+                <span>Start</span>
                 <pre><code class="language-sh">rid=$(mcp '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{
   "name":"mhl_run_start","arguments":{"workflow":"Report","arguments":{"topic":"caching"}}
 }}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["structuredContent"]["runId"])')</code></pre>
               </div>
               <div>
-                <span data-pt="Consultar estado">Poll status</span>
+                <span>Poll status</span>
                 <pre><code class="language-sh">mcp '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{
   "name":"mhl_run_status","arguments":{"runId":"'"$rid"'"}
 }}'</code></pre>
               </div>
               <div>
-                <span data-pt="Consultar logs">Read logs</span>
+                <span>Read logs</span>
                 <pre><code class="language-sh">mcp '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{
   "name":"mhl_run_logs","arguments":{"runId":"'"$rid"'","since":0}
 }}'</code></pre>
               </div>
               <div>
-                <span data-pt="Cancelar">Cancel</span>
+                <span>Cancel</span>
                 <pre><code class="language-sh">mcp '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{
   "name":"mhl_run_cancel","arguments":{"runId":"'"$rid"'"}
 }}'</code></pre>
@@ -360,7 +363,7 @@ mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{
             </div>
             <div class="table-scroll">
               <table class="doc-table">
-                <thead><tr><th scope="col" data-pt="Ferramenta">Tool</th><th scope="col" data-pt="Método direto">Raw method</th><th scope="col" data-pt="Uso">Use</th></tr></thead>
+                <thead><tr><th scope="col">Tool</th><th scope="col">Raw method</th><th scope="col">Use</th></tr></thead>
                 <tbody>
                   <tr><th scope="row"><code>mhl_run_start</code></th><td><code>run/start</code></td><td>Submit a workflow and receive its durable <code>runId</code>.</td></tr>
                   <tr><th scope="row"><code>mhl_run_status</code></th><td><code>run/status</code></td><td>Poll progress or read the result, using <code>{runId}</code>.</td></tr>
@@ -372,18 +375,18 @@ mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{
               </table>
             </div>
 
-            <h3 id="run-status-fields" data-pt="Ler o estado de uma execução">Read a run's status</h3>
+            <h3 id="run-status-fields">Read a run's status</h3>
             <ul>
               <li><code>state</code> distinguishes runs waiting for work (<code>pending</code>, <code>claimed</code>, <code>queued</code>), <code>working</code>, <code>paused</code>, and terminal runs (<code>completed</code>, <code>failed</code>, <code>canceled</code>).</li>
               <li><code>step</code>, <code>stepIndex</code>, and <code>stepTotal</code> describe progress. <code>reached</code> lists steps reached in order and reflects the executed list at completion.</li>
               <li><code>vars</code> carries final values on completion or partial values at a pause. <code>reason</code> describes a pause, while <code>error</code> and <code>resumable</code> describe a failed or canceled run when applicable.</li>
             </ul>
             <details class="doc-note">
-              <summary id="log-cursor" data-pt="Ler logs em partes e mascarar segredos">Log cursors and secret redaction</summary>
+              <summary id="log-cursor">Log cursors and secret redaction</summary>
               <p><code>mhl_run_logs</code> returns <code>{text, nextSince, dropped?}</code>. Pass <code>nextSince</code> as <code>since</code> on the next poll. <code>dropped</code> indicates older retained output was discarded. The run log masks secrets across writes and read boundaries by holding back a trailing window until more data arrives or the run ends.</p>
             </details>
             <details class="doc-note">
-              <summary id="raw-methods" data-pt="Métodos JSON-RPC diretos e limite de entrada">Raw JSON-RPC methods and input limits</summary>
+              <summary id="raw-methods">Raw JSON-RPC methods and input limits</summary>
               <p>Prefer <code>tools/call</code> for a standard MCP client. The corresponding raw methods accept a direct <code>params</code> object and return the bare data under <code>result</code>. Raw <code>run/start</code> takes <code>name</code> where the MCP control tool takes <code>workflow</code>. Arguments to start or resume must be JSON-serializable and fit within 256 KiB.</p>
               <pre><code class="language-json">{
   "jsonrpc": "2.0",
@@ -395,14 +398,14 @@ mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{
           </section>
 
           <section class="doc-section" id="resume" data-title="approval gate pause human in the loop hitl mhl_run_resume decision awaiting awaiting_inputs checkpoint per_step stage from">
-            <h2 data-pt="Pausar para aprovação e retomar">Pause for approval and resume</h2>
+            <h2>Pause for approval and resume</h2>
             <p class="feature-lede"><code>pause()</code> saves a checkpoint and reports <code>state: "paused"</code>. Start the workflow asynchronously, poll for the pause, then resume using the same <code>runId</code>.</p>
 
             <figure class="workflow-trace" data-trace>
               <div class="trace-header">
                 <div class="trace-heading">
-                  <p class="trace-label" data-pt="Simulação">Simulation</p>
-                  <figcaption><span data-pt="Aprovar uma execução pausada">Approve a paused run</span></figcaption>
+                  <p class="trace-label">Simulation</p>
+                  <figcaption><span>Approve a paused run</span></figcaption>
                 </div>
               </div>
               <div class="trace-graph" aria-hidden="true">
@@ -412,25 +415,25 @@ mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{
                 <div class="trace-row"><code class="trace-node" data-node="act">Act</code></div>
               </div>
               <ol class="trace-frames">
-                <li data-active="prepare"><span data-pt="Approval começa com approved = &quot;no&quot; e prepara a solicitação.">Approval starts with approved = "no" and prepares the request.</span></li>
-                <li data-active="gate" data-done="prepare" data-hold><span data-pt="Gate chama pause(). O cliente recebe paused, o motivo e o mesmo runId.">Gate calls pause(). The client receives paused, the reason, and the same runId.</span></li>
-                <li data-active="resume" data-done="prepare gate"><span data-pt="O cliente envia approved = &quot;yes&quot; em arguments. Gate roda de novo com o novo valor.">The client sends approved = "yes" in arguments. Gate runs again with the updated value.</span></li>
-                <li data-active="act" data-done="prepare gate resume"><span data-pt="Act termina e o resultado final aparece em vars.">Act finishes and the final result appears in vars.</span></li>
+                <li data-active="prepare"><span>Approval starts with approved = "no" and prepares the request.</span></li>
+                <li data-active="gate" data-done="prepare" data-hold><span>Gate calls pause(). The client receives paused, the reason, and the same runId.</span></li>
+                <li data-active="resume" data-done="prepare gate"><span>The client sends approved = "yes" in arguments. Gate runs again with the updated value.</span></li>
+                <li data-active="act" data-done="prepare gate resume"><span>Act finishes and the final result appears in vars.</span></li>
               </ol>
               <p class="trace-status" aria-live="polite" aria-atomic="true" hidden></p>
               <div class="trace-footer">
                 <div class="trace-controls" hidden>
-                  <button type="button" data-trace-play data-pt="Reproduzir">Play</button>
-                  <button type="button" data-trace-next data-pt="Avançar">Next</button>
-                  <button type="button" data-trace-reset data-pt="Reiniciar">Reset</button>
+                  <button type="button" data-trace-play>Play</button>
+                  <button type="button" data-trace-next>Next</button>
+                  <button type="button" data-trace-reset>Reset</button>
                 </div>
-                <a class="trace-source" href="#approval-example" data-pt="Ver código">View code</a>
+                <a class="trace-source" href="#approval-example">View code</a>
               </div>
             </figure>
 
-            <h3 id="approval-example" data-pt="Retomar alterando uma entrada">Resume with an updated input</h3>
+            <h3 id="approval-example">Resume with an updated input</h3>
             <p>Save <code>approval.mh</code> in <code>workflows/</code>. On resume, the submitted <code>arguments</code> override the initial values and the gate step runs again.</p>
-            <div class="code-examples" data-label="Approval workflow and calls" data-pt-label="Workflow e chamadas de aprovação">
+            <div class="code-examples" data-label="Approval workflow and calls">
               <div>
                 <span>approval.mh</span>
                 <pre><code class="language-mhl" data-example="approval.mh">/// Prepare a request, wait for approval, then act.
@@ -447,7 +450,7 @@ workflow Approval {
 }</code></pre>
               </div>
               <div>
-                <span data-pt="Iniciar e consultar">Start and poll</span>
+                <span>Start and poll</span>
                 <pre><code class="language-sh">rid=$(mcp '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{
   "name":"mhl_run_start","arguments":{"workflow":"Approval",
     "arguments":{"request":"publish report","approved":"no"}}
@@ -458,16 +461,16 @@ mcp '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{
 }}'</code></pre>
               </div>
               <div>
-                <span data-pt="Aprovar e retomar">Approve and resume</span>
+                <span>Approve and resume</span>
                 <pre><code class="language-sh">mcp '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{
   "name":"mhl_run_resume","arguments":{"runId":"'"$rid"'","arguments":{"approved":"yes"}}
 }}'</code></pre>
               </div>
             </div>
 
-            <h3 id="typed-decision" data-pt="Enviar uma decisão tipada">Submit a typed decision</h3>
+            <h3 id="typed-decision">Submit a typed decision</h3>
             <p>For <code>pause(reason, decision: T)</code>, status exposes <code>awaiting</code> with the gate's step, type and JSON Schema. Send the answer as <code>decision</code>. An invalid value returns <code>-32602</code> and the run stays paused.</p>
-            <div class="code-examples" data-label="Typed gate and resume request" data-pt-label="Decisão tipada e pedido de retomada">
+            <div class="code-examples" data-label="Typed gate and resume request">
               <div>
                 <span>review.mh</span>
                 <pre><code class="language-mhl" data-example="review.mh">workflow Review {
@@ -480,7 +483,7 @@ mcp '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{
 }</code></pre>
               </div>
               <div>
-                <span data-pt="Enviar decisão">Send a decision</span>
+                <span>Send a decision</span>
                 <pre><code class="language-json">{
   "jsonrpc": "2.0",
   "id": 11,
@@ -493,22 +496,22 @@ mcp '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{
               </div>
             </div>
             <details class="doc-note">
-              <summary id="stages-and-recovery" data-pt="Entradas de estágio, refazer um estágio e retomar falhas">Stage inputs, stage replay, and failure recovery</summary>
+              <summary id="stages-and-recovery">Stage inputs, stage replay, and failure recovery</summary>
               <p>A run waiting for required stage inputs reports <code>awaiting_inputs</code>. Supply the missing values in resume <code>arguments</code>. To redo a named stage, pass <code>from: "&lt;stage&gt;"</code>. It re-enters the stage at its first step with the state from the stop. An unknown stage or a resume request that combines <code>from</code> with <code>decision</code> returns <code>-32602</code>.</p>
               <p>MHL checkpoints automatically at step boundaries and on <code>pause()</code>. A failed run with a retained checkpoint can resume from the interrupted step.</p>
             </details>
             <aside class="doc-warning">
-              <strong data-pt="Inicie workflows com aprovação de forma assíncrona">Start approval workflows asynchronously</strong>
+              <strong>Start approval workflows asynchronously</strong>
               <p>A synchronous call can return partial values with <code>isError: false</code> and <code>_meta["mhl.run"].resumable: false</code> at a pause. Start with <code>mhl_run_start</code> to retain a resumable run. <code>tools/list</code> advertises async support in <code>_meta["mhl.run"].tool</code>, and workflows that can pause list gate steps and stages in <code>_meta["mhl.run"].pauses</code>.</p>
             </aside>
           </section>
 
           <section class="doc-section" id="resources" data-title="mcp resources mhl:// uri resources/list resources/read source schema manifest logs result introspection">
-            <h2 data-pt="Inspecionar workflows e execuções">Inspect workflows and runs</h2>
+            <h2>Inspect workflows and runs</h2>
             <p class="feature-lede"><code>tools/list</code> gives the callable name, description, input schema and any typed output schema. Use <code>resources/read</code> for the workflow's manifest or a run's output.</p>
             <div class="table-scroll">
               <table class="doc-table">
-                <thead><tr><th scope="col">URI</th><th scope="col" data-pt="Transporte">Transport</th><th scope="col" data-pt="Conteúdo">Contents</th></tr></thead>
+                <thead><tr><th scope="col">URI</th><th scope="col">Transport</th><th scope="col">Contents</th></tr></thead>
                 <tbody>
                   <tr><th scope="row"><code>mhl://workflow/&lt;name&gt;</code></th><td>stdio, HTTP</td><td>JSON manifest with steps, schemas and declared capabilities.</td></tr>
                   <tr><th scope="row"><code>mhl://run/&lt;runId&gt;/logs</code></th><td>HTTP</td><td>Retained text from steps and <code>log()</code>.</td></tr>
@@ -516,38 +519,38 @@ mcp '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{
                 </tbody>
               </table>
             </div>
-            <div class="code-examples" data-label="Read an MCP resource" data-pt-label="Ler um recurso MCP">
+            <div class="code-examples" data-label="Read an MCP resource">
               <div>
-                <span data-pt="Listar recursos">List resources</span>
+                <span>List resources</span>
                 <pre><code class="language-sh">mcp '{"jsonrpc":"2.0","id":12,"method":"resources/list"}'</code></pre>
               </div>
               <div>
-                <span data-pt="Ler manifesto">Read workflow manifest</span>
+                <span>Read workflow manifest</span>
                 <pre><code class="language-sh">mcp '{"jsonrpc":"2.0","id":13,"method":"resources/read","params":{
   "uri":"mhl://workflow/Triage"
 }}'</code></pre>
               </div>
               <div>
-                <span data-pt="Ler resultado">Read run result</span>
+                <span>Read run result</span>
                 <pre><code class="language-sh">mcp '{"jsonrpc":"2.0","id":14,"method":"resources/read","params":{
   "uri":"mhl://run/'"$rid"'/result"
 }}'</code></pre>
               </div>
             </div>
             <details class="doc-note">
-              <summary id="resource-visibility" data-pt="Conteúdo do manifesto e visibilidade dos recursos">Manifest contents and resource visibility</summary>
+              <summary id="resource-visibility">Manifest contents and resource visibility</summary>
               <p>The manifest describes ordered steps, typed inputs and outputs, checkpoint policy, parallel groups, step deadlines, loops and declared agents, tools, memory, prompts, and extensions. Workflow source and prompt contents are private to the deployment.</p>
               <p><code>mhl_run_start</code> includes resource links to logs and results. Run resources follow run ownership rules. A different caller receives <code>unknown resource</code>.</p>
             </details>
           </section>
 
           <section class="doc-section" id="a2a" data-title="a2a agent2agent agent card skills message/send tasks/get tasks/cancel metadata task lifecycle http">
-            <h2 data-pt="Skills A2A via HTTP">A2A skills over HTTP</h2>
+            <h2>A2A skills over HTTP</h2>
             <p class="feature-lede">An Agent Card lists the published skills. <code>message/send</code> creates a task, <code>tasks/get</code> polls it, and <code>tasks/cancel</code> stops it. Pass the skill and its inputs in <code>message.metadata</code>.</p>
             <p>Run the server in one terminal and the client commands in a second. The Send and Poll tabs use <code>Triage</code>. The Cancel tab starts a fresh <code>Report</code> task and stops it while it is running.</p>
-            <div class="code-examples" data-label="A2A lifecycle calls" data-pt-label="Chamadas do ciclo A2A">
+            <div class="code-examples" data-label="A2A lifecycle calls">
               <div>
-                <span data-pt="Iniciar servidor">Start server</span>
+                <span>Start server</span>
                 <pre><code class="language-sh">mhl serve a2a --addr 127.0.0.1:8710 ./workflows</code></pre>
               </div>
               <div>
@@ -555,7 +558,7 @@ mcp '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{
                 <pre><code class="language-sh">curl -fsS http://127.0.0.1:8710/.well-known/agent-card.json</code></pre>
               </div>
               <div>
-                <span data-pt="Enviar tarefa">Send task</span>
+                <span>Send task</span>
                 <pre><code class="language-sh">task=$(curl -fsS http://127.0.0.1:8710/ -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"message/send","params":{"message":{
     "role":"user","parts":[],"metadata":{"skill":"Triage",
@@ -563,12 +566,12 @@ mcp '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{
   }}}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["id"])')</code></pre>
               </div>
               <div>
-                <span data-pt="Consultar tarefa">Poll task</span>
+                <span>Poll task</span>
                 <pre><code class="language-sh">curl -fsS http://127.0.0.1:8710/ -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":2,"method":"tasks/get","params":{"id":"'"$task"'"}}'</code></pre>
               </div>
               <div>
-                <span data-pt="Cancelar tarefa">Cancel task</span>
+                <span>Cancel task</span>
                 <pre><code class="language-sh">task=$(curl -fsS http://127.0.0.1:8710/ -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"message/send","params":{"message":{
     "role":"user","parts":[],"metadata":{"skill":"Report","input":{"topic":"caching"}}
@@ -579,19 +582,19 @@ curl -fsS http://127.0.0.1:8710/ -H 'Content-Type: application/json' \
               </div>
             </div>
             <details class="doc-note">
-              <summary id="a2a-task-status" data-pt="Estado e resultado de uma tarefa A2A">A2A task status and result</summary>
+              <summary id="a2a-task-status">A2A task status and result</summary>
               <p>Read <code>status.state</code> for <code>submitted</code>, <code>working</code>, <code>completed</code>, <code>failed</code> or <code>canceled</code>. For a completed task, <code>artifacts[0].parts[0].text</code> carries the result as JSON text, and <code>artifacts[0].parts[1].data</code> the same result as an object. Use <a href="#async">MCP HTTP</a> for per-step progress and resumable checkpoints.</p>
             </details>
             <details class="doc-note">
-              <summary id="a2a-task-output" data-pt="Saída de uma tarefa A2A">A2A task output</summary>
+              <summary id="a2a-task-output">A2A task output</summary>
               <p>A task's <code>log()</code> and <code>log.*</code> lines go to the server's stdout, with its <code>session:</code> and <code>step:</code> lines, so <code>docker logs</code> shows what each task did. Each line starts with the skill and the task id, so the lines of concurrent tasks can be told apart: <code>[Triage task=858a24eac63bb2098679aaa8881fa406] step: Classify</code>. Secrets are redacted as under <code>mhl run</code>.</p>
             </details>
           </section>
 
           <section class="doc-section" id="clients" data-title="client configure claude desktop code mcpServers command args transport">
-            <h2 data-pt="Configurar um cliente">Connect a client</h2>
+            <h2>Connect a client</h2>
             <p class="feature-lede">Register the local command with a stdio client or the server URL with an HTTP client.</p>
-            <div class="code-examples" data-label="MCP client configurations" data-pt-label="Configurações de cliente MCP">
+            <div class="code-examples" data-label="MCP client configurations">
               <div>
                 <span>Claude Code · HTTP</span>
                 <pre><code class="language-sh">claude mcp add --transport http mhl-local http://127.0.0.1:8711/mcp</code></pre>
@@ -611,27 +614,27 @@ curl -fsS http://127.0.0.1:8710/ -H 'Content-Type: application/json' \
           </section>
 
           <section class="doc-section" id="server-auth" data-title="auth authentication bearer token principal identity origin trusted proxy owner ownership trust domain">
-            <h2 data-pt="Autenticação e identidade">Authentication and identity</h2>
+            <h2>Authentication and identity</h2>
             <p>With <code>MHL_SERVE_TOKEN</code> or <code>--token</code> configured, JSON-RPC clients send <code>Authorization: Bearer &lt;token&gt;</code>. MCP and A2A listen on loopback by default. A non-loopback bind without a token emits a warning. Present <code>Origin</code> headers must identify loopback.</p>
             <aside class="doc-warning">
-              <strong data-pt="Use um upstream autenticado para separar clientes">Use an authenticated upstream to isolate clients</strong>
+              <strong>Use an authenticated upstream to isolate clients</strong>
               <p>A shared bearer token grants access to the same workflows. Set <code>MHL_SERVE_PRINCIPAL_HEADER</code> or <code>--principal-header</code> with the token to receive the caller's identity from a trusted upstream. The upstream must overwrite the header and hold the shared token. Workflows see this value as read-only <code>context.principal</code>.</p>
             </aside>
             <pre><code class="language-sh"># Set MHL_SERVE_TOKEN in the server environment.
 mhl serve mcp --http --principal-header X-Caller ./workflows</code></pre>
             <details class="doc-note">
-              <summary id="run-ownership" data-pt="Quem pode consultar ou retomar uma execução">Who can inspect or resume a run</summary>
+              <summary id="run-ownership">Who can inspect or resume a run</summary>
               <p>A verified principal owns its runs across sessions. Otherwise, ownership is scoped to the MCP session while the server has the run in memory. Stateless requests without a principal use a shared anonymous owner. A caller that lacks ownership receives <code>unknown runId</code>.</p>
               <p>A verified owner remains associated with a persisted run. When a restart makes an older session-owned run recoverable, the first caller with its id can reclaim it. Keep those ids private and restrict access to the state directory.</p>
             </details>
             <details class="doc-note">
-              <summary id="public-endpoints" data-pt="Endpoints públicos e limites HTTP">Public endpoints and HTTP limits</summary>
+              <summary id="public-endpoints">Public endpoints and HTTP limits</summary>
               <p>The A2A Agent Card stays public for discovery, and A2A caps the JSON-RPC body at 1 MiB. MCP HTTP exposes <code>GET /healthz</code>, <code>GET /readyz</code> and <code>GET /metrics</code> without bearer authentication. Limit external access to operational endpoints at the gateway if needed.</p>
             </details>
           </section>
 
           <section class="doc-section" id="container" data-title="container docker compose sandbox isolation unprivileged non-root read-only capabilities network egress proxy allowlist kubernetes">
-            <h2 data-pt="Isolar o servidor num container">Isolate the server in a container</h2>
+            <h2>Isolate the server in a container</h2>
             <p>A served workflow runs with the server's user, files, and network, and so does every agent and command it starts. To bound what they can reach, run the server in an unprivileged container. The <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/deploy/container"><code>deploy/container</code></a> recipe does this with Docker Compose.</p>
             <pre><code class="language-sh">cd deploy/container
 cp .env.example .env    # set MHL_SERVE_TOKEN; MHL_WORKFLOWS names your directory
@@ -639,19 +642,19 @@ docker compose up -d --build</code></pre>
             <p>The server listens on <code>127.0.0.1:8711</code> with these limits:</p>
             <div class="table-scroll">
               <table class="doc-table">
-                <thead><tr><th scope="col" data-pt="Limite">Limit</th><th scope="col" data-pt="Como">How</th></tr></thead>
+                <thead><tr><th scope="col">Limit</th><th scope="col">How</th></tr></thead>
                 <tbody>
-                  <tr><th scope="row" data-pt="Sem root nem capabilities">No root, no capabilities</th><td>User <code>65532</code>, <code>cap_drop: [ALL]</code>, <code>no-new-privileges</code>.</td></tr>
-                  <tr><th scope="row" data-pt="Imagem e workflows somente leitura">Read-only image and workflows</th><td><code>read_only: true</code>, and the workflow directory mounted <code>:ro</code>.</td></tr>
-                  <tr><th scope="row" data-pt="Uma área de trabalho gravável">One writable work area</th><td>Volume <code>/work</code> is the working directory, where relative paths land. Volume <code>/state</code> is the <code>--state-dir</code>. <code>/tmp</code> and <code>HOME</code> are in memory.</td></tr>
-                  <tr><th scope="row" data-pt="Saída por uma lista de hosts">Egress through an allowlist</th><td>The server's network has no route out. A proxy relays requests to the hosts in <code>egress-allow.txt</code> and refuses the rest.</td></tr>
-                  <tr><th scope="row" data-pt="Recursos limitados">Bounded resources</th><td><code>pids_limit</code>, <code>mem_limit</code>, <code>cpus</code>.</td></tr>
+                  <tr><th scope="row">No root, no capabilities</th><td>User <code>65532</code>, <code>cap_drop: [ALL]</code>, <code>no-new-privileges</code>.</td></tr>
+                  <tr><th scope="row">Read-only image and workflows</th><td><code>read_only: true</code>, and the workflow directory mounted <code>:ro</code>.</td></tr>
+                  <tr><th scope="row">One writable work area</th><td>Volume <code>/work</code> is the working directory, where relative paths land. Volume <code>/state</code> is the <code>--state-dir</code>. <code>/tmp</code> and <code>HOME</code> are in memory.</td></tr>
+                  <tr><th scope="row">Egress through an allowlist</th><td>The server's network has no route out. A proxy relays requests to the hosts in <code>egress-allow.txt</code> and refuses the rest.</td></tr>
+                  <tr><th scope="row">Bounded resources</th><td><code>pids_limit</code>, <code>mem_limit</code>, <code>cpus</code>.</td></tr>
                 </tbody>
               </table>
             </div>
             <p>The allowlist starts empty: add the model APIs your agents call. Requests leave through <code>HTTP_PROXY</code> and <code>HTTPS_PROXY</code>, which the <code>http</code> operations, the <code>ollama/*</code> engine, <code>mhl.mcp</code>, <code>mhl.a2a</code>, and most agent CLIs read. A program that ignores them cannot connect. Set <code>MHL_EXTENSIONS</code> or <code>MHL_APT_PACKAGES</code> in <code>.env</code> to add official extensions or Debian packages to the image.</p>
             <details class="doc-note">
-              <summary id="container-stdio" data-pt="Um container sem rede, por stdio">A container with no network, over stdio</summary>
+              <summary id="container-stdio">A container with no network, over stdio</summary>
               <p>An MCP client that starts its servers can run the image with no network at all. Workflows then reach nothing outside the container, model APIs included.</p>
               <pre><code class="language-sh">docker run -i --rm --network none --read-only \
   --cap-drop ALL --security-opt no-new-privileges:true \
@@ -661,22 +664,22 @@ docker compose up -d --build</code></pre>
   mhl-sandbox:3.3.1 serve mcp /workflows</code></pre>
             </details>
             <details class="doc-note">
-              <summary id="container-limits" data-pt="O que o container não isola">What the container does not isolate</summary>
+              <summary id="container-limits">What the container does not isolate</summary>
               <p>The container isolates the server as a whole. Workflows served together share <code>/work</code> and the allowlist, and an agent call is not isolated from the next. A <a href="Docs-Reference.dc.html#sandbox"><code>sandbox:</code></a> gives one agent or <code>cmd.exec</code> a container of its own, but it needs a container runtime beside mhl: there is none in this recipe, and mounting the Docker socket into it would hand the server the host's Docker, which is root on the host. Use the per-call sandbox where mhl runs on a host or VM of its own. The <code>network</code>, <code>filesystem</code>, and <code>subprocess</code> permissions in an extension's manifest are still not enforced: the container bounds what an extension can do. The proxy filters by host name, so allowing a host allows every path on it.</p>
               <p>In Kubernetes, the same limits are the pod's <code>securityContext</code> (<code>runAsNonRoot</code>, <code>readOnlyRootFilesystem</code>, <code>allowPrivilegeEscalation: false</code>, <code>capabilities.drop: [ALL]</code>) and a <code>NetworkPolicy</code> whose only egress rule is to the proxy. <code>deploy/container/check.sh</code> verifies each limit of the recipe against a running stack.</p>
             </details>
           </section>
 
           <section class="doc-section" id="server-state" data-title="durable state checkpoint persist restart replica shared store state-dir postgres redis cas fence scan">
-            <h2 data-pt="Persistir estado e usar réplicas">Persist state and run replicas</h2>
+            <h2>Persist state and run replicas</h2>
             <p>MCP HTTP keeps run state in a temporary directory by default. Use <code>--state-dir</code> (or <code>MHL_SERVE_STATE_DIR</code>) for a reusable directory. A process pointed at the same state can recover eligible runs after a restart.</p>
-            <div class="code-examples" data-label="Server state backends" data-pt-label="Armazenamento de estado do servidor">
+            <div class="code-examples" data-label="Server state backends">
               <div>
-                <span data-pt="Diretório persistente">Persistent directory</span>
+                <span>Persistent directory</span>
                 <pre><code class="language-sh">mhl serve mcp --http --state-dir ./serve-state ./workflows</code></pre>
               </div>
               <div>
-                <span data-pt="Extensão de estado">State extension</span>
+                <span>State extension</span>
                 <pre><code class="language-mhl">extension state State from "mhl.state.postgres" {
     dsn: env("DATABASE_URL")
 }</code></pre>
@@ -684,12 +687,12 @@ docker compose up -d --build</code></pre>
             </div>
             <p>With the adapter <a href="Docs-Extensions.dc.html#layout">installed</a> (<code>mhl extension install mhl.state.postgres</code> here: the official packages install by the id <code>from</code> names), put one <code>extension state</code> declaration in the workflow directory to route durable run and session state through it. The legacy kind name <code>store</code> is still accepted.</p>
             <details class="doc-note">
-              <summary id="stored-state" data-pt="O que o armazenamento de estado contém">What the state backend stores</summary>
+              <summary id="stored-state">What the state backend stores</summary>
               <p>It keeps sessions, run status and owner, execution leases, and checkpoints. Per-step checkpoints roll back both <code>var</code> and <code>mem</code> to the last completed step. A loop's iteration checkpoint lives under <code>run/&lt;id&gt;/loop/&lt;name&gt;</code>.</p>
               <p><code>memory</code> declarations have their own storage. A <code>kv</code> memory lives in one process. <code>json</code>, <code>jsonl</code>, and <code>append_log</code> memory use local files. For shared application data, use a data extension backed by a shared service.</p>
             </details>
             <details class="doc-note">
-              <summary id="replica-leases" data-pt="Leases, retomada e múltiplas réplicas">Leases, recovery, and multiple replicas</summary>
+              <summary id="replica-leases">Leases, recovery, and multiple replicas</summary>
               <p>A shared <code>extension state</code> with <code>cas</code> (atomic compare-and-swap) uses an execution lease per run. One replica holds it at a time. Renewals run about every third of the TTL, and each acquisition uses a token so an old holder cannot renew or release a successor's lease.</p>
               <p>When a lease expires, a recoverable run can report <code>failed</code> with <code>resumable: true</code>. Use <code>run/resume</code> to restart it explicitly. A run fails if a lease cannot be acquired, and a worker cancels its own execution if it cannot renew safely. A resume request fails if the lease state cannot be read.</p>
               <p>With <code>fence</code> (for example, PostgreSQL), a checkpoint write is atomic with the lease check. Other stores use a separate check and write. A store that supports <code>scan</code> can use one indexed query for reconciliation, cleanup, and the <code>mhl_serve_runs_pending</code> metric.</p>
@@ -698,37 +701,37 @@ docker compose up -d --build</code></pre>
           </section>
 
           <section class="doc-section" id="workflows-pack" data-title="confidential workflow encrypted pack DMPK AES-256 key env prompts schema">
-            <h2 data-pt="Carregar um pacote criptografado">Load an encrypted workflow pack</h2>
+            <h2>Load an encrypted workflow pack</h2>
             <p>For MCP HTTP, point <code>--workflows-pack</code> (or <code>MHL_SERVE_WORKFLOWS_PACK</code>) at a DMPK v2 pack. Set <code>MHL_SERVE_WORKFLOWS_KEY</code> to a 64-character hex key in the environment.</p>
-            <div class="code-examples" data-label="Create and serve a workflow pack" data-pt-label="Criar e servir um pacote de workflows">
+            <div class="code-examples" data-label="Create and serve a workflow pack">
               <div>
-                <span data-pt="Criar pacote">Create pack</span>
+                <span>Create pack</span>
                 <pre><code class="language-sh"># Set MHL_SERVE_WORKFLOWS_KEY in the environment.
 mhl pack ./workflows -o workflows.dmpk</code></pre>
               </div>
               <div>
-                <span data-pt="Servir pacote">Serve pack</span>
+                <span>Serve pack</span>
                 <pre><code class="language-sh">mhl serve mcp --http --workflows-pack workflows.dmpk ./workflows</code></pre>
               </div>
             </div>
             <details class="doc-note">
-              <summary id="pack-files" data-pt="Arquivos, caminhos e proteção da chave">Pack files, paths, and key handling</summary>
+              <summary id="pack-files">Pack files, paths, and key handling</summary>
               <p>MHL reads the program and its <code>prompt … from</code>, <code>skill … from</code>, and <code>schema … from</code> sources from the decrypted pack in memory. The directory argument is the root for paths passed to subprocesses. Materialize files that external programs open by path under that root.</p>
               <p>The loader removes the key from the active process environment before workflows run. The original environment block can still be visible to the same OS user. A malformed key, missing key, bad authentication tag, truncated pack, or repeated path stops startup. A key set without a pack is also an error.</p>
               <p><code>mhl pack</code> verifies the workflows before writing the archive and includes non-hidden files sorted by path. Generate a key on first use with <code>mhl pack ./workflows -o workflows.dmpk --new-key</code> and store its output as a secret.</p>
             </details>
             <details class="doc-note">
-              <summary id="pack-format" data-pt="Formato binário DMPK v2">DMPK v2 wire format</summary>
+              <summary id="pack-format">DMPK v2 wire format</summary>
               <p>The 12-byte header holds <code>DMPK</code>, a <code>u8</code> version of <code>2</code>, three zero bytes and a <code>u32</code> count. Each record has a 12-byte nonce, a <code>u32</code> length, and AES-256-GCM ciphertext authenticated with the <code>u32</code> record index as AAD. Plaintext is a <code>u16</code> path length, the path, and the file bytes. All integers are little-endian.</p>
             </details>
           </section>
 
           <section class="doc-section" id="operations" data-title="operations metrics limits env flags healthz readyz drain timeout queue lease TTL sweep retention">
-            <h2 data-pt="Configuração e métricas">Operating the HTTP server</h2>
+            <h2>Operating the HTTP server</h2>
             <p><code>/healthz</code> reports liveness. <code>/readyz</code> reports <code>503</code> during shutdown drain. <code>/metrics</code> serves Prometheus text, including <code>mhl_serve_runs_queued</code>.</p>
             <div class="table-scroll">
               <table class="doc-table">
-                <thead><tr><th scope="col" data-pt="Configuração">Setting</th><th scope="col" data-pt="Padrão">Default</th><th scope="col" data-pt="Efeito">Effect</th></tr></thead>
+                <thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">Effect</th></tr></thead>
                 <tbody>
                   <tr><th scope="row"><code>--addr</code></th><td><code>127.0.0.1:8711</code></td><td>MCP HTTP bind address.</td></tr>
                   <tr><th scope="row"><code>--drain-timeout</code><br><code>MHL_SERVE_DRAIN_TIMEOUT</code></th><td><code>0</code></td><td>Grace period for in-flight async runs on SIGTERM before cancellation.</td></tr>
@@ -740,13 +743,13 @@ mhl pack ./workflows -o workflows.dmpk</code></pre>
               </table>
             </div>
             <details class="doc-note">
-              <summary id="housekeeping" data-pt="Limpeza de sessões e execuções concluídas">Session and terminal-run cleanup</summary>
+              <summary id="housekeeping">Session and terminal-run cleanup</summary>
               <p>The server sweeps about every 60 seconds. The local run registry uses the session TTL to retire finished runs, one hour by default. The shared-store sweep uses the terminal-run TTL and removes the run's whole stored subtree after it expires.</p>
             </details>
           </section>
 
           <section class="doc-section" id="tracing" data-title="tracing telemetry opentelemetry otel otlp traceparent spans collector jaeger tempo observability MHL_TELEMETRY">
-            <h2 data-pt="Tracing">Trace runs</h2>
+            <h2>Trace runs</h2>
             <p><code>mhl run</code>, <code>mhl serve mcp</code> and <code>mhl serve a2a</code> record a span per run, step, agent call and attempt, <code>cmd</code>/<code>git</code>/<code>http</code> operation and extension call. The runtime knows no tracing backend: it hands finished spans, in batches, to the extension that <code>MHL_TELEMETRY</code> names, an extension of kind <a href="Docs-Extensions.dc.html#telemetry-kind"><code>telemetry</code></a>. The official one, <code>mhl.otel</code>, sends them to an OpenTelemetry collector over OTLP and reads the standard <code>OTEL_*</code> variables. Without <code>MHL_TELEMETRY</code> nothing is recorded.</p>
             <pre><code class="language-sh">mhl extension install mhl.otel
 MHL_TELEMETRY=mhl.otel \
@@ -756,7 +759,7 @@ mhl serve mcp --http ./workflows</code></pre>
             <p>The extension is found like any other: the project lock in the working directory, then the runtime bundle. One that is missing or fails to start is reported on stderr, and the command runs without tracing. A run never fails because of its traces: spans the extension cannot take fast enough are dropped and counted, an export failure is reported once until one succeeds, and on exit mhl waits at most 5 seconds for queued spans.</p>
             <div class="table-scroll">
               <table class="doc-table">
-                <thead><tr><th scope="col">Span</th><th scope="col" data-pt="Pai">Parent</th><th scope="col" data-pt="Atributos">Attributes</th></tr></thead>
+                <thead><tr><th scope="col">Span</th><th scope="col">Parent</th><th scope="col">Attributes</th></tr></thead>
                 <tbody>
                   <tr><th scope="row"><code>mhl.run &lt;workflow&gt;</code></th><td>The caller's span, if any</td><td><code>mhl.workflow</code>, <code>mhl.workflow.kind</code>, <code>mhl.session_id</code>, <code>mhl.resumed</code>, <code>mhl.run.state</code> (<code>completed</code>, <code>paused</code>, <code>broke</code>, <code>failed</code>), <code>mhl.loop.iterations</code></td></tr>
                   <tr><th scope="row"><code>mhl.step &lt;step&gt;</code></th><td>The run</td><td><code>mhl.step</code>, <code>mhl.step.index</code>, <code>mhl.stage</code>, <code>mhl.step.status</code> (<code>ok</code>, <code>goto</code>, <code>break</code>, <code>pause</code>, <code>complete</code>, <code>failed</code>), <code>mhl.step.goto</code></td></tr>
@@ -772,7 +775,7 @@ mhl serve mcp --http ./workflows</code></pre>
             <p>A failed span carries the error message, redacted as run output is. Spans record no prompts, responses, argument values or caller identity.</p>
             <p>Trace context crosses process boundaries as W3C Trace Context, whatever the extension. A run joins its caller's trace from a <code>traceparent</code> header on <code>tools/call</code>, <code>run/start</code>, <code>run/resume</code> and A2A <code>message/send</code>, or from the <code>TRACEPARENT</code> variable for <code>mhl run</code>. A <code>cli/*</code> agent and a <code>cmd.exec</code> or <code>cmd.exec_all</code> process receive <code>TRACEPARENT</code> (and <code>TRACESTATE</code>) for the span that started them, so a traced tool reports under it. Without <code>MHL_TELEMETRY</code> they receive the caller's context unchanged. A call that sets or removes <code>TRACEPARENT</code> in <code>env</code> or <code>env_remove</code> keeps its choice, and <code>env_clear: true</code> gets only what it sets. A caller whose <code>traceparent</code> marks the trace as not sampled gets no spans.</p>
             <details class="doc-note">
-              <summary id="tracing-otel" data-pt="Configurar o mhl.otel">Configure mhl.otel</summary>
+              <summary id="tracing-otel">Configure mhl.otel</summary>
               <p><code>mhl.otel</code> speaks OTLP over <code>http/protobuf</code> (default) or <code>grpc</code>, chosen by <code>OTEL_EXPORTER_OTLP_PROTOCOL</code>. It reads <code>OTEL_EXPORTER_OTLP_ENDPOINT</code>, <code>HEADERS</code>, <code>TIMEOUT</code>, <code>COMPRESSION</code>, <code>INSECURE</code>, <code>CERTIFICATE</code>, <code>CLIENT_CERTIFICATE</code> and <code>CLIENT_KEY</code>, each <code>OTEL_EXPORTER_OTLP_TRACES_*</code> over its general form. The resource takes <code>OTEL_SERVICE_NAME</code> (default <code>mhl</code>) and <code>OTEL_RESOURCE_ATTRIBUTES</code>; <code>service.version</code> is the runtime's. <code>OTEL_SDK_DISABLED=true</code> sends nothing. Every trace is exported: there is no sampler. A run that durable intake hands to another replica (<code>run/start</code> with a <code>cas</code> state extension) starts a new trace.</p>
             </details>
           </section>
@@ -781,9 +784,16 @@ mhl serve mcp --http ./workflows</code></pre>
     </div>
     <span class="visually-hidden" id="copy-status" role="status"></span>
   </main>
-  <footer class="container site-footer">
-    <a class="footer-brand" href="index.html">MHL <span>Meta-Harness Language</span></a>
-    <a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a>
-  </footer>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div><a class="brand" href="index.html"><img src="assets/mhl-logo.png" alt="" width="30" height="30"><div><b>MHL</b><span>Meta-Harness Language</span></div></a><p style="margin-top:14px">A typed language and runtime for AI agent workflows. MIT licensed.</p></div>
+      <div><h4>Learn</h4><ul><li><a href="tour.html">Language tour</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="examples.html">Examples</a></li><li><a href="playground-en.html">Playground</a></li></ul></div>
+      <div><h4>Reference</h4><ul><li><a href="reference.html">Language at a glance</a></li><li><a href="reference.html#stdlib">Standard library</a></li><li><a href="reference.html#cli">CLI</a></li><li><a href="Docs-Reference.dc.html">Full specification</a></li></ul></div>
+      <div><h4>Guides</h4><ul><li><a href="Docs-Servers.dc.html">Serving workflows</a></li><li><a href="Docs-Studio.dc.html">mhl studio</a></li><li><a href="Docs-Extensions.dc.html">Writing extensions</a></li><li><a href="why-mhl.html">Why MHL</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a></li><li><a href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">Changelog ↗</a></li><li><a href="benchmark-en.html">Benchmark</a></li><li><a href="download.html">Downloads</a></li></ul></div>
+    </div>
+  </div>
+</footer>
 </body>
 </html>

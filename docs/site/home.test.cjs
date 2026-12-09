@@ -1,43 +1,27 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const { spawnSync } = require('node:child_process');
 const lessons = require('./playground-lessons.js');
 
 const read = file => fs.readFileSync(path.join(__dirname, file), 'utf8');
 const benchmarkPages = ['benchmark-en.html', 'benchmark.html'];
-const newPages = ['index.html', 'start.html', 'examples.html', 'docs.html', 'why-mhl.html', ...benchmarkPages];
+const mainPages = ['index.html', 'why-mhl.html', 'concepts.html', 'tour.html', 'examples.html', 'reference.html', 'ecosystem.html'];
+const playgroundPages = ['playground.html', 'playground-en.html'];
+// Every page sits on site.css/site.js and its header; the guides, download, benchmark and playground add their own styles.
+const shellPages = [...mainPages, 'download.html', ...benchmarkPages, ...playgroundPages,
+  ...['Reference', 'Extensions', 'Servers', 'Studio'].map(name => 'Docs-' + name + '.dc.html')];
+const redirectPages = ['start.html', 'docs.html'];
+const navigation = ['why-mhl.html', 'tour.html', 'concepts.html', 'examples.html', 'ecosystem.html', 'reference.html'];
 const idsIn = html => [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
-const decode = text => text.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) =>
+const hrefsIn = html => [...html.matchAll(/href="([^"]+)"/g)].map(([, href]) => href);
+const decode = text => text.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) =>
   ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[entity]);
-const examples = new Map(newPages.flatMap(file => [...read(file).matchAll(/<code id="([^"]+)" class="language-mhl">([\s\S]*?)<\/code>/g)])
-  .map(([, id, source]) => [id, decode(source)]));
 
-test('examples offer browser execution for the six local programs', () => {
-  const html = read('examples.html');
-  const panels = [...html.matchAll(/<article\b[\s\S]*?<\/article>/g)].map(([panel]) => panel);
-  for (const panel of panels) {
-    const code = panel.match(/data-example-code="([^"]+)"/)?.[1];
-    if (panel.includes('id="refine"')) {
-      assert.equal(code, undefined);
-      assert.doesNotMatch(panel, /data-example-run\b/);
-      continue;
-    }
-    assert.ok(examples.has(code), code);
-    assert.ok(panel.includes(`id="${code}" class="language-mhl"`));
-    const result = panel.match(/data-example-run aria-controls="([^"]+)"/)?.[1];
-    assert.ok(result && panel.includes(`id="${result}" data-example-runner`));
-    assert.match(panel, /<details class="example-run-result" hidden>[\s\S]*?<summary>[\s\S]*?<\/summary>[\s\S]*?class="example-run-output"[\s\S]*?<\/details>/);
-  }
-  assert.equal(panels.filter(panel => panel.includes('data-example-code')).length, 6);
-});
-
-test('page links, copy targets and example anchors point to existing content', () => {
+test('page links, copy targets and anchors point to existing content', () => {
   const lessonIds = lessons.map(lesson => lesson.id);
-  for (const page of newPages) {
+  for (const page of [...mainPages, 'download.html', ...benchmarkPages, ...playgroundPages, ...redirectPages]) {
     const html = read(page);
     const ids = idsIn(html);
     assert.equal(new Set(ids).size, ids.length, 'IDs must be unique in ' + page);
@@ -59,23 +43,23 @@ test('page links, copy targets and example anchors point to existing content', (
   }
 });
 
-test('all public documentation and learning pages use the same primary navigation', () => {
-  const pages = [...newPages, 'download.html', 'playground.html', 'playground-en.html',
-    ...['Reference', 'Extensions', 'Servers', 'Studio'].map(name => 'Docs-' + name + '.dc.html')];
-  for (const page of pages) {
-    const menu = read(page).match(/<nav class="site-menu"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+test('every page shows the same primary navigation', () => {
+  for (const page of shellPages) {
+    const html = read(page);
+    assert.ok(html.includes('<link rel="stylesheet" href="site.css">'), page + ' does not load site.css');
+    assert.ok(html.includes('<script src="site.js" defer></script>'), page + ' does not load site.js');
+    const menu = html.match(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
     assert.ok(menu, page + ' is missing the primary navigation');
+    // The Portuguese editions (benchmark, playground) lead to the Portuguese playground.
     const playground = ['playground.html', 'benchmark.html'].includes(page) ? 'playground.html' : 'playground-en.html';
-    assert.deepEqual([...menu.matchAll(/href="([^"]+)"/g)].map(([, href]) => href),
-      ['start.html', 'examples.html', playground, 'docs.html', 'download.html'], page);
-    if (page.startsWith('playground')) assert.ok(menu.includes(`href="${playground}" aria-current="page"`), page);
-    else assert.ok(menu.includes('href="' + playground + '" data-playground'), page);
+    assert.deepEqual(hrefsIn(menu), [...navigation, playground], page);
+    if (playgroundPages.includes(page)) assert.ok(menu.includes(`href="${playground}" aria-current="page"`), page);
   }
 });
 
 test('both benchmark languages share section links and published run data', () => {
-  for (const source of ['docs.html', 'why-mhl.html']) {
-    assert.match(read(source), /href="benchmark-en\.html" data-pt-href="benchmark\.html"/);
+  for (const source of ['index.html', 'why-mhl.html']) {
+    assert.match(read(source), /href="benchmark-en\.html"/, source);
   }
   const [english, portuguese] = benchmarkPages.map(read);
   assert.match(english, /<a id="lang-toggle" [^>]*href="benchmark\.html" hreflang="pt-BR"/);
@@ -132,140 +116,64 @@ test('both AWS benchmark pages include all sections, tables, charts, and archite
   }
 });
 
-test('previous homepage fragments still open the corresponding content', () => {
-  const script = read('home-redirects.js');
-  const moved = {
-    '#start': 'start.html',
-    '#examples': 'examples.html',
-    '#docs': 'docs.html',
-    '#why': 'why-mhl.html',
-    '#hero-code': 'examples.html#refine-code',
-    '#choose-code': 'examples.html#panel-workflow',
-    '#hello-code': 'start.html#hello-code',
-    '#tab-limits': 'examples.html#panel-limits',
-    '#panel-approval': 'examples.html#panel-approval',
-    '#parallel-code': 'examples.html#panel-parallel',
-    '#top': undefined,
-    '#main': undefined,
+test('fragments of the previous home and examples pages open the place their content moved to', () => {
+  const script = read('redirects.js');
+  const cases = {
+    'index.html': {
+      '#start': 'tour.html#hello', '#hello-code': 'tour.html#hello', '#install-windows': 'ecosystem.html#install',
+      '#examples': 'examples.html', '#docs': 'index.html#learn', '#why': 'why-mhl.html',
+      '#hero-code': 'examples.html#refine', '#choose-code': 'tour.html#workflows',
+      '#tab-limits': 'tour.html#loops', '#panel-approval': 'tour.html#humans', '#parallel-code': 'tour.html#concurrency',
+      '#features': undefined, '#main': undefined, '': undefined,
+    },
+    'examples.html': {
+      '#refine-code': 'examples.html#refine', '#panel-fanout': 'tour.html#concurrency',
+      '#refine': undefined, '#pr-review': undefined,
+    },
   };
-  for (const [hash, target] of Object.entries(moved)) {
-    let actual;
-    vm.runInNewContext(script, {
-      location: { hash, replace: url => { actual = url; } },
-      window: { addEventListener() {} },
-    });
-    assert.equal(actual, target, hash);
-    if (actual) {
-      const [page, fragment] = actual.split('#');
-      const html = read(page);
-      if (fragment) assert.ok(idsIn(html).includes(fragment), actual);
+  for (const [page, moved] of Object.entries(cases)) {
+    const ids = idsIn(read(page));
+    for (const pathname of ['/mhl-core-runtime/' + page, ...(page === 'index.html' ? ['/mhl-core-runtime/'] : [])]) {
+      for (const [hash, target] of Object.entries(moved)) {
+        let actual;
+        vm.runInNewContext(script, {
+          location: { pathname, hash, replace: url => { actual = url; } },
+          window: { addEventListener() {} },
+        });
+        assert.equal(actual, target, pathname + hash);
+        // A fragment the page still has must never be redirected away.
+        if (target) assert.ok(!ids.includes(hash.slice(1)), page + ' has ' + hash);
+        if (actual) {
+          const [file, fragment] = actual.split('#');
+          if (fragment) assert.ok(idsIn(read(file)).includes(fragment), actual);
+        }
+      }
     }
   }
 });
 
-test('the start page shows the sample `mhl init` writes', () => {
-  const template = read('../../src/mhl-runtime/internal/scaffold/template/main.mh').split('\n');
-  while (template.length && (template[0].startsWith('//') || !template[0].trim())) template.shift();
-  assert.equal(examples.get('hello-code'), template.join('\n').trimEnd(),
-    'start.html#hello-code must match internal/scaffold/template/main.mh without its header comment');
+test('the pages that moved redirect to their new place', () => {
+  const cases = {
+    'start.html': { '': 'tour.html#hello', '#install-unix': 'ecosystem.html#install', '#run-command': 'tour.html#hello' },
+    'docs.html': { '': 'index.html#learn', '#anything': 'index.html#learn' },
+  };
+  for (const [page, moved] of Object.entries(cases)) {
+    const html = read(page);
+    const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+    for (const [hash, target] of Object.entries(moved)) {
+      let actual;
+      vm.runInNewContext(script, { location: { hash, replace: url => { actual = url; } } });
+      assert.equal(actual, target, page + hash);
+    }
+    const fallback = html.match(/<meta http-equiv="refresh" content="0; url=([^"]+)">/)[1];
+    assert.equal(fallback, moved['']);
+  }
 });
 
-// Integration validates the actual source visitors copy, with all state isolated in temp files.
-test('site programs lint and demonstrate routing, max, fan-out, parallel, resume and contracts',
-  { skip: !process.env.MHL_BIN }, () => {
-    const binary = path.resolve(process.env.MHL_BIN);
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mhl-home-test-'));
-    function invoke(args, env) {
-      return spawnSync(binary, args, {
-        cwd: directory, encoding: 'utf8', timeout: 15000, env: { ...process.env, ...env },
-      });
-    }
-    function success(args, env) {
-      const result = invoke(args, env);
-      assert.equal(result.status, 0, args.join(' ') + '\n' + result.stdout + result.stderr);
-      return result.stdout;
-    }
-    const file = id => path.join(directory, id + '.mh');
-    try {
-      assert.equal(examples.size, 8, 'A workflow example is missing');
-      for (const [id, source] of examples) {
-        fs.writeFileSync(file(id), source + '\n');
-        assert.match(success(['lint', file(id)]), /No problems found/, id);
-        const inputs = { 'contracts-code': ['--input', 'name=Ana'], 'hello-code': ['--input', 'name=World'] }[id] ?? [];
-        assert.match(success(['run', file(id), '--dry-run', ...inputs]), /No step ran/, id);
-      }
-
-      assert.match(success(['run', file('hello-code'), '--input', 'name=World']), /Hello, World!/);
-      assert.match(success(['test', file('hello-code')]), /1 passed, 0 failed/);
-      const brief = success(['run', file('workflow-code'), '--input', 'artifact=Brief']);
-      assert.match(brief, /brief ready/);
-      assert.doesNotMatch(brief, /adr ready/);
-      const adr = success(['run', file('workflow-code'), '--input', 'artifact=Adr']);
-      assert.match(adr, /adr ready/);
-      assert.doesNotMatch(adr, /brief ready/);
-      const unknown = invoke(['run', file('workflow-code'), '--dry-run', '--input', 'artifact=unknown']);
-      assert.notEqual(unknown.status, 0);
-      assert.match(unknown.stdout + unknown.stderr, /not a variant of enum ArtifactKind/);
-
-      const earlyStop = success(['run', file('limits-code')]);
-      assert.match(earlyStop, /round 2/);
-      assert.doesNotMatch(earlyStop, /round 3/);
-      // Without early convergence, the declared ceiling must stop iteration four.
-      fs.writeFileSync(file('ceiling'), examples.get('limits-code').replace('round == 2', 'round == 99'));
-      const ceiling = success(['run', file('ceiling')]);
-      assert.match(ceiling, /round 3/);
-      assert.doesNotMatch(ceiling, /round 4/);
-
-      const fanout = success(['run', file('fanout-code')]);
-      for (const name of ['api.go', 'auth.go', 'cli.go']) assert.ok(fanout.includes('check ' + name));
-      for (const policy of ['any', '2 of']) {
-        fs.writeFileSync(file('wait-policy'), examples.get('fanout-code')
-          .replace('wait checks', 'wait ' + policy + ' checks')
-          .replace(' collect', ''));
-        assert.match(success(['run', file('wait-policy')]), /check (api|auth|cli)\.go/);
-      }
-      fs.writeFileSync(path.join(directory, 'check.cjs'), `
-        if (process.argv[2] === 'check auth.go') {
-          console.error('simulated failure');
-          process.exit(1);
-        }
-        console.log(process.argv[2]);
-      `);
-      fs.writeFileSync(file('partial-failure'), examples.get('fanout-code')
-        .replace('command: "echo"', 'command: env("MHL_TEST_NODE_CMD")')
-        .replace('args: ["${prompt}"]', 'args: ["check.cjs", "${prompt}"]'));
-      const partial = success(['run', file('partial-failure')], { MHL_TEST_NODE_CMD: process.execPath });
-      assert.match(partial, /check api\.go/);
-      assert.match(partial, /check cli\.go/);
-      assert.match(partial, /simulated failure/);
-
-      assert.match(success(['run', file('parallel-code')]), /docs ready; tests ready/);
-
-      const approvalArgs = ['run', file('approval-code'), '--session', 'homepage-approval'];
-      const paused = success(approvalArgs);
-      assert.match(paused, /paused/);
-      assert.match(paused, /awaiting a decision of type bool/);
-      assert.doesNotMatch(paused, /step: (Publish|Reject)/);
-      const invalid = invoke([...approvalArgs, '--resume', '--decision', 'nope']);
-      assert.notEqual(invalid.status, 0);
-      assert.match(invalid.stderr, /not a valid bool/);
-      const resumed = success([...approvalArgs, '--resume', '--decision', 'true']);
-      assert.match(resumed, /step: Publish/);
-      assert.match(resumed, /\napproved\n/);
-      assert.doesNotMatch(resumed, /step: Reject/);
-      const rejectArgs = ['run', file('approval-code'), '--session', 'homepage-rejection'];
-      assert.match(success(rejectArgs), /paused/);
-      const rejected = success([...rejectArgs, '--resume', '--decision', 'false']);
-      assert.match(rejected, /\nrejected\n/);
-      assert.doesNotMatch(rejected, /step: Publish/);
-      assert.match(success(['test', file('contracts-code')]), /3 passed, 0 failed/);
-
-      const refine = JSON.parse(success(['run', file('refine-code'), '--format', 'json'], { MHL_WRITER_CMD: 'echo' }));
-      assert.equal(refine.iterations, 3);
-      assert.deepEqual(Object.keys(refine.vars), ['draft']);
-      assert.match(refine.vars.draft, /Review the draft for clarity/);
-      assert.match(refine.vars.draft, /Review the draft for consistency/);
-    } finally {
-      fs.rmSync(directory, { recursive: true, force: true });
-    }
-  });
+test('the tour starts with the sample `mhl init` writes', () => {
+  const template = read('../../src/mhl-runtime/internal/scaffold/template/main.mh').split('\n');
+  while (template.length && (template[0].startsWith('//') || !template[0].trim())) template.shift();
+  const hello = read('tour.html').match(/<code class="language-mhl" data-example="tour-hello\.mh">([\s\S]*?)<\/code>/)[1];
+  assert.equal(decode(hello).trimEnd(), template.join('\n').trimEnd(),
+    'tour.html#hello must show internal/scaffold/template/main.mh without its header comment');
+});

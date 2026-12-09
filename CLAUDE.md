@@ -45,10 +45,17 @@ prompts, and the pipelines that wire them together. It has seven tracked parts:
   package's own version lives in `extension.mh` and `src/main.go`/`Cargo.toml`, which must agree
   (`package_release.py check-versions`). `release.yml` drops `packages-v*` refs before
   GoReleaser. See its README.
-- **`docs/site/`** — `reference.html` (and `index.html`) is the single, canonical language
-  reference, deployed as-is to GitHub Pages by `.github/workflows/page.yml`. There is no
-  separate wiki; some example fields may still be aspirational, not yet implemented — see
-  "Docs vs. implementation" below before trusting an example as ground truth.
+- **`docs/site/`** — the public site, deployed as-is to GitHub Pages by
+  `.github/workflows/page.yml`. Every page loads `site.css`/`site.js` (tokens, theme, header,
+  footer, highlighting, copy); the guides (`Docs-*.dc.html`), playground, download and benchmark
+  add their own sheet on top. Every complete program (`data-example`) on the main pages
+  (`index`, `why-mhl`, `concepts`, `tour`, `examples`, `reference` — a summary, linked by `mhl
+  help` — and `ecosystem`) is linted and tested by `examples.test.cjs` (CI's Go job, with the
+  build). `Docs-Reference.dc.html` is the single, canonical language reference. Old URLs
+  (`start.html`, `docs.html`, earlier fragments) redirect — the binaries, the extension and
+  the README link to them, so never delete a published page. There is no separate wiki; some
+  example fields may still be aspirational, not yet implemented — see "Docs vs.
+  implementation" below before trusting an example as ground truth.
 - **`skills/`** — agent skills teaching models to write `.mh`. Every ` ```mh ` block is a
   complete program checked by `MHL=src/mhl-runtime/dist/mhl skills/check.sh`, not by CI; run
   it and update the matching skill when a language change invalidates what they teach.
@@ -476,7 +483,7 @@ Key packages:
   adding/changing a native op (`tool.go`'s `nativeOpCall`), a value method (`eval.go`'s
   `callValueMethod`), a memory method, or a declaration property (`agent.go`,
   `runtime/pipeline.go`), update the matching LSP tables too — including `signatures.go` and
-  the standard-library and native-operation tables in `docs/site/Docs-Reference.dc.html`. `signatures_test.go` fails when the method *sets* drift, but not
+  the standard-library and native-operation tables in `docs/site/Docs-Reference.dc.html` (and the summary's `#stdlib` in `docs/site/reference.html`). `signatures_test.go` fails when the method *sets* drift, but not
   when a signature's parameter list or prose goes stale.
 
 ### Docs vs. implementation

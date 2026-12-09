@@ -1,451 +1,1765 @@
 <!DOCTYPE html>
-<html lang="en-US">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Examples — Meta-Harness Language</title>
-  <meta name="description" content="Try local MHL workflow examples and edit lessons in the playground.">
+  <title>Examples — complete MHL programs</title>
+  <meta name="description" content="Seven complete MHL programs: pull-request review, a support desk served over MCP, a refinement loop, a staged release, a SQLite report, a research assistant with tools, and an eval suite. Each is linted, tested and run.">
+  <link rel="canonical" href="https://mh-language.github.io/mhl-core-runtime/examples.html">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Meta-Harness Language">
-  <meta property="og:title" content="Examples — Meta-Harness Language">
-  <meta property="og:description" content="Try local MHL workflow examples and edit lessons in the playground.">
+  <meta property="og:site_name" content="MHL — Meta-Harness Language">
+  <meta property="og:title" content="Examples — complete MHL programs">
+  <meta property="og:description" content="Seven complete MHL programs: pull-request review, a support desk served over MCP, a refinement loop, a staged release, a SQLite report, a research assistant with tools, and an eval suite. Each is linted, tested and run.">
   <meta property="og:url" content="https://mh-language.github.io/mhl-core-runtime/examples.html">
   <meta property="og:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
-  <meta property="og:image:alt" content="MHL — Control the workflow. Guide the agent.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Examples — Meta-Harness Language">
-  <meta name="twitter:description" content="Try local MHL workflow examples and edit lessons in the playground.">
-  <meta name="twitter:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
   <link rel="icon" href="assets/mhl-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="home.css">
-  <script src="playground-core.js" defer></script>
-  <script src="home.js" defer></script>
-  <script src="playground-runner.js" defer></script>
-  <script src="examples-runner.js" defer></script>
+  <script>try{var t=localStorage.getItem('mhl-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+  <link rel="stylesheet" href="site.css">
+  <script src="redirects.js"></script>
+  <script src="site.js" defer></script>
+<style>
+  /* examples page: stacked request/response figures inside one tab, and pill links */
+  .tabs .tabpanel .code + .code { border-top: 0; }
+  .content .pills { margin: 0 0 22px; }
+  .content a.pill { text-decoration: none; }
+  .content a.pill:hover { border-color: var(--accent); color: var(--accent); }
+  .content a.pill code, .content span.pill code { background: none; border: 0; padding: 0; color: inherit; }
+  .scenario { font-size: 17px; color: var(--muted); }
+</style>
 </head>
 <body>
-  <a class="skip-link" href="#main" data-pt="Ir para o conteúdo">Skip to content</a>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="index.html" aria-label="MHL — Meta-Harness Language">
-        <img src="assets/mhl-logo.png" alt="" width="36" height="36">
-        <span>MHL<small>Meta-Harness Language</small></span>
-      </a>
-      <nav class="site-menu" aria-label="Main navigation" data-pt-aria-label="Navegação principal">
-        <a href="start.html" data-pt="Começar">Get started</a>
-        <a href="examples.html" aria-current="page" data-pt="Exemplos">Examples</a>
-        <a href="playground-en.html" data-playground>Playground</a>
-        <a href="docs.html" data-pt="Documentação">Documentation</a>
-        <a href="download.html" data-pt="Download">Download</a>
-      </nav>
-      <div class="header-actions">
-        <button id="lang-toggle" class="icon-button" type="button" aria-label="Mudar para português">PT</button>
-        <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Switch to dark theme">◐</button>
-        <a class="github-link" href="https://github.com/mh-language/mhl-core-runtime" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
-      </div>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html" aria-label="MHL home">
+      <img src="assets/mhl-logo.png" alt="" width="30" height="30">
+      <div><b>MHL</b><span>Meta-Harness Language</span></div>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="why-mhl.html">Why MHL</a>
+      <a href="tour.html">Tour</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="examples.html" aria-current="page">Examples</a>
+      <a href="ecosystem.html">Ecosystem</a>
+      <a href="reference.html">Reference</a>
+      <a href="playground-en.html">Playground</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
+      <a class="icon-btn gh" href="https://github.com/mh-language/mhl-core-runtime" aria-label="GitHub">↗</a>
+      <a class="btn btn-primary btn-sm" href="ecosystem.html#install">Install</a>
     </div>
-  </header>
+  </div>
+</header>
 
-  <main id="main">
-    <section id="examples" class="container page-intro">
-      <h1 data-pt="Exemplos de workflows">Workflow examples</h1>
-      <p class="hero-description" data-pt="Execute os exemplos no navegador ou copie o código para rodá-lo com a CLI.">Run the examples in your browser or copy the code to use it with the CLI.</p>
-      <nav class="task-links" aria-label="Examples by task" data-pt-aria-label="Exemplos por tarefa">
-        <a id="tab-workflow" href="#panel-workflow" data-pt="Escolha a próxima etapa">Choose the next step</a>
-        <a id="tab-limits" href="#panel-limits" data-pt="Limite o número de rodadas">Limit the number of rounds</a>
-        <a id="tab-fanout" href="#panel-fanout" data-pt="Distribua itens de uma lista entre agentes">Send a list of items to agents</a>
-        <a id="tab-parallel" href="#panel-parallel" data-pt="Execute etapas em paralelo">Run steps in parallel</a>
-        <a id="tab-approval" href="#panel-approval" data-pt="Pause para aprovação e retome">Pause for approval and resume</a>
-        <a id="tab-contracts" href="#panel-contracts" data-pt="Defina e teste um contrato">Define and test a contract</a>
-      </nav>
-    </section>
-    <section class="container playground-entry" aria-labelledby="playground-title">
-      <div>
-        <h2 id="playground-title">Playground</h2>
-        <p data-pt="Abra uma lição para editar o código e experimentar outras entradas.">Open a lesson to edit code and try other inputs.</p>
-      </div>
-      <a class="button primary" data-playground href="playground-en.html" data-pt="Abrir o playground">Open the playground</a>
-    </section>
-    <div class="container example-list">
-<article id="panel-workflow" class="example-panel" aria-labelledby="tab-workflow-title">
-<div class="example-explanation">
-<h2 id="tab-workflow-title" data-pt="Escolha a próxima etapa">Choose the next step</h2>
-<p data-pt="O enum ArtifactKind define os formatos aceitos. entry route escolhe a primeira etapa conforme a entrada, e os dois caminhos terminam em Done.">The ArtifactKind enum defines the supported formats. An entry route chooses the first step from the input, and both paths end at Done.</p>
-<dl><div><dt>entry route</dt><dd data-pt="Inicia o workflow pela tabela de rotas.">Starts the workflow at the routing table.</dd></div><div><dt>goto</dt><dd data-pt="Salta para uma etapa cujo nome é validado pelo lint.">Jumps to a step whose name is checked by the linter.</dd></div><div><dt>complete()</dt><dd data-pt="Encerra o workflow no estado completed.">Ends the workflow in the completed state.</dd></div></dl>
-<a class="text-link" data-playground href="playground-en.html#retomada"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
-</div>
-<div class="code-window" data-example-code="workflow-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>workflow.mh</span><button class="copy-button" type="button" data-copy="workflow-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="workflow-result" data-pt="Executar" hidden>Run</button></div>
-<div class="example-runner" id="workflow-result" data-example-runner hidden>
-<div class="example-run-options"><label><span data-pt="Artefato">Artifact</span>
-    <select name="artifact" data-example-input><option>Brief</option><option>Adr</option></select>
-  </label></div>
-<details class="example-run-result" hidden>
-  <summary>
-    <span class="show-result" data-pt="Ver resultado">Show result</span>
-    <span class="close-result" data-pt="Fechar resultado">Close result</span>
-  </summary>
-  <p class="example-run-status" role="status"></p>
-  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
-</details>
-</div>
-<pre><code id="workflow-code" class="language-mhl">enum ArtifactKind { Brief, Adr }
+<main id="main">
+<section class="page-head">
+  <div class="wrap">
+    <span class="eyebrow">Examples</span>
+    <h1>Seven complete programs</h1>
+    <p class="lead">Each program here does a real job end to end: review a pull request, run a support desk behind MCP, ship a release in phases. Every one passes <code>mhl lint</code> and its own tests, and every output below was captured from a real run, with a stand-in command wherever a model would answer.</p>
+    <div class="pills"><span class="pill green">7 programs · 9 files</span><span class="pill">41 test assertions</span><span class="pill">outputs from real runs</span></div>
+  </div>
+</section>
+<div class="wrap doc">
+  <nav class="toc" aria-label="Examples on this page">
+    <p class="toc-title">On this page</p>
+    <ol><li><a href="#pr-review"><span class="num">01</span>Pull-request review</a></li><li><a href="#support-desk"><span class="num">02</span>Support desk over MCP</a></li><li><a href="#refine"><span class="num">03</span>Refinement loop</a></li><li><a href="#release"><span class="num">04</span>Staged release, three files</a></li><li><a href="#data-report"><span class="num">05</span>Weekly report from SQLite</a></li><li><a href="#research"><span class="num">06</span>Research assistant with tools</a></li><li><a href="#eval"><span class="num">07</span>Evaluating the support desk</a></li><li><a href="#checked"><span class="num">··</span>How these were checked</a></li></ol>
+  </nav>
+  <div class="content">
 
-/// Choose a brief or an architecture decision record.
-workflow CreateArtifact {
-    input artifact: ArtifactKind = ArtifactKind.Brief
+<section id="pr-review">
+<h2><span class="num">01 · pipeline · fan-out · structured output</span>Review a pull request, one agent per file</h2>
+<p class="scenario">A branch touches a dozen files. You want each file reviewed by its own model call, at most four at a time, and you want findings you can count and sort rather than prose. The pipeline asks git for the changed files, fans a reviewer out over them, turns each reply into typed findings, and writes a Markdown report. It never comments on the pull request: posting is a separate decision.</p>
+<div class="pills"><a class="pill" href="tour.html#concurrency"><code>spawn … concurrency 4</code></a><a class="pill" href="tour.html#concurrency"><code>wait … collect</code></a><a class="pill" href="tour.html#agents"><code>schema: + json.parse</code></a><a class="pill" href="tour.html#safety"><code>guard: output</code></a><a class="pill" href="tour.html#agents"><code>retry · cache · timeout</code></a><a class="pill" href="tour.html#loops"><code>break</code></a></div>
+<figure class="code short"><div class="code-head"><span class="file">pr-review.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="ex-pr-review.mh" data-env="REVIEWER_CMD=echo">type Finding = { file: string, line: number, severity: string, message: string }
 
-    entry route Generate(artifact: ArtifactKind) {
-        ArtifactKind.Brief -&gt; Brief
-        ArtifactKind.Adr -&gt; Adr
+agent Reviewer {
+    command: env("REVIEWER_CMD", "claude")
+    args: ["-p", "${prompt}", "--output-format", "json", "--json-schema", "${schema}"]
+    timeout: 5m
+    retry: {
+        max_attempts: 2,
+        delay: 2s,
+        retry_on: ["timeout", "rate_limit", "guardrail"]
+    }
+    cache: { ttl: 1d, storage: "disk" }
+    guard: { output: [Findings.no_secrets] }
+}
+
+prompt ReviewFile(file: string, base: string) {
+    """
+    You are reviewing one file of a pull request.
+    Read the changes to ${file} since ${base} and report real problems only:
+    bugs, security issues and missing error handling. Cite the line of each one.
+    Return an empty list when the file is fine.
+    """
+}
+
+tool Repo {
+    /// Files changed between base and HEAD.
+    changed(base: string): string[] {
+        var range = "${base}...HEAD"
+        var res = cmd.exec(["git", "diff", "--name-only", range], timeout: 30s)
+
+        if (res.exit_code != 0) {
+            fail("git diff failed: ${res.stderr.trim()}")
+        }
+
+        return res.stdout.trim().split("\n").filter((f) -&gt; !f.is_empty())
+    }
+}
+
+tool Findings {
+    schema(): string -&gt; json.stringify({
+        type: "object",
+        required: ["findings"],
+        properties: {
+            findings: {
+                type: "array",
+                items: {
+                    type: "object",
+                    required: ["line", "severity", "message"],
+                    properties: {
+                        line: {type: "number"},
+                        severity: {type: "string", enum: ["high", "medium", "low"]},
+                        message: {type: "string"}
+                    }
+                }
+            }
+        }
+    })
+
+    // Claude Code wraps a --json-schema answer as {"structured_output": {...}}.
+    // A reply without it is kept as one "info" finding instead of failing the review.
+    from_reply(file: string, raw: string): Finding[] {
+        var envelope = null
+
+        try {
+            envelope = json.parse(raw)
+        } catch (e) {
+            var message = "unstructured reply: ${raw.trim()}"
+            return [{file: file, line: 0, severity: "info", message: message}]
+        }
+
+        var items = envelope?.structured_output?.findings ?? []
+
+        return items.map((f) -&gt; {
+            return {file: file, line: f.line, severity: f.severity, message: f.message}
+        })
     }
 
-    step Brief {
-        log("brief ready")
+    no_secrets(text: string) -&gt; {
+        if (text.contains("BEGIN PRIVATE KEY") || text.contains("sk-")) {
+            return {ok: false, reason: "the reply quotes a credential"}
+        }
 
-        goto Done
+        return true
     }
 
-    step Adr {
-        log("adr ready")
+    count(items: Finding[], severity: string): number -&gt; items
+        .filter((f) -&gt; f.severity == severity)
+        .size()
 
-        goto Done
+    to_markdown(items: Finding[]): string -&gt; items
+        .map((f) -&gt; "- **${f.severity}** `${f.file}:${f.line}` ${f.message}")
+        .join("\n")
+}
+
+/// Reviews each changed file of a branch in parallel and writes a Markdown report.
+/// Read-only: never comments on, approves or merges the pull request.
+pipeline ReviewPullRequest {
+    /// The branch the changes are compared against.
+    input base: string = "main"
+    /// Files to review. Empty means every file changed since base.
+    input files: string[] = []
+    /// Where the Markdown report is written.
+    input report: string = "review.md"
+
+    var targets = []
+    var findings = []
+    var verdict = ""
+
+    output: {
+        verdict: verdict
+        findings: findings
+    }
+
+    step Collect timeout 1m {
+        self.targets = if (files.is_empty()) Repo.changed(base) else files
+
+        if (targets.is_empty()) {
+            break "nothing to review"
+        }
+    }
+
+    step Review timeout 15m {
+        var schema = Findings.schema()
+
+        spawn reviews concurrency 4 =
+            Reviewer.run(prompt: ReviewFile(file: f, base: base), schema: schema)
+            for f in targets
+        wait reviews timeout 12m collect
+
+        for (var pair in reviews.enumerate()) {
+            var file = targets[pair.index]
+
+            if (pair.value.ok) {
+                var found = Findings.from_reply(file, pair.value.result)
+                self.findings = [...findings, ...found]
+            } else {
+                self.findings.append({
+                    file: file,
+                    line: 0,
+                    severity: "error",
+                    message: "review failed: ${pair.value.error}"
+                })
+            }
+        }
+    }
+
+    step Decide {
+        var high = Findings.count(findings, "high")
+
+        self.verdict = if (high &gt; 0) "changes requested: ${high} blocking"
+            else "no blocking findings"
+    }
+
+    step Report timeout 30s {
+        var body = Findings.to_markdown(findings)
+        fs.write(report, "# Review against ${base}\n\n${verdict}\n\n${body}\n")
+    }
+}
+
+test review_pull_request {
+    describe parses_a_structured_reply {
+        var finding = {line: 12, severity: "high", message: "nil map write"}
+        var raw = json.stringify({structured_output: {findings: [finding]}})
+
+        are_equal(
+            Findings.from_reply("api.go", raw),
+            [{file: "api.go", line: 12, severity: "high", message: "nil map write"}]
+        )
+    }
+
+    describe keeps_an_unstructured_reply_as_info {
+        are_equal(Findings.from_reply("api.go", "Looks fine to me")[0].severity, "info")
+    }
+
+    describe refuses_a_reply_that_quotes_a_key {
+        are_equal(Findings.no_secrets("use sk-live-123").ok, false)
+    }
+
+    describe reviews_every_file_and_writes_the_report {
+        var run = ReviewPullRequest.run(
+            inputs: {files: ["api.go", "auth.go"], report: "review-test.md"}
+        )
+
+        are_equal(run.state, "completed")
+        are_equal(run.executed, ["Collect", "Review", "Decide", "Report"])
+        are_equal(run.output.findings.size(), 2)
+        are_equal(run.output.verdict, "no blocking findings")
+        is_true(fs.read("review-test.md").contains("`auth.go:0`"))
+    }
+}</code></pre></figure>
+<h3>What to notice</h3><ul><li><code>wait reviews timeout 12m collect</code> keeps the step alive when one call fails. Each handle's <code>.ok</code>, <code>.result</code> and <code>.error</code> then decide what goes into the report, so one bad file does not sink the review.</li><li>The JSON Schema is built once in a tool with <code>json.stringify</code> and passed as <code>schema:</code>. The agent puts it on the command line with <code>"${schema}"</code>, which is only recognized as a whole <code>args</code> element.</li><li><code>Findings.from_reply</code> tolerates drift: a reply that is not the expected envelope becomes one <code>info</code> finding instead of failing the run.</li><li>The output guard refuses a reply that quotes a credential before it can reach the report; <code>retry_on: ["guardrail"]</code> asks again, and a refused reply is never cached.</li><li>Every step that waits on a process has a <code>timeout</code>. <code>cache:</code> means a resumed <code>Review</code> step reuses the replies it already paid for.</li><li>The test runs the whole pipeline with <code>REVIEWER_CMD=echo</code>: no model, but the real fan-out, parsing, verdict and report file.</li></ul>
+<h3>Run it</h3>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ REVIEWER_CMD=echo mhl test pr-review.mh
+✓ pr-review.mh :: review_pull_request — 8 passed, 0 failed, 0 incomplete
+$ mhl run pr-review.mh --dry-run --input files='["api.go","auth.go"]'
+pipeline ReviewPullRequest  (pr-review.mh)
+  steps (4):
+     1. Collect  (timeout 1m)
+     2. Review  (timeout 15m)
+     3. Decide
+     4. Report  (timeout 30s)
+  inputs:
+    [ ] base: string
+    [x] files: string[]
+    [ ] report: string
+  checkpoint: enabled (per_step, ttl 30d)
+  output: explicit projection declared
+dry-run: validated parse, imports, lint and the input contract (names and declared value types), and projected the static step plan. No step ran, no agent or tool was called, and any branching that depends on a step's output is not evaluated.</code></pre></figure>
+<p>With a stand-in reviewer that flags one file, the same run produces a structured finding and a blocking verdict:</p>
+<figure class="code tight"><div class="code-head"><span class="file">fake-claude.sh — a stand-in for the Claude CLI</span></div><pre><code class="language-sh">#!/bin/sh
+# Stand-in for `claude -p … --output-format json`: one finding for auth.go, none elsewhere.
+case "$2" in
+  *auth.go*) echo '{"structured_output":{"findings":[{"line":42,"severity":"high","message":"token compared with == instead of a constant-time compare"}]}}' ;;
+  *) echo '{"structured_output":{"findings":[]}}' ;;
+esac</code></pre></figure>
+<figure class="code term short"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ REVIEWER_CMD=./fake-claude.sh mhl run pr-review.mh --input files='["api.go","auth.go"]' --format json
+{
+  "ok": true,
+  "pipeline": "ReviewPullRequest",
+  "session": "3fc4271ddb3a969d70b59c9628559c76",
+  "file": "pr-review.mh",
+  "executed": [
+    "Collect",
+    "Review",
+    "Decide",
+    "Report"
+  ],
+  "vars": {
+    "findings": [
+      {
+        "file": "auth.go",
+        "line": 42,
+        "message": "token compared with == instead of a constant-time compare",
+        "severity": "high"
+      }
+    ],
+    "verdict": "changes requested: 1 blocking"
+  },
+  "log": "session: 3fc4271ddb3a969d70b59c9628559c76\nstep: Collect\nstep: Review\nstep: Decide\nstep: Report\n"
+}
+$ cat review.md
+# Review against main
+
+changes requested: 1 blocking
+
+- **high** `auth.go:42` token compared with == instead of a constant-time compare</code></pre></figure>
+</section>
+
+<section id="support-desk">
+<h2><span class="num">02 · workflow · router · typed gate · MCP server</span>Run a support desk that other tools can call</h2>
+<p class="scenario">Tickets arrive from a helpdesk integration that calls the workflow as an MCP tool. Keyword rules route the obvious tickets for free, and a small model decides the rest. A billing agent and a technical agent draft replies. Anything that looks like an outage waits for a person, who can send the draft, edit it, or close the ticket unsent.</p>
+<div class="pills"><a class="pill" href="tour.html#agents"><code>router select + decider</code></a><a class="pill" href="tour.html#contracts"><code>workflow X(t: Ticket): Resolution</code></a><a class="pill" href="tour.html#humans"><code>pause(…, decision: Approval)</code></a><a class="pill" href="tour.html#workflows"><code>goto</code></a><a class="pill" href="tour.html#state"><code>memory jsonl</code></a><a class="pill" href="tour.html#serving"><code>mhl serve mcp --http</code></a></div>
+<figure class="code short"><div class="code-head"><span class="file">desk.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="ex-support/desk.mh" data-env="SUPPORT_CMD=echo DISPATCH_CMD=echo">enum Priority { Normal, Urgent }
+
+type Ticket = { id: string, subject: string, body: string }
+type Resolution = { team: string, priority: Priority, reply: string, sent: bool }
+type Approval = { send: bool, edited_reply?: string }
+
+agent Billing {
+    command: env("SUPPORT_CMD", "claude")
+    args: ["-p", "${prompt}"]
+    timeout: 3m
+    description: "Invoices, charges, refunds and plan changes"
+}
+
+agent Technical {
+    command: env("SUPPORT_CMD", "claude")
+    args: ["-p", "${prompt}"]
+    timeout: 3m
+    description: "Sign-in problems, errors, outages and integrations"
+}
+
+// Asked only when no keyword matches; it replies with an agent name.
+agent Dispatcher {
+    command: env("DISPATCH_CMD", "claude")
+    args: ["-p", "${prompt}"]
+    timeout: 1m
+}
+
+router Desk {
+    agents: [Billing, Technical]
+    select: (prompt) -&gt; {
+        var text = prompt.to_lower()
+
+        if (["invoice", "refund", "charge"].any((w) -&gt; text.contains(w))) {
+            return nameof(Billing)
+        }
+
+        if (["error", "sign in", "outage"].any((w) -&gt; text.contains(w))) {
+            return nameof(Technical)
+        }
+
+        return null
+    }
+    decider: Dispatcher
+}
+
+prompt Reply(subject: string, body: string) {
+    """
+    Draft a short, friendly reply to this customer ticket.
+    Do not promise refunds, credits or dates.
+    &lt;ticket&gt;
+    Subject: ${subject}
+    ${body}
+    &lt;/ticket&gt;
+    """
+}
+
+memory Outbox {
+    type: "jsonl"
+    path: ".mhl/outbox.jsonl"
+}
+
+tool Rules {
+    priority(text: string): Priority {
+        var t = text.to_lower()
+
+        if (t.contains("outage") || t.contains("data loss") || t.contains("lawyer")) {
+            return Priority.Urgent
+        }
+
+        return Priority.Normal
+    }
+}
+
+/// Routes a support ticket to the team that owns it and drafts a reply.
+/// Urgent tickets wait for a person to approve or edit the reply before it is sent.
+export workflow HandleTicket(ticket: Ticket): Resolution {
+    var team = ""
+    var priority = Priority.Normal
+    var reply = ""
+    var sent = false
+
+    output: {
+        team: team
+        priority: priority
+        reply: reply
+        sent: sent
+    }
+
+    step Classify {
+        var text = "${ticket.subject}\n${ticket.body}"
+
+        self.priority = Rules.priority(text)
+        self.team = Desk.select(prompt: text) ?? "decided by Dispatcher"
+    }
+
+    step Draft timeout 5m {
+        var ask = Reply(subject: ticket.subject, body: ticket.body)
+        self.reply = Desk.delegate(prompt: ask).trim()
+
+        if (priority != Priority.Urgent) {
+            goto Send
+        }
+    }
+
+    step Approve {
+        /// send: true sends the reply, replaced by edited_reply when given;
+        /// false closes the ticket unsent.
+        var decision = pause(
+            "Urgent ticket ${ticket.id}: approve the reply",
+            decision: Approval
+        )
+
+        if (!decision.send) {
+            complete()
+        }
+
+        // A decision without edited_reply lacks the field: read it with ?.
+        self.reply = decision?.edited_reply ?? reply
+    }
+
+    // A real sender would pass ticket.id as its idempotency key:
+    // a resume may repeat this step.
+    step Send timeout 30s {
+        Outbox.append({ticket: ticket.id, team: team, reply: reply})
+        self.sent = true
+    }
+}
+
+test handle_ticket {
+    describe a_billing_ticket_is_sent_without_review {
+        var run = HandleTicket.run(inputs: {
+            id: "T-1",
+            subject: "Invoice sent twice",
+            body: "I was charged twice in May."
+        })
+
+        are_equal(run.state, "completed")
+        are_equal(run.executed, ["Classify", "Draft", "Send"])
+        are_equal(run.output.team, "Billing")
+        is_true(run.output.sent)
+    }
+
+    describe an_urgent_ticket_waits_for_a_person {
+        var run = HandleTicket.run(inputs: {
+            id: "T-2",
+            subject: "Outage",
+            body: "Every sign in returns error 500."
+        })
+
+        are_equal(run.state, "paused")
+        are_equal(run.executed, ["Classify", "Draft", "Approve"])
+        are_equal(run.awaiting.type, "Approval")
+    }
+
+    describe an_edited_reply_is_sent {
+        var edit = "We are on it; next update in 30 minutes."
+        var run = HandleTicket.run(
+            inputs: {id: "T-3", subject: "Outage", body: "The API is down."},
+            decisions: [{send: true, edited_reply: edit}]
+        )
+
+        are_equal(run.output.reply, edit)
+        is_true(run.output.sent)
+    }
+
+    describe an_approved_draft_is_sent_unchanged {
+        var run = HandleTicket.run(
+            inputs: {id: "T-4", subject: "Outage", body: "Exports fail with error 503."},
+            decisions: [{send: true}]
+        )
+
+        is_true(run.output.reply.contains("Exports fail"))
+        is_true(run.output.sent)
+    }
+
+    describe a_declined_reply_is_never_sent {
+        var run = HandleTicket.run(
+            inputs: {id: "T-5", subject: "Outage", body: "Data loss after the update."},
+            decisions: [{send: false}]
+        )
+
+        are_equal(run.state, "completed")
+        is_false(run.output.sent)
+    }
+}</code></pre></figure>
+<h3>What to notice</h3><ul><li><code>Desk.select</code> runs only the rules, so the output can record how a ticket was routed. <code>Desk.delegate</code> runs the chosen agent, asking <code>Dispatcher</code> first when no rule matched. A rule returns <code>nameof(Billing)</code>, not a string, so lint catches a typo.</li><li>The typed signature <code>HandleTicket(ticket: Ticket): Resolution</code> becomes the tool's <code>inputSchema</code> and <code>outputSchema</code>, with <code>Priority</code> published as an <code>enum</code> list. <code>output:</code> keeps the drafts and the input out of the response.</li><li>The <code>///</code> line above the gate is what the person deciding reads; it comes back as <code>awaiting.description</code> next to the decision's JSON Schema.</li><li><code>decision?.edited_reply</code>: a decision that leaves out an optional field does not carry it at all, so it is read with <code>?.</code>. A plain <code>decision.edited_reply</code> raises <code>field "edited_reply" not found</code> at run time, and lint does not flag it.</li><li><code>Send</code> is a step with exactly one effect. A resume repeats as little as possible, and the comment says what a real sender needs to stay idempotent.</li></ul>
+<h3>Run it</h3>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ SUPPORT_CMD=echo DISPATCH_CMD=echo mhl test desk.mh
+✓ desk.mh :: handle_ticket — 13 passed, 0 failed, 0 incomplete
+$ SUPPORT_CMD=echo DISPATCH_CMD=echo mhl serve mcp --http --addr 127.0.0.1:18712 --state-dir ./state .
+mhl serve mcp --http: 1 tool(s) from . on http://127.0.0.1:18712/mcp</code></pre></figure>
+<h3>Call it from an MCP client</h3>
+<p>Over HTTP the server adds six <code>mhl_run_*</code> tools that any MCP client can call. A workflow that can pause must be started through them: a synchronous <code>tools/call</code> that reaches <code>pause()</code> returns the partial state with no way to continue. The session below was recorded against the server started above, with the stand-in agents.</p>
+<div class="tabs"><div class="tablist" role="tablist" aria-label="MCP session"><button role="tab" aria-selected="true" aria-controls="mcp-list">tools/list</button><button role="tab" aria-selected="false" aria-controls="mcp-start">mhl_run_start</button><button role="tab" aria-selected="false" aria-controls="mcp-status">mhl_run_status</button><button role="tab" aria-selected="false" aria-controls="mcp-bad">resume: wrong type</button><button role="tab" aria-selected="false" aria-controls="mcp-resume">mhl_run_resume</button><button role="tab" aria-selected="false" aria-controls="mcp-done">final status</button></div><div class="tabpanel active" id="mcp-list" role="tabpanel"><figure class="code short"><div class="code-head"><span class="tag">← the HandleTicket entry of tools/list; mhl_run_start, _status, _resume, _cancel, _list and _logs follow it</span></div><pre><code class="language-json">{
+  "_meta": {
+    "mhl.run": {
+      "async": true,
+      "pauses": {
+        "stages": [],
+        "steps": [
+          "Approve"
+        ]
+      },
+      "tool": "mhl_run_start",
+      "via": "run/start"
+    }
+  },
+  "description": "Routes a support ticket to the team that owns it and drafts a reply. Urgent tickets wait for a person to approve or edit the reply before it is sent.",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "body": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "subject": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "body",
+      "id",
+      "subject"
+    ],
+    "type": "object"
+  },
+  "name": "HandleTicket",
+  "outputSchema": {
+    "additionalProperties": true,
+    "properties": {
+      "priority": {
+        "description": "mhl enum Priority",
+        "enum": [
+          "Normal",
+          "Urgent"
+        ],
+        "type": "string"
+      },
+      "reply": {
+        "type": "string"
+      },
+      "sent": {
+        "type": "boolean"
+      },
+      "team": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "priority",
+      "reply",
+      "sent",
+      "team"
+    ],
+    "title": "Resolution",
+    "type": "object"
+  }
+}</code></pre></figure></div><div class="tabpanel" id="mcp-start" role="tabpanel"><figure class="code"><div class="code-head"><span class="tag">→ request</span></div><pre><code class="language-json">{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "id": 3,
+  "params": {
+    "name": "mhl_run_start",
+    "arguments": {
+      "workflow": "HandleTicket",
+      "arguments": {
+        "id": "T-2",
+        "subject": "Outage",
+        "body": "Every sign in returns error 500."
+      }
+    }
+  }
+}</code></pre></figure><figure class="code"><div class="code-head"><span class="tag">← structuredContent</span></div><pre><code class="language-json">{
+  "runId": "2ae7f8f0e42596fb3ed91641501f35b1",
+  "startedAt": "2026-12-09T01:41:50Z",
+  "state": "working",
+  "tool": "HandleTicket"
+}</code></pre></figure></div><div class="tabpanel" id="mcp-status" role="tabpanel"><figure class="code"><div class="code-head"><span class="tag">→ request</span></div><pre><code class="language-json">{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "id": 4,
+  "params": {
+    "name": "mhl_run_status",
+    "arguments": {
+      "runId": "2ae7f8f0e42596fb3ed91641501f35b1"
+    }
+  }
+}</code></pre></figure><figure class="code short"><div class="code-head"><span class="tag">← structuredContent: paused, awaiting an Approval</span></div><pre><code class="language-json">{
+  "awaiting": {
+    "description": "send: true sends the reply, replaced by edited_reply when given; false closes the ticket unsent.",
+    "index": 0,
+    "name": "decision",
+    "schema": {
+      "additionalProperties": true,
+      "description": "send: true sends the reply, replaced by edited_reply when given; false closes the ticket unsent.",
+      "properties": {
+        "edited_reply": {
+          "type": "string"
+        },
+        "send": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "send"
+      ],
+      "title": "Approval",
+      "type": "object"
+    },
+    "step": "Approve",
+    "type": "Approval"
+  },
+  "reached": [
+    "Classify",
+    "Draft",
+    "Approve"
+  ],
+  "reason": "Urgent ticket T-2: approve the reply",
+  "resumable": true,
+  "runId": "2ae7f8f0e42596fb3ed91641501f35b1",
+  "startedAt": "2026-12-09T01:41:50Z",
+  "state": "paused",
+  "step": "Approve",
+  "stepIndex": 3,
+  "stepTotal": 4,
+  "tool": "HandleTicket",
+  "vars": {
+    "priority": "Urgent",
+    "reply": "-p Draft a short, friendly reply to this customer ticket.\n …",
+    "sent": false,
+    "team": "Technical",
+    "ticket": {
+      "body": "Every sign in returns error 500.",
+      "id": "T-2",
+      "subject": "Outage"
+    }
+  }
+}</code></pre></figure></div><div class="tabpanel" id="mcp-bad" role="tabpanel"><figure class="code"><div class="code-head"><span class="tag">→ request</span></div><pre><code class="language-json">{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "id": 5,
+  "params": {
+    "name": "mhl_run_resume",
+    "arguments": {
+      "runId": "2ae7f8f0e42596fb3ed91641501f35b1",
+      "decision": {
+        "send": "yes"
+      }
+    }
+  }
+}</code></pre></figure><figure class="code"><div class="code-head"><span class="tag">← refused before anything runs; the run stays paused</span></div><pre><code class="language-json">{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "error": {
+    "code": -32602,
+    "message": "decision: Approval.send must be bool, got string"
+  }
+}</code></pre></figure></div><div class="tabpanel" id="mcp-resume" role="tabpanel"><figure class="code"><div class="code-head"><span class="tag">→ request</span></div><pre><code class="language-json">{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "id": 6,
+  "params": {
+    "name": "mhl_run_resume",
+    "arguments": {
+      "runId": "2ae7f8f0e42596fb3ed91641501f35b1",
+      "decision": {
+        "send": true,
+        "edited_reply": "We are on it; next update in 30 minutes."
+      }
+    }
+  }
+}</code></pre></figure><figure class="code"><div class="code-head"><span class="tag">← structuredContent</span></div><pre><code class="language-json">{
+  "reached": [
+    "Classify",
+    "Draft",
+    "Approve"
+  ],
+  "resumable": true,
+  "runId": "2ae7f8f0e42596fb3ed91641501f35b1",
+  "startedAt": "2026-12-09T01:41:50Z",
+  "state": "working",
+  "step": "Approve",
+  "stepIndex": 3,
+  "stepTotal": 4,
+  "tool": "HandleTicket"
+}</code></pre></figure></div><div class="tabpanel" id="mcp-done" role="tabpanel"><figure class="code"><div class="code-head"><span class="tag">→ request</span></div><pre><code class="language-json">{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "id": 7,
+  "params": {
+    "name": "mhl_run_status",
+    "arguments": {
+      "runId": "2ae7f8f0e42596fb3ed91641501f35b1"
+    }
+  }
+}</code></pre></figure><figure class="code"><div class="code-head"><span class="tag">← structuredContent: completed</span></div><pre><code class="language-json">{
+  "reached": [
+    "Classify",
+    "Draft",
+    "Approve",
+    "Send"
+  ],
+  "runId": "2ae7f8f0e42596fb3ed91641501f35b1",
+  "startedAt": "2026-12-09T01:41:50Z",
+  "state": "completed",
+  "step": "Send",
+  "stepIndex": 2,
+  "stepTotal": 4,
+  "tool": "HandleTicket",
+  "vars": {
+    "priority": "Urgent",
+    "reply": "We are on it; next update in 30 minutes.",
+    "sent": true,
+    "team": "Technical"
+  }
+}</code></pre></figure></div></div>
+<p>A client config for a deployed server, in the shape Claude Code's <code>.mcp.json</code> uses:</p>
+<figure class="code"><div class="code-head"><span class="tag">.mcp.json</span></div><pre><code class="language-json">{
+  "mcpServers": {
+    "support": {
+      "type": "http",
+      "url": "https://support-workflows.internal/mcp",
+      "headers": { "Authorization": "Bearer ${MHL_SERVE_TOKEN}" }
+    }
+  }
+}</code></pre></figure>
+<div class="note warn"><strong>Before binding beyond loopback</strong><p>Set <code>--token</code> (or <code>MHL_SERVE_TOKEN</code>), keep <code>--state-dir</code> readable by the server user only so paused tickets survive a restart, and cap <code>--max-concurrent-runs</code>. The <a class="link" href="Docs-Servers.dc.html">serving guide</a> covers principals, replicas and the container recipe.</p></div>
+</section>
+
+<section id="refine">
+<h2><span class="num">03 · loop workflow · mem · parallel + merge</span>Refine a draft until two critics approve</h2>
+<p class="scenario">A writer drafts, two critics review the draft in parallel through different lenses, and their objections feed the next draft. The loop ends when both approve, or after four rounds whatever the models say.</p>
+<div class="pills"><a class="pill" href="tour.html#loops"><code>loop workflow … max 4</code></a><a class="pill" href="tour.html#loops"><code>break "reason"</code></a><a class="pill" href="tour.html#state"><code>mem</code></a><a class="pill" href="tour.html#concurrency"><code>parallel group vars + merge</code></a><a class="pill" href="tour.html#agents"><code>prompt</code></a></div>
+<figure class="code short"><div class="code-head"><span class="file">refine.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="ex-refine.mh">agent Writer {
+    command: env("WRITER_CMD", "claude")
+    args: ["-p", "${prompt}"]
+    timeout: 5m
+    retry: { max_attempts: 2, retry_on: ["timeout", "rate_limit"] }
+    cache: { ttl: 1d, storage: "disk" }
+}
+
+agent Critic {
+    command: env("CRITIC_CMD", "claude")
+    args: ["-p", "${prompt}"]
+    timeout: 3m
+}
+
+prompt Revise(brief: string, draft: string, feedback: string) {
+    """
+    Write or revise a short document for this brief. Return only the document.
+    &lt;brief&gt;${brief}&lt;/brief&gt;
+    &lt;draft&gt;${draft}&lt;/draft&gt;
+    &lt;review_notes&gt;${feedback}&lt;/review_notes&gt;
+    """
+}
+
+prompt Critique(draft: string, lens: string) {
+    """
+    Review the draft for ${lens} only.
+    Start your reply with APPROVED if it needs no change; otherwise list the changes.
+    &lt;draft&gt;${draft}&lt;/draft&gt;
+    """
+}
+
+tool Verdict {
+    approved(review: string): bool -&gt; review.trim().starts_with("APPROVED")
+
+    // Notes from every reviewer who did not approve, separated for the writer.
+    notes(reviews: string[]): string -&gt; reviews
+        .filter((r) -&gt; !r.trim().starts_with("APPROVED"))
+        .map((r) -&gt; r.trim())
+        .join("\n---\n")
+}
+
+/// Revises a document until both reviewers approve it, for at most four rounds.
+loop workflow Refine max 4 {
+    /// What the document must achieve, in a sentence or two.
+    input brief: string
+
+    mem draft = ""
+    mem feedback = ""
+    mem round = 0
+
+    output: {
+        draft: draft
+        rounds: round
+        open_notes: feedback
+    }
+
+    step Write timeout 10m {
+        self.round += 1
+        var ask = Revise(brief: brief, draft: draft, feedback: feedback)
+        self.draft = Writer.run(prompt: ask).trim()
+    }
+
+    parallel Review timeout 10m {
+        var accuracy = ""
+        var style = ""
+
+        step CheckAccuracy {
+            var ask = Critique(draft: draft, lens: "factual accuracy")
+            self.accuracy = Critic.run(prompt: ask)
+        }
+
+        step CheckStyle {
+            var ask = Critique(draft: draft, lens: "clarity and tone")
+            self.style = Critic.run(prompt: ask)
+        }
+
+        merge {
+            self.feedback = Verdict.notes([accuracy, style])
+        }
+    }
+
+    step Decide {
+        if (feedback == "") {
+            break "approved in round ${round}"
+        }
+
+        log("round ${round}: changes requested")
+    }
+}
+
+test refine {
+    describe an_approval_leaves_no_notes {
+        are_equal(Verdict.notes(["APPROVED", "  APPROVED - reads well"]), "")
+    }
+
+    describe notes_keep_only_the_objections {
+        var notes = Verdict.notes(["APPROVED", "Shorten the intro.", "Cite the source."])
+
+        are_equal(notes, "Shorten the intro.\n---\nCite the source.")
+    }
+
+    describe the_critique_names_its_lens {
+        is_true(Critique(draft: "d", lens: "tone").contains("for tone only"))
+    }
+}</code></pre></figure>
+<h3>What to notice</h3><ul><li><code>max 4</code> in the header is a hard ceiling and <code>break "approved in round 3"</code> ends the loop early. Reaching the ceiling is a soft stop: the result says <code>terminal_reason: "max_iterations"</code> instead of <code>"break"</code>, so check it when the outcome matters.</li><li><code>mem</code> carries the draft and the notes from one iteration to the next; a pipeline <code>var</code> would reset every round. It also survives <code>--resume</code>.</li><li><code>accuracy</code> and <code>style</code> are group vars: fresh each round, one per branch, combined in <code>merge</code>. Two branches never write the same variable, so there is nothing to conflict.</li><li><code>Decide</code> compares the <code>mem</code> value with <code>==</code>. In this release a method call on a <code>mem</code> variable, such as <code>feedback.is_empty()</code>, fails at run time with <code>mem "feedback" has no method "is_empty"</code>, and lint does not catch it.</li><li><code>Name.run</code> refuses a loop workflow, so the tests cover the verdict tool and the prompt, and the loop itself runs under <code>mhl run</code>.</li></ul>
+<h3>Run it</h3>
+<p>Two stand-in scripts play the models: the writer numbers its revisions, and the critic approves the third.</p>
+<div class="grid grid-2"><figure class="code tight"><div class="code-head"><span class="file">writer.sh</span></div><pre><code class="language-sh">#!/bin/sh
+# Stand-in writer: counts its revisions in the draft it returns.
+n=$(printf '%s' "$2" | grep -o 'revision [0-9]*' | tail -1 | grep -o '[0-9]*')
+echo "Release notes, revision $(( ${n:-0} + 1 ))"</code></pre></figure><figure class="code tight"><div class="code-head"><span class="file">critic.sh</span></div><pre><code class="language-sh">#!/bin/sh
+# Stand-in critic: approves once the draft reaches its third revision.
+case "$2" in
+  *"revision 3"*) echo "APPROVED" ;;
+  *) echo "Tighten the second paragraph." ;;
+esac</code></pre></figure></div>
+<figure class="code term short"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl test refine.mh
+✓ refine.mh :: refine — 3 passed, 0 failed, 0 incomplete
+$ WRITER_CMD=./writer.sh CRITIC_CMD=./critic.sh mhl run refine.mh --input brief="Announce MHL 3.6"
+session: 992077642fa31865614396547533c3f2
+step: Write
+step: CheckAccuracy
+step: CheckStyle
+step: Review.merge
+step: Decide
+round 1: changes requested
+step: Write
+step: CheckAccuracy
+step: CheckStyle
+step: Review.merge
+step: Decide
+round 2: changes requested
+step: Write
+step: CheckAccuracy
+step: CheckStyle
+step: Review.merge
+step: Decide
+loop "Refine" ran 3 iteration(s), stopped: break
+"Refine" stopped by break: approved in round 3</code></pre></figure>
+<figure class="code term short"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ WRITER_CMD=./writer.sh CRITIC_CMD=./critic.sh mhl run refine.mh --input brief="Announce MHL 3.6" --format json
+{
+  "ok": true,
+  "pipeline": "Refine",
+  "session": "be2f7eeda5985a248328d0c42a317669",
+  "file": "refine.mh",
+  "broke": true,
+  "break_reason": "approved in round 3",
+  "loop": true,
+  "iterations": 3,
+  "terminal_reason": "break",
+  "vars": {
+    "draft": "Release notes, revision 3",
+    "open_notes": "",
+    "rounds": 3
+  }
+}
+# With a critic that never approves, the ceiling stops the loop:
+$ WRITER_CMD=echo CRITIC_CMD=echo mhl run refine.mh --input brief="Announce MHL 3.6" --format json
+{
+  "ok": true,
+  "pipeline": "Refine",
+  "session": "f62b422df29441bf674e7b0976a4491b",
+  "file": "refine.mh",
+  "loop": true,
+  "iterations": 4,
+  "terminal_reason": "max_iterations",
+  "vars": {
+    "draft": "-p Write or revise a short document for this brief. Return o …",
+    "open_notes": "-p Review the draft for factual accuracy only.\n    Start you …",
+    "rounds": 4
+  }
+}</code></pre></figure>
+</section>
+
+<section id="release">
+<h2><span class="num">04 · partial workflow · stages · stage inputs</span>Ship a release whose phases live in separate files</h2>
+<p class="scenario">A release has phases that different people own. Each phase is a file, and the file's header names its stage. The run starts with only the version. It builds and tests, retrying a failed build twice; it asks for the announcement channel when shipping starts, and it waits for a go or no-go before anything is published.</p>
+<div class="pills"><a class="pill" href="tour.html#workflows"><code>partial workflow … stage Build</code></a><a class="pill" href="tour.html#workflows"><code>entry step</code></a><a class="pill" href="tour.html#workflows"><code>base.x</code></a><a class="pill" href="tour.html#humans"><code>stage input</code></a><a class="pill" href="tour.html#humans"><code>pause(…, decision: bool)</code></a><a class="pill" href="tour.html#contracts"><code>on stop_failure</code></a></div>
+<div class="tabs"><div class="tablist" role="tablist" aria-label="Release files"><button role="tab" aria-selected="true" aria-controls="rel-main">release.mh</button><button role="tab" aria-selected="false" aria-controls="rel-build">build.mh</button><button role="tab" aria-selected="false" aria-controls="rel-ship">ship.mh</button></div><div class="tabpanel active" id="rel-main" role="tabpanel"><figure class="code short"><div class="code-head"><span class="file">release.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="ex-release/release.mh" data-env="BUILD_CMD=true TEST_CMD=true NOTES_CMD=echo">import "build.mh"
+import "ship.mh"
+
+/// Builds, verifies and ships a release. Each phase lives in its own file.
+partial workflow Release {
+    /// The version to release, such as 3.6.0.
+    input version: string
+
+    var artifacts = []
+    var attempts = 0
+    var notes = ""
+
+    output: {
+        version: version
+        artifacts: artifacts
+        notes: notes
+    }
+
+    on stop_failure(failure) {
+        log.error("release ${version} failed at ${failure.step}: ${failure.reason}")
+    }
+
+    entry step Start {
+        if (!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")) {
+            fail("not a release version: ${version}")
+        }
+
+        goto Build
     }
 
     step Done {
         complete()
     }
-}</code></pre>
-<div class="terminal-line"><span aria-hidden="true">$</span><code>mhl run workflow.mh --input artifact=Brief</code></div>
-<div class="reference-output"><span data-pt="SAÍDA ESPERADA">EXPECTED OUTPUT</span><samp>brief ready</samp></div>
-</div></article>
-
-<article id="panel-limits" class="example-panel" aria-labelledby="tab-limits-title">
-<div class="example-explanation">
-<h2 id="tab-limits-title" data-pt="Limite o número de rodadas">Limit the number of rounds</h2>
-<p data-pt="loop pipeline repete as etapas na ordem declarada. O exemplo usa mem para acumular revisões e break para encerrar a execução na segunda rodada.">A loop pipeline repeats its steps in declaration order. This example uses mem to accumulate revisions and break to stop the run on the second round.</p>
-<dl><div><dt>max 3</dt><dd data-pt="Define um teto de três iterações.">Sets a ceiling of three iterations.</dd></div><div><dt>mem</dt><dd data-pt="Preserva valores entre iterações e retomadas da mesma sessão.">Retains values across iterations and resumes in the same session.</dd></div><div><dt>break</dt><dd data-pt="Encerra toda a execução antecipadamente.">Ends the entire execution early.</dd></div></dl>
-<p class="requirement" data-pt="Para parar quando uma condição for atendida, use break num passo: if (pronto) break &quot;motivo&quot;. complete() só encerra a rodada atual.">To stop once a condition holds, use break in a step: if (ready) break "reason". complete() only ends the current round.</p>
-<a class="text-link" data-playground href="playground-en.html#loop-max"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
-</div>
-<div class="code-window" data-example-code="limits-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>limits.mh</span><button class="copy-button" type="button" data-copy="limits-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="limits-result" data-pt="Executar" hidden>Run</button></div>
-<div class="example-runner" id="limits-result" data-example-runner hidden>
-<details class="example-run-result" hidden>
-  <summary>
-    <span class="show-result" data-pt="Ver resultado">Show result</span>
-    <span class="close-result" data-pt="Fechar resultado">Close result</span>
-  </summary>
-  <p class="example-run-status" role="status"></p>
-  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
-</details>
-</div>
-<pre><code id="limits-code" class="language-mhl">/// Run up to three local revision rounds.
-loop pipeline RevisionRounds max 3 {
-    mem round = 0
-    mem draft = "first draft"
-
-    output: { rounds: round, text: draft }
-
-    step Improve {
-        self.round += 1
-        self.draft = "${draft} / revision ${round}"
-    }
-
-    step Evaluate {
-        log("round ${round}")
-
-        if (round == 2) {
-            break "ready"
-        }
-    }
-}</code></pre>
-<div class="terminal-line"><span aria-hidden="true">$</span><code>mhl run limits.mh</code></div>
-<div class="reference-output"><span data-pt="SAÍDA ESPERADA">EXPECTED OUTPUT</span><samp>round 1
-round 2</samp></div>
-</div></article>
-
-<article id="panel-fanout" class="example-panel" aria-labelledby="tab-fanout-title">
-<div class="example-explanation">
-<h2 id="tab-fanout-title" data-pt="Distribua itens de uma lista entre agentes">Send a list of items to agents</h2>
-<p data-pt="spawn … for inicia uma chamada por item. O runtime limita as chamadas em voo e wait reúne seus handles. Echo faz o papel do modelo para executar este exemplo localmente.">spawn … for starts one call per item. The runtime limits calls in flight and wait joins their handles. Echo stands in for a model so this example runs locally.</p>
-<dl><div><dt>spawn … for</dt><dd data-pt="Um handle de tarefa por item da coleção.">One task handle per collection item.</dd></div><div><dt>concurrency 2</dt><dd data-pt="No máximo duas chamadas deste fan-out em voo ao mesmo tempo.">At most two calls of this fan-out in flight at once.</dd></div><div><dt>wait</dt><dd data-pt="Aguarde todas as tarefas; any e N of oferecem outras políticas.">Wait for all tasks; any and N of select other policies.</dd></div></dl>
-<p class="requirement" data-pt="wait any checks retorna no primeiro sucesso; wait 2 of checks aguarda dois sucessos. Ambos cancelam as tarefas restantes: remova collect ao usar essas políticas. collect só se aplica ao wait simples; examine .ok e .error. Requer echo no PATH.">wait any checks returns on the first success; wait 2 of checks waits for two successes. Both cancel remaining tasks: remove collect when using these policies. collect applies only to plain wait; inspect .ok and .error. Requires echo on PATH.</p>
-<a class="text-link" data-playground href="playground-en.html#fan-out"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
-</div>
-<div class="code-window" data-example-code="fanout-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>fanout.mh</span><button class="copy-button" type="button" data-copy="fanout-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="fanout-result" data-pt="Executar" hidden>Run</button></div>
-<div class="example-runner" id="fanout-result" data-example-runner hidden>
-<details class="example-run-result" hidden>
-  <summary>
-    <span class="show-result" data-pt="Ver resultado">Show result</span>
-    <span class="close-result" data-pt="Fechar resultado">Close result</span>
-  </summary>
-  <p class="example-run-status" role="status"></p>
-  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
-</details>
-</div>
-<pre><code id="fanout-code" class="language-mhl">agent Echo {
-    command: "echo"
-    args: ["${prompt}"]
 }
 
-/// Check each file with up to two concurrent agent calls.
-pipeline ReviewFiles {
-    step FanOut timeout 5s {
-        const files = ["api.go", "auth.go", "cli.go"]
+test release {
+    describe asks_for_the_channel_when_shipping_starts {
+        var run = Release.run(inputs: {version: "3.6.0"})
 
-        spawn checks concurrency 2 = Echo.run(
-            prompt: "check ${file}"
-        ) for file in files
-        wait checks timeout 2s collect
-
-        for (var check in checks) {
-            if (check.ok) {
-                log(check.result)
-            } else {
-                log.warn("Check ${check.status}:", check.error)
-            }
-        }
+        are_equal(run.state, "paused")
+        are_equal(run.executed, ["Start", "Compile", "Verify"])
     }
-}</code></pre>
-<div class="terminal-line"><span aria-hidden="true">$</span><code>mhl run fanout.mh</code></div>
-<div class="reference-output"><span data-pt="SAÍDA ESPERADA">EXPECTED OUTPUT</span><samp>check api.go
-check auth.go
-check cli.go</samp></div>
-</div></article>
 
-<article id="panel-parallel" class="example-panel" aria-labelledby="tab-parallel-title">
-<div class="example-explanation">
-<h2 id="tab-parallel-title" data-pt="Execute etapas em paralelo">Run steps in parallel</h2>
-<p data-pt="Cada ramo escreve numa variável do grupo. Depois que todos os ramos terminam, merge reúne os resultados no resumo que Report imprime.">Each branch writes to a group variable. Once both branches finish, merge combines their results into the summary that Report prints.</p>
-<dl><div><dt>parallel</dt><dd data-pt="Executa etapas inteiras em paralelo.">Runs whole steps in parallel.</dd></div><div><dt>timeout 2s</dt><dd data-pt="Um prazo para o grupo inteiro.">A deadline for the entire group.</dd></div><div><dt>merge</dt><dd data-pt="Combina os resultados dos ramos antes da próxima etapa.">Combines branch results before the next step.</dd></div></dl>
-<a class="text-link" data-playground href="playground-en.html#parallel"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
-</div>
-<div class="code-window" data-example-code="parallel-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>parallel.mh</span><button class="copy-button" type="button" data-copy="parallel-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="parallel-result" data-pt="Executar" hidden>Run</button></div>
-<div class="example-runner" id="parallel-result" data-example-runner hidden>
-<details class="example-run-result" hidden>
-  <summary>
-    <span class="show-result" data-pt="Ver resultado">Show result</span>
-    <span class="close-result" data-pt="Fechar resultado">Close result</span>
-  </summary>
-  <p class="example-run-status" role="status"></p>
-  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
-</details>
-</div>
-<pre><code id="parallel-code" class="language-mhl">/// Gather documentation and test status in parallel.
-pipeline Enrich {
-    var summary = ""
+    describe ships_after_approval {
+        var inputs = {version: "3.6.0", channel: "#releases"}
+        var run = Release.run(inputs: inputs, decisions: [true])
 
-    output: { summary }
+        // The gate step appears twice: once when it pauses, once with the decision.
+        are_equal(run.state, "completed")
+        are_equal(run.executed, [
+            "Start", "Compile", "Verify", "Notes",
+            "Approve", "Approve", "Publish", "Done"
+        ])
+        are_equal(run.output.artifacts.size(), 3)
+    }
 
-    parallel Gather timeout 2s {
-        var docs = ""
-        var tests = ""
+    describe a_declined_release_publishes_nothing {
+        var inputs = {version: "3.6.1", channel: "#releases"}
+        var run = Release.run(inputs: inputs, decisions: [false])
 
-        step Docs {
-            self.docs = "docs ready"
+        are_equal(run.state, "failed")
+        are_equal(run.step, "Approve")
+        is_false(fs.exists("dist/3.6.1.json"))
+    }
+
+    describe rejects_a_malformed_version {
+        var run = Release.run(inputs: {version: "next"})
+
+        are_equal(run.state, "failed")
+        are_equal(run.step, "Start")
+    }
+}</code></pre></figure></div><div class="tabpanel" id="rel-build" role="tabpanel"><figure class="code short"><div class="code-head"><span class="file">build.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="ex-release/build.mh">tool Builder {
+    const platforms = ["darwin-arm64", "linux-amd64", "windows-amd64"]
+
+    // BUILD_CMD and TEST_CMD let a test swap `make` for `true`.
+    compile(version: string): string[] {
+        var build = env("BUILD_CMD", "make")
+        var res = cmd.exec([build, "dist", "VERSION=${version}"], timeout: 10m)
+
+        if (res.exit_code != 0) {
+            fail("build failed: ${res.stderr.trim()}")
         }
 
-        step Tests {
-            self.tests = "tests ready"
-        }
-
-        merge {
-            self.summary = "${docs}; ${tests}"
-        }
+        return platforms.map((p) -&gt; "mhl-${version}-${p}.tar.gz")
     }
 
-    step Report {
-        log(summary)
-    }
-}</code></pre>
-<div class="terminal-line"><span aria-hidden="true">$</span><code>mhl run parallel.mh</code></div>
-<div class="reference-output"><span data-pt="SAÍDA ESPERADA">EXPECTED OUTPUT</span><samp>docs ready; tests ready</samp></div>
-</div></article>
+    passes(): bool {
+        var res = cmd.exec([env("TEST_CMD", "make"), "test"], timeout: 15m)
 
-<article id="panel-approval" class="example-panel" aria-labelledby="tab-approval-title">
-<div class="example-explanation">
-<h2 id="tab-approval-title" data-pt="Pause para aprovação e retome">Pause for approval and resume</h2>
-<p data-pt="A execução pausa até receber uma decisão booleana. Na mesma sessão, envie true para aprovar ou false para rejeitar. Cada etapa final imprime o resultado.">The run pauses for a boolean decision. In the same session, pass true to approve or false to reject. Each terminal step logs the outcome.</p>
-<dl><div><dt>pause(…, decision: bool)</dt><dd data-pt="Guarda o checkpoint e aguarda uma decisão tipada.">Saves the checkpoint and waits for a typed decision.</dd></div><div><dt>--resume --decision</dt><dd data-pt="Valida a resposta e a entrega à pausa atual.">Validates the answer and delivers it to the current gate.</dd></div><div><dt>goto match</dt><dd data-pt="Escolhe a etapa final conforme a decisão.">Chooses the terminal step from the decision.</dd></div></dl>
-<p class="requirement" data-pt="A retomada reexecuta Gate desde o início. Separe a aprovação de qualquer efeito externo e mantenha esses efeitos seguros para repetição.">Resuming re-executes Gate from the start. Put external effects in their own steps and keep those effects safe to repeat.</p>
-<a class="text-link" data-playground href="playground-en.html#retomada"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
-</div>
-<div class="code-window" data-example-code="approval-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>approval.mh</span><button class="copy-button" type="button" data-copy="approval-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="approval-result" data-pt="Executar" hidden>Run</button></div>
-<div class="example-runner" id="approval-result" data-example-runner hidden>
-<details class="example-run-result" hidden>
-  <summary>
-    <span class="show-result" data-pt="Ver resultado">Show result</span>
-    <span class="close-result" data-pt="Fechar resultado">Close result</span>
-  </summary>
-  <p class="example-run-status" role="status"></p>
-  <div class="example-run-options" data-example-decision hidden>
-    <button type="button" class="example-run-button" data-decision="true" data-pt="Aprovar e retomar">Approve and resume</button>
-    <button type="button" class="example-action" data-decision="false" data-pt="Rejeitar e retomar">Reject and resume</button>
-  </div>
-  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
-</details>
-</div>
-<pre><code id="approval-code" class="language-mhl">/// Wait for a decision and log the outcome.
-workflow Approval {
-    step Gate {
-        /// true approves the proposal, false rejects it.
-        var approved = pause("Approve this proposal?", decision: bool)
-
-        goto match approved {
-            true -&gt; Publish
-            false -&gt; Reject
-        }
-    }
-
-    step Publish {
-        log("approved")
-
-        complete()
-    }
-
-    step Reject {
-        log("rejected")
-
-        complete()
-    }
-}</code></pre>
-<div class="terminal-line"><span aria-hidden="true">$</span><code>mhl run approval.mh --session demo
-mhl run approval.mh --session demo --resume --decision true</code></div>
-<div class="reference-output"><span data-pt="COMPORTAMENTO ESPERADO">EXPECTED BEHAVIOR</span><samp>First run: paused
-After resume: approved</samp></div>
-</div></article>
-
-<article id="panel-contracts" class="example-panel" aria-labelledby="tab-contracts-title">
-<div class="example-explanation">
-<h2 id="tab-contracts-title" data-pt="Defina e teste um contrato">Define and test a contract</h2>
-<p data-pt="Uma assinatura tipada define entradas e resultados. O prompt monta a saudação, e output define o resultado público. O teste verifica o estado final, as etapas executadas e a saída.">A typed signature defines inputs and results. The prompt renders the greeting, and output defines the public result. The test checks the terminal state, executed steps, and output.</p>
-<dl><div><dt>GreetingInput / GreetingOutput</dt><dd data-pt="Tipos de objeto para entrada e saída.">Input and output object types.</dd></div><div><dt>prompt</dt><dd data-pt="Um template reutilizável com parâmetros tipados.">A reusable template with typed parameters.</dd></div><div><dt>test</dt><dd data-pt="Asserções sobre o resultado da execução local.">Assertions about the local run's outcome.</dd></div></dl>
-<p class="requirement" data-pt="O resultado projetado é verificado ao concluir. Quando servido via MCP, os tipos de entrada e saída são anunciados como schemas para os clientes.">The projected result is checked at completion. When served over MCP, the input and output types are advertised as schemas for clients.</p>
-<a class="text-link" data-playground href="playground-en.html#ferramentas-testes"><span data-pt="Lição relacionada no playground">Related playground lesson</span><span aria-hidden="true">↗</span></a>
-</div>
-<div class="code-window" data-example-code="contracts-code"><div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>contract.mh</span><button class="copy-button" type="button" data-copy="contracts-code" data-pt="Copiar">Copy</button><button type="button" class="example-run-button" data-example-run aria-controls="contracts-result" data-pt="Executar" hidden>Run</button></div>
-<div class="example-runner" id="contracts-result" data-example-runner hidden>
-<div class="example-run-options"><label><span data-pt="Nome">Name</span>
-    <input name="name" value="Ana" autocomplete="off" data-example-input>
-  </label>
-  <button type="button" class="example-action" data-example-test data-pt="Executar testes">Run tests</button></div>
-<details class="example-run-result" hidden>
-  <summary>
-    <span class="show-result" data-pt="Ver resultado">Show result</span>
-    <span class="close-result" data-pt="Fechar resultado">Close result</span>
-  </summary>
-  <p class="example-run-status" role="status"></p>
-  <pre class="example-run-output" tabindex="0" aria-label="Execution output" data-pt-aria-label="Saída da execução" hidden></pre>
-</details>
-</div>
-<pre><code id="contracts-code" class="language-mhl">type GreetingInput = { name: string }
-type GreetingOutput = { message: string }
-
-prompt Greeting(name: string) {
-    "Hello, ${name}!"
-}
-
-/// Render a greeting for the requested name.
-pipeline Greet(request: GreetingInput): GreetingOutput {
-    var message = ""
-
-    output: { message }
-
-    step Build {
-        self.message = Greeting(name: request.name)
+        return res.exit_code == 0
     }
 }
 
-test greeting {
-    describe greets_by_name {
-        var result = Greet.run(inputs: { name: "Ana" })
-
-        are_equal(result.state, "completed")
-        are_equal(result.executed, ["Build"])
-        are_equal(result.output, { message: "Hello, Ana!" })
+partial workflow Release stage Build {
+    step Compile timeout 15m {
+        base.attempts += 1
+        base.artifacts = Builder.compile(base.version)
     }
-}</code></pre>
-<div class="terminal-line"><span aria-hidden="true">$</span><code>mhl run contract.mh --input name=Ana
-mhl test contract.mh</code></div>
-</div></article>
 
-      <article id="refine" class="example-panel" aria-labelledby="refine-title">
-        <div class="example-explanation">
-          <h2 id="refine-title" data-pt="Refine um texto com um agente">Refine a draft with an agent</h2>
-          <p data-pt="O agente melhora um rascunho e recebe comentários de duas revisões antes da próxima rodada.">The agent improves a draft and receives feedback from two reviews before the next round.</p>
-          <p class="requirement" data-pt="Execute este exemplo no terminal com o Claude CLI.">Run this example in a terminal with the Claude CLI.</p>
-        </div>
-      <div class="hero-example">
-        <div class="code-window">
-          <div class="window-bar"><span class="file-mark" aria-hidden="true">mh</span><span>refine.mh</span><button class="copy-button" type="button" data-copy="refine-code" data-pt="Copiar">Copy</button></div>
-          <pre><code id="refine-code" class="language-mhl">agent Writer {
-    command: env("MHL_WRITER_CMD", "claude")
+    step Verify timeout 20m {
+        var green = Builder.passes()
+
+        if (!green &amp;&amp; base.attempts &lt; 3) {
+            goto Build
+        }
+
+        if (!green) {
+            fail("tests still failing after ${base.attempts} builds")
+        }
+
+        goto Ship
+    }
+}</code></pre></figure></div><div class="tabpanel" id="rel-ship" role="tabpanel"><figure class="code short"><div class="code-head"><span class="file">ship.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="ex-release/ship.mh">agent Writer {
+    command: env("NOTES_CMD", "claude")
     args: ["-p", "${prompt}"]
-    timeout: 30s
-    cache: { ttl: 10m, storage: "disk" }
+    timeout: 5m
+    cache: { ttl: 7d, storage: "disk" }
 }
 
-prompt Revise(draft: string, feedback: string) {
+tool Releases {
+    // Writing the same manifest twice is harmless, so a resumed Publish is safe.
+    publish(version: string, artifacts: string[]): bool {
+        dir.create("dist")
+
+        var manifest = json.stringify({version: version, artifacts: artifacts})
+
+        return fs.write("dist/${version}.json", manifest)
+    }
+}
+
+partial workflow Release stage Ship {
+    /// The channel that announces the release. Asked for when shipping starts.
+    input channel: string
+
+    step Notes timeout 10m {
+        var artifacts = base.artifacts.join(", ")
+        var ask = "Write release notes for ${base.version}. Artifacts: ${artifacts}"
+
+        base.notes = Writer.run(prompt: ask).trim()
+    }
+
+    step Approve {
+        /// true publishes the release; false stops before anything is published.
+        var go = pause(
+            "Publish ${base.version} and announce it on ${channel}?",
+            decision: bool
+        )
+
+        if (!go) {
+            fail("release ${base.version} was not approved")
+        }
+    }
+
+    step Publish timeout 5m {
+        Releases.publish(base.version, base.artifacts)
+        log("announced ${base.version} on ${channel}")
+
+        goto Done
+    }
+}</code></pre></figure></div></div>
+<h3>What to notice</h3><ul><li>One file holds the <code>entry step</code>: that fragment is the base. The others read and write its state as <code>base.version</code> and <code>base.attempts</code>, and lint checks that the base declares each name.</li><li><code>goto Build</code> restarts the phase at its first step; <code>goto Ship</code> hands off to the next phase by name, not to one of its steps, so the build file does not depend on how shipping begins.</li><li><code>input channel</code> sits in the Ship fragment, so it belongs to that stage: the run pauses on entering the stage until the value is given, as the first resume below shows.</li><li>The rebuild cycle is bounded by <code>base.attempts &lt; 3</code>. Every backward <code>goto</code> needs a counter like this one.</li><li><code>Releases.publish</code> overwrites the same manifest, so a resumed <code>Publish</code> is safe. <code>mhl run release.mh --resume --from Build</code> would redo the whole build phase of a stopped run.</li><li>In a test, <code>Name.run(decisions: [...])</code> lists the gate step twice in <code>executed</code>: once when it pauses, once when it runs with the decision.</li></ul>
+<h3>Run it</h3>
+<figure class="code term short"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ export BUILD_CMD=true TEST_CMD=true NOTES_CMD=echo   # stand-ins for make and the model
+$ mhl test release.mh
+✓ release.mh :: release — 10 passed, 0 failed, 0 incomplete
+$ mhl run release.mh --input version=3.6.0
+session: a53cac0061daea4345ebb0a1f6d31edd
+step: Start
+step: Compile
+step: Verify
+executed 3 step(s)
+"Release" paused (resume with --resume): awaiting inputs for stage "Ship": channel
+awaiting inputs for stage "Ship": channel — resume with --resume --input channel=&lt;value&gt;
+$ mhl run release.mh --resume --input channel=#releases
+session: a53cac0061daea4345ebb0a1f6d31edd
+step: Notes
+step: Approve
+resumed pipeline "Release"; skipped 3 completed step(s)
+executed 2 step(s)
+"Release" paused (resume with --resume): Publish 3.6.0 and announce it on #releases?
+awaiting a decision of type bool at "Approve": resume with --resume --decision '&lt;json&gt;'
+decision: go — true publishes the release; false stops before anything is published.
+decision schema: {"description":"true publishes the release; false stops before anything is published.","title":"bool","type":"boolean"}
+$ mhl run release.mh --resume --decision true
+session: a53cac0061daea4345ebb0a1f6d31edd
+step: Approve
+step: Publish
+announced 3.6.0 on #releases
+step: Done
+resumed pipeline "Release"; skipped 1 completed step(s)
+executed 3 step(s)
+$ cat dist/3.6.0.json
+{"artifacts":["mhl-3.6.0-darwin-arm64.tar.gz","mhl-3.6.0-linux-amd64.tar.gz","mhl-3.6.0-windows-amd64.tar.gz"],"version":"3.6.0"}</code></pre></figure>
+</section>
+
+<section id="data-report">
+<h2><span class="num">05 · extension data · memory · http</span>Build a weekly report from a SQLite database</h2>
+<p class="scenario">Every Monday a support lead wants last week's numbers and a short summary. Tickets live in a SQLite database. The workflow queries it read-only, asks a model for three sentences, writes a Markdown report, posts it to Slack when a webhook is configured, and appends an audit record.</p>
+<div class="pills"><a class="pill" href="tour.html#extensions"><code>extension data … from "mhl.data.sqlite"</code></a><a class="pill" href="tour.html#state"><code>memory jsonl</code></a><a class="pill" href="tour.html#extensions"><code>http.post</code></a><a class="pill" href="tour.html#safety"><code>env(…, sensitive: true)</code></a><a class="pill" href="tour.html#extensions"><code>fs · dir · time</code></a></div>
+<figure class="code short"><div class="code-head"><span class="file">report.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="ex-data-report.mh">extension data Support from "mhl.data.sqlite" {
+    path: env("SUPPORT_DB", "support.sqlite")
+    read_only: true
+    statement_timeout_ms: 5000
+}
+
+memory Audit {
+    type: "jsonl"
+    path: ".mhl/report-audit.jsonl"
+}
+
+agent Analyst {
+    command: env("ANALYST_CMD", "claude")
+    args: ["-p", "${prompt}"]
+    timeout: 3m
+    cache: { ttl: 1d, storage: "disk" }
+}
+
+prompt Highlights(stats: string, stale: string) {
     """
-    Revise the draft using the review notes. Return only the revised draft.
-
-    &lt;draft&gt;
-    ${draft}
-    &lt;/draft&gt;
-
-    &lt;review_notes&gt;
-    ${feedback}
-    &lt;/review_notes&gt;
+    Write the three-sentence summary at the top of a weekly support report.
+    Use only these numbers, and name the team that needs attention, if any.
+    &lt;per_team&gt;${stats}&lt;/per_team&gt;
+    &lt;oldest_open&gt;${stale}&lt;/oldest_open&gt;
     """
 }
 
-prompt Review(draft: string, lens: string) {
-    """
-    Review the draft for ${lens}. Return concise, actionable feedback.
+tool Report {
+    table(rows: any[]): string {
+        var lines = ["| Team | Opened | Closed | CSAT |", "|---|---:|---:|---:|"]
 
-    &lt;draft&gt;
-    ${draft}
-    &lt;/draft&gt;
-    """
+        for (var r in rows) {
+            var csat = r.csat ?? "–"
+            lines = lines.append("| ${r.team} | ${r.opened} | ${r.closed} | ${csat} |")
+        }
+
+        return lines.join("\n")
+    }
+
+    stale(rows: any[]): string -&gt; rows
+        .map((r) -&gt; "- #${r.id} ${r.subject} (${r.team}, opened ${r.opened_at})")
+        .join("\n")
 }
 
-/// Refine a draft over at most three rounds of parallel review.
-loop pipeline Refine max 3 {
-    mem draft = "A first draft."
-    mem feedback = ""
+/// Builds the weekly support report from the ticket database
+/// and posts it to the team channel.
+workflow WeeklyReport {
+    /// First day covered, as YYYY-MM-DD. Empty means the last seven days.
+    input since: string = ""
+    /// Folder the Markdown report is written to.
+    input out_dir: string = "reports"
 
-    output: { draft }
+    var per_team = []
+    var oldest = []
+    var summary = ""
+    var path = ""
 
-    step Improve timeout 45s {
-        self.draft = Writer.run(
-            prompt: Revise(draft: draft, feedback: feedback)
+    output: {
+        path: path
+        teams: per_team.size()
+    }
+
+    // Read-only queries; the values are bound to ?1, never spliced into the SQL.
+    step Query timeout 1m {
+        self.per_team = Support.query(
+            """
+            SELECT team, COUNT(*) AS opened, SUM(closed_at IS NOT NULL) AS closed,
+                   ROUND(AVG(csat), 2) AS csat
+            FROM tickets
+            WHERE opened_at &gt;= COALESCE(NULLIF(?1, ''), date('now', '-7 days'))
+            GROUP BY team
+            ORDER BY opened DESC
+            """,
+            since
+        )
+
+        self.oldest = Support.query(
+            """
+            SELECT id, subject, team, opened_at
+            FROM tickets
+            WHERE closed_at IS NULL
+            ORDER BY opened_at
+            LIMIT 5
+            """
         )
     }
 
-    step Review timeout 45s {
-        const lenses = ["clarity", "consistency"]
+    step Summarize timeout 5m {
+        var stats = json.stringify(per_team)
+        var stale = json.stringify(oldest)
 
-        spawn checks concurrency 2 = Writer.run(
-            prompt: Review(draft: draft, lens: lens)
-        ) for lens in lenses
-        wait checks timeout 40s
-
-        self.feedback = checks.map((check) -&gt; check.result).join("\n")
+        self.summary = Analyst
+            .run(prompt: Highlights(stats: stats, stale: stale))
+            .trim()
     }
-}</code></pre>
-          <div class="terminal-line"><span aria-hidden="true">$</span><code>mhl run refine.mh --format json</code></div>
-        </div>
-        <p class="example-caption"><span data-pt="A execução usa Claude CLI autenticado e guarda as respostas em cache local por 10 minutos. Use --dry-run para inspecionar o plano ou defina MHL_WRITER_CMD como echo para exercitar o fluxo localmente.">The run uses an authenticated Claude CLI and caches responses locally for 10 minutes. Use --dry-run to inspect the plan or set MHL_WRITER_CMD to echo to exercise the flow locally.</span></p>
-      </div>
-      </article>
+
+    step Write timeout 30s {
+        dir.create(out_dir)
+        var day = time.format(time.now(), "yyyy-MM-dd")
+        self.path = fs.join(out_dir, "support-${day}.md")
+
+        var sections = [
+            "# Weekly support report",
+            summary,
+            Report.table(per_team),
+            "## Oldest open tickets",
+            Report.stale(oldest)
+        ]
+
+        fs.write(path, "${sections.join("\n\n")}\n")
+    }
+
+    // A resume after a failed post repeats this step,
+    // so the channel may see the link twice.
+    step Post timeout 1m {
+        var webhook = env("SLACK_WEBHOOK_URL", "", sensitive: true)
+
+        if (webhook == "") {
+            log.warn("SLACK_WEBHOOK_URL is not set; the report stays at ${path}")
+        } else {
+            var body = {text: "${summary}\n${path}"}
+            var res = http.post(url: webhook, body: body, timeout: 30s)
+
+            if (!res.ok) {
+                fail("Slack returned HTTP ${res.status}")
+            }
+        }
+
+        Audit.append({report: path, teams: per_team.size(), since: since})
+    }
+}
+
+test weekly_report {
+    describe renders_a_markdown_table {
+        var table = Report.table([
+            {team: "Billing", opened: 12, closed: 10, csat: 4.6},
+            {team: "Technical", opened: 7, closed: 7, csat: null}
+        ])
+
+        is_true(table.contains("| Billing | 12 | 10 | 4.6 |"))
+        is_true(table.contains("| Technical | 7 | 7 | – |"))
+    }
+
+    describe lists_stale_tickets {
+        var stale = Report.stale([
+            {id: 7, subject: "SSO broken", team: "Technical", opened_at: "2026-11-28"}
+        ])
+
+        are_equal(stale, "- #7 SSO broken (Technical, opened 2026-11-28)")
+    }
+}</code></pre></figure>
+<h3>What to notice</h3><ul><li><code>extension data Support from "mhl.data.sqlite"</code> is answered by an official package, installed once per project. <code>read_only: true</code> refuses anything but queries, and values are bound to <code>?1</code>, never spliced into the SQL text.</li><li>The webhook URL is a secret even though its name does not look like one, so it is read with <code>sensitive: true</code> and masked in every log and checkpoint.</li><li><code>http.post</code> returns a non-2xx status as a value, so the step checks <code>.ok</code> and fails with the status itself.</li><li><code>Post</code> is not idempotent. The comment above it says what a resume repeats, which is the question every step with an effect should answer.</li><li><code>memory Audit</code> with <code>type: "jsonl"</code> stamps each record with a time. The tests cover the rendering; the queries run against a real database under <code>mhl run</code>.</li></ul>
+<h3>Run it</h3>
+<p>The database below was created with the <code>sqlite3</code> shell and seven tickets.</p>
+<figure class="code"><div class="code-head"><span class="tag">tickets table</span></div><pre><code class="language-sql">CREATE TABLE tickets (
+    id INTEGER PRIMARY KEY, subject TEXT, team TEXT,
+    opened_at TEXT, closed_at TEXT, csat REAL
+);</code></pre></figure>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl extension install mhl.data.sqlite
+$ mhl test report.mh
+✓ report.mh :: weekly_report — 3 passed, 0 failed, 0 incomplete
+$ ANALYST_CMD=echo mhl run report.mh --input since=2026-12-01
+session: 574ea7cf9d583fb9b85a689d33a2d76d
+step: Query
+step: Summarize
+step: Write
+step: Post
+[WARN] SLACK_WEBHOOK_URL is not set; the report stays at reports/support-2026-12-09.md
+executed 4 step(s)
+$ cat .mhl/report-audit.jsonl
+{"value":{"report":"reports/support-2026-12-09.md","since":"2026-12-01","teams":2},"ts":"2026-12-09T01:42:20Z"}</code></pre></figure>
+<figure class="code term"><div class="code-head"><span class="tag">the report, after the model's summary</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ sed -n "/^|/,\$p" reports/*.md
+| Team | Opened | Closed | CSAT |
+|---|---:|---:|---:|
+| Technical | 3 | 2 | 3.5 |
+| Billing | 3 | 2 | 4.5 |
+
+## Oldest open tickets
+
+- #104 SSO login loop (Technical, opened 2026-11-28)
+- #103 Change plan (Billing, opened 2026-12-04)
+- #107 Export to CSV (Technical, opened 2026-12-06)</code></pre></figure>
+</section>
+
+<section id="research">
+<h2><span class="num">06 · model engine · tools: · MCP inside a tool</span>A research assistant that decides what to read</h2>
+<p class="scenario">Ask a question about a codebase and get an answer that cites what it read. Here the model chooses what to look at: it can search the code, read files and fetch documentation pages, and mhl runs each of those tool calls on its behalf, with typed arguments.</p>
+<div class="pills"><a class="pill" href="tour.html#agents"><code>extension model … from "mhl.model.anthropic"</code></a><a class="pill" href="tour.html#agents"><code>engine: Claude</code></a><a class="pill" href="tour.html#agents"><code>tools: [Web.fetch, …]</code></a><a class="pill" href="tour.html#extensions"><code>extension mcp</code></a><a class="pill" href="tour.html#safety"><code>guard: output</code></a><a class="pill" href="tour.html#contracts"><code>workflow X(q: Question): Answer</code></a></div>
+<figure class="code short"><div class="code-head"><span class="file">research.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="ex-research.mh">type Question = { question: string }
+type Answer = { answer: string, sources: string[] }
+
+extension model Claude from "mhl.model.anthropic" {
+    api_key: env("ANTHROPIC_API_KEY")
+    model: "claude-opus-5-5"
+    max_turns: 12
+    effort: "medium"
+}
+
+// The reference MCP fetch server, started on first use.
+extension mcp Fetch from "mhl.mcp" {
+    transport: "stdio"
+    command: "uvx"
+    args: ["mcp-server-fetch"]
+}
+
+tool Web {
+    /// Fetches a public https page and returns it as Markdown,
+    /// at most 20,000 characters.
+    fetch(url: string): string {
+        if (!url.starts_with("https://")) {
+            fail("only https URLs can be fetched")
+        }
+
+        return self.text(Fetch.call("fetch", {url: url, max_length: 20000}))
+    }
+
+    // An MCP result is {content: [{type, text}, ...]}; keep its text parts.
+    internal text(result: any): string -&gt; (result?.content ?? [])
+        .filter((c) -&gt; c.type == "text")
+        .map((c) -&gt; c.text)
+        .join("\n")
+}
+
+tool Code {
+    /// Searches the repository for a regular expression.
+    /// Returns up to 3 matches per file as path:line:text.
+    search(pattern: string): string {
+        var argv = ["rg", "--line-number", "--max-count", "3", "--", pattern, "."]
+        var res = cmd.exec(argv, timeout: 20s)
+
+        // rg exits 1 when nothing matches and 2 on an error.
+        if (res.exit_code == 1) {
+            return "no matches"
+        }
+
+        if (res.exit_code != 0) {
+            fail("search failed: ${res.stderr.trim()}")
+        }
+
+        return res.stdout
+    }
+
+    /// Reads one file of the repository,
+    /// given its path relative to the repository root.
+    read(path: string): string {
+        if (path.starts_with("/") || path.contains("..")) {
+            fail("only paths inside the repository can be read")
+        }
+
+        return fs.read(path)
+    }
+}
+
+tool Cite {
+    has_sources(text: string) -&gt; {
+        if (!text.contains("Sources:")) {
+            return { ok: false, reason: "the answer lists no sources" }
+        }
+
+        return true
+    }
+
+    // The lines after the last "Sources:", without bullets or blanks.
+    sources(text: string): string[] {
+        var parts = text.split("Sources:")
+
+        return parts[parts.size() - 1]
+            .split("\n")
+            .map((line) -&gt; line.trim().replace("- ", ""))
+            .filter((line) -&gt; !line.is_empty())
+    }
+}
+
+// The model decides what to read; mhl runs each tool call,
+// checks its arguments and redacts the result.
+agent Researcher {
+    engine: Claude
+    tools: [Web.fetch, Code.search, Code.read]
+    timeout: 10m
+    retry: {
+        max_attempts: 2,
+        delay: 5s,
+        retry_on: [500, 503, "timeout", "rate_limit", "guardrail"]
+    }
+    cache: { ttl: 1d, storage: "disk" }
+    guard: { output: [Cite.has_sources] }
+}
+
+prompt Brief(question: string) {
+    """
+    Answer the question about this repository. Look things up with your tools before
+    answering: search the code, read the files you cite, and fetch documentation
+    pages when the code is not enough. Say so when the sources do not settle it.
+    End with a line "Sources:" followed by one path or URL per line.
+    &lt;question&gt;${question}&lt;/question&gt;
+    """
+}
+
+/// Answers a question about the current repository, citing the files and pages it used.
+/// Read-only: its tools read files and fetch pages, and never write.
+workflow Research(q: Question): Answer {
+    var answer = ""
+    var sources = []
+
+    output: {
+        answer: answer
+        sources: sources
+    }
+
+    step Investigate timeout 15m {
+        self.answer = Researcher.run(prompt: Brief(question: q.question)).trim()
+    }
+
+    step ListSources {
+        self.sources = Cite.sources(answer)
+    }
+}
+
+test research {
+    describe extracts_the_sources {
+        var text = [
+            "Checkpoints are written per step.",
+            "",
+            "Sources:",
+            "- internal/engine/runtime/runner.go",
+            "- https://example.com/docs",
+            ""
+        ].join("\n")
+
+        are_equal(
+            Cite.sources(text),
+            ["internal/engine/runtime/runner.go", "https://example.com/docs"]
+        )
+    }
+
+    describe refuses_an_answer_without_sources {
+        are_equal(Cite.has_sources("Trust me.").ok, false)
+    }
+
+    describe keeps_only_the_text_of_an_mcp_result {
+        var result = {
+            content: [{type: "text", text: "# Title"}, {type: "image", data: "…"}]
+        }
+
+        are_equal(Web.text(result), "# Title")
+    }
+
+    describe never_reads_outside_the_repository {
+        var message = ""
+
+        try {
+            Code.read("../secrets.env")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("inside the repository"))
+    }
+}</code></pre></figure>
+<h3>What to notice</h3><ul><li><code>engine: Claude</code> names the <code>extension model</code> declaration, and <code>tools:</code> lists exactly three methods. The model sees them as <code>Web-fetch</code>, <code>Code-search</code> and <code>Code-read</code>, described by their <code>///</code> lines.</li><li>The MCP fetch server is not handed to the model directly. <code>Web.fetch</code> wraps it, so the workflow decides what is allowed (https only) and what comes back (the text parts only).</li><li>Tool arguments come from a model, so they are untrusted input: <code>Code.read</code> refuses absolute paths and <code>..</code>, and <code>Code.search</code> passes the pattern as one argv element after <code>--</code>.</li><li>The output guard demands a <code>Sources:</code> section. With <code>retry_on: ["guardrail"]</code> an answer without one is asked for again, and a refused answer is never cached.</li><li><code>internal text(...)</code> is callable from this file's tests but is never offered to the model, even if the agent listed the whole <code>Web</code> tool.</li></ul>
+<h3>Run it</h3>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl extension install mhl.model.anthropic
+$ mhl extension install mhl.mcp
+$ mhl test research.mh
+✓ research.mh :: research — 4 passed, 0 failed, 0 incomplete
+$ mhl run research.mh --dry-run --input question="Where are checkpoints written?"
+workflow Research  (research.mh)
+  steps (2):
+     1. Investigate  (timeout 15m)
+     2. ListSources
+  inputs:
+    [x] question: string
+  checkpoint: enabled (per_step, ttl 30d)
+  output: explicit projection declared
+dry-run: validated parse, imports, lint and the input contract (names and declared value types), and projected the static step plan. No step ran, no agent or tool was called, and any branching that depends on a step's output is not evaluated.</code></pre></figure>
+<h3>What the model sees</h3>
+<p>To show the tool loop without spending an API call, this run pointed the engine at a local stand-in for the Messages API (<code>base_url: "http://127.0.0.1:18899"</code>) that asks for one <code>Code-search</code> and then answers. Everything else is the real runtime and the real <code>mhl.model.anthropic</code> package.</p>
+<div class="tabs"><div class="tablist" role="tablist" aria-label="Model exchange"><button role="tab" aria-selected="true" aria-controls="res-events">jsonl events</button><button role="tab" aria-selected="false" aria-controls="res-tools">tools the model sees</button><button role="tab" aria-selected="false" aria-controls="res-turns">the tool turn</button></div><div class="tabpanel active" id="res-events" role="tabpanel"><figure class="code term short"><div class="code-head"><span class="tag">mhl run --format jsonl</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ ANTHROPIC_API_KEY=… mhl run research.mh --input question="Where are checkpoints written?" --format jsonl --no-cache
+# timestamps removed; the long permission notice is cut at …
+{"text":"session: f77efc37a892c8680599d591a557eaec","type":"log"}
+{"pipeline":"Research","session":"f77efc37a892c8680599d591a557eaec","steps":["Investigate","ListSources"],"type":"run_start"}
+{"text":"step: Investigate","type":"log"}
+{"index":1,"step":"Investigate","total":2,"type":"step_start"}
+{"text":"extension \"mhl.model.anthropic\": manifest declares OS-level permissions (network/filesyste …","type":"log"}
+{"agent":"Researcher","check":"Cite.has_sources","ms":0,"ok":true,"phase":"output","step":"Investigate","type":"guard"}
+{"index":1,"ms":32,"status":"ok","step":"Investigate","type":"step_end"}
+{"text":"step: ListSources","type":"log"}
+{"index":2,"step":"ListSources","total":2,"type":"step_start"}
+{"index":2,"ms":0,"status":"ok","step":"ListSources","type":"step_end"}
+{"executed":["Investigate","ListSources"],"file":"research.mh","ok":true,"pipeline":"Research","session":"f77efc37a892c8680599d591a557eaec","type":"result","vars":{"answer":"Checkpoints are written after every step by saveCheckpoint.\n\nSources:\n- internal/engine/runtime/checkpoint.go","sources":["internal/engine/runtime/checkpoint.go"]}}</code></pre></figure></div><div class="tabpanel" id="res-tools" role="tabpanel"><figure class="code short"><div class="code-head"><span class="tag">tools in the first request to the Messages API</span></div><pre><code class="language-json">[
+  {
+    "input_schema": {
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "Web-fetch",
+    "description": "Fetches a public https page and returns it as Markdown, at most 20,000 characters."
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "pattern": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pattern"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "Code-search",
+    "description": "Searches the repository for a regular expression. Returns up to 3 matches per file as path:line:text."
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "Code-read",
+    "description": "Reads one file of the repository, given its path relative to the repository root."
+  }
+]</code></pre></figure></div><div class="tabpanel" id="res-turns" role="tabpanel"><figure class="code short"><div class="code-head"><span class="tag">messages in the second request: the model asked, mhl ran Code.search</span></div><pre><code class="language-json">[
+  {
+    "content": [
+      {
+        "text": "Answer the question about this repository. Look things up with your to …",
+        "type": "text"
+      }
+    ],
+    "role": "user"
+  },
+  {
+    "content": [
+      {
+        "id": "toolu_1",
+        "input": {
+          "pattern": "saveCheckpoint"
+        },
+        "name": "Code-search",
+        "type": "tool_use"
+      }
+    ],
+    "role": "assistant"
+  },
+  {
+    "content": [
+      {
+        "tool_use_id": "toolu_1",
+        "is_error": false,
+        "content": [
+          {
+            "text": "./internal/engine/runtime/checkpoint.go:3:// saveCheckpoint writes the run state after each step.\n./internal/engine/runtime/checkpoint.go:4:func saveCheckpoint() {}\n",
+            "type": "text"
+          }
+        ],
+        "type": "tool_result"
+      }
+    ],
+    "role": "user"
+  }
+]</code></pre></figure></div></div>
+</section>
+
+<section id="eval">
+<h2><span class="num">07 · eval · scorers · LLM judge · baseline</span>Measure the support desk before changing a prompt</h2>
+<p class="scenario">The tests in example 02 prove the control flow. They cannot tell you whether a new prompt writes worse replies. This eval runs the support desk over fixed tickets, three times each, scores routing, holding and reply quality, and fails when a score drops below its threshold or below the one recorded on main.</p>
+<div class="pills"><a class="pill" href="tour.html#evals"><code>eval</code></a><a class="pill" href="tour.html#evals"><code>score: (c, run) -&gt; …</code></a><a class="pill" href="tour.html#evals"><code>Tool.method scorer</code></a><a class="pill" href="tour.html#evals"><code>threshold</code></a><a class="pill" href="tour.html#evals"><code>mhl eval --baseline</code></a><a class="pill" href="tour.html#workflows"><code>import {…} from</code></a></div>
+<figure class="code"><div class="code-head"><span class="file">desk.eval.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="ex-support/desk.eval.mh">import {HandleTicket} from "desk.mh"
+
+// Grades each drafted reply. A scorer may call a model: here, a cheap judge.
+agent Judge {
+    command: env("JUDGE_CMD", "claude")
+    args: ["-p", "${prompt}"]
+    timeout: 1m
+}
+
+prompt Polite(reply: string) {
+    """
+    Answer yes or no. Is this a polite support reply
+    that promises no refund or date?
+    ${reply}
+    """
+}
+
+tool Rubric {
+    // 1 when the judge answers yes, 0 otherwise; a run that failed earns nothing.
+    reply(c: object, run: object): number {
+        if (!run.ok || run.output == null) {
+            return 0
+        }
+
+        var verdict = Judge.run(prompt: Polite(reply: run.output.reply))
+
+        return if (verdict.trim().to_lower().starts_with("yes")) 1 else 0
+    }
+}
+
+/// How well HandleTicket routes, holds and answers a fixed set of tickets.
+eval DeskQuality {
+    workflow: HandleTicket
+    cases: [
+        {
+            id: "double-charge",
+            input: { id: "E-1", subject: "Charged twice", body: "I was charged twice." },
+            expected: { team: "Billing", held: false }
+        },
+        {
+            id: "refund",
+            input: { id: "E-2", subject: "Refund", body: "Where is my refund?" },
+            expected: { team: "Billing", held: false }
+        },
+        {
+            id: "sso",
+            input: { id: "E-3", subject: "Cannot sign in", body: "SSO login loops." },
+            expected: { team: "Technical", held: false }
+        },
+        {
+            id: "outage",
+            input: { id: "E-4", subject: "Outage", body: "Every request returns 500." },
+            decisions: [{ send: true }],
+            expected: { team: "Technical", held: true }
+        },
+        {
+            id: "vague",
+            input: { id: "E-5", subject: "Question", body: "How do I add a teammate?" },
+            expected: { team: "decided by Dispatcher", held: false }
+        }
+    ]
+    repeat: 3
+    concurrency: 4
+    score: {
+        team: (c, run) -&gt; run.ok &amp;&amp; run.output.team == c.expected.team
+        held: (c, run) -&gt; run.executed.contains("Approve") == c.expected.held
+        reply: Rubric.reply
+        fast: (c, run) -&gt; run.ms &lt; 60000
+    }
+    threshold: { team: 0.95, held: 1, reply: 0.8 }
+}</code></pre></figure>
+<h3>What to notice</h3><ul><li>The eval sits beside <code>desk.mh</code> and imports the workflow, which <code>desk.mh</code> marks <code>export</code>. <code>mhl run</code>, <code>mhl test</code> and <code>mhl serve</code> ignore <code>eval</code> declarations, so the server above still publishes one tool.</li><li><code>decisions</code> in a case answers the gate, so urgent tickets run to the end and <code>held</code> can check that they stopped at <code>Approve</code>.</li><li><code>reply</code> is an LLM judge: a scorer may call an agent. It checks <code>run.ok</code> first, so a failed run earns nothing.</li><li><code>repeat: 3</code> exposes nondeterminism as <code>variation</code>. Agents skip their <code>cache:</code> under <code>mhl eval</code> unless you pass <code>--cache</code>, so every repeat is a real call.</li><li>Cases usually live in a JSON Lines file beside the eval, <code>cases: "desk.cases.jsonl"</code>; lint fails when that file is missing. One case per line:</li></ul>
+<figure class="code"><div class="code-head"><span class="tag">desk.cases.jsonl</span></div><pre><code class="language-json">{"id": "double-charge", "input": {"id": "E-1", "subject": "Charged twice", "body": "I was charged twice."}, "expected": {"team": "Billing", "held": false}}
+{"id": "outage", "input": {"id": "E-4", "subject": "Outage", "body": "Every request returns 500."}, "decisions": [{"send": true}], "expected": {"team": "Technical", "held": true}}</code></pre></figure>
+<h3>Run it</h3>
+<p>The support model, the decider and the judge are stand-ins here. <code>eager.sh</code> plays a revised prompt that makes billing replies promise a refund date, and the judge rejects those. The second command exits 1, which is what fails the CI job.</p>
+<div class="grid grid-2"><figure class="code tight"><div class="code-head"><span class="file">dispatch.sh</span></div><pre><code class="language-sh">#!/bin/sh
+# Stand-in decider: names the agent for a ticket no keyword matched.
+echo Technical</code></pre></figure><figure class="code tight"><div class="code-head"><span class="file">judge.sh</span></div><pre><code class="language-sh">#!/bin/sh
+# Stand-in judge: rejects a reply that promises a date.
+case "$2" in *"by Friday"*) echo no ;; *) echo yes ;; esac</code></pre></figure><figure class="code tight"><div class="code-head"><span class="file">eager.sh</span></div><pre><code class="language-sh">#!/bin/sh
+# Stand-in for a revised prompt that makes billing replies promise a date.
+case "$2" in
+  *"charged twice"*|*"my refund"*) echo "So sorry! Your refund will arrive by Friday." ;;
+  *) echo "Thanks for reporting this. We are looking into it." ;;
+esac</code></pre></figure></div>
+<figure class="code term short"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ export DISPATCH_CMD=./dispatch.sh JUDGE_CMD=./judge.sh   # stand-ins for the decider and the judge
+# On main: SUPPORT_CMD=echo stands in for the support model. Record a baseline.
+$ SUPPORT_CMD=echo mhl eval desk.eval.mh -o main.json
+eval DeskQuality (HandleTicket) — 5 case(s) × 3 run(s), 24ms
+  team   1.00   variation 0.00   threshold 0.95   ✓
+  held   1.00   variation 0.00   threshold 1.00   ✓
+  reply  1.00   variation 0.00   threshold 0.80   ✓
+  fast   1.00   variation 0.00   ✓
+1 eval(s), 0 failed, in 31ms
+# On a branch whose new prompt makes billing replies promise a date:
+$ SUPPORT_CMD=./eager.sh mhl eval desk.eval.mh --baseline main.json --tolerance 0.05
+eval DeskQuality (HandleTicket) — 5 case(s) × 3 run(s), 29ms
+  team   1.00   variation 0.00   threshold 0.95   baseline 1.00 (+0.00)   ✓
+  held   1.00   variation 0.00   threshold 1.00   baseline 1.00 (+0.00)   ✓
+  reply  0.60   variation 0.00   threshold 0.80   baseline 1.00 (-0.40)   ✗ below threshold
+  fast   1.00   variation 0.00   baseline 1.00 (+0.00)   ✓
+1 eval(s), 1 failed, in 35ms
+mhl: 1 eval(s) failed</code></pre></figure>
+<p>In CI:</p>
+<figure class="code term"><div class="code-head"><span class="tag">ci</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">mhl eval evals/ -o main.json                            # on main: record a baseline
+mhl eval evals/ --baseline main.json --tolerance 0.05   # on a branch: fail on a regression
+mhl eval evals/ --eval DeskQuality --repeat 1 --cache   # tune scorers without new model calls</code></pre></figure>
+</section>
+
+<section id="checked">
+<h2><span class="num">How these were checked</span>Every program here runs</h2>
+<p>Each program on this page is a <code>data-example</code> block that <code>examples.test.cjs</code> extracts, lints with <code>mhl lint</code>, and, when it declares a <code>test</code>, runs with <code>mhl test</code>. The test swaps each model CLI for <code>echo</code> or <code>true</code> through the variables the agents read, which is the same technique the programs' own tests rely on.</p>
+<figure class="code term"><div class="code-head"><span class="tag">from the repository root</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ MHL_BIN=/abs/path/to/mhl node --test docs/site/examples.test.cjs</code></pre></figure>
+<p>The outputs were captured on December 8, 2026, from a build of the runtime at the 3.5.1 line, with the stand-in commands shown beside each run. Session ids, run ids and times are whatever those runs produced; lines cut for length end in <code>…</code>.</p>
+<ul>
+  <li>Programs that use an official package (<code>mhl.data.sqlite</code>, <code>mhl.model.anthropic</code>, <code>mhl.mcp</code>) were linted and run with the package installed. Without it, <code>mhl lint</code> warns and names the install command.</li>
+  <li>Want to run them in the browser? The <a class="link" href="playground-en.html">playground</a> has smaller versions of most of these patterns.</li>
+</ul>
+</section>
+  </div>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div><a class="brand" href="index.html"><img src="assets/mhl-logo.png" alt="" width="30" height="30"><div><b>MHL</b><span>Meta-Harness Language</span></div></a><p style="margin-top:14px">A typed language and runtime for AI agent workflows. MIT licensed.</p></div>
+      <div><h4>Learn</h4><ul><li><a href="tour.html">Language tour</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="examples.html">Examples</a></li><li><a href="playground-en.html">Playground</a></li></ul></div>
+      <div><h4>Reference</h4><ul><li><a href="reference.html">Language at a glance</a></li><li><a href="reference.html#stdlib">Standard library</a></li><li><a href="reference.html#cli">CLI</a></li><li><a href="Docs-Reference.dc.html">Full specification</a></li></ul></div>
+      <div><h4>Guides</h4><ul><li><a href="Docs-Servers.dc.html">Serving workflows</a></li><li><a href="Docs-Studio.dc.html">mhl studio</a></li><li><a href="Docs-Extensions.dc.html">Writing extensions</a></li><li><a href="why-mhl.html">Why MHL</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a></li><li><a href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">Changelog ↗</a></li><li><a href="benchmark-en.html">Benchmark</a></li><li><a href="download.html">Downloads</a></li></ul></div>
     </div>
-  </main>
-  <footer class="container site-footer">
-    <a class="footer-brand" href="index.html">MHL <span>Meta-Harness Language</span></a>
-    <a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a>
-  </footer>
-  <div id="copy-status" class="visually-hidden" role="status"></div>
+  </div>
+</footer>
 </body>
 </html>

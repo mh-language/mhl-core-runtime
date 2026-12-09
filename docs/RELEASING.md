@@ -56,7 +56,7 @@ The packages' first bundle from this repository has no `packages-v*` tag to comp
 
 - [ ] On `main`, clean tree, `git pull`. Every change is committed **and pushed**: the scripts compare `HEAD` with `origin/main`.
 - [ ] `## Unreleased` in the product's `CHANGELOG.md` lists everything user-visible. Its section becomes the release notes.
-- [ ] Docs reflect the change. The language reference is `docs/site/`, deployed on push by `page.yml`. Skills pass: `MHL=src/mhl-runtime/dist/mhl skills/check.sh`. The copy that `mhl init` embeds in the binary (`src/mhl-runtime/internal/scaffold/skills`) matches `skills/`. After editing a skill, run `make sync-skills` in `src/mhl-runtime` and commit the result; otherwise `make test` fails, and with it `release.sh`.
+- [ ] Docs reflect the change. The language reference is `docs/site/`, deployed on push by `page.yml`. A language release also updates the two hand-written versions there: the hero eyebrow of `index.html` and the *Latest* column of `ecosystem.html#releases`. Skills pass: `MHL=src/mhl-runtime/dist/mhl skills/check.sh`. The copy that `mhl init` embeds in the binary (`src/mhl-runtime/internal/scaffold/skills`) matches `skills/`. After editing a skill, run `make sync-skills` in `src/mhl-runtime` and commit the result; otherwise `make test` fails, and with it `release.sh`.
 
 ## 1. Language — `vX.Y.Z`
 

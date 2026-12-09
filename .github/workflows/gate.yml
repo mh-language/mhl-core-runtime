@@ -69,6 +69,13 @@ jobs:
       - name: Functional test
         run: make functional-test
 
+      # Every complete program on the site's main pages, linted and tested
+      # with this build (docs/site/examples.test.cjs).
+      - name: Site examples
+        env:
+          MHL_BIN: ${{ github.workspace }}/src/mhl-runtime/dist/mhl
+        run: node --test ../../docs/site/examples.test.cjs
+
       - name: Cross-build (verify-release)
         run: make verify-release
 
@@ -136,7 +143,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: node --test playground.test.cjs
+      # Without MHL_BIN the checks that need the CLI skip; the Go job runs
+      # examples.test.cjs with the build.
+      - run: node --test *.test.cjs
 
   installers:
     name: Installer smoke (${{ matrix.os }})

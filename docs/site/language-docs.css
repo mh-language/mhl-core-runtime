@@ -1,4 +1,22 @@
-/* The language docs share the homepage's type, palette, header and code theme. */
+/* The guides (Docs-*.dc.html) sit on site.css: its tokens, header, footer, highlighting and
+   copy buttons. This file adds their layout and components, starting with the base (container,
+   code windows) they share. */
+.language-docs .container { width: min(var(--wrap), calc(100% - 48px)); margin-inline: auto; }
+.language-docs a { text-decoration: none; }
+.language-docs summary { cursor: pointer; }
+.language-docs .code-window { background: var(--code); color: var(--code-ink); border: 1px solid var(--code-line); border-radius: var(--radius); overflow: hidden; min-width: 0; }
+.language-docs .window-bar { display: flex; gap: 10px; align-items: center; padding: 9px 12px 9px 16px; border-bottom: 1px solid var(--code-line); color: var(--code-muted); background: var(--code-2); font: 12px var(--mono); }
+.language-docs .copy-button { margin-left: auto; color: var(--code-muted); background: transparent; border: 1px solid var(--code-line); border-radius: 6px; padding: 3px 9px; font: 11px var(--mono); }
+.language-docs .copy-button:hover { color: #fff; border-color: var(--code-muted); }
+.language-docs pre { margin: 0; overflow: auto; padding: 18px 20px; font: 13.5px/1.75 var(--mono); tab-size: 4; color-scheme: dark; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--code-muted) 45%, transparent) transparent; }
+.language-docs pre code { font: inherit; background: none; border: 0; padding: 0; }
+/* site.css keeps inline code on one line; a guide's prose, tables and command lists quote long
+   signatures and commands. */
+.language-docs :not(pre) > code { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .language-docs pre { font-size: 12px; padding: 14px 13px; }
+}
+
 .language-docs { font-size: 1rem; line-height: 1.72; }
 .language-docs [id] { scroll-margin-top: 12px; }
 .docs-nav-band { border-bottom: 1px solid var(--line); background: var(--panel); }
@@ -10,7 +28,7 @@
 .docs-intro-copy { min-width: 0; }
 .docs-intro .eyebrow { font-size: .8125rem; margin-bottom: 17px; }
 .docs-intro .eyebrow a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.docs-intro h1 { max-width: 12ch; font-size: clamp(2.8rem, 5vw, 4.35rem); margin-bottom: 18px; }
+.docs-intro h1 { max-width: 12ch; font-size: clamp(36px, 4.4vw, 54px); line-height: 1.1; letter-spacing: -.05em; margin-bottom: 16px; }
 .docs-lede { max-width: 46ch; color: var(--muted); font-size: 1.0625rem; margin-bottom: 23px; }
 .docs-search { display: flex; align-items: center; gap: 13px; min-height: 52px; padding-inline: 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
 .docs-search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -24,7 +42,7 @@
 .docs-shortcuts a:hover { background: var(--soft); color: var(--accent); }
 
 .docs-layout { display: grid; grid-template-columns: minmax(0, 224px) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 72px); align-items: start; border-top: 1px solid var(--line); }
-.docs-index { position: sticky; top: 104px; max-height: calc(100dvh - 125px); overflow: auto; scrollbar-width: thin; padding: 30px 10px 12px 0; }
+.docs-index { position: sticky; top: 84px; max-height: calc(100dvh - 100px); overflow: auto; scrollbar-width: thin; padding: 30px 10px 12px 0; }
 .docs-toc summary { cursor: pointer; font-size: .875rem; font-weight: 800; }
 .toc-group { margin-block: 18px 21px; }
 .toc-group p { color: var(--muted); font-size: .875rem; font-weight: 700; margin: 0 0 6px; }
@@ -126,14 +144,10 @@
 .docs-content .doc-table thead th {
   width: auto;
   border-bottom-width: 2px;
-  background: var(--soft);
-  color: var(--ink);
-  font-size: .875rem;
-  font-weight: 800;
 }
 .docs-content .doc-table thead th:first-child { width: var(--first-column); }
 .docs-content .doc-table thead th:nth-child(2) { width: var(--second-column); }
-.docs-content .doc-table tbody th { color: var(--ink); font-size: .9375rem; font-weight: 750; }
+.docs-content .doc-table tbody th { color: var(--ink); font: 750 .9375rem/1.6 var(--sans); text-transform: none; letter-spacing: 0; background: transparent; }
 .docs-content .doc-table td { color: var(--ink); }
 .docs-content .doc-table td:last-child { border-inline-start: 0; background: transparent; }
 .docs-content .doc-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--soft) 35%, var(--panel)); }
@@ -186,11 +200,11 @@
   }
 }
 
-.doc-note, .doc-warning { max-width: 75ch; padding: 10px 14px; margin: 10px 0; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 5px; background: var(--panel); }
+.doc-note, .doc-warning { padding: 10px 14px; margin: 10px 0; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 5px; background: var(--panel); }
 .doc-note summary { cursor: pointer; color: var(--ink); font-size: .9375rem; font-weight: 800; }
 .doc-note summary::marker { color: var(--accent); }
 .docs-content :is(.doc-note, .doc-warning) > p { margin: 8px 0 0; }
-.doc-warning { background: var(--soft); }
+.doc-warning { max-width: 75ch; background: var(--soft); }
 .docs-content .inline-code, .pipeline-anatomy > div, .cli-command { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.6fr); align-items: baseline; gap: 6px 18px; border-bottom: 1px solid var(--line); padding: 10px 0; }
 .docs-content .inline-code { grid-template-columns: 5ch minmax(0, 1fr); }
 .run-stack, .pipeline-anatomy, .cli-grid { margin-bottom: 20px; }

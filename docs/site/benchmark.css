@@ -1,3 +1,6 @@
+/* Benchmark report (benchmark.html, benchmark-en.html): builds on site.css. The <section>s come from
+   benchmark/report.py --site; a few of their class names (.note, .legend) mean something else in
+   site.css, so they are reset here. */
 .benchmark-report {
   --series-1: #2468b0;
   --series-2: #b95026;
@@ -28,12 +31,11 @@
   --chart-axis: #778577;
 }
 
-.benchmark-intro { padding-bottom: 18px; }
-.benchmark-language { display: inline-grid; place-items: center; }
-.benchmark-intro h1 { margin-bottom: 18px; }
-.benchmark-intro .hero-description { margin-bottom: 14px; }
+.benchmark-intro { padding-block: 64px 18px; }
+.benchmark-intro h1 { font-size: clamp(34px, 4.2vw, 52px); letter-spacing: -.05em; margin-bottom: 18px; }
+.benchmark-intro .hero-description { font-size: 18px; line-height: 1.65; color: var(--muted); max-width: 72ch; margin-bottom: 14px; }
 .benchmark-sections { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 24px; }
-.benchmark-sections a { font-size: 13px; font-weight: 700; }
+.benchmark-sections a { font-size: 14px; font-weight: 700; text-decoration: none; }
 .benchmark-report a:hover { color: var(--accent); }
 
 .benchmark-report > section {
@@ -48,6 +50,8 @@
 .benchmark-report h3 { font-size: 16px; margin: 24px 0 8px; }
 .benchmark-report .lede, .benchmark-report .note { max-width: 78ch; }
 .benchmark-report .note, .benchmark-report figcaption { color: var(--muted); font-size: 13px; }
+.benchmark-report .note { border: 0; border-radius: 0; background: none; padding: 0; margin: 0 0 1em; }
+.benchmark-report code { background: none; border: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; }
 .benchmark-report section a { text-decoration: underline; text-underline-offset: 3px; }
 .benchmark-report .findings, .benchmark-report .plain { padding-left: 20px; }
 .benchmark-report li { margin-bottom: 8px; max-width: 84ch; }
@@ -63,7 +67,7 @@
 .benchmark-report .tile-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
 .benchmark-report .kv { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; }
 .benchmark-report .kv b { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.benchmark-report .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; margin: 4px 0 8px; }
+.benchmark-report .legend { position: static; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; margin: 4px 0 8px; }
 .benchmark-report .key { display: inline-flex; align-items: center; gap: 6px; }
 .benchmark-report .kv i, .benchmark-report .key i {
   width: 10px;
@@ -128,9 +132,13 @@
   gap: 12px 24px;
 }
 
-.benchmark-report table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0; }
+.benchmark-report table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0; overflow-wrap: normal; }
+.benchmark-report table code, .benchmark-report .table-wrap td code { overflow-wrap: normal; }
+.benchmark-report .table-wrap { margin: 12px 0 20px; }
+.benchmark-report .table-wrap table { margin: 0; }
+.benchmark-report tbody th { font: 700 14px/1.5 var(--sans); text-transform: none; letter-spacing: 0; color: var(--ink); background: transparent; }
 .benchmark-report th, .benchmark-report td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.benchmark-report thead th { color: var(--muted); font-size: 12px; width: auto; border-bottom-color: var(--chart-axis); }
+.benchmark-report thead th { color: var(--muted); font: 700 12px/1.4 var(--sans); text-transform: none; letter-spacing: 0; background: transparent; width: auto; border-bottom-color: var(--chart-axis); }
 .benchmark-report td:last-child { background: none; border-left: 0; }
 .benchmark-report .group th { background: var(--soft); color: var(--muted); font-size: 13px; }
 .benchmark-report .num { font-variant-numeric: tabular-nums; }
@@ -155,10 +163,3 @@
   white-space: pre-line;
 }
 
-@media (max-width: 820px) {
-  .benchmark-report > section, .benchmark-report h2[id] { scroll-margin-top: 44px; }
-}
-
-@media (max-width: 360px) {
-  .benchmark-report > section, .benchmark-report h2[id] { scroll-margin-top: 76px; }
-}

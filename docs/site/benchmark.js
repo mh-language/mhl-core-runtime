@@ -1,3 +1,4 @@
+/* Benchmark report: chart tooltips and the link between its two editions. */
 (() => {
   const tip = document.getElementById('tip');
   let active = null;
@@ -25,4 +26,12 @@
     place(b.right, b.top);
   });
   document.addEventListener('focusout', hide);
+
+  // The link to the other edition opens it at the section being read.
+  const edition = document.getElementById('lang-toggle');
+  if (edition) {
+    const keepSection = () => { edition.hash = location.hash; };
+    keepSection();
+    addEventListener('hashchange', keepSection);
+  }
 })();

@@ -5,32 +5,46 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Playground MHL — aprenda por etapas</title>
   <meta name="description" content="Explore a sintaxe da Meta-Harness Language em uma trilha prática e progressiva.">
+  <link rel="canonical" href="https://mh-language.github.io/mhl-core-runtime/playground.html">
   <link rel="icon" href="assets/mhl-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+  <script>try{var t=localStorage.getItem('mhl-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+  <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="playground.css">
+  <script src="site.js" defer></script>
   <link rel="alternate" hreflang="pt-BR" href="playground.html">
   <link rel="alternate" hreflang="en" href="playground-en.html">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="index.html" aria-label="Voltar para a página inicial da MHL">
-      <img src="assets/mhl-logo.png" alt="" width="32" height="32">
-      <span><strong>MHL</strong><small>META-HARNESS LANGUAGE</small></span>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html" aria-label="MHL home">
+      <img src="assets/mhl-logo.png" alt="" width="30" height="30">
+      <div><b>MHL</b><span>Meta-Harness Language</span></div>
     </a>
-    <nav class="site-menu" aria-label="Navegação principal">
-      <a href="start.html">Começar</a>
-      <a href="examples.html">Exemplos</a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="why-mhl.html">Why MHL</a>
+      <a href="tour.html">Tour</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="examples.html">Examples</a>
+      <a href="ecosystem.html">Ecosystem</a>
+      <a href="reference.html">Reference</a>
       <a href="playground.html" aria-current="page">Playground</a>
-      <a href="docs.html">Documentação</a>
-      <a href="download.html">Download</a>
     </nav>
-    <a class="language-switch" id="language-switch" href="playground-en.html" hreflang="en" lang="en" aria-label="Switch to English">English</a>
-    <button class="icon-button" id="theme-toggle" type="button" aria-label="Alternar tema">☼</button>
-  </header>
+    <div class="header-actions">
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      <a class="icon-btn language-switch" id="language-switch" href="playground-en.html" hreflang="en" lang="en" aria-label="Switch to English">EN</a>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
+      <a class="icon-btn gh" href="https://github.com/mh-language/mhl-core-runtime" aria-label="GitHub">↗</a>
+      <a class="btn btn-primary btn-sm" href="ecosystem.html#install">Install</a>
+    </div>
+  </div>
+</header>
 
-  <main>
+  <main id="main">
     <section class="intro">
       <div>
         <p class="eyebrow">PLAYGROUND · APRENDA CONSTRUINDO</p>
@@ -76,7 +90,7 @@
             </div>
             <div class="editor-shell">
               <pre id="line-numbers" aria-hidden="true"></pre>
-              <pre id="highlight" aria-hidden="true"><code></code></pre>
+              <pre id="highlight" aria-hidden="true" data-plain><code></code></pre>
               <textarea id="editor" aria-label="Editor de código MHL" aria-describedby="editor-help" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
             </div>
             <div class="editor-status">
@@ -148,10 +162,17 @@
     </div>
   </main>
 
-  <footer class="site-footer">
-    <span>MHL é open source.</span>
-    <div><a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a><a href="Docs-Reference.dc.html#grammar">Gramática da linguagem</a></div>
-  </footer>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div><a class="brand" href="index.html"><img src="assets/mhl-logo.png" alt="" width="30" height="30"><div><b>MHL</b><span>Meta-Harness Language</span></div></a><p style="margin-top:14px">A typed language and runtime for AI agent workflows. MIT licensed.</p></div>
+      <div><h4>Learn</h4><ul><li><a href="tour.html">Language tour</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="examples.html">Examples</a></li><li><a href="playground-en.html">Playground</a></li></ul></div>
+      <div><h4>Reference</h4><ul><li><a href="reference.html">Language at a glance</a></li><li><a href="reference.html#stdlib">Standard library</a></li><li><a href="reference.html#cli">CLI</a></li><li><a href="Docs-Reference.dc.html">Full specification</a></li></ul></div>
+      <div><h4>Guides</h4><ul><li><a href="Docs-Servers.dc.html">Serving workflows</a></li><li><a href="Docs-Studio.dc.html">mhl studio</a></li><li><a href="Docs-Extensions.dc.html">Writing extensions</a></li><li><a href="why-mhl.html">Why MHL</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a></li><li><a href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">Changelog ↗</a></li><li><a href="benchmark-en.html">Benchmark</a></li><li><a href="download.html">Downloads</a></li></ul></div>
+    </div>
+  </div>
+</footer>
   <noscript><p class="tip">Ative JavaScript para usar o editor. Os exemplos continuam disponíveis na <a href="Docs-Reference.dc.html">referência MHL</a>.</p></noscript>
   <script src="playground-lessons.js"></script>
   <script src="playground-core.js"></script>

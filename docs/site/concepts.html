@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Concepts — MHL</title>
+  <meta name="description" content="The MHL mental model: what a program declares, how a run executes and recovers, where state lives, how an agent call works, and which guarantees the runtime gives.">
+  <link rel="canonical" href="https://mh-language.github.io/mhl-core-runtime/concepts.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MHL — Meta-Harness Language">
+  <meta property="og:title" content="Concepts — MHL">
+  <meta property="og:description" content="The MHL mental model: what a program declares, how a run executes and recovers, where state lives, how an agent call works, and which guarantees the runtime gives.">
+  <meta property="og:url" content="https://mh-language.github.io/mhl-core-runtime/concepts.html">
+  <meta property="og:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/mhl-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>try{var t=localStorage.getItem('mhl-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+  <style>
+    .callflow { list-style: none; padding: 0; margin: 0 0 22px; display: grid; gap: 8px; counter-reset: cf; }
+    .callflow li { display: grid; grid-template-columns: 34px 180px 1fr; gap: 12px; align-items: baseline; padding: 11px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-size: 15px; max-width: none; margin: 0; }
+    .callflow li::before { counter-increment: cf; content: counter(cf, decimal-leading-zero); font: 12px var(--mono); color: var(--faint); }
+    .callflow b { font-weight: 750; }
+    .callflow span { color: var(--muted); }
+    .callflow li.leg { border-left: 4px solid var(--accent); }
+    .arch { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 22px; }
+    .arch .card { padding: 16px; }
+    .arch code { font-size: 12.5px; }
+    @media (max-width: 960px) { .callflow li { grid-template-columns: 30px 1fr; } .callflow li span { grid-column: 2; } .arch { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html" aria-label="MHL home">
+      <img src="assets/mhl-logo.png" alt="" width="30" height="30">
+      <div><b>MHL</b><span>Meta-Harness Language</span></div>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="why-mhl.html">Why MHL</a>
+      <a href="tour.html">Tour</a>
+      <a href="concepts.html" aria-current="page">Concepts</a>
+      <a href="examples.html">Examples</a>
+      <a href="ecosystem.html">Ecosystem</a>
+      <a href="reference.html">Reference</a>
+      <a href="playground-en.html">Playground</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
+      <a class="icon-btn gh" href="https://github.com/mh-language/mhl-core-runtime" aria-label="GitHub">↗</a>
+      <a class="btn btn-primary btn-sm" href="ecosystem.html#install">Install</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<section class="page-head">
+  <div class="wrap">
+    <span class="eyebrow">Concepts</span>
+    <h1>The mental model</h1>
+    <p class="lead">Fifteen minutes on how MHL thinks: what a program declares, how a run moves and recovers, where state lives, what happens inside an agent call, and which guarantees you get. The <a class="link" href="tour.html">tour</a> teaches the syntax; this page explains the machine underneath.</p>
+  </div>
+</section>
+
+<div class="wrap doc">
+  <nav class="toc" aria-label="On this page">
+    <p class="toc-title">On this page</p>
+    <ol>
+      <li><a href="#idea"><span class="num">01</span>The core idea</a></li>
+      <li><a href="#map"><span class="num">02</span>The program model</a></li>
+      <li><a href="#execution"><span class="num">03</span>How a run executes</a></li>
+      <li><a href="#outcomes"><span class="num">04</span>How a run ends</a></li>
+      <li><a href="#recovery"><span class="num">05</span>Recovery and resume</a></li>
+      <li><a href="#state"><span class="num">06</span>Where state lives</a></li>
+      <li><a href="#agent-call"><span class="num">07</span>Inside an agent call</a></li>
+      <li><a href="#determinism"><span class="num">08</span>The determinism boundary</a></li>
+      <li><a href="#interfaces"><span class="num">09</span>One program, many callers</a></li>
+      <li><a href="#architecture"><span class="num">10</span>Runtime architecture</a></li>
+      <li><a href="#principles"><span class="num">11</span>Design principles</a></li>
+    </ol>
+  </nav>
+
+  <div class="content">
+
+    <section id="idea">
+      <h2><span class="num">01</span>The core idea</h2>
+      <p class="lead">An agent pipeline has two kinds of logic. The <strong>model's</strong> part is probabilistic: drafting, judging, classifying. Everything <strong>around</strong> it should not be: which step runs next, how many times to retry, when to give up, who approves, what is returned and to whom.</p>
+      <p>Most systems mix the two. The order of work lives in a prompt that asks an agent to "first do X, then Y", or in application code interleaved with SDK calls. MHL separates them. The deterministic part becomes a program in a small, typed language, which a runtime executes step by step. The model's part is a call with a declared contract: a prompt in, a string out, under a timeout, a retry policy and guardrails.</p>
+      <p>That separation is what makes the rest possible. A program can be linted before it runs, tested without a model, checkpointed between steps, resumed after a crash, paused for a person, drawn as a diagram, and published as a tool with a schema.</p>
+      <div class="note"><strong>Why "meta-harness"</strong><p>A harness (Claude Code, Codex, an SDK tool loop) is the machinery that runs <em>one</em> agent. MHL is the layer that coordinates harnesses: it calls them, bounds them, sequences them and records what they did. It does not replace them.</p></div>
+    </section>
+
+    <section id="map">
+      <h2><span class="num">02</span>The program model</h2>
+      <p>A <code>.mh</code> program is a flat list of declarations in one namespace, across all imported files. Statements only appear inside bodies: a step, a tool method, a lambda, a test. Each declaration answers one question about the pipeline.</p>
+      <div class="cmap" style="margin-bottom:22px">
+        <div class="col">
+          <h3>Who does the work</h3>
+          <p>Callable reasoning.</p>
+          <a class="decl" href="tour.html#agents">agent<small>a model behind a CLI, Ollama or an API</small></a>
+          <a class="decl" href="tour.html#routers">router<small>picks one agent per call</small></a>
+          <a class="decl" href="tour.html#model-agents">extension model<small>an API engine for agents</small></a>
+        </div>
+        <div class="col">
+          <h3>What they are told</h3>
+          <p>Text and contracts for the model.</p>
+          <a class="decl" href="tour.html#prompts">prompt<small>typed template, variants</small></a>
+          <a class="decl" href="tour.html#routers">skill<small>Markdown instruction package</small></a>
+          <a class="decl" href="tour.html#routers">schema<small>JSON Schema from a file</small></a>
+        </div>
+        <div class="col">
+          <h3>What they can touch</h3>
+          <p>Effects, behind typed APIs.</p>
+          <a class="decl" href="tour.html#tools">tool<small>methods over native ops</small></a>
+          <a class="decl" href="tour.html#state">memory<small>kv, json and log stores</small></a>
+          <a class="decl" href="tour.html#extensions">extension<small>MCP, A2A, data, state…</small></a>
+        </div>
+        <div class="col">
+          <h3>How work flows</h3>
+          <p>The orchestration.</p>
+          <a class="decl" href="tour.html#workflows">pipeline · workflow<small>steps, goto, routes</small></a>
+          <a class="decl" href="tour.html#loops">loop … max<small>bounded repetition</small></a>
+          <a class="decl" href="tour.html#concurrency">parallel · spawn<small>concurrent work</small></a>
+        </div>
+        <div class="col">
+          <h3>What is guaranteed</h3>
+          <p>Checks before and after.</p>
+          <a class="decl" href="tour.html#types">type · enum<small>shapes and closed sets</small></a>
+          <a class="decl" href="tour.html#testing">test<small>hermetic specs</small></a>
+          <a class="decl" href="tour.html#evals">eval<small>scored over a dataset</small></a>
+        </div>
+      </div>
+      <p>Modifiers shape visibility: <code>export</code> makes a declaration importable by name, <code>internal</code> hides a workflow from callers or a tool method from other files, <code>partial</code> splits one workflow across files, and <code>workflow B = A with { … }</code> publishes a preset of another workflow.</p>
+      <p class="small muted">Naming convention: <code>PascalCase</code> for declarations, steps and enum variants; <code>snake_case</code> for inputs, variables, tool methods, tests and describes.</p>
+    </section>
+
+    <section id="execution">
+      <h2><span class="num">03</span>How a run executes</h2>
+      <p>A <strong>run</strong> is one execution of one pipeline or workflow. It has a session id, its inputs, its variables, and a position. The runtime drives it as a loop over <strong>steps</strong>:</p>
+      <div class="lifecycle">
+        <div class="box"><b>1 · Bind inputs</b><span>Inputs are checked against their types and enums. A bad input fails before anything runs.</span></div>
+        <div class="box"><b>2 · Run a step</b><span>The step's statements execute, under its <code>timeout</code> if it has one.</span></div>
+        <div class="box"><b>3 · Checkpoint</b><span>Variables, <code>mem</code> and the position are saved. Nothing to configure.</span></div>
+        <div class="box"><b>4 · Choose the next step</b><span>Fall through in declaration order, or <code>goto</code>, a route, <code>goto match</code>.</span></div>
+        <div class="box"><b>5 · End</b><span><code>complete()</code>, the last step, <code>break</code>, <code>pause</code> or a failure.</span></div>
+      </div>
+      <p>The step is the unit of everything that matters operationally:</p>
+      <ul>
+        <li><strong>Progress.</strong> The checkpoint is written between steps, never inside one.</li>
+        <li><strong>Time.</strong> <code>step Review timeout 10m</code> caps the whole step: every call, retry and delay inside it. When it elapses, calls in flight are aborted.</li>
+        <li><strong>Recovery.</strong> A failed or interrupted step is re-run from its first line.</li>
+        <li><strong>Observation.</strong> Hooks, <code>--format jsonl</code> events, traces and mhl studio all report per step.</li>
+        <li><strong>Cancellation.</strong> <code>Ctrl-C</code> cancels the run: a call in flight is aborted, the checkpoint is saved and <code>--resume</code> can continue. A second <code>Ctrl-C</code> kills the process.</li>
+      </ul>
+      <p>Pipelines run their steps top to bottom. Workflows also allow <code>goto</code>, so they can branch and cycle. A <code>loop</code> pipeline or workflow repeats its steps until a step calls <code>break</code> or the <code>max N</code> ceiling is reached. A <code>parallel</code> group runs several steps at once, on copies of the state, and joins them at a barrier. <code>spawn</code> starts agent calls inside one step, and <code>wait</code> joins them.</p>
+      <div class="note warn"><strong>Built-in limits</strong><p>A step visited more than 10,000 times fails the run (<code>max_step_visits</code>), and so does a <code>while</code> loop past 10,000 iterations. Bound every cycle yourself; these limits exist to stop a runaway, not to design with.</p></div>
+    </section>
+
+    <section id="outcomes">
+      <h2><span class="num">04</span>How a run ends</h2>
+      <p>Every run ends in one of four states. Each is a value you can test, and each tells a caller what to do next.</p>
+      <div class="states">
+        <div class="state ok"><code>completed</code><p>The last step finished or a step called <code>complete()</code>. <code>output:</code> is evaluated and returned.</p></div>
+        <div class="state pause"><code>paused</code><p><code>pause()</code> parked the run for a person. Resume re-enters the same step with the decision.</p></div>
+        <div class="state brk"><code>broke</code><p><code>break "reason"</code> stopped it cleanly. Exit code 0, state and output kept.</p></div>
+        <div class="state fail"><code>failed</code><p>An uncaught error, <code>fail()</code>, a timeout or a guardrail refusal. <code>--resume</code> retries the failed step.</p></div>
+      </div>
+      <figure class="code">
+        <div class="code-head"><span class="file">outcomes.mh</span><button class="copy" type="button">Copy</button></div>
+        <pre><code class="language-mhl" data-example="concepts-outcomes.mh">/// Shows the four ways a run can end.
+workflow Outcomes {
+    input mode: string = "complete"
+
+    step Work {
+        if (mode == "pause") {
+            pause("waiting for a person")
+        }
+
+        if (mode == "break") {
+            break "nothing to do"
+        }
+
+        if (mode == "fail") {
+            fail("the build is red")
+        }
+    }
+
+    step Report {
+        log("done")
+    }
+}
+
+test outcomes {
+    describe each_mode_ends_differently {
+        are_equal(Outcomes.run(inputs: {mode: "complete"}).state, "completed")
+        are_equal(Outcomes.run(inputs: {mode: "pause"}).state, "paused")
+        are_equal(Outcomes.run(inputs: {mode: "break"}).state, "broke")
+        are_equal(Outcomes.run(inputs: {mode: "fail"}).state, "failed")
+    }
+
+    describe a_pause_keeps_the_path_so_far {
+        var run = Outcomes.run(inputs: {mode: "pause"})
+
+        are_equal(run.executed, ["Work"])
+        are_equal(run.pause_reason, "waiting for a person")
+    }
+}</code></pre>
+      </figure>
+      <p>Failures are classified, so code can react to the cause. Inside the program, the <code>stop_failure</code> hook's <code>reason</code> is <code>failed</code>, <code>timeout</code>, <code>cancelled</code>, <code>guardrail</code>, <code>max_step_visits</code>, or <code>runtime_error</code> for anything that is not step-shaped. Outside, <code>--format json</code> reports a <code>kind</code> (<code>step_failed</code>, <code>step_timeout</code>, <code>cancelled</code>, <code>guardrail</code>, <code>goto_cycle</code>, <code>output_contract</code>, <code>invalid_inputs</code>, <code>invalid_decision</code>, …) with a hint:</p>
+      <figure class="code term">
+        <pre><code class="language-sh">$ mhl run outcomes.mh --input mode=fail --format json
+{
+  "ok": false,
+  "pipeline": "Outcomes",
+  "error": "runtime: step \"Work\" failed: outcomes.mh:15:13: the build is red",
+  "kind": "step_failed",
+  "step": "Work",
+  "hint": "the step raised fail() or an operation errored — see `error`. `mhl run --resume` re-enters this step.",
+  …
+}</code></pre>
+      </figure>
+      <p>Reaching a loop's <code>max N</code> is not a failure. It is a soft stop: the result's <code>terminal_reason</code> is <code>"max_iterations"</code> instead of <code>"break"</code>, and <code>session_end</code> fires, not <code>stop_failure</code>.</p>
+    </section>
+
+    <section id="recovery">
+      <h2><span class="num">05</span>Recovery and resume</h2>
+      <p>MHL gives <strong>at-least-once</strong> execution per step. That one sentence explains every rule below: a step can always run twice, so design for it.</p>
+      <dl class="kv">
+        <dt>--resume</dt><dd>Continues the session's last run from the step that failed or paused, with the variables it had. Finished steps are skipped, and so are their model calls. Checkpoints are valid for 30 days.</dd>
+        <dt>--resume --force</dt><dd>Each checkpoint records a digest of the workflow's shape. If you edited the workflow, resume is refused; <code>--force</code> downgrades that to a warning when you know the edit is safe.</dd>
+        <dt>--resume --decision</dt><dd>Answers a typed gate. The decision is validated against the gate's type before any step runs.</dd>
+        <dt>--resume --from &lt;stage&gt;</dt><dd>Redoes a whole named stage of a stopped run, starting at its first step, with the variables as of the stop.</dd>
+        <dt>parallel groups</dt><dd>When one branch fails or pauses after its siblings finished, resume re-runs only the unfinished branches and restores the others. If the process died mid-group, the whole group runs again.</dd>
+      </dl>
+      <p>What this means for your program:</p>
+      <ul>
+        <li>Give each externally visible effect its own step, so a resume repeats as little as possible. Split <em>prepare</em>, <em>approve</em> and <em>apply</em>.</li>
+        <li>Make effects idempotent: pass an idempotency key, check before acting, or give a repeated agent call a <code>cache:</code> so the second call is free and identical.</li>
+        <li>A gate step should do nothing before its <code>pause</code>, because resume re-enters the step from its first line.</li>
+        <li>Pipeline variables must be JSON-shaped to be checkpointed. Extract <code>handle.result</code> from a spawn handle into a variable before the step ends.</li>
+      </ul>
+      <p>Where checkpoints live is a deployment choice, not a language one: <code>.mhl/state</code> under the working directory by default, <code>--state-dir</code> to move it, or an <code>extension state</code> backed by SQLite, Postgres or Redis when several server replicas must share runs.</p>
+    </section>
+
+    <section id="state">
+      <h2><span class="num">06</span>Where state lives</h2>
+      <p>Every name has a declared place and lifetime. Choosing the right one is most of the state design in an MHL program.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Declaration</th><th>Where</th><th>Lifetime</th></tr></thead>
+          <tbody>
+            <tr><td><code>input x: T = default</code></td><td>pipeline body</td><td>The whole run, read-only. Typed and published as the input schema.</td></tr>
+            <tr><td><code>const x = e</code></td><td>pipeline, step, tool</td><td>Assigned once.</td></tr>
+            <tr><td><code>var x = e</code></td><td>pipeline body</td><td>Shared by every step; survives <code>goto</code>, <code>pause</code> and <code>--resume</code>; reset on each loop iteration. Write it as <code>self.x</code>.</td></tr>
+            <tr><td><code>var x = e</code></td><td>step, method, lambda</td><td>That block only. Inside a step it hides a pipeline variable of the same name.</td></tr>
+            <tr><td><code>mem x = e</code></td><td>pipeline body</td><td>Saved in the checkpoint: survives loop iterations and resume. A new run starts again from <code>e</code>.</td></tr>
+            <tr><td><code>memory Name { … }</code></td><td>top level</td><td>A named store (<code>kv</code>, <code>json</code>, <code>append_log</code>, <code>jsonl</code>), in memory or a local file. One process.</td></tr>
+            <tr><td><code>extension data · state</code></td><td>top level</td><td>A database through an official package: shared across runs and server replicas.</td></tr>
+            <tr><td><code>cache:</code> on an agent</td><td>agent</td><td>Replies keyed by the exact call, in memory or on disk, for a TTL.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Values, not references</h3>
+      <p>Arrays and objects are <strong>values</strong>: every read is a copy, so two names never alias and a branch of a <code>parallel</code> group cannot corrupt another. When sharing is the point, say so with <code>ref { … }</code>. <code>obj with { field: v }</code> copies and overrides in one expression. Array methods return new arrays; <code>xs.append(v)</code> as a statement of its own is shorthand for <code>xs = xs.append(v)</code>.</p>
+      <figure class="code">
+        <div class="code-head"><span class="file">values.mh</span><button class="copy" type="button">Copy</button></div>
+        <pre><code class="language-mhl" data-example="concepts-values.mh">test values_and_references {
+    describe values_copy_on_every_read {
+        var a = {tags: ["x"]}
+        var b = a
+        b.tags = b.tags.append("y")
+
+        are_equal(a.tags, ["x"])
+        are_equal(b.tags, ["x", "y"])
+    }
+
+    describe ref_shares_on_purpose {
+        var counter = ref { n: 0 }
+        var alias = counter
+        alias.n = 5
+
+        are_equal(counter.n, 5)
+    }
+
+    describe with_copies_and_overrides {
+        var base = {model: "small", retries: 2}
+        var tuned = base with { model: "large" }
+
+        are_equal(base.model, "small")
+        are_equal(tuned, {model: "large", retries: 2})
+    }
+}</code></pre>
+      </figure>
+      <p>Lambdas see a snapshot of their surroundings and cannot assign to outer variables; return a value or use <code>.reduce()</code> instead. A <code>ref</code> keeps its identity through checkpoints, but never leaves the interpreter: tools, extensions and callers receive plain values.</p>
+    </section>
+
+    <section id="agent-call">
+      <h2><span class="num">07</span>Inside an agent call</h2>
+      <p><code>Reviewer.run(prompt: …)</code> always returns a string. Between the call and the string, the runtime applies the agent's declared policy in a fixed order:</p>
+      <ol class="callflow">
+        <li><b><code>before</code> hook</b><span>Runs real calls (tools, extensions, memory) and returns fields the prompt can interpolate.</span></li>
+        <li><b>Render the prompt</b><span>Typed prompt templates are filled; selected <code>skills</code> are composed by <code>system_prompt</code>.</span></li>
+        <li><b>Input guard</b><span>Checks the final prompt once. A refusal fails the call: no attempt, retry or fallback.</span></li>
+        <li class="leg"><b>Primary leg</b><span>Cache lookup, rate limit, then attempts: each under the agent's <code>timeout</code>, retried by <code>retry</code> on matching errors. Every reply passes the output guard.</span></li>
+        <li class="leg"><b>Fallbacks</b><span>If the leg fails, each <code>fallback</code> agent is tried in order with the same prompt and inputs, under the same output guard.</span></li>
+        <li><b><code>after</code> hook</b><span>Runs once on the final reply, bound as <code>result</code>. A string return replaces it.</span></li>
+      </ol>
+      <p>What an <strong>attempt</strong> is depends on the engine:</p>
+      <div class="grid grid-3" style="margin-bottom:20px">
+        <div class="card"><span class="kicker">engine: "cli/…"</span><h3>A process</h3><p class="small muted">A subprocess with argv, stdin, cwd and an environment you control, optionally in a container. The CLI runs its own tools. On timeout its process group gets SIGTERM, then SIGKILL.</p></div>
+        <div class="card"><span class="kicker">engine: "ollama/…"</span><h3>A local request</h3><p class="small muted">One HTTP request to an Ollama endpoint, with a temperature. Fully local models.</p></div>
+        <div class="card"><span class="kicker">engine: Claude</span><h3>A model API</h3><p class="small muted">An <code>extension model</code> package runs the model's tool loop and asks MHL to run each tool listed in <code>tools:</code>, with arguments type-checked, one at a time, results redacted.</p></div>
+      </div>
+      <p>Because the policy wraps the attempt, an engine can be swapped without touching the workflow: the same timeout, retry, cache, fallback, guard and hooks apply.</p>
+    </section>
+
+    <section id="determinism">
+      <h2><span class="num">08</span>The determinism boundary</h2>
+      <p>Given the same inputs and the same replies, an MHL run takes the same path. Only agent replies, and the outside world your tools read, vary. The language gives you a tool for each side of that boundary:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Concern</th><th>Mechanism</th><th>When it acts</th></tr></thead>
+          <tbody>
+            <tr><td>Is the program well-formed?</td><td><code>mhl lint</code>: syntax, types, names, imports, agent properties, every <code>goto</code> target</td><td>before running</td></tr>
+            <tr><td>Are inputs and results the right shape?</td><td>typed inputs, enums, signatures, <code>output:</code></td><td>at the run's boundary</td></tr>
+            <tr><td>Is a reply acceptable?</td><td><code>guard:</code> checks, parsing and validation in tool methods</td><td>on every reply</td></tr>
+            <tr><td>Does the flow do the right thing?</td><td><code>test</code> with stand-in agents</td><td>on every change, no model</td></tr>
+            <tr><td>Is the model good enough?</td><td><code>eval</code> with <code>repeat</code>, thresholds and a baseline</td><td>before merging a prompt or model change</td></tr>
+            <tr><td>Can a run be replayed?</td><td>checkpoints and the agent <code>cache</code></td><td>on resume and retry</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="interfaces">
+      <h2><span class="num">09</span>One program, many callers</h2>
+      <p>The same workflow declaration is its API, whoever calls it. Its <code>///</code> comment becomes the description, its inputs or signature the input schema, its <code>output:</code> type the output schema, and a gate's type the schema of the decision it waits for.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Caller</th><th>How</th><th>What it gets</th></tr></thead>
+          <tbody>
+            <tr><td>A person or CI</td><td><code>mhl run file.mh --input k=v</code></td><td>Text, one JSON result (<code>--format json</code>), or streamed events (<code>--format jsonl</code>).</td></tr>
+            <tr><td>Tests</td><td><code>Name.run(inputs:, decisions:)</code> inside <code>describe</code></td><td>The state, executed steps, variables, output, error and reasons, as a value.</td></tr>
+            <tr><td>Evals</td><td><code>mhl eval</code></td><td>Each case as a test run, scored, with timings.</td></tr>
+            <tr><td>MCP clients</td><td><code>mhl serve mcp</code> (stdio or <code>--http</code>)</td><td>One tool per workflow. Over HTTP also async runs (<code>mhl_run_start</code>, <code>status</code>, <code>resume</code>, <code>cancel</code>, <code>list</code>, <code>logs</code>) and resources.</td></tr>
+            <tr><td>A2A agents</td><td><code>mhl serve a2a</code></td><td>One skill per workflow, driven as A2A tasks.</td></tr>
+            <tr><td>Editors and studio</td><td><code>mhl lsp</code>, <code>mhl graph</code></td><td>Diagnostics and completion; the control-flow graph with source spans, so the diagram can edit the text.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>A workflow that pauses should be called through the async path (<code>mhl_run_start</code> then <code>mhl_run_resume</code>): a synchronous call cannot carry a decision back in.</p>
+    </section>
+
+    <section id="architecture">
+      <h2><span class="num">10</span>Runtime architecture</h2>
+      <p>The runtime is one Go binary organized in four layers with a strict, one-way dependency order. Most feature packages do not know <code>.mh</code> exists; they are plain APIs the interpreter calls.</p>
+      <div class="arch">
+        <div class="card"><span class="kicker">internal/lang</span><h3>What is valid</h3><p class="small muted">Grammar (the AST types are the grammar), parser, linter, types, control-flow graph.</p></div>
+        <div class="card"><span class="kicker">internal/engine</span><h3>How it runs</h3><p class="small muted">The tree-walking interpreter, step order and checkpoints, value semantics.</p></div>
+        <div class="card"><span class="kicker">internal/features</span><h3>What it can do</h3><p class="small muted">Native ops, memory, process execution, retry and cache, credentials, telemetry.</p></div>
+        <div class="card"><span class="kicker">internal/cli</span><h3>How it is invoked</h3><p class="small muted">Commands, plus the MCP and A2A servers on a shared run core.</p></div>
+      </div>
+      <p><strong>Extensions</strong> run out of process. Each is an executable with a manifest, pinned by hash in <code>.mhl/extensions.lock</code>, that speaks JSON-RPC over stdin and stdout. It receives only the environment variables its manifest names, and a cancel when the call's context ends. The MCP and A2A clients, the model engines, the database adapters and the OpenTelemetry exporter are all extensions, so the core stays small. <a class="link" href="Docs-Extensions.dc.html">Extension protocol</a></p>
+      <p><strong>Telemetry</strong> has its own span model and W3C trace context, with no tracing dependency in the core. A <code>telemetry</code> extension (<code>mhl.otel</code>) translates spans to OpenTelemetry. Spans carry names and outcomes, never prompts, replies or argument values.</p>
+    </section>
+
+    <section id="principles">
+      <h2><span class="num">11</span>Design principles</h2>
+      <div class="grid grid-2">
+        <div class="card"><h3>The text is the source of truth</h3><p class="small muted">mhl studio never parses <code>.mh</code> itself: its diagram comes from <code>mhl graph</code>, and a diagram edit becomes a text edit. Reviews, diffs and agents all work on the same file.</p></div>
+        <div class="card"><h3>Explicit beats silently ignored</h3><p class="small muted">An unknown agent property, run argument or extension setting is an error in lint and at run time. A value an option does not support is rejected, not defaulted.</p></div>
+        <div class="card"><h3>Fail closed</h3><p class="small muted">A required credential that is unset stops the call. A sandboxed call without a container runtime fails instead of running on the host. A stale checkpoint is refused.</p></div>
+        <div class="card"><h3>Honest guarantees</h3><p class="small muted">At-least-once, stated plainly, with the tools to make repeats safe, rather than an exactly-once promise that a crash would break.</p></div>
+        <div class="card"><h3>Observe without content</h3><p class="small muted">Logs mask secrets; traces record structure and outcomes but never prompt or reply text. Hooks can observe a run but cannot change its flow.</p></div>
+        <div class="card"><h3>Small language, real runtime</h3><p class="small muted">No classes, unions or <code>continue</code>. The language stays small so the runtime can own the hard parts: durability, concurrency, limits and serving.</p></div>
+      </div>
+      <p style="margin-top:28px"><a class="btn btn-primary" href="tour.html">Now learn the syntax: the tour →</a></p>
+    </section>
+
+  </div>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div><a class="brand" href="index.html"><img src="assets/mhl-logo.png" alt="" width="30" height="30"><div><b>MHL</b><span>Meta-Harness Language</span></div></a><p style="margin-top:14px">A typed language and runtime for AI agent workflows. MIT licensed.</p></div>
+      <div><h4>Learn</h4><ul><li><a href="tour.html">Language tour</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="examples.html">Examples</a></li><li><a href="playground-en.html">Playground</a></li></ul></div>
+      <div><h4>Reference</h4><ul><li><a href="reference.html">Language at a glance</a></li><li><a href="reference.html#stdlib">Standard library</a></li><li><a href="reference.html#cli">CLI</a></li><li><a href="Docs-Reference.dc.html">Full specification</a></li></ul></div>
+      <div><h4>Guides</h4><ul><li><a href="Docs-Servers.dc.html">Serving workflows</a></li><li><a href="Docs-Studio.dc.html">mhl studio</a></li><li><a href="Docs-Extensions.dc.html">Writing extensions</a></li><li><a href="why-mhl.html">Why MHL</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a></li><li><a href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">Changelog ↗</a></li><li><a href="benchmark-en.html">Benchmark</a></li><li><a href="download.html">Downloads</a></li></ul></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

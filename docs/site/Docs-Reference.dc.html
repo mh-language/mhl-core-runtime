@@ -24,70 +24,73 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="home.css">
+  <script>try{var t=localStorage.getItem('mhl-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+  <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="language-docs.css">
-  <script src="playground-core.js" defer></script>
   <script src="language-docs.js" defer></script>
-  <script src="home.js" defer></script>
+  <script src="site.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#main" data-pt="Ir para o conteúdo">Skip to content</a>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="index.html" aria-label="MHL — Meta-Harness Language">
-        <img src="assets/mhl-logo.png" alt="" width="36" height="36">
-        <span>MHL<small>Meta-Harness Language</small></span>
-      </a>
-      <nav class="site-menu" aria-label="Main navigation" data-pt-aria-label="Navegação principal">
-        <a href="start.html" data-pt="Começar">Get started</a>
-        <a href="examples.html" data-pt="Exemplos">Examples</a>
-        <a href="playground-en.html" data-playground>Playground</a>
-        <a href="docs.html" aria-current="true" data-pt="Documentação">Documentation</a>
-        <a href="download.html" data-pt="Download">Download</a>
-      </nav>
-      <div class="header-actions">
-        <button id="lang-toggle" class="icon-button" type="button" aria-label="Mudar para português">PT</button>
-        <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Switch to dark theme">◐</button>
-        <a class="github-link" href="https://github.com/mh-language/mhl-core-runtime" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
-      </div>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html" aria-label="MHL home">
+      <img src="assets/mhl-logo.png" alt="" width="30" height="30">
+      <div><b>MHL</b><span>Meta-Harness Language</span></div>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="why-mhl.html">Why MHL</a>
+      <a href="tour.html">Tour</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="examples.html">Examples</a>
+      <a href="ecosystem.html">Ecosystem</a>
+      <a href="reference.html" aria-current="true">Reference</a>
+      <a href="playground-en.html">Playground</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
+      <a class="icon-btn gh" href="https://github.com/mh-language/mhl-core-runtime" aria-label="GitHub">↗</a>
+      <a class="btn btn-primary btn-sm" href="ecosystem.html#install">Install</a>
     </div>
-  </header>
+  </div>
+</header>
 
   <main id="main" class="language-docs">
     <div class="docs-nav-band">
-      <nav class="container docs-pages" aria-label="Documentation pages" data-pt-aria-label="Páginas da documentação">
-        <a href="Docs-Reference.dc.html" aria-current="page" data-pt="Referência">Reference</a>
-        <a href="Docs-Extensions.dc.html" data-pt="Extensões">Extensions</a>
-        <a href="Docs-Servers.dc.html" data-pt="Servidores">Servers</a>
-        <a href="Docs-Studio.dc.html" data-pt="Studio">Studio</a>
+      <nav class="container docs-pages" aria-label="Documentation pages">
+        <a href="Docs-Reference.dc.html" aria-current="page">Reference</a>
+        <a href="Docs-Extensions.dc.html">Extensions</a>
+        <a href="Docs-Servers.dc.html">Servers</a>
+        <a href="Docs-Studio.dc.html">Studio</a>
       </nav>
     </div>
 
     <section class="container docs-intro" id="overview" aria-labelledby="docs-title">
       <div class="docs-intro-copy">
-        <p class="eyebrow"><a href="docs.html" data-pt="DOCUMENTAÇÃO">DOCUMENTATION</a></p>
-        <h1 id="docs-title" data-pt="Referência da linguagem">Language reference</h1>
-        <p class="docs-lede" data-pt="Consulte a sintaxe e as regras do MHL com exemplos copiáveis e simulações de workflows.">Look up MHL syntax and behavior with copyable examples and interactive workflow traces.</p>
+        <p class="eyebrow"><a href="reference.html">LANGUAGE REFERENCE</a></p>
+        <h1 id="docs-title">Language reference</h1>
+        <p class="docs-lede">Look up MHL syntax and behavior with copyable examples and interactive workflow traces.</p>
         <form class="docs-search" role="search" hidden>
-          <label class="visually-hidden" for="site-search" data-pt="Buscar na referência da linguagem">Search the language reference</label>
+          <label class="visually-hidden" for="site-search">Search the language reference</label>
           <span class="search-icon" aria-hidden="true"></span>
-          <input id="site-search" type="search" placeholder="Search keywords, syntax, and examples" data-pt-placeholder="Busque termos, sintaxe e exemplos" autocomplete="off" aria-controls="search-results" aria-keyshortcuts="/">
+          <input id="site-search" type="search" placeholder="Search keywords, syntax, and examples" autocomplete="off" aria-controls="search-results" aria-keyshortcuts="/">
           <kbd aria-hidden="true">/</kbd>
         </form>
-        <nav class="docs-shortcuts" aria-label="Popular topics" data-pt-aria-label="Tópicos em destaque">
-          <a href="#entry-routing" data-pt="Rotas">Routing</a>
-          <a href="#pause-resume" data-pt="Pausar e retomar">Pause and resume</a>
-          <a href="#parallel-join" data-pt="Paralelismo">Parallel execution</a>
-          <a href="#grammar" data-pt="Gramática">Grammar</a>
+        <nav class="docs-shortcuts" aria-label="Popular topics">
+          <a href="#entry-routing">Routing</a>
+          <a href="#pause-resume">Pause and resume</a>
+          <a href="#parallel-join">Parallel execution</a>
+          <a href="#grammar">Grammar</a>
         </nav>
       </div>
       <figure class="workflow-trace" data-trace>
   <div class="trace-header">
     <div class="trace-heading">
-      <p class="trace-label" data-pt="Simulação do workflow">Workflow simulation</p>
-      <figcaption><span data-pt="Escolher caminho pela entrada">Branch by input</span></figcaption>
+      <p class="trace-label">Workflow simulation</p>
+      <figcaption><span>Branch by input</span></figcaption>
     </div>
-    <label class="trace-input" hidden><span data-pt="Entrada">Input</span>
+    <label class="trace-input" hidden><span>Input</span>
       <select data-trace-input>
         <option value="brief">kind = &quot;brief&quot;</option>
         <option value="report">kind = &quot;report&quot;</option>
@@ -100,20 +103,20 @@
     <div class="trace-row"><code data-node="done" class="trace-node">complete()</code></div>
   </div>
   <ol class="trace-frames">
-    <li data-active="choose"><span data-pt="Choose lê kind antes de qualquer etapa.">Choose reads kind before either step runs.</span></li>
-    <li data-path="brief" data-active="brief" data-done="choose" data-skip="report"><span data-pt="kind = &quot;brief&quot; executa Brief e pula Report.">kind = &quot;brief&quot; runs Brief and skips Report.</span></li>
-    <li data-path="report" data-active="report" data-done="choose" data-skip="brief"><span data-pt="kind = &quot;report&quot; executa Report e pula Brief.">kind = &quot;report&quot; runs Report and skips Brief.</span></li>
-    <li data-path="brief" data-active="done" data-done="choose brief" data-skip="report"><span data-pt="complete() encerra a execução depois de Brief.">complete() ends the run after Brief.</span></li>
-    <li data-path="report" data-active="done" data-done="choose report" data-skip="brief"><span data-pt="complete() encerra a execução depois de Report.">complete() ends the run after Report.</span></li>
+    <li data-active="choose"><span>Choose reads kind before either step runs.</span></li>
+    <li data-path="brief" data-active="brief" data-done="choose" data-skip="report"><span>kind = &quot;brief&quot; runs Brief and skips Report.</span></li>
+    <li data-path="report" data-active="report" data-done="choose" data-skip="brief"><span>kind = &quot;report&quot; runs Report and skips Brief.</span></li>
+    <li data-path="brief" data-active="done" data-done="choose brief" data-skip="report"><span>complete() ends the run after Brief.</span></li>
+    <li data-path="report" data-active="done" data-done="choose report" data-skip="brief"><span>complete() ends the run after Report.</span></li>
   </ol>
   <p class="trace-status" aria-live="polite" aria-atomic="true" hidden></p>
   <div class="trace-footer">
     <div class="trace-controls" hidden>
-      <button type="button" data-trace-play data-pt="Reproduzir">Play</button>
-      <button type="button" data-trace-next data-pt="Avançar">Next</button>
-      <button type="button" data-trace-reset data-pt="Reiniciar">Reset</button>
+      <button type="button" data-trace-play>Play</button>
+      <button type="button" data-trace-next>Next</button>
+      <button type="button" data-trace-reset>Reset</button>
     </div>
-    <a href="#entry-routing" class="trace-source" data-pt="Ver código">View code</a>
+    <a href="#entry-routing" class="trace-source">View code</a>
   </div>
 </figure>
     </section>
@@ -121,51 +124,51 @@
     <div class="container docs-layout">
       <aside class="docs-index">
         <details class="docs-toc" open>
-          <summary data-pt="Índice desta página" id="on-this-page">On this page</summary>
-          <nav aria-label="On this page" data-pt-aria-label="Índice desta página">
+          <summary id="on-this-page">On this page</summary>
+          <nav aria-label="On this page">
             <div class="toc-group">
-              <p data-pt="Fundamentos">Language basics</p>
-              <a href="#program" data-toc data-pt="Programas e módulos">Programs and modules</a>
-              <a href="#syntax" data-toc data-pt="Sintaxe e tipos">Syntax and types</a>
-              <a href="#expressions" data-toc data-pt="Expressões e coleções">Expressions and collections</a>
-              <a href="#statements" data-toc data-pt="Controle de fluxo">Control flow</a>
+              <p>Language basics</p>
+              <a href="#program" data-toc>Programs and modules</a>
+              <a href="#syntax" data-toc>Syntax and types</a>
+              <a href="#expressions" data-toc>Expressions and collections</a>
+              <a href="#statements" data-toc>Control flow</a>
             </div>
             <div class="toc-group">
-              <p data-pt="Workflows">Workflows</p>
-              <a href="#pipeline" data-toc data-pt="Pipelines e workflows">Pipelines and workflows</a>
-              <a href="#entry-routing" data-toc data-pt="Rotas de entrada">Entry routing</a>
-              <a href="#pause-resume" data-toc data-pt="Pausar e retomar">Pause and resume</a>
-              <a href="#bounded-loop" data-toc data-pt="Loops com limite">Bounded loops</a>
-              <a href="#parallel-steps" data-toc data-pt="Etapas paralelas e merge">Parallel steps and merge</a>
-              <a href="#spawn-wait" data-toc data-pt="Spawn e wait">Spawn and wait</a>
-              <a href="#lifecycle-hooks" data-toc data-pt="Hooks de ciclo de vida">Lifecycle hooks</a>
+              <p>Workflows</p>
+              <a href="#pipeline" data-toc>Pipelines and workflows</a>
+              <a href="#entry-routing" data-toc>Entry routing</a>
+              <a href="#pause-resume" data-toc>Pause and resume</a>
+              <a href="#bounded-loop" data-toc>Bounded loops</a>
+              <a href="#parallel-steps" data-toc>Parallel steps and merge</a>
+              <a href="#spawn-wait" data-toc>Spawn and wait</a>
+              <a href="#lifecycle-hooks" data-toc>Lifecycle hooks</a>
             </div>
             <div class="toc-group">
-              <p data-pt="Declarações e integrações">Declarations and integrations</p>
-              <a href="#agent" data-toc data-pt="Agentes">Agents</a>
-              <a href="#router" data-toc data-pt="Roteadores">Routers</a>
-              <a href="#prompt" data-toc data-pt="Prompts">Prompts</a>
-              <a href="#skill" data-toc data-pt="Skills">Skills</a>
-              <a href="#schema" data-toc data-pt="Schemas">Schemas</a>
-              <a href="#memory" data-toc data-pt="Memória e estado">Memory and state</a>
-              <a href="#tool" data-toc data-pt="Ferramentas">Tools</a>
-              <a href="#extension" data-toc data-pt="Extensões">Extensions</a>
-              <a href="#mcp" data-toc data-pt="Cliente MCP">MCP client</a>
-              <a href="#a2a" data-toc data-pt="Cliente A2A">A2A client</a>
+              <p>Declarations and integrations</p>
+              <a href="#agent" data-toc>Agents</a>
+              <a href="#router" data-toc>Routers</a>
+              <a href="#prompt" data-toc>Prompts</a>
+              <a href="#skill" data-toc>Skills</a>
+              <a href="#schema" data-toc>Schemas</a>
+              <a href="#memory" data-toc>Memory and state</a>
+              <a href="#tool" data-toc>Tools</a>
+              <a href="#extension" data-toc>Extensions</a>
+              <a href="#mcp" data-toc>MCP client</a>
+              <a href="#a2a" data-toc>A2A client</a>
             </div>
             <div class="toc-group">
-              <p data-pt="Runtime">Runtime</p>
-              <a href="#stdlib" data-toc data-pt="Biblioteca padrão">Standard library</a>
-              <a href="#native" data-toc data-pt="Operações nativas">Native operations</a>
-              <a href="#tests" data-toc data-pt="Testes">Tests</a>
-              <a href="#evals" data-toc data-pt="Evals">Evals</a>
-              <a href="#cli" data-toc data-pt="CLI e diagnóstico">CLI and diagnostics</a>
-              <a href="#security" data-toc data-pt="Segurança">Security</a>
+              <p>Runtime</p>
+              <a href="#stdlib" data-toc>Standard library</a>
+              <a href="#native" data-toc>Native operations</a>
+              <a href="#tests" data-toc>Tests</a>
+              <a href="#evals" data-toc>Evals</a>
+              <a href="#cli" data-toc>CLI and diagnostics</a>
+              <a href="#security" data-toc>Security</a>
             </div>
             <div class="toc-group">
-              <p data-pt="Gramática e exemplos">Grammar and examples</p>
-              <a href="#grammar" data-toc data-pt="Gramática da linguagem">Language grammar</a>
-              <a href="#annex-b" data-toc data-pt="Exemplo completo de workflow">Complete workflow example</a>
+              <p>Grammar and examples</p>
+              <a href="#grammar" data-toc>Language grammar</a>
+              <a href="#annex-b" data-toc>Complete workflow example</a>
             </div>
           </nav>
         </details>
@@ -174,22 +177,22 @@
         <p id="search-status" class="visually-hidden" role="status"></p>
         <section class="search-results" id="search-results" aria-labelledby="search-title" hidden>
           <div class="search-heading">
-            <h2 id="search-title" data-pt="Resultados da busca" tabindex="-1">Search results</h2>
-            <button type="button" class="docs-button" data-clear-search data-pt="Limpar busca">Clear search</button>
+            <h2 id="search-title" tabindex="-1">Search results</h2>
+            <button type="button" class="docs-button" data-clear-search>Clear search</button>
           </div>
           <p data-search-summary></p>
           <ol data-search-list></ol>
-          <button type="button" class="docs-button" data-more-results data-pt="Ver mais resultados">Show more results</button>
+          <button type="button" class="docs-button" data-more-results>Show more results</button>
         </section>
         <article class="docs-content" aria-labelledby="docs-title" lang="en-US">
-<section class="feature doc-section" id="program" data-title="program modules import export alias files">
-<h2 data-pt="Programas e módulos">Programs and modules</h2>
+<section class="doc-section" id="program" data-title="program modules import export alias files">
+<h2>Programs and modules</h2>
 
 <p class="feature-lede">A program is a sequence of top-level declarations. Mark a declaration <code>export</code> to publish it, and <code>import { ... } from "file.mh"</code> to bring named declarations in from another file, optionally under a local alias. <code>import</code> is the only cross-file mechanism.</p>
 
 <h3 id="two-file-example">Two-file example</h3>
 
-<div class="code-examples" data-label="Program files" data-pt-label="Arquivos do programa">
+<div class="code-examples" data-label="Program files">
             <div><span>shared.mh</span><pre class="code-block"><code class="language-mhl">export agent Echo {
     command: "echo"
     args: ["${prompt}"]
@@ -225,8 +228,8 @@ pipeline Welcome {
 <p>Lint rejects a missing file, a non-exported name in a named import, or two declarations that resolve to the same name.</p>
 </section>
 
-<section class="feature doc-section" id="syntax" data-title="syntax types string number bool null arrays objects duration comments input type alias">
-<h2 data-pt="Sintaxe e tipos">Syntax and types</h2>
+<section class="doc-section" id="syntax" data-title="syntax types string number bool null arrays objects duration comments input type alias">
+<h2>Syntax and types</h2>
 
 <p class="feature-lede">MHL uses blocks, does not require semicolons, and allows object fields to be separated by commas or line breaks. Comments start with <code>//</code>.</p>
 
@@ -250,9 +253,9 @@ var job = {
 
 <details class="doc-note"><summary id="numbers-durations">NUMBERS &amp; DURATIONS</summary><p>A number is digits with an optional single decimal point (<code>3</code>, <code>0.2</code>) — it carries no type suffix. A duration is an <em>integer</em> followed by a unit: <code>ms</code>, <code>s</code>, <code>m</code>, <code>h</code>, <code>d</code> (<code>45s</code>, <code>7d</code>). A digit run glued directly to letters that is not a valid duration (<code>10.0d</code>, <code>1e5</code>, <code>5days</code>) is a parse error, not a number followed by a name. A string literal is always a string — even when its content is exactly an operator, so <code>["a","b"].join("-")</code> is fine. <code>duration</code> is a literal form, <em>not</em> a declarable type: it is accepted only where an operation or a config field expects one (<code>timeout:</code>, <code>ttl:</code>, <code>time.add</code>, a step's <code>timeout</code> clause). Annotating a parameter <code>: duration</code> fails at run time with <em>unrecognized type</em>.</p></details>
 
-<h3 id="lexical-examples" data-pt="Reconhecer literais no código">Recognize literals in source</h3>
+<h3 id="lexical-examples">Recognize literals in source</h3>
 
-<p data-pt="O lexer aceita números decimais e durações com magnitude inteira.">The lexer accepts decimal numbers and duration tokens with an integer magnitude.</p>
+<p>The lexer accepts decimal numbers and duration tokens with an integer magnitude.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="lexical-examples.mh">test LexicalExamples {
     describe numeric_and_string_literals {
@@ -297,9 +300,9 @@ tool Report {
     add(slug: Slug, issues: Violation[]): Ids -> issues.map((v) -> v.code)
 }</code></pre>
 
-<h4 id="optional-fields" data-pt="Definir um valor padrão para um campo opcional">Supply a default for an optional field</h4>
+<h4 id="optional-fields">Supply a default for an optional field</h4>
 
-<p data-pt="Um campo omitido vale null em uma entrada tipada. Use ?? para definir o padrão.">An omitted field reads as null in a typed input. Use ?? to supply the default.</p>
+<p>An omitted field reads as null in a typed input. Use ?? to supply the default.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="optional-field.mh">type Request = {title: string, base?: string}
 
@@ -383,9 +386,9 @@ pipeline Publish {
 
 <details class="doc-note"><summary id="enum-inputs">Enum Inputs</summary><p>An <code>input</code> typed with a declared <code>enum</code> — <code>input status: Status</code> above — closes its value set the same way in the <code>inputSchema</code> exposed via <code>mhl serve mcp</code>/<code>a2a</code>'s <code>tools/list</code>: it renders as <code>{"type": "string", "enum": ["Draft", "Published", "Archived"]}</code>, not a bare <code>{"type": "string"}</code> — so a caller (or a client's own form/UI generated from the schema) sees the closed set of legal values up front instead of discovering it by trial and error. The text a caller sends (<code>--input status=Draft</code>, a JSON <code>"Draft"</code>, <code>W.run(inputs: {status: "Draft"})</code>) is converted to the enum value before the first step — also inside an object or array input — so <code>status == Status.Draft</code> and an exhaustive <code>match</code> work directly on it; a name that is not a variant is rejected up front, listing the valid ones. An enum held in a pipeline <code>var</code> is still an enum after a checkpoint/resume.</p></details>
 
-<h4 id="enum-parse" data-pt="Converter texto em enum">Parse text into an enum</h4>
+<h4 id="enum-parse">Parse text into an enum</h4>
 
-<p data-pt="Use parse para texto de dados dinâmicos e values para listar as variantes na ordem de declaração.">Use parse for text from dynamic data and values to list the variants in declaration order.</p>
+<p>Use parse for text from dynamic data and values to list the variants in declaration order.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="enum-parse.mh">enum Status { Draft, Published, Archived }
 
@@ -400,18 +403,18 @@ test StatusExamples {
 
 <span id="practical-grammar" class="doc-anchor" aria-hidden="true"></span>
 
-<p><a href="#grammar" data-pt="Gramática e notação">Grammar and notation</a></p>
+<p><a href="#grammar">Grammar and notation</a></p>
 </section>
 
-<section class="feature doc-section" id="expressions" data-title="expressions operators precedence array object string methods lambda filter find sort map reduce any all append join unique enumerate equals deep_equal slice interpolation optional chaining optional index dynamic key null coalescing get default match wildcard exhaustive enum spread flat_map">
-<h2 data-pt="Expressões e coleções">Expressions and collections</h2>
+<section class="doc-section" id="expressions" data-title="expressions operators precedence array object string methods lambda filter find sort map reduce any all append join unique enumerate equals deep_equal slice interpolation optional chaining optional index dynamic key null coalescing get default match wildcard exhaustive enum spread flat_map">
+<h2>Expressions and collections</h2>
 
 <p class="feature-lede">Expressions produce values. They compose inside variables, arguments, properties, conditions, returns, and string interpolation.</p>
 
 <h3 id="precedence-lowest-to-highest">Precedence — lowest to highest</h3>
 
 <details class="doc-note">
-<summary id="evaluation-and-precedence" data-pt="Semântica dos operadores">Operator semantics</summary>
+<summary id="evaluation-and-precedence">Operator semantics</summary>
 <div class="table-scroll"><table class="doc-table definition-table"><thead><tr><th scope="col">Form</th><th scope="col">Semantics</th></tr></thead><tbody>
 <tr><th scope="row">Literal / identifier</th><td>Produces the literal or resolves a value in the current scope. Unresolved identifiers raise.</td></tr>
 <tr><th scope="row"><code>a + b</code></th><td>Numeric addition, string concatenation, or array concatenation. A string and a number, bool, or enum value, in either order, concatenate with the non-string operand formatted as interpolation formats it (<code>"n=" + 3</code> is <code>"n=3"</code>). Other combinations — including a string with null, an object, or an array — raise.</td></tr>
@@ -454,9 +457,9 @@ var dirs = ["a", "b"].flat_map((d) -> ["--add-dir", d])  // ["--add-dir", "a", "
 <p>Optional member access (<code>?.name</code>) and optional dynamic indexing (<code>?.[expr]</code>) yield <code>null</code> for null, non-object receivers, missing object fields, or out-of-range array indexes; the remainder of the trailer chain is skipped. Calls accept positional or named arguments. A named argument has the form <code>name: expression</code>; <code>name:</code> with no expression is shorthand for <code>name: name</code>. Likewise an object literal field written as a bare identifier <code>name</code> is shorthand for <code>name: name</code>; a string key or a reserved word has no shorthand form. A shorthand is equivalent to its long form in every respect, including the definition digest (<a href="#definition-binding">checkpoint definition binding</a>).</p>
 </details>
 
-<h4 id="interpolation-quotes" data-pt="Interpolar uma expressão com aspas">Interpolate an expression with quotes</h4>
+<h4 id="interpolation-quotes">Interpolate an expression with quotes</h4>
 
-<p data-pt="Uma expressão dentro de uma interpolação pode usar seus próprios literais de string.">An expression inside an interpolation can use its own string literals.</p>
+<p>An expression inside an interpolation can use its own string literals.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="interpolation.mh">test Interpolation {
     describe join_inside_a_string {
@@ -488,11 +491,11 @@ var dirs = ["a", "b"].flat_map((d) -> ["--add-dir", d])  // ["--add-dir", "a", "
 
 <span id="value-methods" class="doc-anchor" aria-hidden="true"></span>
 
-<p><a href="#stdlib" data-pt="Funções e métodos da biblioteca padrão">Standard library functions and methods</a></p>
+<p><a href="#stdlib">Standard library functions and methods</a></p>
 </section>
 
-<section class="feature doc-section" id="statements" data-title="statements control flow var const constant assignment if else while for try catch finally return break goto fail">
-<h2 data-pt="Controle de fluxo">Control flow</h2>
+<section class="doc-section" id="statements" data-title="statements control flow var const constant assignment if else while for try catch finally return break goto fail">
+<h2>Control flow</h2>
 
 <p class="feature-lede">Statements perform actions inside a <code>step</code>, a <code>tool</code> method, a block lambda, or a test case.</p>
 
@@ -545,9 +548,9 @@ pipeline SafeRead {
 
 <p><code>fail(...values)</code> raises an error whose message is the formatted, space-joined values. A non-zero process exit code, an HTTP non-2xx response, and a failed assertion are values or test outcomes according to their APIs; they do not automatically become language raises unless documented otherwise.</p>
 
-<h3 id="catch-failure" data-pt="Capturar uma falha e usar um valor alternativo">Catch a failure and provide a fallback</h3>
+<h3 id="catch-failure">Catch a failure and provide a fallback</h3>
 
-<p data-pt="Uma falha em json.parse transfere o controle para catch. Sem tratamento, a falha encerra a execução com código diferente de zero.">A failure from json.parse transfers control to catch. An unhandled failure stops the run with a nonzero status.</p>
+<p>A failure from json.parse transfers control to catch. An unhandled failure stops the run with a nonzero status.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="catch-failure.mh">pipeline Recover {
     step Read {
@@ -567,7 +570,7 @@ log.info("unreachable")   // parse error: read as `return log.info(...)`, not tw
 <aside class="doc-warning"><strong>return/break's value must start on the same line.</strong><p>mhl has no statement terminator — a newline is ordinary whitespace. <code>return</code>/<code>break</code>'s optional value is parsed greedily, so one left on its own line (as above) reads the <em>next</em> statement as that value instead of a separate statement — a parse error rather than a silent misread. Fix it by bracing the inline branch (<code>if (flag) { return }</code>) or restructuring so nothing follows the bare keyword directly. A value on the <em>same</em> line is unaffected, even one that itself continues onto further lines (<code>return {</code> then more fields below).</p></aside>
 </section>
 
-<section class="feature doc-section" id="pipeline" data-title="pipeline workflow input var const step checkpoint resume session context source require loop repeat stop when max iterations goto break spawn wait any of timeout collect on_error concurrency max_concurrency sub-agent concurrent parallel group barrier fan-out fan-in for item in each spawn over collection array of handles session_start session_end step_start step_end stop_failure lifecycle hooks">
+<section class="doc-section" id="pipeline" data-title="pipeline workflow input var const step checkpoint resume session context source require loop repeat stop when max iterations goto break spawn wait any of timeout collect on_error concurrency max_concurrency sub-agent concurrent parallel group barrier fan-out fan-in for item in each spawn over collection array of handles session_start session_end step_start step_end stop_failure lifecycle hooks">
 <h2><code>pipeline</code> and <code>workflow</code></h2>
 
 <p class="feature-lede">The executable unit. Inputs arrive through the CLI, pipeline variables are shared across steps, and steps run in declared order. <code>pipeline</code> keeps that order — <code>goto</code> is a lint error. <code>workflow</code> is the same in every other way but allows <code>goto &lt;step&gt;</code>, forward or backward, so its steps form an explicitly branching state machine. Either takes the <code>loop</code> prefix.</p>
@@ -582,9 +585,9 @@ log.info("unreachable")   // parse error: read as `return log.info(...)`, not tw
 
 <span id="ordered-execution" class="doc-anchor" aria-hidden="true"></span>
 
-<h3 id="entry-routing" data-pt="Escolher a etapa inicial pela entrada" data-search="rotear roteamento ramificar desvio branch goto match route entry dispatch">Choose an entry step from an input</h3>
+<h3 id="entry-routing" data-search="rotear roteamento ramificar desvio branch goto match route entry dispatch">Choose an entry step from an input</h3>
 
-<p data-pt="Choose lê kind no início. Cada ramo chama complete() para encerrar a execução nessa etapa.">Choose reads kind at the start. Each branch calls complete() to end the run at that step.</p>
+<p>Choose reads kind at the start. Each branch calls complete() to end the run at that step.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="dispatch.mh">workflow Dispatch {
     input kind: string = "brief"
@@ -624,9 +627,9 @@ mhl run dispatch.mh --input kind=report</code></pre>
 
 <p>Each arm names a destination step. Extract a table used by several steps into <code>route Generate(artifact: string) { … }</code> and call it with <code>goto Generate(artifact)</code>. See the <a href="#ordered-execution">routing rules</a>.</p>
 
-<h3 id="pause-resume" data-pt="Pausar e retomar com aprovação" data-search="suspender interromper aprovação manual checkpoint pause resume human in the loop">Pause and resume for approval</h3>
+<h3 id="pause-resume" data-search="suspender interromper aprovação manual checkpoint pause resume human in the loop">Pause and resume for approval</h3>
 
-<p data-pt="Execute para pausar em Gate. Retome a mesma sessão com approved=true para voltar a Gate e chegar a Publish.">Run once to stop at Gate. Resume the same session with approved=true to start again at Gate and reach Publish.</p>
+<p>Run once to stop at Gate. Resume the same session with approved=true to start again at Gate and reach Publish.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="approval.mh">workflow Approval {
     input approved: bool = false
@@ -646,8 +649,8 @@ mhl run approval.mh --session approval-demo --resume --input approved=true</code
 <figure class="workflow-trace" data-trace>
   <div class="trace-header">
     <div class="trace-heading">
-      <p class="trace-label" data-pt="Simulação do workflow">Workflow simulation</p>
-      <figcaption><span data-pt="Pausar para aprovação">Pause for approval</span></figcaption>
+      <p class="trace-label">Workflow simulation</p>
+      <figcaption><span>Pause for approval</span></figcaption>
     </div>
   </div>
   <div class="trace-graph" aria-hidden="true">
@@ -657,25 +660,25 @@ mhl run approval.mh --session approval-demo --resume --input approved=true</code
     <div class="trace-row"><code data-node="publish" class="trace-node">Publish</code></div>
   </div>
   <ol class="trace-frames">
-    <li data-active="gate"><span data-pt="Gate verifica approved, cujo valor padrão é false.">Gate checks approved, which defaults to false.</span></li>
-    <li data-active="paused" data-done="gate" data-hold><span data-pt="A sessão está pausada em Gate. Publish ainda não executou.">The session is paused at Gate. Publish has not run.</span></li>
-    <li data-active="resume gate" data-done="paused"><span data-pt="A retomada fornece approved=true e volta a Gate na mesma sessão.">Resume supplies approved=true and re-enters Gate in the same session.</span></li>
-    <li data-active="publish" data-done="gate paused resume"><span data-pt="Gate passa e Publish executa.">Gate passes and Publish runs.</span></li>
+    <li data-active="gate"><span>Gate checks approved, which defaults to false.</span></li>
+    <li data-active="paused" data-done="gate" data-hold><span>The session is paused at Gate. Publish has not run.</span></li>
+    <li data-active="resume gate" data-done="paused"><span>Resume supplies approved=true and re-enters Gate in the same session.</span></li>
+    <li data-active="publish" data-done="gate paused resume"><span>Gate passes and Publish runs.</span></li>
   </ol>
   <p class="trace-status" aria-live="polite" aria-atomic="true" hidden></p>
   <div class="trace-footer">
     <div class="trace-controls" hidden>
-      <button type="button" data-trace-play data-pt="Reproduzir">Play</button>
-      <button type="button" data-trace-next data-pt="Avançar">Next</button>
-      <button type="button" data-trace-reset data-pt="Reiniciar">Reset</button>
+      <button type="button" data-trace-play>Play</button>
+      <button type="button" data-trace-next>Next</button>
+      <button type="button" data-trace-reset>Reset</button>
     </div>
 
   </div>
 </figure>
 
-<h4 id="workflow-resume" data-pt="Consultar o estado após retomar um checkpoint">Read checkpoint status after resuming</h4>
+<h4 id="workflow-resume">Read checkpoint status after resuming</h4>
 
-<p data-pt="Passe ready=true na retomada. A etapa Gate executa novamente e context.resumed vale true.">Pass ready=true on resume. The suspended Gate step is entered again and context.resumed is true.</p>
+<p>Pass ready=true on resume. The suspended Gate step is entered again and context.resumed is true.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="checkpoint-status.mh">pipeline Review {
     input ready: bool = false
@@ -714,7 +717,7 @@ mhl run checkpoint-status.mh --session review-demo --resume --input ready=true</
 
 <h3 id="bounded-loop" data-search="repetição iterar iteração teto loop max break mem">Stop a loop with <code>break</code> or <code>max</code></h3>
 
-<p data-pt="Use target=2 para parar antes do limite e target=5 para chegar ao teto de três iterações. mem preserva o contador entre iterações.">Set target=2 to stop early and target=5 to reach the three-iteration ceiling. mem carries the counter across iterations.</p>
+<p>Set target=2 to stop early and target=5 to reach the three-iteration ceiling. mem carries the counter across iterations.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="count-to.mh">loop workflow CountTo max 3 {
     input target: number = 2
@@ -733,10 +736,10 @@ mhl run count-to.mh --input target=5 --format json</code></pre>
 <figure class="workflow-trace" data-trace>
   <div class="trace-header">
     <div class="trace-heading">
-      <p class="trace-label" data-pt="Simulação do workflow">Workflow simulation</p>
-      <figcaption><span data-pt="Encerrar um loop com limite">Stop a bounded loop</span></figcaption>
+      <p class="trace-label">Workflow simulation</p>
+      <figcaption><span>Stop a bounded loop</span></figcaption>
     </div>
-    <label class="trace-input" hidden><span data-pt="Entrada">Input</span>
+    <label class="trace-input" hidden><span>Input</span>
       <select data-trace-input>
         <option value="2">target = 2</option>
         <option value="5">target = 5</option>
@@ -748,18 +751,18 @@ mhl run count-to.mh --input target=5 --format json</code></pre>
     <div class="trace-row"><code data-node="break" class="trace-node">break</code><code data-node="max" class="trace-node">max 3</code></div>
   </div>
   <ol class="trace-frames">
-    <li data-active="one"><span data-pt="A primeira iteração incrementa o contador em mem.">Iteration 1 increments the counter stored in mem.</span></li>
-    <li data-active="two" data-done="one"><span data-pt="A segunda iteração lê o contador salvo e o incrementa para 2.">Iteration 2 reads the saved counter and increments it to 2.</span></li>
-    <li data-path="2" data-active="break" data-done="one two" data-skip="three max"><span data-pt="O alvo é 2. break encerra a execução antes da terceira iteração.">The target is 2. break ends the run before iteration 3.</span></li>
-    <li data-path="5" data-active="three" data-done="one two"><span data-pt="O alvo é 5. O workflow executa a terceira iteração.">The target is 5. The workflow runs its third iteration.</span></li>
-    <li data-path="5" data-active="max" data-done="one two three" data-skip="break"><span data-pt="max 3 encerra a execução com terminal_reason = &quot;max_iterations&quot;.">max 3 ends the run with terminal_reason = &quot;max_iterations&quot;.</span></li>
+    <li data-active="one"><span>Iteration 1 increments the counter stored in mem.</span></li>
+    <li data-active="two" data-done="one"><span>Iteration 2 reads the saved counter and increments it to 2.</span></li>
+    <li data-path="2" data-active="break" data-done="one two" data-skip="three max"><span>The target is 2. break ends the run before iteration 3.</span></li>
+    <li data-path="5" data-active="three" data-done="one two"><span>The target is 5. The workflow runs its third iteration.</span></li>
+    <li data-path="5" data-active="max" data-done="one two three" data-skip="break"><span>max 3 ends the run with terminal_reason = &quot;max_iterations&quot;.</span></li>
   </ol>
   <p class="trace-status" aria-live="polite" aria-atomic="true" hidden></p>
   <div class="trace-footer">
     <div class="trace-controls" hidden>
-      <button type="button" data-trace-play data-pt="Reproduzir">Play</button>
-      <button type="button" data-trace-next data-pt="Avançar">Next</button>
-      <button type="button" data-trace-reset data-pt="Reiniciar">Reset</button>
+      <button type="button" data-trace-play>Play</button>
+      <button type="button" data-trace-next>Next</button>
+      <button type="button" data-trace-reset>Reset</button>
     </div>
 
   </div>
@@ -807,9 +810,9 @@ mhl run count-to.mh --input target=5 --format json</code></pre>
 
 <details class="doc-note"><summary id="branch-isolation-checkpoints-and-control-transfer">Branch isolation, checkpoints, and control transfer</summary><p>A <code>parallel &lt;Name&gt; { … }</code> group runs its steps concurrently and joins them all before the pipeline advances — the step-level counterpart of <code>spawn</code> (which parallelises agent calls <em>within</em> one step). Each branch gets its own copy of the pipeline vars; on join, the writes are merged back, and a var two branches set to <em>different</em> values fails the run — so the outcome is deterministic. A reference object is merged by identity, field by field: two branches changing <em>different</em> fields of one <code>ref</code> both land on the shared object; the same field set to different values fails the run. Branch output is buffered and printed in declared order. On <code>--resume</code> after a branch failed, timed out, was cancelled or paused, only the branches that had not finished run again: each finished branch's writes come back from the checkpoint and merge as if it had just run (after a failed <code>merge</code>, only the merge runs again). A process that dies mid-group saved nothing for it, so the resume runs the whole group, and <code>--resume --from</code> a stage redoes all of it — branch steps must stay idempotent. <code>goto</code> may not target a grouped step or be used from within one, and <code>break</code> may not be used from within one.</p><p>A branch failure waits for the other branches to finish. A deadline on the group can cancel the remaining branches.</p></details>
 
-<h4 id="parallel-group-vars" data-pt="Manter dados temporários no grupo paralelo">Keep temporary data inside a parallel group</h4>
+<h4 id="parallel-group-vars">Keep temporary data inside a parallel group</h4>
 
-<p data-pt="Cada ramo atualiza uma variável do grupo. merge grava o resultado combinado no estado do workflow.">Each branch updates a different group variable. merge writes the combined result to workflow state.</p>
+<p>Each branch updates a different group variable. merge writes the combined result to workflow state.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="group-vars.mh">pipeline Summarize {
     var summary = ""
@@ -828,9 +831,9 @@ mhl run count-to.mh --input target=5 --format json</code></pre>
 
 <details class="doc-note"><summary id="conflicting-writes-and-merge-scope">Conflicting writes and merge scope</summary><p>To let branches write the <em>same</em> var — both appending to one list, say — end the group with <code>merge (branches) { … }</code>. It runs once after every branch, in the workflow's scope like a step (reported as the step <code>&lt;Group&gt;.merge</code>), with <code>branches</code> holding each branch's vars by step name: <code>self.replies = [...branches.AskClaude.replies, ...branches.AskCodex.replies]</code>. Vars the branches agree on are already merged when it runs; a var they disagree on keeps its pre-group value there and <strong>must</strong> be assigned by the merge, or the run fails rather than dropping both. <code>branches</code> is read-only and may not reuse a workflow input/var name. The merge can leave the group like the end of a step — <code>goto Report</code>, <code>goto Ask</code> to run every branch again, <code>complete()</code> — while <code>break</code> and <code>pause()</code> are rejected there. In a branch, <code>self.replies.append(x)</code> is a write (it means <code>self.replies = self.replies.append(x)</code>). Concatenating the branches' lists repeats whatever the var held before the group, so start it as <code>[]</code>.</p></details>
 
-<h4 id="parallel-join" data-pt="Combinar duas escritas na mesma variável">Merge two writes to the same variable</h4>
+<h4 id="parallel-join">Merge two writes to the same variable</h4>
 
-<p data-pt="Os dois ramos escrevem em summary de forma isolada. merge lê os dois resultados e Report recebe a combinação.">Both branches write summary in isolation. merge reads both branch snapshots and Report sees the combination.</p>
+<p>Both branches write summary in isolation. merge reads both branch snapshots and Report sees the combination.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="parallel-join.mh">pipeline Analyze {
     input text: string = "MHL docs"
@@ -856,8 +859,8 @@ mhl run count-to.mh --input target=5 --format json</code></pre>
 <figure class="workflow-trace" data-trace>
   <div class="trace-header">
     <div class="trace-heading">
-      <p class="trace-label" data-pt="Simulação do workflow">Workflow simulation</p>
-      <figcaption><span data-pt="Reunir etapas em paralelo">Join parallel steps</span></figcaption>
+      <p class="trace-label">Workflow simulation</p>
+      <figcaption><span>Join parallel steps</span></figcaption>
     </div>
   </div>
   <div class="trace-graph" aria-hidden="true">
@@ -867,18 +870,18 @@ mhl run count-to.mh --input target=5 --format json</code></pre>
     <div class="trace-row"><code data-node="done" class="trace-node">Report</code></div>
   </div>
   <ol class="trace-frames">
-    <li data-active="gather"><span data-pt="Gather inicia os dois ramos com o mesmo estado do workflow.">Gather starts both branches from the same workflow state.</span></li>
-    <li data-active="first second" data-done="gather"><span data-pt="CountWords e Normalize executam em paralelo.">CountWords and Normalize run concurrently.</span></li>
-    <li data-active="second" data-done="gather first"><span data-pt="Nesta simulação, CountWords termina primeiro. O grupo espera Normalize.">CountWords finishes first in this trace. The group waits for Normalize.</span></li>
-    <li data-active="merge" data-done="gather first second"><span data-pt="Depois que os dois ramos terminam com sucesso, merge combina os resultados.">After both branches succeed, merge combines their results.</span></li>
-    <li data-active="done" data-done="gather first second merge"><span data-pt="Report lê o resultado combinado.">Report reads the merged result.</span></li>
+    <li data-active="gather"><span>Gather starts both branches from the same workflow state.</span></li>
+    <li data-active="first second" data-done="gather"><span>CountWords and Normalize run concurrently.</span></li>
+    <li data-active="second" data-done="gather first"><span>CountWords finishes first in this trace. The group waits for Normalize.</span></li>
+    <li data-active="merge" data-done="gather first second"><span>After both branches succeed, merge combines their results.</span></li>
+    <li data-active="done" data-done="gather first second merge"><span>Report reads the merged result.</span></li>
   </ol>
   <p class="trace-status" aria-live="polite" aria-atomic="true" hidden></p>
   <div class="trace-footer">
     <div class="trace-controls" hidden>
-      <button type="button" data-trace-play data-pt="Reproduzir">Play</button>
-      <button type="button" data-trace-next data-pt="Avançar">Next</button>
-      <button type="button" data-trace-reset data-pt="Reiniciar">Reset</button>
+      <button type="button" data-trace-play>Play</button>
+      <button type="button" data-trace-next>Next</button>
+      <button type="button" data-trace-reset>Reset</button>
     </div>
 
   </div>
@@ -921,7 +924,7 @@ mhl run count-to.mh --input target=5 --format json</code></pre>
 
 <p>Split a declaration with <code>partial</code> and import its fragments with <code>import "file.mh"</code>. Give each fragment the same workflow name. A <code>goto</code> can reach a step in any fragment.</p>
 
-<div class="code-examples" data-label="Workflow fragments" data-pt-label="Fragmentos do workflow">
+<div class="code-examples" data-label="Workflow fragments">
             <div><span>discovery.mh</span><pre class="code-block"><code class="language-mhl">import "discovery.brief.mh"
 
 partial workflow Discovery {
@@ -1000,14 +1003,14 @@ step BriefCommit {
 </details>
 
 <details class="doc-note">
-<summary id="description" data-pt="Descrição do workflow com ///">Workflow descriptions with ///</summary>
+<summary id="description">Workflow descriptions with ///</summary>
 <p>The contiguous lines that start with <code>///</code> (but not <code>////</code>) immediately above a pipeline, workflow, or workflow alias declaration — above its first token, including <code>export</code>, <code>internal</code>, <code>partial</code> and <code>loop</code> — are its documentation. Each line's text after the prefix is trimmed; consecutive non-empty lines form a paragraph, joined with single spaces, and a line with no text after the prefix separates paragraphs, which are joined with a blank line (two line feeds). A line that is not such a doc line — a blank line, a <code>//</code> comment, code — ends the block. Unlike an input's (<a href="#splitting-across-files">partial workflows</a>), no leading name is dropped. The documentation is the declaration's <em>description</em>: a server adapter SHOULD publish it as the tool or skill description, and tools that report the declaration SHOULD show it. It MUST NOT affect execution or the definition a checkpoint is bound to (<a href="#definition-binding">checkpoint definition binding</a>). Of a <code>partial</code> declaration's fragments, at most one MAY carry documentation; static analysis MUST reject a second.</p>
 <p>The body property <code>description: "..."</code> is <em>deprecated</em>; an implementation SHOULD warn on it, and MUST use its string as the description when the declaration has no documentation. Declaring both documentation and the property on one declaration is a static error.</p>
 </details>
 
-<h4 id="workflow-alias" data-pt="Publicar uma configuração com um alias de workflow">Publish a preset with a workflow alias</h4>
+<h4 id="workflow-alias">Publish a preset with a workflow alias</h4>
 
-<p data-pt="Delivery usa o workflow compartilhado com audience predefinido. O alias pode executar o workflow interno.">Delivery uses the shared workflow with audience preset. The internal workflow stays callable by its alias.</p>
+<p>Delivery uses the shared workflow with audience preset. The internal workflow stays callable by its alias.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="workflow-alias.mh">internal workflow Notice {
     input audience: string
@@ -1157,7 +1160,7 @@ workflow ReviewPullRequest(req: ReviewInput): ReviewOutput {
 
 </section>
 
-<section class="feature doc-section" id="agent" data-title="agent cli ollama run prompt schema retry cache rate limit fallback before after hooks">
+<section class="doc-section" id="agent" data-title="agent cli ollama run prompt schema retry cache rate limit fallback before after hooks">
 <h2><code>agent</code></h2>
 
 <p class="feature-lede">Declares an AI backend callable through <code>.run(prompt: ...)</code>. The runtime supports local CLI processes and models served by Ollama.</p>
@@ -1306,9 +1309,9 @@ var out = CopilotCoder.run(prompt: task, repo: "/abs/repo", model: "gpt-x", dirs
 
 <details class="doc-note"><summary id="process-failure-diagnostics">Process failure diagnostics</summary><p>When a cli/* agent's process exits non-zero, the error reads <code>agent "Name" failed: exit status 1: &lt;stderr&gt;</code> followed, if it printed anything on stdout, by <code>partial stdout:</code> and the last ~2 KB of it — where many CLIs report the real reason, as a JSON event. <code>retry_on</code> still matches only the first part (the exit status and stderr), never the stdout, so a word in the agent's own output can't trigger a retry.</p></details>
 
-<h4 id="retry-examples" data-pt="Definir prazo por tentativa e filtro de retentativa">Set a per-attempt deadline and retry filter</h4>
+<h4 id="retry-examples">Set a per-attempt deadline and retry filter</h4>
 
-<p data-pt="Aqui, somente timeout permite nova tentativa. max_attempts inclui a chamada inicial.">Here, timeout is the only error eligible for retry. max_attempts includes the initial call.</p>
+<p>Here, timeout is the only error eligible for retry. max_attempts includes the initial call.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="agent-retry.mh">agent Echo {
     command: "echo"
@@ -1504,7 +1507,7 @@ var review = Reviewer.run(
           </ul>
 </section>
 
-<section class="feature doc-section" id="router" data-title="router agents delegate select decision cascade">
+<section class="doc-section" id="router" data-title="router agents delegate select decision cascade">
 <h2><code>router</code></h2>
 
 <p class="feature-lede">Declares a decision layer over a set of already-declared <code>agent</code>s and exposes two methods: <code>.delegate(prompt: ...)</code>, that picks which one should handle a given prompt and runs it — the same call shape as <code>agent.run(...)</code>, with routing built in — and <code>.select(prompt: ...)</code>, that resolves the same decision <em>without</em> running the chosen agent, for a caller that needs to know the answer first. The LLM decision call is optional: a router that declares only <code>select</code> is a purely deterministic router.</p>
@@ -1581,7 +1584,7 @@ var reply = Frontdesk.delegate(prompt: "My invoice is wrong.")</code></pre>
 <details class="doc-note"><summary id="supported-configuration-2">Supported configuration</summary><p>An <code>agents:</code> entry naming an undeclared agent, or a decision call whose answer matches none of them, is also an error — at <code>mhl lint</code> time for the former, at <code>.delegate()</code> call time for the latter.</p></details>
 </section>
 
-<section class="feature doc-section" id="prompt" data-title="prompt template interpolation markdown from nested composition parameters">
+<section class="doc-section" id="prompt" data-title="prompt template interpolation markdown from nested composition parameters">
 <h2><code>prompt</code></h2>
 
 <p class="feature-lede">A named template with parameters. A prompt renders to a string and can be passed to an agent or composed into another prompt.</p>
@@ -1610,7 +1613,7 @@ var request = Review(
 
 <h3 id="markdown-body">Markdown body</h3>
 
-<div class="code-examples" data-label="Prompt template files" data-pt-label="Arquivos do template de prompt">
+<div class="code-examples" data-label="Prompt template files">
             <div><span>review.prompt.md</span><pre class="code-block"><code># Review of ${file}
 
 ## Criteria
@@ -1640,7 +1643,7 @@ var rendered = Review(
 
 <h3 id="frontmatter-file-sourced-only">Frontmatter (file-sourced only)</h3>
 
-<div class="code-examples" data-label="Prompt frontmatter files" data-pt-label="Arquivos do cabeçalho do prompt">
+<div class="code-examples" data-label="Prompt frontmatter files">
             <div><span>review.prompt.md</span><pre class="code-block"><code>---
 version: 2
 ---
@@ -1656,7 +1659,7 @@ log(Review.frontmatter["version"])  // 2 — same value, dynamic key</code></pre
 
 <h3 id="variants-per-harness-model">Variants per harness / model</h3>
 
-<div class="code-examples" data-label="Prompt variants and agents" data-pt-label="Variantes de prompt e agentes">
+<div class="code-examples" data-label="Prompt variants and agents">
             <div><span>prompts.mh</span><pre class="code-block"><code class="language-mhl">prompt Review(file: string) {
     default            from "review.md"
     for "claude/*"     from "review.claude.md"
@@ -1697,12 +1700,12 @@ agent Codex {
 </details>
 </section>
 
-<section class="feature doc-section" id="skill" data-title="skill frontmatter markdown name description content system_prompt allow list">
+<section class="doc-section" id="skill" data-title="skill frontmatter markdown name description content system_prompt allow list">
 <h2><code>skill</code></h2>
 
 <p class="feature-lede">Declares a reusable instruction package loaded from a Markdown file with frontmatter — the mhl counterpart of Claude's Agent Skills. Always file-sourced; there is no inline <code>skill Name { ... }</code> form. Consumed through an agent's <code>skills:</code> allow-list and <code>system_prompt</code> hook — see <a href="#agent"><a href="#agent">agents</a> <code>agent</code> · SKILLS</a>.</p>
 
-<div class="code-examples" data-label="Skill files" data-pt-label="Arquivos da skill">
+<div class="code-examples" data-label="Skill files">
             <div><span>code-review.md</span><pre class="code-block"><code>---
 name: code-review
 description: Review a diff for correctness issues
@@ -1734,12 +1737,12 @@ Look for null dereferences and off-by-one errors.</code></pre></div>
 </details>
 </section>
 
-<section class="feature doc-section" id="schema" data-title="schema json schema file content path structured output codex claude output-schema json-schema">
+<section class="doc-section" id="schema" data-title="schema json schema file content path structured output codex claude output-schema json-schema">
 <h2><code>schema</code></h2>
 
 <p class="feature-lede">Declares a JSON Schema file an agent's structured output must follow. Used as a value, the name is an object with the file's JSON text and its absolute path — the two shapes agent CLIs take a schema in (<code>claude --json-schema '&lt;json&gt;'</code> inline, <code>codex --output-schema &lt;file&gt;</code> by path).</p>
 
-<div class="code-examples" data-label="Schema files" data-pt-label="Arquivos do schema">
+<div class="code-examples" data-label="Schema files">
             <div><span>schemas.mh</span><pre class="code-block"><code class="language-mhl">export schema Brief from "schemas/brief.schema.json"</code></pre></div>
             <div><span>main.mh</span><pre class="code-block"><code class="language-mhl">import { Brief } from "schemas.mh"
 
@@ -1767,7 +1770,7 @@ var by_file = Codex.run(prompt: p, schema: Brief.path)</code></pre></div>
 </details>
 </section>
 
-<section class="feature doc-section" id="memory" data-title="memory mem kv json append log persistent state set get remove nested reset">
+<section class="doc-section" id="memory" data-title="memory mem kv json append log persistent state set get remove nested reset">
 <h2><code>memory</code> and <code>mem</code></h2>
 
 <p class="feature-lede"><code>memory</code> declares a named store. <code>mem</code> creates a pipeline-scoped variable that is part of the run's state: saved in its checkpoint, kept across <code>loop</code> iterations and <code>--resume</code>, and never shared with another run.</p>
@@ -1840,14 +1843,14 @@ Audit.append("pipeline started")</code></pre>
           </ul>
 </section>
 
-<section class="feature doc-section" id="tool" data-title="tool methods native operations cmd git fs dir directory create exists delete list http json log time uuid v4 v7 is_valid validate html parse get_element get_attribute get_text to_html return types os user home_dir hostname platform arch cwd pid executable">
-<h2 data-pt="Ferramentas">Tools</h2>
+<section class="doc-section" id="tool" data-title="tool methods native operations cmd git fs dir directory create exists delete list http json log time uuid v4 v7 is_valid validate html parse get_element get_attribute get_text to_html return types os user home_dir hostname platform arch cwd pid executable">
+<h2>Tools</h2>
 
 <p class="feature-lede">A tool creates a small, reusable API over native operations. Declare <code>const</code> or <code>var</code> in the tool body for values shared by its methods during a call. Methods take positional arguments, may declare types, and use either an expression body (<code>name(p): T -&gt; expression</code>) or a statement block (<code>name(p): T { ... }</code>). The <code>-&gt;</code> is needed only before an expression; before a block it is optional, since the <code>{</code> already opens the body.</p>
 
-<h3 id="tool-defaults" data-pt="Definir um argumento padrão para um método de tool">Give a tool method a default argument</h3>
+<h3 id="tool-defaults">Give a tool method a default argument</h3>
 
-<p data-pt="Omita o argumento opcional para usar a saudação em inglês ou passe outro prefixo.">Omit the optional argument for a greeting in English, or pass a different prefix.</p>
+<p>Omit the optional argument for a greeting in English, or pass a different prefix.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="tool-defaults.mh">tool Greetings {
     hello(name: string, prefix: string = "Hello"): string -&gt; prefix + ", " + name
@@ -1882,7 +1885,7 @@ var source = Project.read("main.go")
 var result = Project.test("./...")
 if (result.exit_code != 0) fail(result.stderr)</code></pre>
 
-<p><a href="#native" data-pt="Operações nativas e suas assinaturas">Native operations and signatures</a></p>
+<p><a href="#native">Native operations and signatures</a></p>
 
 <span id="internal-methods" class="doc-anchor" aria-hidden="true"></span>
 
@@ -1893,9 +1896,9 @@ if (result.exit_code != 0) fail(result.stderr)</code></pre>
 </details>
 </section>
 
-<section class="feature doc-section" id="stdlib">
+<section class="doc-section" id="stdlib">
 <span id="signatures" class="doc-anchor" aria-hidden="true"></span>
-<h2 data-pt="10. Biblioteca padrão">Standard library</h2>
+<h2>Standard library</h2>
 
 <p>The standard library is available without an import. It consists of global functions, methods on values, declared-capability methods, and the native namespaces in <a href="#native">native operations</a>. The signatures below use <code>any</code> for unconstrained values and <code>...</code> for variadic arguments.</p>
 
@@ -1965,9 +1968,9 @@ var ready = features
 
 var next = ready.find((f) -> f.id == 20)</code></pre>
 
-<h4 id="append-array" data-pt="Criar outro array com append">Build a new array with append</h4>
+<h4 id="append-array">Build a new array with append</h4>
 
-<p data-pt="Atribua o resultado a uma nova variável para preservar o array original. Uma chamada append isolada reatribui o destino.">Assign the result to a new variable to keep the original. A standalone append statement reassigns its receiver.</p>
+<p>Assign the result to a new variable to keep the original. A standalone append statement reassigns its receiver.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="array-append.mh">test ArrayAppend {
     describe copy_and_update {
@@ -1979,9 +1982,9 @@ var next = ready.find((f) -> f.id == 20)</code></pre>
     }
 }</code></pre>
 
-<h4 id="array-semantics" data-pt="Observar cópias por valor e atribuição por índice">Observe value copies and indexed assignment</h4>
+<h4 id="array-semantics">Observe value copies and indexed assignment</h4>
 
-<p data-pt="map produz outro array. A atribuição por índice altera o array que recebe a atribuição.">map produces a new array. Indexed assignment changes the array it targets.</p>
+<p>map produces a new array. Indexed assignment changes the array it targets.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="array-semantics.mh">test CollectionSemantics {
     describe transform_then_assign {
@@ -2004,9 +2007,9 @@ var next = ready.find((f) -> f.id == 20)</code></pre>
 <div class="table-scroll"><table class="doc-table signature-table"><thead><tr><th scope="col">Signature</th><th scope="col">Semantics</th></tr></thead><tbody><tr><th scope="row" class="signature">keys() → string[]</th><td>Returns keys in stable sorted order.</td></tr><tr><th scope="row" class="signature">values() → any[]</th><td>Returns values in the same order as <code>keys()</code>.</td></tr><tr><th scope="row" class="signature">get(key: string, default?: any) → any</th><td>Returns a field or default/null without raising for a missing key.</td></tr></tbody></table></div>
 </section>
 
-<section class="feature doc-section" id="native" data-title="native operations cmd exec fs read write dir directory create exists delete list git diff commit http get post json parse stringify log info warn error time now parse format add diff compare sleep uuid v4 v7 is_valid validate html get_element get_attribute get_text to_html os user home_dir hostname platform arch cwd pid executable">
+<section class="doc-section" id="native" data-title="native operations cmd exec fs read write dir directory create exists delete list git diff commit http get post json parse stringify log info warn error time now parse format add diff compare sleep uuid v4 v7 is_valid validate html get_element get_attribute get_text to_html os user home_dir hostname platform arch cwd pid executable">
 <span id="signatures-2" class="doc-anchor" aria-hidden="true"></span>
-<h2 data-pt="Operações nativas">Native operations</h2>
+<h2>Native operations</h2>
 
 <span id="available-operations" class="doc-anchor" aria-hidden="true"></span>
 
@@ -2101,9 +2104,9 @@ var recent = git.log(5, dir: target)             // --oneline text, newest first
 
 <div class="table-scroll"><table class="doc-table signature-table"><thead><tr><th scope="col">Signature</th><th scope="col">Semantics</th></tr></thead><tbody><tr><th scope="row" class="signature">json.parse(text: string) → any</th><td>Parses one JSON document; invalid JSON raises.</td></tr><tr><th scope="row" class="signature">json.parse_lines(text: string) → any[]</th><td>Parses one JSON value per non-empty line.</td></tr><tr><th scope="row" class="signature">json.stringify(value: any) → string</th><td>Serializes a JSON-compatible value with stable object keys.</td></tr></tbody></table></div>
 
-<h4 id="json-examples" data-pt="Ler um valor de JSON">Read a value from JSON</h4>
+<h4 id="json-examples">Read a value from JSON</h4>
 
-<p data-pt="Converta o texto recebido e use acesso seguro com um padrão quando a propriedade estiver ausente.">Parse incoming text and use safe access with a default when a property is missing.</p>
+<p>Parse incoming text and use safe access with a default when a property is missing.</p>
 
 <pre class="code-block"><code class="language-mhl" data-example="json-examples.mh">test JsonExamples {
     describe parse_and_read {
@@ -2170,7 +2173,7 @@ var cache_dir = fs.join(os.home_dir(), ".cache", "myapp")
 dir.create(cache_dir)
 if (os.platform() == "windows") { /* ... */ }</code></pre>
 
-<h3 id="native-examples" data-pt="Combinar operações nativas">Combine native operations</h3>
+<h3 id="native-examples">Combine native operations</h3>
 
 <pre class="code-block"><code class="language-mhl">var result = cmd.exec(["git", "status", "--short"], timeout: 30s)
 var tests = cmd.exec(["./gradlew", "test"], cwd: input.repo_dir, timeout: 10m)
@@ -2194,7 +2197,7 @@ if (dir.exists("artifacts/reports")) dir.delete("artifacts/reports") // empty on
 var expires_at = time.add(time.now(), 7d)</code></pre>
 </section>
 
-<section class="feature doc-section" id="extension" data-title="extension kind mcp a2a external adapter declare call official package install installed manifest">
+<section class="doc-section" id="extension" data-title="extension kind mcp a2a external adapter declare call official package install installed manifest">
 <h2><code>extension</code></h2>
 
 <p class="feature-lede"><code>extension &lt;kind&gt; &lt;Name&gt; { ...props }</code> declares a use of a runtime capability provider. The core sees only a kind, a name, and a property bag; the adapter registered for that kind validates the properties and defines the methods you call on <code>&lt;Name&gt;</code>. Every kind resolves through an installed adapter. The official packages install by id, once per project, from its root: <code>mhl.mcp</code> and <code>mhl.a2a</code> serve <code>mcp</code> and <code>a2a</code>, detailed below; <code>mhl.data.sqlite</code>, <code>mhl.data.postgres</code> and <code>mhl.data.redis</code> serve <code>data</code>; <code>mhl.state.sqlite</code>, <code>mhl.state.postgres</code> and <code>mhl.state.redis</code> serve <code>state</code>. Run <code>mhl extension install mhl.mcp</code>, or the id a declaration's <code>from</code> names. Without it, <code>mhl lint</code> and the editor warn on the declaration, and a call fails with the same command.</p>
@@ -2226,12 +2229,12 @@ extension data Db    from "mhl.data.postgres" { dsn: env("DATABASE_URL") }</code
 </details>
 </section>
 
-<section class="feature doc-section" id="mcp" data-title="mcp server stdio http sse headers credential tools call list_tools discover x-mcp-header input_required mrtr protocol auto handshake initialize 2025-11-25 2025-06-18 2026-07-28 negotiation fallback">
+<section class="doc-section" id="mcp" data-title="mcp server stdio http sse headers credential tools call list_tools discover x-mcp-header input_required mrtr protocol auto handshake initialize 2025-11-25 2025-06-18 2026-07-28 negotiation fallback">
 <h2><code>extension mcp</code></h2>
 
 <p class="feature-lede">Declares a Model Context Protocol server connection. Configuration supports stdio or HTTP transports and secure environment references. Call it with <code>Server.call("toolName", { ... })</code>, discover its catalog with <code>Server.list_tools()</code>, or inspect it with <code>Server.discover()</code>. Served by the official package <code>mhl.mcp</code>: run <code>mhl extension install mhl.mcp</code> once in the project.</p>
 
-<div class="code-examples" data-label="MCP transports" data-pt-label="Transportes MCP">
+<div class="code-examples" data-label="MCP transports">
             <div><h3 id="stdio">stdio</h3><pre class="code-block"><code class="language-mhl">extension mcp LocalFiles {
     transport: "stdio"
     command: "npx"
@@ -2276,13 +2279,13 @@ var info = IssueTracker.discover()</code></pre></div>
 <details class="doc-note"><summary id="protocol">Protocol</summary><p>A stateless <code>2026-07-28</code> call keeps no session between calls — each is fully independent, self-identifying with its protocol version, capabilities, and a <code>{name: "mhl", version}</code> <code>clientInfo</code>. <code>"auto"</code> (the default) may fall back to a short <code>initialize</code>/<code>notifications/initialized</code> handshake for a server on the <code>2025-11-25</code> or <code>2025-06-18</code> revisions; that handshake session lives only for the one call. A credential that fails to resolve aborts the call instead of sending a request with an empty header.</p></details>
 </section>
 
-<section class="feature doc-section" id="a2a" data-title="a2a agent2agent protocol remote agent send agent_card get_task cancel task message json-rpc message/send tasks/get tasks/cancel well-known agent-card poll blocking context skill input metadata wait on_error error code data typed">
+<section class="doc-section" id="a2a" data-title="a2a agent2agent protocol remote agent send agent_card get_task cancel task message json-rpc message/send tasks/get tasks/cancel well-known agent-card poll blocking context skill input metadata wait on_error error code data typed">
 <h2><code>extension a2a</code></h2>
 
 <p class="feature-lede">Declares a stateless connection to a remote agent that speaks the <a href="https://a2a-protocol.org/latest/specification/">Agent2Agent (A2A)</a> protocol, revision 0.2.x: JSON-RPC 2.0 over HTTP(S) with header-based auth. Send it a message with <code>Agent.send("...")</code>, read its published capabilities with <code>Agent.agent_card()</code>, and poll or abort a running task with <code>Agent.get_task(id)</code> / <code>Agent.cancel(id)</code>. Served by the official package <code>mhl.a2a</code>: run <code>mhl extension install mhl.a2a</code> once in the project.</p>
 
-<div class="code-examples" data-label="A2A declaration and calls" data-pt-label="Declaração e chamadas A2A">
-            <div><h3 id="declaration" data-pt="Declaração">Declaration</h3><pre class="code-block"><code class="language-mhl">extension a2a Translator {
+<div class="code-examples" data-label="A2A declaration and calls">
+            <div><h3 id="declaration">Declaration</h3><pre class="code-block"><code class="language-mhl">extension a2a Translator {
     url: "https://translator.example.com/a2a"
     headers: {
         "Authorization":
@@ -2292,7 +2295,7 @@ var info = IssueTracker.discover()</code></pre></div>
     poll_interval: 1s     // optional, default 1s
     poll_timeout: 120s    // optional, default 120s
 }</code></pre></div>
-            <div><h3 id="use" data-pt="Uso">Use</h3><pre class="code-block"><code class="language-mhl">var reply = Translator.send("Translate 'hello' to French")
+            <div><h3 id="use">Use</h3><pre class="code-block"><code class="language-mhl">var reply = Translator.send("Translate 'hello' to French")
 log(reply.text)                       // -> "bonjour"
 
 var card = Translator.agent_card()    // /.well-known/agent-card.json
@@ -2334,7 +2337,7 @@ log(done.data)                        // the workflow's output, an object</code>
 <p>Streaming, push notifications, and input-required task continuation are not implemented in the current client profile.</p>
 </section>
 
-<section class="feature doc-section" id="tests" data-title="test describe assertions equal true false null includes incomplete testing run workflow pipeline goto break pause fail executed state">
+<section class="doc-section" id="tests" data-title="test describe assertions equal true false null includes incomplete testing run workflow pipeline goto break pause fail executed state">
 <h2><code>test</code> and <code>describe</code></h2>
 
 <p class="feature-lede">MHL files can be self-verifying examples. Each <code>describe</code> receives a fresh environment and uses the same statement syntax as a step.</p>
@@ -2362,7 +2365,7 @@ test normalize_examples {
     }
 }</code></pre>
 
-<h3 id="assertions" data-pt="Asserções">Assertions</h3>
+<h3 id="assertions">Assertions</h3>
 
 <div class="table-scroll"><table class="doc-table signature-table"><thead><tr><th scope="col">Assertion</th><th scope="col">Signature / pass condition</th></tr></thead><tbody>
 <tr><th scope="row"><code>are_equal</code></th><td class="signature">are_equal(actual: any, expected: any)</td></tr><tr><th scope="row"><code>are_not_equal</code> / <code>not_equal</code></th><td class="signature">are_not_equal(a: any, b: any)</td></tr><tr><th scope="row"><code>is_true</code>, <code>is_false</code></th><td class="signature">(value: bool)</td></tr><tr><th scope="row"><code>is_null</code>, <code>not_null</code></th><td class="signature">(value: any)</td></tr><tr><th scope="row"><code>greater_than</code>, <code>less_than</code></th><td class="signature">(a: number, b: number)</td></tr><tr><th scope="row"><code>greater_than_or_equal</code>, <code>less_than_or_equal</code></th><td class="signature">(a: number, b: number)</td></tr><tr><th scope="row"><code>includes</code></th><td class="signature">includes(array: any[], value: any)</td></tr><tr><th scope="row"><code>incomplete</code></th><td class="signature">incomplete(reason?: any)</td></tr>
@@ -2414,7 +2417,7 @@ test guarded_retry_test {
 </details>
 </section>
 
-<section class="feature doc-section" id="evals" data-title="eval evals mhl eval score scorer threshold baseline regression tolerance cases jsonl repeat concurrency variation judge llm as judge report quality measure ci">
+<section class="doc-section" id="evals" data-title="eval evals mhl eval score scorer threshold baseline regression tolerance cases jsonl repeat concurrency variation judge llm as judge report quality measure ci">
 <h2><code>eval</code></h2>
 
 <p class="feature-lede">A test says whether a workflow does what it should; an eval measures how well it does it. An <code>eval</code> runs a workflow over a set of cases, scores every run from 0 to 1, and fails when a score falls below its threshold or below an earlier run — so a new prompt, model or variant can be measured before it is merged.</p>
@@ -2474,12 +2477,12 @@ mhl eval evals/ --baseline main.json --tolerance 0.05   # on a branch: compare</
 </details>
 </section>
 
-<section class="feature doc-section" id="cli" data-title="cli init run test lint graph jsonl events ide lsp serve mcp a2a version security credentials env diagnostics install streamable http post mcp session id run start status resume cancel list async long-running poll step progress checkpoint per_step state-dir human-in-the-loop hitl approval gate fail resumable token origin">
-<h2 data-pt="CLI e diagnóstico">CLI and diagnostics</h2>
+<section class="doc-section" id="cli" data-title="cli init run test lint graph jsonl events ide lsp serve mcp a2a version security credentials env diagnostics install streamable http post mcp session id run start status resume cancel list async long-running poll step progress checkpoint per_step state-dir human-in-the-loop hitl approval gate fail resumable token origin">
+<h2>CLI and diagnostics</h2>
 
 <p class="feature-lede">The <code>mhl</code> binary handles execution, tests, static analysis, and editor integration.</p>
 
-<h3 id="commands" data-pt="Comandos">Commands</h3>
+<h3 id="commands">Commands</h3>
 
 <div class="cli-grid">
             <div class="cli-command"><code>mhl init [dir]</code><span>scaffold a project: an immediately-runnable <code>main.mh</code> with a test, <code>mhlproj.json</code> (the mhl version that created it), the mhl agent skills in <code>.mhl/skills/</code>, an <code>AGENTS.md</code> pointing at them and a <code>.gitignore</code> for run state. Never overwrites: an existing <code>main.mh</code> or <code>mhlproj.json</code> stops it before anything is written; any other existing file is skipped</span></div>
@@ -2527,7 +2530,7 @@ mhl eval evals/ --baseline main.json --tolerance 0.05   # on a branch: compare</
 <p>For <code>--input</code>, strings remain strings; declared numbers and booleans are coerced from command-line text; arrays and objects are parsed as JSON. Inputs not declared by the selected pipeline are rejected by server adapters and diagnosed by the CLI profile.</p>
 </details>
 
-<h3 id="serving-workflows" data-pt="Disponibilizar um workflow">Serve a workflow</h3>
+<h3 id="serving-workflows">Serve a workflow</h3>
 
 <p>Use <code>mhl serve mcp</code> or <code>mhl serve a2a</code> to expose workflows. The <a href="Docs-Servers.dc.html">servers guide</a> covers transports, run methods, resources, state and ownership.</p>
 
@@ -2537,9 +2540,9 @@ mhl eval evals/ --baseline main.json --tolerance 0.05   # on a branch: compare</
 </details>
 </section>
 
-<section class="feature doc-section" id="security">
+<section class="doc-section" id="security">
 <span id="operational-checklist" class="doc-anchor" aria-hidden="true"></span>
-<h2 data-pt="Segurança">Security</h2>
+<h2>Security</h2>
 
 <p>MHL programs can execute processes, modify files, access networks, call remote tools, and persist state. An implementation and operator SHOULD treat every <code>.mh</code> file as executable code.</p>
 
@@ -2569,10 +2572,10 @@ mhl eval evals/ --baseline main.json --tolerance 0.05   # on a branch: compare</
 
 </section>
 
-<section class="feature doc-section" id="grammar">
-<h2 data-pt="Gramática da linguagem">Language grammar</h2>
+<section class="doc-section" id="grammar">
+<h2>Language grammar</h2>
 
-<h3 id="lexical" data-pt="Gramática léxica">Lexical grammar</h3>
+<h3 id="lexical">Lexical grammar</h3>
 
 <p>Source files normally use the <code>.mh</code> extension; <code>.mhl</code> is an equivalent alias. A tool that discovers source files by scanning a directory MUST accept both, and SHOULD write <code>.mh</code> when it creates one. The lexer MUST ignore spaces, tabs, carriage returns, newlines, and comments beginning with <code>//</code> and continuing to the end of the line.</p>
 
@@ -2586,7 +2589,7 @@ mhl eval evals/ --baseline main.json --tolerance 0.05   # on a branch: compare</
 <tr><th scope="row">Punctuation</th><td><code>-> . ?. ?.[ ] ( ) { } : , ... .. ^ = ?</code></td><td>Separates grammar constructs and forms access, calls, slices, lambdas, and assignment. A lone <code>?</code> is valid only in an optional object-shape field (<a href="#declarable-types">declared types</a>); it is not an operator.</td></tr>
 </tbody></table></div>
 
-<h3 id="syntactic-grammar" data-pt="Gramática sintática">Syntactic grammar</h3>
+<h3 id="syntactic-grammar">Syntactic grammar</h3>
 
 <p>Common forms for declarations, types and expressions.</p>
 
@@ -2633,7 +2636,7 @@ workflow-route ::= ["entry"] "route" Identifier "(" parameter ")" "{" goto-match
 route-goto     ::= "goto" Identifier "(" expression ")"
 block          ::= "{" statement* "}"</pre>
 
-<h3 id="annex-a" data-pt="Produções de declarações e instruções">Declaration and statement productions</h3>
+<h3 id="annex-a">Declaration and statement productions</h3>
 
 <p>These productions cover declarations and statements.</p>
 
@@ -2696,7 +2699,7 @@ property       ::= Identifier ":" expression</pre>
 <p>Implementations MAY expose richer diagnostic positions, syntax highlighting, completion, or generated schemas. Those facilities do not alter the source grammar.</p>
 
 <details class="doc-note">
-<summary id="terms" data-pt="Notação da gramática">Grammar notation</summary>
+<summary id="terms">Grammar notation</summary>
 <div class="table-scroll"><table class="doc-table definition-table"><thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row">MUST / SHALL</th><td>Normative requirement for a conforming implementation or program contract.</td></tr>
 <tr><th scope="row">MAY</th><td>Permitted behavior that is not required.</td></tr>
@@ -2710,15 +2713,15 @@ property       ::= Identifier ":" expression</pre>
 </details>
 
 <details class="doc-note">
-<summary id="conformance" data-pt="Perfil do runtime e conformidade">Runtime profile and conformance</summary>
+<summary id="conformance">Runtime profile and conformance</summary>
 <p>A conforming implementation MUST parse valid source according to this specification, MUST reject malformed source, and MUST implement the observable semantics of expressions, statements, declarations, and standard-library operations. An implementation MAY provide additional extension kinds, CLI integrations, or host policies, but MUST NOT change the meaning of the core language in a conforming profile.</p>
 <p>The reference implementation is the <code>mhl</code> command-line runtime. The current profile is versioned independently from this document and can be queried with <code>mhl version</code>. The profile is evolving; unsupported configuration is rejected rather than silently ignored where the runtime can validate it.</p>
 <details class="doc-note"><summary id="conformance-boundary">Conformance boundary</summary><p>The language core is deterministic for a given input and external-operation result. Agent responses, files, network services, clocks, and extension processes are host effects; their values are observable inputs to the program.</p></details>
 </details>
 </section>
 
-<section class="feature doc-section" id="annex-b">
-<h2 data-pt="Exemplo completo de workflow">Complete workflow example</h2>
+<section class="doc-section" id="annex-b">
+<h2>Complete workflow example</h2>
 
 <p>The following program demonstrates declarations, a prompt, typed input, persistent loop state, tools, an agent, native operations, and self-verification.</p>
 
@@ -2771,9 +2774,16 @@ test AuditExamples {
     </div>
     <span class="visually-hidden" id="copy-status" role="status"></span>
   </main>
-  <footer class="container site-footer">
-    <a class="footer-brand" href="index.html">MHL <span>Meta-Harness Language</span></a>
-    <a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a>
-  </footer>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div><a class="brand" href="index.html"><img src="assets/mhl-logo.png" alt="" width="30" height="30"><div><b>MHL</b><span>Meta-Harness Language</span></div></a><p style="margin-top:14px">A typed language and runtime for AI agent workflows. MIT licensed.</p></div>
+      <div><h4>Learn</h4><ul><li><a href="tour.html">Language tour</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="examples.html">Examples</a></li><li><a href="playground-en.html">Playground</a></li></ul></div>
+      <div><h4>Reference</h4><ul><li><a href="reference.html">Language at a glance</a></li><li><a href="reference.html#stdlib">Standard library</a></li><li><a href="reference.html#cli">CLI</a></li><li><a href="Docs-Reference.dc.html">Full specification</a></li></ul></div>
+      <div><h4>Guides</h4><ul><li><a href="Docs-Servers.dc.html">Serving workflows</a></li><li><a href="Docs-Studio.dc.html">mhl studio</a></li><li><a href="Docs-Extensions.dc.html">Writing extensions</a></li><li><a href="why-mhl.html">Why MHL</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a></li><li><a href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">Changelog ↗</a></li><li><a href="benchmark-en.html">Benchmark</a></li><li><a href="download.html">Downloads</a></li></ul></div>
+    </div>
+  </div>
+</footer>
 </body>
 </html>

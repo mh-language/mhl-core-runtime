@@ -4,8 +4,6 @@
 
   const page = document.querySelector('.language-docs');
   const article = page.querySelector('.docs-content');
-  const isPortuguese = () => document.documentElement.lang === 'pt-BR';
-  const translate = (en, pt) => isPortuguese() ? pt : en;
   const compact = text => text.replace(/\s+/g, ' ').trim();
   const normalize = text => compact(text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
   const words = text => text.match(/[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]+/gu) ?? [];
@@ -39,12 +37,10 @@
     return [...article.querySelectorAll('.doc-section')].flatMap(section => {
       const headings = [...section.querySelectorAll(contentHeadings)];
       const sectionTitle = compact(headings[0].textContent);
-      const sectionTitlePt = headings[0].dataset.pt || links.get(section.id)?.dataset.pt || sectionTitle;
       return headings.map((heading, index) => {
         const id = heading.id || section.id;
         const title = compact(heading.textContent);
         const tocLink = links.get(id);
-        const titlePt = heading.dataset.pt || tocLink?.dataset.pt || title;
         const parentNote = heading.closest('.doc-note');
         const range = document.createRange();
         range.setStartAfter(heading);
@@ -55,10 +51,9 @@
         const blocks = 'p, pre, li, tr, figcaption, .cli-command, .pipeline-anatomy > div, .doc-warning > strong';
         const paragraphs = [...fragment.querySelectorAll(blocks)].map(el =>
           compact(el.cells ? [...el.cells].map(cell => cell.textContent).join(' ') : el.textContent));
-        const translated = [...fragment.querySelectorAll('[data-pt]')].map(el => el.dataset.pt);
-        const names = normalize([title, titlePt, heading.dataset.search, tocLink?.textContent].join(' '));
-        const body = normalize([...paragraphs, ...translated, index === 0 ? section.dataset.title : ''].join(' '));
-        return { id, sectionTitle, sectionTitlePt, title, titlePt, names, body, paragraphs };
+        const names = normalize([title, heading.dataset.search, tocLink?.textContent].join(' '));
+        const body = normalize([...paragraphs, index === 0 ? section.dataset.title : ''].join(' '));
+        return { id, sectionTitle, title, names, body, paragraphs };
       });
     });
   }
@@ -117,13 +112,10 @@
       const format = { 'language-mhl': 'MHL', 'language-sh': 'CLI', 'language-json': 'JSON' };
       label.textContent = code.dataset.example ||
         (pre.classList.contains('grammar-block') ? 'Grammar' : format[code.className] || 'Text');
-      if (pre.classList.contains('grammar-block')) label.dataset.pt = 'Gramática';
-      if (label.textContent === 'Text') label.dataset.pt = 'Texto';
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'copy-button';
       button.dataset.copy = code.id;
-      button.dataset.pt = 'Copiar';
       button.textContent = 'Copy';
       bar.append(label, button);
       pre.before(container);
@@ -151,7 +143,6 @@
       tabList.className = 'code-tab-list';
       tabList.setAttribute('role', 'tablist');
       tabList.setAttribute('aria-label', group.dataset.label);
-      tabList.dataset.ptAriaLabel = group.dataset.ptLabel;
       const actions = document.createElement('div');
       actions.className = 'code-tabs-actions';
       bar.append(tabList, actions);
@@ -166,7 +157,6 @@
         tab.id = id + '-tab';
         tab.className = 'code-tab';
         tab.textContent = label.textContent;
-        if (label.dataset.pt) tab.dataset.pt = label.dataset.pt;
         tab.setAttribute('role', 'tab');
         panel.id = label.id || id + '-panel';
         panel.setAttribute('role', 'tabpanel');
@@ -243,7 +233,6 @@
             label.className = 'table-cell-label';
             label.setAttribute('aria-hidden', 'true');
             label.textContent = labels[index];
-            if (headers[index].dataset.pt) label.dataset.pt = headers[index].dataset.pt;
             cell.prepend(label);
           });
         }
@@ -284,13 +273,12 @@
       }
       graph.toggleAttribute('data-playing', playing);
       const message = frame.firstElementChild;
-      status.textContent = translate(message.dataset.en || message.textContent, message.dataset.pt);
-      status.lang = isPortuguese() ? 'pt-BR' : 'en-US';
+      status.textContent = message.textContent;
 
-      if (holding) play.textContent = translate('Approve and resume', 'Aprovar e retomar');
-      else if (playing) play.textContent = translate('Pause', 'Pausar');
-      else if (last) play.textContent = translate('Replay', 'Reproduzir de novo');
-      else play.textContent = translate('Play', 'Reproduzir');
+      if (holding) play.textContent = 'Approve and resume';
+      else if (playing) play.textContent = 'Pause';
+      else if (last) play.textContent = 'Replay';
+      else play.textContent = 'Play';
 
       play.hidden = motion.matches && !holding;
       next.disabled = last || holding;
@@ -334,7 +322,6 @@
     input?.addEventListener('change', restart);
     input?.closest('label').removeAttribute('hidden');
     motion.addEventListener('change', () => { stop(); paint(); });
-    document.addEventListener('mhl:language', paint);
     framesList.hidden = true;
     controls.hidden = false;
     status.hidden = false;
@@ -343,7 +330,6 @@
 
   const form = page.querySelector('.docs-search');
   const input = form.querySelector('input');
-  const searchPlaceholder = input.placeholder;
   const results = page.querySelector('#search-results');
   const list = results.querySelector('[data-search-list]');
   const summary = results.querySelector('[data-search-summary]');
@@ -382,11 +368,8 @@
     const ranked = searchIndex(index, query);
     const resultCount = ranked.length;
     const message = resultCount
-      ? translate(`${resultCount} ${resultCount === 1 ? 'result' : 'results'}`, `${resultCount} ${resultCount === 1 ? 'resultado' : 'resultados'}`)
-      : translate(
-        results.dataset.empty || 'No results. Try a keyword such as route, type, or timeout.',
-        results.dataset.ptEmpty || 'Nenhum resultado. Tente um termo como rota, tipo ou timeout.'
-      );
+      ? `${resultCount} ${resultCount === 1 ? 'result' : 'results'}`
+      : results.dataset.empty || 'No results. Try a keyword such as route, type, or timeout.';
     summary.textContent = message;
     searchStatus.textContent = message;
     more.hidden = resultCount <= limit;
@@ -396,8 +379,8 @@
       const link = document.createElement('a');
       const snippet = document.createElement('p');
       link.href = '#' + entry.id;
-      link.textContent = translate(entry.title, entry.titlePt);
-      const section = translate(entry.sectionTitle, entry.sectionTitlePt);
+      link.textContent = entry.title;
+      const section = entry.sectionTitle;
       if (section !== link.textContent) {
         const topic = document.createElement('small');
         topic.textContent = section;
@@ -520,12 +503,6 @@
     if (!ticking) requestAnimationFrame(updateToc);
     ticking = true;
   }, { passive: true });
-
-  document.addEventListener('mhl:language', () => {
-    input.placeholder = translate(searchPlaceholder, input.dataset.ptPlaceholder);
-    article.querySelectorAll('[data-pt]').forEach(element => { element.lang = isPortuguese() ? 'pt-BR' : 'en-US'; });
-    if (!results.hidden) renderResults();
-  });
 
   prepareReferenceTables();
   prepareCodeBlocks();

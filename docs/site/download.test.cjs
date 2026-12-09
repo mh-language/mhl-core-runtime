@@ -27,7 +27,7 @@ test('download page links, copy targets and script hooks point to existing conte
   assert.equal(new Set(ids).size, ids.length, 'IDs must be unique');
   for (const [, id] of html.matchAll(/\b(?:data-copy|aria-labelledby)="([^"]+)"/g)) assert.ok(ids.includes(id), 'Missing target: ' + id);
   for (const id of ['studio-main', 'studio-main-label', 'studio-meta', 'studio-alt', 'studio-pending', 'os-note', 'cli-unix', 'cli-windows',
-    'cli-intel', 'cli-meta', 'cli-archive', 'cli-archive-row', 'cli-checksums', 'vsix-link', 'lang-toggle', 'theme-toggle', 'copy-status',
+    'cli-intel', 'cli-meta', 'cli-archive', 'cli-archive-row', 'cli-checksums', 'vsix-link', 'theme-toggle',
     'quick-studio', 'quick-studio-label', 'quick-studio-meta', 'quick-or', 'quick-cli-box', 'quick-cli', 'quick-cli-meta']) {
     assert.ok(ids.includes(id), 'download.js needs #' + id);
   }

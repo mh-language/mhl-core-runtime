@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ecosystem — MHL tools, packages and deployment</title>
+  <meta name="description" content="Install MHL, then meet the tools around the language: the mhl CLI, mhl studio, the VS Code extension, the browser playground, skills for coding agents, twelve official packages and a hardened container recipe.">
+  <link rel="canonical" href="https://mh-language.github.io/mhl-core-runtime/ecosystem.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MHL — Meta-Harness Language">
+  <meta property="og:title" content="Ecosystem — MHL tools, packages and deployment">
+  <meta property="og:description" content="Install MHL, then meet the tools around the language: the mhl CLI, mhl studio, the VS Code extension, the browser playground, skills for coding agents, twelve official packages and a hardened container recipe.">
+  <meta property="og:url" content="https://mh-language.github.io/mhl-core-runtime/ecosystem.html">
+  <meta property="og:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/mhl-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>try{var t=localStorage.getItem('mhl-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html" aria-label="MHL home">
+      <img src="assets/mhl-logo.png" alt="" width="30" height="30">
+      <div><b>MHL</b><span>Meta-Harness Language</span></div>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="why-mhl.html">Why MHL</a>
+      <a href="tour.html">Tour</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="examples.html">Examples</a>
+      <a href="ecosystem.html" aria-current="page">Ecosystem</a>
+      <a href="reference.html">Reference</a>
+      <a href="playground-en.html">Playground</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
+      <a class="icon-btn gh" href="https://github.com/mh-language/mhl-core-runtime" aria-label="GitHub">↗</a>
+      <a class="btn btn-primary btn-sm" href="ecosystem.html#install">Install</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="page-head">
+  <div class="wrap">
+    <span class="eyebrow">Ecosystem</span>
+    <h1>Everything around the language</h1>
+    <p class="lead">One CLI runs, tests, measures and serves your workflows. A desktop studio draws them, an editor extension checks them as you type, a browser playground teaches them, and twelve official packages connect them to models, protocols, databases and tracing.</p>
+    <div class="pills"><span class="pill accent">mhl 3.5</span><span class="pill">studio 0.11</span><span class="pill">VS Code extension 0.23</span><span class="pill">packages 1.4</span></div>
+  </div>
+</section>
+
+<div class="wrap doc">
+  <nav class="toc" aria-label="On this page">
+    <p class="toc-title">On this page</p>
+    <ul>
+      <li><a href="#install">Install</a></li>
+      <li><a href="#cli">The mhl CLI</a></li>
+      <li><a href="#studio">mhl studio</a></li>
+      <li><a href="#editor">VS Code extension</a></li>
+      <li><a href="#playground">Playground</a></li>
+      <li><a href="#skills">Skills for coding agents</a></li>
+      <li><a href="#packages">Official packages</a></li>
+      <li><a href="#deploy">Serve in a container</a></li>
+      <li><a href="#releases">Release channels</a></li>
+    </ul>
+  </nav>
+
+  <div class="content">
+
+<!-- ================= INSTALL ================= -->
+<section id="install">
+  <h2>Install</h2>
+  <p>The install script puts the <code>mhl</code> binary in <code>~/.mhl/bin</code> (<code>%LOCALAPPDATA%\mhl\bin</code> on Windows), adds it to your <code>PATH</code> and, when VS Code is installed, adds the MHL extension too. Both come from the latest GitHub release.</p>
+  <div class="tabs">
+    <div class="tablist" role="tablist" aria-label="Install">
+      <button role="tab" aria-selected="true" aria-controls="inst-unix">macOS / Linux</button>
+      <button role="tab" aria-selected="false" aria-controls="inst-win">Windows</button>
+      <button role="tab" aria-selected="false" aria-controls="inst-ver">Pinned version</button>
+    </div>
+    <div class="tabpanel active" id="inst-unix" role="tabpanel">
+      <figure class="code"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div>
+        <pre><code class="language-sh">curl -fsSL https://raw.githubusercontent.com/mh-language/mhl-core-runtime/main/install.sh | sh</code></pre></figure>
+    </div>
+    <div class="tabpanel" id="inst-win" role="tabpanel">
+      <figure class="code"><div class="code-head"><span class="tag">PowerShell</span><button class="copy" type="button">Copy</button></div>
+        <pre><code class="language-sh">irm https://raw.githubusercontent.com/mh-language/mhl-core-runtime/main/install.ps1 | iex</code></pre></figure>
+    </div>
+    <div class="tabpanel" id="inst-ver" role="tabpanel">
+      <figure class="code"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div>
+        <pre><code class="language-sh"># set MHL_VERSION on the sh side of the pipe; MHL_INSTALL_DIR changes the target folder
+curl -fsSL https://raw.githubusercontent.com/mh-language/mhl-core-runtime/main/install.sh | MHL_VERSION=3.5.1 sh</code></pre></figure>
+    </div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Platform</th><th>CLI binary</th></tr></thead>
+    <tbody>
+      <tr><td>Linux</td><td><code>linux-amd64</code>, <code>linux-arm64</code></td></tr>
+      <tr><td>macOS</td><td><code>darwin-arm64</code> (Apple Silicon). There is no Intel Mac binary.</td></tr>
+      <tr><td>Windows</td><td><code>windows-amd64</code>, <code>windows-arm64</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Without <code>MHL_VERSION</code> the scripts install the newest stable release, never a newer prerelease, and verify the archive against the release's <code>checksums.txt</code>. <code>uninstall.sh</code> / <code>uninstall.ps1</code> remove the binary, its <code>PATH</code> entry and the editor extension (<code>--keep-vscode</code> keeps it). <code>--purge</code> also removes <code>~/.mhl</code>, including user-wide extensions. Project <code>.mhl</code> folders are never touched.</p>
+  <p><a class="btn btn-ghost btn-sm" href="download.html">Download page: studio installers, CLI archives, .vsix</a></p>
+  <h3>First run</h3>
+  <figure class="code term"><pre><code class="language-sh">$ mhl init hello
+$ mhl run hello/main.mh --input name=World
+session: 047a4a46df8910391162958d2b79ff6a
+step: Greet
+Hello, World!
+executed 1 step(s)
+$ mhl test hello/main.mh</code></pre></figure>
+</section>
+
+<!-- ================= CLI ================= -->
+<section id="cli">
+  <h2>The mhl CLI</h2>
+  <p>One static binary, with no runtime to install beside it. It is the language: the interpreter, the linter, the test runner, the language server and the servers are all in it.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Stage</th><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="5">Build</td><td class="nowrap"><code>mhl init</code></td><td>A new project, with skills and an <code>AGENTS.md</code> for your coding agent</td></tr>
+      <tr><td class="nowrap"><code>mhl lint</code></td><td>Static checks across files and imports</td></tr>
+      <tr><td class="nowrap"><code>mhl test</code></td><td>Runs the hermetic <code>test</code> blocks</td></tr>
+      <tr><td class="nowrap"><code>mhl graph</code></td><td>The control-flow graph as JSON, for editors and visual tools</td></tr>
+      <tr><td class="nowrap"><code>mhl lsp</code></td><td>Language server over stdio, for any editor</td></tr>
+      <tr><td rowspan="3">Run</td><td class="nowrap"><code>mhl run</code></td><td>Executes a workflow; resumes it, answers a gate or redoes a stage; prints text, one JSON object or streamed JSONL events</td></tr>
+      <tr><td class="nowrap"><code>mhl run --dry-run</code></td><td>Validates the program and its inputs and prints the plan, running nothing</td></tr>
+      <tr><td class="nowrap"><code>mhl eval</code></td><td>Scores a workflow over a dataset, against thresholds and a baseline report</td></tr>
+      <tr><td rowspan="4">Ship</td><td class="nowrap"><code>mhl serve mcp</code></td><td>Workflows as MCP tools, over stdio or HTTP</td></tr>
+      <tr><td class="nowrap"><code>mhl serve a2a</code></td><td>Workflows as A2A skills</td></tr>
+      <tr><td class="nowrap"><code>mhl pack</code></td><td>Seals a workflow folder into an encrypted pack that <code>serve mcp</code> loads in memory</td></tr>
+      <tr><td class="nowrap"><code>mhl extension</code></td><td>Installs, bundles, checks, tests and scaffolds extension packages</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every flag is listed in the <a class="link" href="reference.html#cli">reference</a>. The serving model (sync calls, async runs, approvals, resources, ownership, replicas) is in the <a class="link" href="Docs-Servers.dc.html">serving guide</a>.</p>
+</section>
+
+<!-- ================= STUDIO ================= -->
+<section id="studio">
+  <h2>mhl studio</h2>
+  <p>A desktop IDE for designing and running workflows, in the spirit of a state-machine designer. The diagram and the <code>.mh</code> code stay in sync in both directions, and the code stays the single source of truth: the diagram is drawn from <code>mhl graph</code>, and a diagram edit becomes a text edit.</p>
+  <figure class="shot"><img src="assets/mhl-studio.png" alt="mhl studio: file explorer, workflow diagram, code editor and inspector side by side" loading="lazy" width="3200" height="2000"><figcaption>Explorer, diagram, code and inspector for one workflow.</figcaption></figure>
+  <div class="grid grid-2" style="margin-top:20px">
+    <div class="card"><h3>Design</h3><p class="muted small">Drag flow states onto the diagram (Pass, Choice, Parallel, Human approval, Succeed, Fail). Drop a tool method or an agent onto a step to add the call. New files start from templates that lint clean. The toolbox imports declarations from other files for you.</p></div>
+    <div class="card"><h3>Run</h3><p class="muted small">An inputs form built from the declared inputs. Each step's status is drawn live, with the path taken highlighted, plus events, logs and final variables. A paused run can be approved and resumed; a running one cancelled.</p></div>
+    <div class="card"><h3>Code</h3><p class="muted small">Monaco with MHL highlighting and <code>mhl lsp</code>: diagnostics, completion, hover, signature help, go-to-definition. Build and call <code>tool</code> methods from the inspector.</p></div>
+    <div class="card"><h3>MCP test bench</h3><p class="muted small">Serves the open folder with <code>mhl serve mcp</code> the way an MCP client sees it: tools, resources and async runs, a request form generated from each <code>inputSchema</code>, and a console of every JSON-RPC message.</p></div>
+  </div>
+  <figure class="shot" style="margin-top:20px;max-width:560px"><img src="assets/studio/parallel.webp" alt="A parallel group with two branches and a merge, drawn as a box in the studio diagram" loading="lazy" width="1472" height="1432"><figcaption>A <code>parallel</code> group with its branches and <code>merge</code>.</figcaption></figure>
+  <p style="margin-top:18px">Installers: macOS (<code>.dmg</code>, Apple Silicon and Intel), Windows (<code>.msi</code> and <code>-setup.exe</code> on x64, <code>-setup.exe</code> on ARM), Linux (<code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code>, x64 and ARM). Each bundles its own <code>mhl</code> runtime.</p>
+  <div class="note warn"><strong>Known limits</strong><p>Installers are not code-signed yet (macOS needs <code>xattr -dr com.apple.quarantine "/Applications/mhl studio.app"</code> once; Windows SmartScreen needs <b>More info → Run anyway</b>), and there is no auto-update. On Windows, cancel terminates the process tree, so a resume re-runs the interrupted step. Some transitions can only be removed in the code view.</p></div>
+  <p class="small"><a class="link" href="Docs-Studio.dc.html">Studio guide: tour, editing, runs and the MCP bench</a></p>
+</section>
+
+<!-- ================= EDITOR ================= -->
+<section id="editor">
+  <h2>VS Code extension</h2>
+  <p><strong>Meta-Harness Language (MHL)</strong>, published as <code>mhl-language.mhl-language</code> on the Visual Studio Marketplace and Open VSX.</p>
+  <ul>
+    <li>Highlighting for <code>.mh</code> files and for MHL blocks in Markdown.</li>
+    <li>Diagnostics as you type, completion and signature help.</li>
+    <li>Go to definition across <code>import</code>s and aliases; find references.</li>
+    <li>An optional file-icon theme that adds <code>.mh</code>.</li>
+  </ul>
+  <p>Platform builds (Linux, Alpine, macOS, Windows; x64 and ARM) bundle the <code>mhl</code> CLI they were released with, start it as the language server, and append it to the integrated terminal's <code>PATH</code>, so <code>mhl run</code> works there without a separate install (an <code>mhl</code> already on your <code>PATH</code> still wins in the terminal). Set <code>mhl.serverPath</code> to serve the language from a specific binary, then run <b>MHL: Restart Language Server</b>.</p>
+  <p>Other editors can use the same language server: start <code>mhl lsp</code> over stdio.</p>
+</section>
+
+<!-- ================= PLAYGROUND ================= -->
+<section id="playground">
+  <h2>Playground</h2>
+  <p>18 lessons in four sections, from values and collections to loops, deadlines, concurrency, recovery, routing, human approval and MCP/A2A. Each lesson is a complete, editable program run by the real runtime compiled to WebAssembly, in a browser worker. Drafts and progress stay in your browser.</p>
+  <p>A browser cannot start processes, so agents run through a built-in <code>echo</code> stand-in. Any other command, and the MCP/A2A lesson's real services, need the CLI.</p>
+  <p><a class="btn btn-primary btn-sm" href="playground-en.html">Open the playground</a></p>
+</section>
+
+<!-- ================= SKILLS ================= -->
+<section id="skills">
+  <h2>Skills for coding agents</h2>
+  <p>MHL is newer than any model's training data, and models bring habits from TypeScript that fail here, often silently: <code>break</code> leaving a loop, closures writing outer variables, durations in variables. So the language ships its own teaching material for agents: six skills, each a <code>SKILL.md</code> whose every <code>mh</code> block is a complete program checked by <code>mhl lint</code> and <code>mhl test</code>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Skill</th><th>Teaches</th></tr></thead>
+    <tbody>
+      <tr><td><code>mhl-language</code></td><td>Syntax, types, scope, the verification loop and the habits that break. Read first.</td></tr>
+      <tr><td><code>mhl-workflows</code></td><td>Steps, branching, loops, concurrency, pause and resume, stages, hooks.</td></tr>
+      <tr><td><code>mhl-agents</code></td><td>Agents, prompts, routers, skills, structured output, guardrails, resilience.</td></tr>
+      <tr><td><code>mhl-tools</code></td><td>Tools, native operations, memory, MCP and A2A clients, credentials.</td></tr>
+      <tr><td><code>mhl-testing</code></td><td>Hermetic tests, agent mocks, workflow assertions, evals, reading failures.</td></tr>
+      <tr><td><code>mhl-serving</code></td><td><code>mhl serve</code>, the async run tools, hardening, tracing, <code>mhl pack</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>mhl init</code> writes them into the project at the binary's version, with an <code>AGENTS.md</code> that points any agent at them:</p>
+  <figure class="code term"><pre><code class="language-sh">$ mkdir review-bot &amp;&amp; cd review-bot &amp;&amp; mhl init
+created main.mh
+created mhlproj.json
+created AGENTS.md
+created .gitignore
+created .mhl/skills: mhl-agents, mhl-language, mhl-serving, mhl-testing, mhl-tools, mhl-workflows</code></pre></figure>
+  <p>To install them for Claude Code outside a project, copy the folders together, since they refer to each other:</p>
+  <figure class="code"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh"># for every project
+cp -R skills/mhl-* ~/.claude/skills/
+# for one project
+cp -R skills/mhl-* /path/to/project/.claude/skills/</code></pre></figure>
+  <p>An MHL program can load them too: each <code>SKILL.md</code> is valid input for <code>skill MhlLanguage from "skills/mhl-language/SKILL.md"</code>.</p>
+</section>
+
+<!-- ================= PACKAGES ================= -->
+<section id="packages">
+  <h2>Official packages</h2>
+  <p>The runtime has no built-in clients for protocols, models or databases: each is a small, separately versioned extension process. <code>mhl extension install &lt;id&gt;</code> installs the version this runtime lists, verifies its hash, and pins it in <code>.mhl/extensions.lock</code>. Ids starting with <code>mhl.</code> are reserved for these packages.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Package</th><th>What it does, and how it is declared</th></tr></thead>
+    <tbody>
+      <tr><td class="nowrap"><code>mhl.mcp</code><br><span class="small muted">mcp · 1.0.0</span></td><td>Model Context Protocol client, stdio and HTTP.<br><code>extension mcp Issues { transport: "stdio" command: "npx" args: […] }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.a2a</code><br><span class="small muted">a2a · 1.2.0</span></td><td>Agent2Agent client: send, poll, cancel tasks.<br><code>extension a2a Translator { url: "https://…/a2a" }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.model.anthropic</code><br><span class="small muted">model · 0.1.0</span></td><td>Claude through the Claude API as an agent engine; runs the tool loop over <code>tools:</code>.<br><code>extension model Claude from "mhl.model.anthropic" { api_key: env("ANTHROPIC_API_KEY") }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.model.openai</code><br><span class="small muted">model · 0.1.0</span></td><td>OpenAI models through the Responses API. No default model.<br><code>extension model GPT from "mhl.model.openai" { api_key: env("OPENAI_API_KEY") model: "…" }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.model.google</code><br><span class="small muted">model · 0.1.0</span></td><td>Gemini through the Gemini API. No default model.<br><code>extension model Gemini from "mhl.model.google" { api_key: env("GEMINI_API_KEY") model: "…" }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.otel</code><br><span class="small muted">telemetry · 0.1.0</span></td><td>Exports run, step, agent and tool spans over OTLP. Never prompt or response text.<br>No declaration: <code>MHL_TELEMETRY=mhl.otel</code> + <code>OTEL_*</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.data.sqlite</code><br><span class="small muted">data · 1.0.1</span></td><td>SQLite queries, read-only by default.<br><code>extension data Db from "mhl.data.sqlite" { path: "app.sqlite" }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.data.postgres</code><br><span class="small muted">data · 1.0.1</span></td><td>PostgreSQL queries, read-only by default.<br><code>extension data Pg from "mhl.data.postgres" { dsn: env("DATABASE_URL") }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.data.redis</code><br><span class="small muted">data · 1.0.1</span></td><td>Redis cache with TTLs and counters.<br><code>extension data Cache from "mhl.data.redis" { url: env("REDIS_URL") }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.state.sqlite</code><br><span class="small muted">state · 1.0.1</span></td><td>Durable sessions and run checkpoints for <code>mhl serve</code>, local file.<br><code>extension state Store from "mhl.state.sqlite" { path: "state.sqlite" }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.state.postgres</code><br><span class="small muted">state · 1.0.1</span></td><td>Durable state in PostgreSQL, shared by replicas.<br><code>extension state Store from "mhl.state.postgres" { dsn: env("DATABASE_URL") }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.state.redis</code><br><span class="small muted">state · 1.0.1</span></td><td>Durable state in Redis, shared by replicas.<br><code>extension state Store from "mhl.state.redis" { url: env("REDIS_URL") }</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>All three state packages support compare-and-swap, which <code>mhl serve</code> uses to lease each run to one replica. A complete example with a data package:</p>
+  <figure class="code">
+    <div class="code-head"><span class="file">query.mh</span><button class="copy" type="button">Copy</button></div>
+    <pre><code class="language-mhl" data-example="eco-sqlite.mh">extension data Db from "mhl.data.sqlite" {
+    path: "example.sqlite"
+    read_only: false
+}
+
+/// Multiplies two numbers inside SQLite.
+workflow Calculate {
+    step Query {
+        log(Db.queryValue("SELECT ?1 * ?2", 6, 7))
+    }
+}</code></pre>
+  </figure>
+  <figure class="code term"><pre><code class="language-sh">$ mhl extension install mhl.data.sqlite
+$ mhl extension doctor
+ok    mhl.data.sqlite 1.0.1
+$ mhl run query.mh
+session: 6c854236598d7063b6a2d9db07d51e71
+step: Query
+42
+executed 1 step(s)</code></pre></figure>
+  <p>Your own packages use the same protocol: an executable plus an <code>extension.mh</code> manifest that declares its properties, methods and permissions. <code>mhl extension init</code> scaffolds one. <a class="link" href="Docs-Extensions.dc.html">Extensions guide</a></p>
+</section>
+
+<!-- ================= DEPLOY ================= -->
+<section id="deploy">
+  <h2>Serve in a container</h2>
+  <p><code>deploy/container</code> in the repository is a Docker Compose recipe that runs <code>mhl serve mcp --http</code> with as little reach as possible. It isolates the server as a whole; to isolate one agent call or command from the rest, use <code>sandbox:</code> on it.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Setting</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td>unprivileged user, <code>cap_drop: [ALL]</code>, <code>no-new-privileges</code></td><td>No root, no capabilities, no way to gain them.</td></tr>
+      <tr><td><code>read_only</code> image, workflows mounted read-only</td><td>Neither the binary nor a workflow can be rewritten.</td></tr>
+      <tr><td>internal network + allowlist proxy</td><td>The only way out is a proxy that relays to the hosts in <code>egress-allow.txt</code> (HTTPS on 443 only) and refuses the rest. The list starts empty.</td></tr>
+      <tr><td><code>/work</code> and <code>/state</code> volumes</td><td>One writable working directory; run state that survives restarts.</td></tr>
+      <tr><td>pid, memory and CPU limits; tini as PID 1</td><td>A runaway agent cannot exhaust the host; orphaned processes are reaped and in-flight runs drain on shutdown.</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>./check.sh</code> asserts each limit against a running stack. <a class="link" href="Docs-Servers.dc.html#container">Serving guide: container</a></p>
+</section>
+
+<!-- ================= RELEASES ================= -->
+<section id="releases">
+  <h2>Release channels</h2>
+  <p>The four products live in one repository and release independently, each on its own tag, so the language never waits for the tools around it.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Product</th><th>Tag</th><th>Latest</th><th>Ships</th></tr></thead>
+    <tbody>
+      <tr><td>Language and CLI</td><td class="nowrap"><code>vX.Y.Z</code></td><td>v3.5.1</td><td><code>mhl</code> archives for five platforms, a universal <code>.vsix</code>, <code>checksums.txt</code></td></tr>
+      <tr><td>VS Code extension</td><td class="nowrap"><code>extensions-vX.Y.Z</code></td><td>0.23.0</td><td>Per-platform VSIX with the bundled runtime, Marketplace and Open VSX</td></tr>
+      <tr><td>mhl studio</td><td class="nowrap"><code>studio-vX.Y.Z</code></td><td>0.11.0</td><td>Desktop installers with the runtime as a sidecar</td></tr>
+      <tr><td>Official packages</td><td class="nowrap"><code>packages-vX.Y.Z</code></td><td>1.4.0</td><td>Six-platform archives of every package; each package keeps its own version</td></tr>
+    </tbody>
+  </table></div>
+  <p>Each runtime release pins the package release it installs from, so <code>mhl extension install mhl.mcp</code> is reproducible. Changes are recorded in the <a class="link" href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">changelog ↗</a>.</p>
+</section>
+
+  </div>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div><a class="brand" href="index.html"><img src="assets/mhl-logo.png" alt="" width="30" height="30"><div><b>MHL</b><span>Meta-Harness Language</span></div></a><p style="margin-top:14px">A typed language and runtime for AI agent workflows. MIT licensed.</p></div>
+      <div><h4>Learn</h4><ul><li><a href="tour.html">Language tour</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="examples.html">Examples</a></li><li><a href="playground-en.html">Playground</a></li></ul></div>
+      <div><h4>Reference</h4><ul><li><a href="reference.html">Language at a glance</a></li><li><a href="reference.html#stdlib">Standard library</a></li><li><a href="reference.html#cli">CLI</a></li><li><a href="Docs-Reference.dc.html">Full specification</a></li></ul></div>
+      <div><h4>Guides</h4><ul><li><a href="Docs-Servers.dc.html">Serving workflows</a></li><li><a href="Docs-Studio.dc.html">mhl studio</a></li><li><a href="Docs-Extensions.dc.html">Writing extensions</a></li><li><a href="why-mhl.html">Why MHL</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a></li><li><a href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">Changelog ↗</a></li><li><a href="benchmark-en.html">Benchmark</a></li><li><a href="download.html">Downloads</a></li></ul></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

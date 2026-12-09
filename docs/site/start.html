@@ -1,117 +1,15 @@
 <!DOCTYPE html>
-<html lang="en-US">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Get started — Meta-Harness Language</title>
-  <meta name="description" content="Install the MHL CLI and run your first .mh workflow.">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Meta-Harness Language">
-  <meta property="og:title" content="Get started — Meta-Harness Language">
-  <meta property="og:description" content="Install the MHL CLI and run your first .mh workflow.">
-  <meta property="og:url" content="https://mh-language.github.io/mhl-core-runtime/start.html">
-  <meta property="og:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
-  <meta property="og:image:alt" content="MHL — Control the workflow. Guide the agent.">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Get started — Meta-Harness Language">
-  <meta name="twitter:description" content="Install the MHL CLI and run your first .mh workflow.">
-  <meta name="twitter:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
-  <link rel="icon" href="assets/mhl-logo.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="home.css">
-  <script src="playground-core.js" defer></script>
-  <script src="home.js" defer></script>
+  <title>Get started — MHL</title>
+  <!-- Redirect only. Get started moved: installing is on ecosystem.html, the first program opens tour.html. The README and older posts link here. -->
+  <link rel="canonical" href="tour.html#hello">
+  <meta name="robots" content="noindex">
+  <script>location.replace({ '#install-unix': 1, '#install-windows': 1 }[location.hash] ? 'ecosystem.html#install' : 'tour.html#hello');</script>
+  <meta http-equiv="refresh" content="0; url=tour.html#hello">
 </head>
 <body>
-  <a class="skip-link" href="#main" data-pt="Ir para o conteúdo">Skip to content</a>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="index.html" aria-label="MHL — Meta-Harness Language">
-        <img src="assets/mhl-logo.png" alt="" width="36" height="36">
-        <span>MHL<small>Meta-Harness Language</small></span>
-      </a>
-      <nav class="site-menu" aria-label="Main navigation" data-pt-aria-label="Navegação principal">
-        <a href="start.html" aria-current="page" data-pt="Começar">Get started</a>
-        <a href="examples.html" data-pt="Exemplos">Examples</a>
-        <a href="playground-en.html" data-playground>Playground</a>
-        <a href="docs.html" data-pt="Documentação">Documentation</a>
-        <a href="download.html" data-pt="Download">Download</a>
-      </nav>
-      <div class="header-actions">
-        <button id="lang-toggle" class="icon-button" type="button" aria-label="Mudar para português">PT</button>
-        <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Switch to dark theme">◐</button>
-        <a class="github-link" href="https://github.com/mh-language/mhl-core-runtime" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
-      </div>
-    </div>
-  </header>
-
-  <main id="main">
-    <section class="container page-intro">
-      <h1 data-pt="Seu primeiro workflow">Your first workflow</h1>
-      <p class="hero-description" data-pt="Crie um projeto, leia o exemplo que vem com ele e veja o resultado no terminal.">Create a project, read the sample it comes with, and see the result in your terminal.</p>
-    </section>
-    <section id="install" class="start-section">
-      <div class="container start-layout">
-        <div class="start-copy">
-          <h2 data-pt="Do arquivo ao terminal">From file to terminal</h2>
-          <p data-pt="Você só precisa da CLI do MHL. O mhl init cria a pasta do projeto; rode os outros comandos de dentro dela.">You only need the MHL CLI. mhl init creates the project folder; run the other commands from inside it.</p>
-        </div>
-        <div class="start-steps">
-          <div class="install-step"><h3><span>1</span><span data-pt="Instale o MHL">Install MHL</span></h3>
-            <div class="install-options">
-              <details open><summary>macOS / Linux</summary><div class="install-command"><button class="copy-button" data-copy="install-unix" type="button" data-pt="Copiar">Copy</button><pre><code id="install-unix">curl -fsSL https://raw.githubusercontent.com/mh-language/mhl-core-runtime/main/install.sh | sh</code></pre></div></details>
-              <details><summary>Windows / PowerShell</summary><div class="install-command"><button class="copy-button" data-copy="install-windows" type="button" data-pt="Copiar">Copy</button><pre><code id="install-windows">irm https://raw.githubusercontent.com/mh-language/mhl-core-runtime/main/install.ps1 | iex</code></pre></div></details>
-            </div>
-            <a class="release-link" href="download.html#cli" data-pt="Instalação manual e verificação da CLI →">Manual installation and CLI verification →</a>
-          </div>
-          <div class="install-step"><h3><span>2</span><span data-pt="Crie o projeto">Create a project</span></h3><div class="install-command"><button class="copy-button" data-copy="init-command" type="button" data-pt="Copiar">Copy</button><pre><code id="init-command">mhl init hello
-cd hello</code></pre></div>
-            <ul class="init-files">
-              <li><code>main.mh</code> <span data-pt="o exemplo abaixo, pronto para rodar e testar">the sample below, ready to run and test</span></li>
-              <li><code>mhlproj.json</code> <span data-pt="a versão do mhl que criou o projeto">the mhl version that created the project</span></li>
-              <li><code>.mhl/skills/</code>, <code>AGENTS.md</code> <span data-pt="ensinam seu agente de IA a escrever .mh">teach your AI agent to write .mh</span></li>
-            </ul>
-          </div>
-          <div class="install-step"><h3><span>3</span><span data-pt="Abra o main.mh">Open main.mh</span></h3><div class="install-command"><button class="copy-button" data-copy="hello-code" type="button" data-pt="Copiar">Copy</button><pre><code id="hello-code" class="language-mhl">agent Greeter {
-    command: "echo"
-    args: ["${prompt}"]
-}
-
-pipeline Main {
-    input name: string
-
-    step Greet {
-        var response = Greeter.run(prompt: "Hello, ${name}!")
-        log(response)
-    }
-}
-
-test greeter {
-    describe says_hello {
-        is_true(Greeter.run(prompt: "Hello, World!").contains("World"))
-    }
-}</code></pre></div>
-            <p class="step-note" data-pt="O agente roda echo, então funciona sem chave de API. Troque echo por claude ou codex quando quiser um modelo de verdade.">The agent runs echo, so it works without an API key. Swap echo for claude or codex when you want a real model.</p>
-          </div>
-          <div class="install-step"><h3><span>4</span><span data-pt="Valide e execute">Check and run</span></h3><div class="install-command"><button class="copy-button" data-copy="run-command" type="button" data-pt="Copiar">Copy</button><pre><code id="run-command">mhl lint .
-mhl run main.mh --input name=World
-mhl test main.mh</code></pre></div><p class="run-result"><span aria-hidden="true">↳</span> <samp>Hello, World!</samp></p></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="container page-next">
-      <h2 data-pt="Adicione uma decisão">Add a decision</h2>
-      <p data-pt="Seu primeiro workflow executa uma etapa. Agora use uma entrada para escolher qual etapa executar.">Your first workflow runs one step. Now use an input to choose which step runs.</p>
-      <a class="text-link" href="examples.html#panel-workflow" data-pt="Escolher a primeira etapa com entry route →">Choose the first step with entry route →</a>
-    </section>
-  </main>
-  <footer class="container site-footer">
-    <a class="footer-brand" href="index.html">MHL <span>Meta-Harness Language</span></a>
-    <a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a>
-  </footer>
-  <div id="copy-status" class="visually-hidden" role="status"></div>
+  <p>Moved to <a href="tour.html#hello">tour.html#hello</a>.</p>
 </body>
 </html>

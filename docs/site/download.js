@@ -47,8 +47,8 @@
 
   const STUDIO_FILES = {
     mac: [{ re: /\.dmg$/i, label: '.dmg' }],
-    win: [{ re: /-setup\.exe$/i, label: 'Installer (.exe)', pt: 'Instalador (.exe)' },
-      { re: /\.msi$/i, label: 'MSI package', pt: 'Pacote MSI' }],
+    win: [{ re: /-setup\.exe$/i, label: 'Installer (.exe)' },
+      { re: /\.msi$/i, label: 'MSI package' }],
     linux: [{ re: /\.AppImage$/i, label: 'AppImage' },
       { re: /\.deb$/i, label: '.deb — Debian, Ubuntu' },
       { re: /\.rpm$/i, label: '.rpm — Fedora, RHEL' }],
@@ -57,7 +57,7 @@
   const ARM = /(aarch64|arm64)/i;
 
   const safe = url => typeof url === 'string' && url.startsWith('https://github.com/');
-  const fileOf = (asset, entry) => ({ name: asset.name, url: asset.browser_download_url, size: asset.size, label: entry.label, pt: entry.pt || entry.label });
+  const fileOf = (asset, entry) => ({ name: asset.name, url: asset.browser_download_url, size: asset.size, label: entry.label });
 
   /**
    * The studio installers for a platform: `primary` (the one-click download, or null) and
@@ -103,12 +103,12 @@
   }
 
   const LABELS = {
-    'mac-arm64': ['macOS (Apple Silicon)', 'macOS (Apple Silicon)'],
-    'mac-x64': ['macOS (Intel)', 'macOS (Intel)'],
-    'win-x64': ['Windows', 'Windows'],
-    'win-arm64': ['Windows on ARM', 'Windows em ARM'],
-    'linux-x64': ['Linux', 'Linux'],
-    'linux-arm64': ['Linux on ARM', 'Linux em ARM'],
+    'mac-arm64': 'macOS (Apple Silicon)',
+    'mac-x64': 'macOS (Intel)',
+    'win-x64': 'Windows',
+    'win-arm64': 'Windows on ARM',
+    'linux-x64': 'Linux',
+    'linux-arm64': 'Linux on ARM',
   };
 
   function init(win) {
@@ -117,64 +117,25 @@
     const read = (store, key) => { try { return win[store].getItem(key); } catch { return null; } };
     const write = (store, key, value) => { try { win[store].setItem(key, value); } catch { /* storage unavailable */ } };
 
-    let lang = read('localStorage', 'mhl-lang') === 'pt' ? 'pt' : 'en';
-    const savedTheme = read('localStorage', 'mhl-theme');
-    let theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme
-      : (win.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    const t = (en, pt) => (lang === 'pt' ? pt : en);
+    // The theme toggle, the menu and the copy buttons are site.js's.
     const state = { platform: null, detected: null, chosen: false, releases: null, error: false };
 
-    // Elements this script fills in are not translated by data-pt.
-    for (const id of ['studio-main-label', 'studio-meta', 'cli-archive', 'os-note', 'quick-or']) {
-      const el = $(id);
-      if (el) { el.removeAttribute('data-pt'); delete el.dataset.en; }
-    }
-
-    function applyLanguage() {
-      doc.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en-US';
-      doc.querySelectorAll('[data-pt]').forEach(el => {
-        if (el.dataset.en === undefined) el.dataset.en = el.textContent;
-        el.textContent = lang === 'pt' ? el.dataset.pt : el.dataset.en;
-      });
-      doc.querySelectorAll('[data-pt-aria-label]').forEach(el => {
-        if (el.dataset.enAriaLabel === undefined) el.dataset.enAriaLabel = el.getAttribute('aria-label');
-        el.setAttribute('aria-label', lang === 'pt' ? el.dataset.ptAriaLabel : el.dataset.enAriaLabel);
-      });
-      doc.querySelectorAll('[data-playground]').forEach(a => { a.href = lang === 'pt' ? 'playground.html' : 'playground-en.html'; });
-      const lt = $('lang-toggle');
-      lt.textContent = lang === 'pt' ? 'EN' : 'PT';
-      lt.setAttribute('aria-label', lang === 'pt' ? 'Switch to English' : 'Mudar para português');
-      doc.querySelector('meta[name="description"]').content = t(
-        'Download MHL: mhl studio for macOS, Windows and Linux, the mhl CLI in one command, and the VS Code extension.',
-        'Baixe o MHL: o mhl studio para macOS, Windows e Linux, a CLI mhl em um comando e a extensão do VS Code.');
-      applyTheme();
-      render();
-    }
-
-    function applyTheme() {
-      doc.documentElement.classList.toggle('dark', theme === 'dark');
-      const label = theme === 'dark' ? t('Switch to light theme', 'Ativar tema claro') : t('Switch to dark theme', 'Ativar tema escuro');
-      const tt = $('theme-toggle');
-      tt.setAttribute('aria-label', label);
-      tt.title = label;
-    }
-
     const mb = bytes => (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0) + ' MB';
-    const day = iso => new Date(iso).toLocaleDateString(lang === 'pt' ? 'pt-BR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    const day = iso => new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
     const link = (href, text) => { const a = doc.createElement('a'); a.href = href; a.textContent = text; a.target = '_blank'; a.rel = 'noreferrer'; return a; };
     const fill = (el, ...parts) => { el.replaceChildren(...parts.map(p => typeof p === 'string' ? doc.createTextNode(p) : p)); };
 
     function render() {
       const p = state.platform;
       const family = p ? p.split('-')[0] : null;
-      const name = p ? LABELS[p][lang === 'pt' ? 1 : 0] : '';
+      const name = p ? LABELS[p] : '';
 
       doc.querySelectorAll('[data-os]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.os === p)));
       $('os-note').textContent = !p
-        ? t('Pick your system to see the right files.', 'Escolha o seu sistema para ver os arquivos certos.')
+        ? 'Pick your system to see the right files.'
         : state.chosen
-          ? t('Showing the files for ' + name + '.', 'Mostrando os arquivos para ' + name + '.')
-          : t('Detected ' + name + ' — not right? Pick yours.', 'Detectamos ' + name + ' — não é o seu? Escolha acima.');
+          ? 'Showing the files for ' + name + '.'
+          : 'Detected ' + name + ' — not right? Pick yours.';
 
       // mhl studio
       const studio = state.releases && findRelease(state.releases, 'studio');
@@ -185,28 +146,28 @@
       main.hidden = !!(state.releases && !studio);
       alt.hidden = true;
       main.href = STUDIO_RELEASES;
-      $('studio-main-label').textContent = t('Download mhl studio', 'Baixar mhl studio');
+      $('studio-main-label').textContent = 'Download mhl studio';
       if (!state.releases) {
         fill(meta, state.error
-          ? t('Couldn\'t reach GitHub — the button opens the studio releases.', 'Não foi possível consultar o GitHub — o botão abre as releases do studio.')
-          : t('Looking up the latest release…', 'Buscando a última versão…'));
+          ? 'Couldn\'t reach GitHub — the button opens the studio releases.'
+          : 'Looking up the latest release…');
       } else if (!studio) {
         fill(meta, '');
       } else {
         const files = studioFiles(studio, p);
         const version = studio.tag_name.replace(/^studio-v/, '');
-        const notes = link(studio.html_url, t('release notes ↗', 'notas da versão ↗'));
+        const notes = link(studio.html_url, 'release notes ↗');
         if (files.primary) {
           main.href = files.primary.url;
-          $('studio-main-label').textContent = t('Download for ', 'Baixar para ') + name;
-          fill(meta, 'mhl studio ' + version + ' · ' + t(files.primary.label, files.primary.pt) + ' · ' + mb(files.primary.size) + ' · ' + day(studio.published_at) + ' · ', notes);
-          if (files.emulated) meta.append(doc.createTextNode(' · ' + t('x64 build, runs under emulation', 'versão x64, roda sob emulação')));
+          $('studio-main-label').textContent = 'Download for ' + name;
+          fill(meta, 'mhl studio ' + version + ' · ' + files.primary.label + ' · ' + mb(files.primary.size) + ' · ' + day(studio.published_at) + ' · ', notes);
+          if (files.emulated) meta.append(doc.createTextNode(' · ' + 'x64 build, runs under emulation'));
           if (files.alts.length) {
             alt.replaceChildren(...files.alts.map(f => {
               const li = doc.createElement('li');
               const a = doc.createElement('a');
               a.href = f.url;
-              a.append(doc.createTextNode(t(f.label, f.pt)));
+              a.append(doc.createTextNode(f.label));
               const size = doc.createElement('span');
               size.textContent = mb(f.size);
               a.append(size);
@@ -217,10 +178,10 @@
           }
         } else {
           main.href = studio.html_url;
-          $('studio-main-label').textContent = t('See all installers', 'Ver todos os instaladores');
+          $('studio-main-label').textContent = 'See all installers';
           fill(meta, 'mhl studio ' + version + ' · ' + (p === 'linux-arm64'
-            ? t('this release has no Linux ARM build', 'esta versão não tem build para Linux ARM')
-            : t('pick your system above', 'escolha seu sistema acima')) + ' · ', notes);
+            ? 'this release has no Linux ARM build'
+            : 'pick your system above') + ' · ', notes);
         }
       }
       doc.querySelectorAll('[data-os-only]').forEach(el => { el.hidden = !!family && el.dataset.osOnly !== family; });
@@ -231,26 +192,26 @@
       const studioReady = studio && studioFiles(studio, p).primary;
       quick.hidden = !!(state.releases && !studio);
       quick.href = studioReady ? studioReady.url : '#studio';
-      $('quick-studio-label').textContent = studioReady ? t('Download mhl studio for ', 'Baixar mhl studio para ') + name : t('Download mhl studio', 'Baixar mhl studio');
-      if (studioReady) fill(quickMeta, 'mhl studio ' + studio.tag_name.replace(/^studio-v/, '') + ' · ' + t(studioReady.label, studioReady.pt) + ' · ' + mb(studioReady.size));
+      $('quick-studio-label').textContent = studioReady ? 'Download mhl studio for ' + name : 'Download mhl studio';
+      if (studioReady) fill(quickMeta, 'mhl studio ' + studio.tag_name.replace(/^studio-v/, '') + ' · ' + studioReady.label + ' · ' + mb(studioReady.size));
       else if (state.releases && !studio) {
         const build = doc.createElement('a');
         build.href = '#studio';
-        build.textContent = t('build it from source', 'compile a partir do código');
-        fill(quickMeta, t('mhl studio: first release coming soon — or ', 'mhl studio: primeira versão em breve — ou '), build, '.');
+        build.textContent = 'build it from source';
+        fill(quickMeta, 'mhl studio: first release coming soon — or ', build, '.');
       } else fill(quickMeta, '');
       const noCli = p === 'mac-x64';
       $('quick-or').textContent = state.releases && !studio
-        ? t('Install the mhl CLI from the terminal:', 'Instale a CLI mhl pelo terminal:')
-        : t('or install the CLI from the terminal:', 'ou instale a CLI pelo terminal:');
+        ? 'Install the mhl CLI from the terminal:'
+        : 'or install the CLI from the terminal:';
       $('quick-cli-box').hidden = noCli;
       $('quick-or').hidden = noCli;
       $('quick-cli').textContent = family === 'win'
         ? 'irm https://raw.githubusercontent.com/mh-language/mhl-core-runtime/main/install.ps1 | iex'
         : 'curl -fsSL https://raw.githubusercontent.com/mh-language/mhl-core-runtime/main/install.sh | sh';
       $('quick-cli-meta').textContent = noCli
-        ? t('The mhl CLI has no Intel Mac build; mhl studio bundles the runtime.', 'A CLI mhl não tem versão para Mac Intel; o mhl studio já traz o runtime.')
-        : t('Installs mhl — and the VS Code extension, if VS Code is installed.', 'Instala o mhl — e a extensão do VS Code, se o VS Code estiver instalado.');
+        ? 'The mhl CLI has no Intel Mac build; mhl studio bundles the runtime.'
+        : 'Installs mhl — and the VS Code extension, if VS Code is installed.';
 
       // mhl CLI
       $('cli-unix').open = family !== 'win';
@@ -261,12 +222,12 @@
       const checksums = $('cli-checksums');
       const cliMeta = $('cli-meta');
       archive.href = LATEST_RELEASE;
-      archive.textContent = t('Latest release page ↗', 'Página da última versão ↗');
+      archive.textContent = 'Latest release page ↗';
       checksums.hidden = true;
       fill(cliMeta, '');
       if (cliRelease) {
         const files = cliFiles(cliRelease, p);
-        fill(cliMeta, t('Latest: ', 'Última versão: ') + cliRelease.tag_name + ' · ' + day(cliRelease.published_at) + ' · ', link(cliRelease.html_url, t('release notes ↗', 'notas da versão ↗')));
+        fill(cliMeta, 'Latest: ' + cliRelease.tag_name + ' · ' + day(cliRelease.published_at) + ' · ', link(cliRelease.html_url, 'release notes ↗'));
         if (files.archive) {
           archive.href = files.archive.browser_download_url;
           archive.textContent = files.archive.name + ' (' + mb(files.archive.size) + ')';
@@ -325,8 +286,6 @@
     }
 
     // Controls
-    $('lang-toggle').addEventListener('click', () => { lang = lang === 'pt' ? 'en' : 'pt'; write('localStorage', 'mhl-lang', lang); applyLanguage(); });
-    $('theme-toggle').addEventListener('click', () => { theme = theme === 'dark' ? 'light' : 'dark'; write('localStorage', 'mhl-theme', theme); applyTheme(); });
     const radios = [...doc.querySelectorAll('[data-os]')];
     radios.forEach((b, i) => {
       b.addEventListener('click', () => choose(b.dataset.os, true));
@@ -339,29 +298,9 @@
         next.focus();
       });
     });
-    const status = $('copy-status');
-    doc.querySelectorAll('[data-copy]').forEach(button => {
-      button.addEventListener('click', async () => {
-        const code = $(button.dataset.copy);
-        try {
-          await win.navigator.clipboard.writeText(code.textContent);
-          button.textContent = t('Copied!', 'Copiado!');
-          status.textContent = t('Command copied.', 'Comando copiado.');
-        } catch {
-          const range = doc.createRange();
-          range.selectNodeContents(code);
-          const selection = win.getSelection();
-          selection.removeAllRanges();
-          selection.addRange(range);
-          button.textContent = t('Selected', 'Selecionado');
-        }
-        setTimeout(() => { button.textContent = t('Copy', 'Copiar'); }, 1800);
-      });
-    });
-
     const saved = read('localStorage', CHOICE_KEY);
     if (PLATFORMS.includes(saved)) { state.platform = saved; state.chosen = true; }
-    applyLanguage();
+    render();
     if (!state.chosen) detect().then(p => { if (!state.chosen) { state.detected = p; state.platform = p; render(); } });
     loadReleases()
       .then(data => { state.releases = data; render(); })

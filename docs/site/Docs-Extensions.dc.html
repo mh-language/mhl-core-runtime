@@ -24,75 +24,78 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="home.css">
+  <script>try{var t=localStorage.getItem('mhl-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+  <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="language-docs.css">
   <link rel="stylesheet" href="extensions.css">
-  <script src="playground-core.js" defer></script>
   <script src="language-docs.js" defer></script>
-  <script src="home.js" defer></script>
+  <script src="site.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#main" data-pt="Ir para o conteúdo">Skip to content</a>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="index.html" aria-label="MHL — Meta-Harness Language">
-        <img src="assets/mhl-logo.png" alt="" width="36" height="36">
-        <span>MHL<small>Meta-Harness Language</small></span>
-      </a>
-      <nav class="site-menu" aria-label="Main navigation" data-pt-aria-label="Navegação principal">
-        <a href="start.html" data-pt="Começar">Get started</a>
-        <a href="examples.html" data-pt="Exemplos">Examples</a>
-        <a href="playground-en.html" data-playground>Playground</a>
-        <a href="docs.html" aria-current="true" data-pt="Documentação">Documentation</a>
-        <a href="download.html" data-pt="Download">Download</a>
-      </nav>
-      <div class="header-actions">
-        <button id="lang-toggle" class="icon-button" type="button" aria-label="Mudar para português">PT</button>
-        <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Switch to dark theme">◐</button>
-        <a class="github-link" href="https://github.com/mh-language/mhl-core-runtime" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
-      </div>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html" aria-label="MHL home">
+      <img src="assets/mhl-logo.png" alt="" width="30" height="30">
+      <div><b>MHL</b><span>Meta-Harness Language</span></div>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="why-mhl.html">Why MHL</a>
+      <a href="tour.html">Tour</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="examples.html">Examples</a>
+      <a href="ecosystem.html" aria-current="true">Ecosystem</a>
+      <a href="reference.html">Reference</a>
+      <a href="playground-en.html">Playground</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
+      <a class="icon-btn gh" href="https://github.com/mh-language/mhl-core-runtime" aria-label="GitHub">↗</a>
+      <a class="btn btn-primary btn-sm" href="ecosystem.html#install">Install</a>
     </div>
-  </header>
+  </div>
+</header>
 
   <main id="main" class="language-docs extensions-page">
     <div class="docs-nav-band">
-      <nav class="container docs-pages" aria-label="Documentation pages" data-pt-aria-label="Páginas da documentação">
-        <a href="Docs-Reference.dc.html" data-pt="Referência">Reference</a>
-        <a href="Docs-Extensions.dc.html" aria-current="page" data-pt="Extensões">Extensions</a>
-        <a href="Docs-Servers.dc.html" data-pt="Servidores">Servers</a>
-        <a href="Docs-Studio.dc.html" data-pt="Studio">Studio</a>
+      <nav class="container docs-pages" aria-label="Documentation pages">
+        <a href="Docs-Reference.dc.html">Reference</a>
+        <a href="Docs-Extensions.dc.html" aria-current="page">Extensions</a>
+        <a href="Docs-Servers.dc.html">Servers</a>
+        <a href="Docs-Studio.dc.html">Studio</a>
       </nav>
     </div>
 
     <section class="container docs-intro" id="overview" aria-labelledby="docs-title">
       <div class="docs-intro-copy">
-        <p class="eyebrow"><a href="docs.html" data-pt="DOCUMENTAÇÃO">DOCUMENTATION</a></p>
-        <h1 id="docs-title" data-pt="Extensões do MHL">Runtime extensions</h1>
-        <p class="docs-lede" data-pt="Instale uma extensão, chame seus métodos em um workflow e veja como implementar um adaptador JSON-RPC.">Install an extension, call its methods from a workflow, and learn how to write a JSON-RPC adapter.</p>
+        <p class="eyebrow"><a href="ecosystem.html">GUIDES</a></p>
+        <h1 id="docs-title">Runtime extensions</h1>
+        <p class="docs-lede">Install an extension, call its methods from a workflow, and learn how to write a JSON-RPC adapter.</p>
         <form class="docs-search" role="search" hidden>
-          <label class="visually-hidden" for="site-search" data-pt="Buscar no guia de extensões">Search the extensions guide</label>
+          <label class="visually-hidden" for="site-search">Search the extensions guide</label>
           <span class="search-icon" aria-hidden="true"></span>
-          <input id="site-search" type="search" placeholder="Search manifests, permissions, or JSON-RPC" data-pt-placeholder="Busque manifestos, permissões ou JSON-RPC" autocomplete="off" aria-controls="search-results" aria-keyshortcuts="/">
+          <input id="site-search" type="search" placeholder="Search manifests, permissions, or JSON-RPC" autocomplete="off" aria-controls="search-results" aria-keyshortcuts="/">
           <kbd aria-hidden="true">/</kbd>
         </form>
-        <nav class="docs-shortcuts" aria-label="Popular topics" data-pt-aria-label="Tópicos em destaque">
-          <a href="#layout" data-pt="Usar uma extensão">Use an extension</a>
-          <a href="#manifest" data-pt="Manifesto">Manifest</a>
-          <a href="#protocol" data-pt="Protocolo">Protocol</a>
-          <a href="#permissions" data-pt="Permissões">Permissions</a>
+        <nav class="docs-shortcuts" aria-label="Popular topics">
+          <a href="#layout">Use an extension</a>
+          <a href="#manifest">Manifest</a>
+          <a href="#protocol">Protocol</a>
+          <a href="#permissions">Permissions</a>
         </nav>
       </div>
 
       <figure class="workflow-trace" data-trace>
         <div class="trace-header">
           <div class="trace-heading">
-            <p class="trace-label" data-pt="Simulação">Simulation</p>
-            <figcaption><span data-pt="Ciclo de uma chamada">Extension call lifecycle</span></figcaption>
+            <p class="trace-label">Simulation</p>
+            <figcaption><span>Extension call lifecycle</span></figcaption>
           </div>
-          <label class="trace-input" hidden><span data-pt="Cenário">Scenario</span>
+          <label class="trace-input" hidden><span>Scenario</span>
             <select data-trace-input>
-              <option value="reply" data-pt="Resposta normal">Successful call</option>
-              <option value="timeout" data-pt="Etapa expira">Step times out</option>
+              <option value="reply">Successful call</option>
+              <option value="timeout">Step times out</option>
             </select>
           </label>
         </div>
@@ -103,21 +106,21 @@
           <div class="trace-row"><code data-node="shutdown" class="trace-node">shutdown</code></div>
         </div>
         <ol class="trace-frames">
-          <li data-active="init"><span data-pt="No primeiro uso, o MHL inicia o executável e negocia a API v1. A extensão anuncia cancel.">On first use, MHL starts the executable and negotiates API v1. The extension advertises cancel.</span></li>
-          <li data-active="call" data-done="init"><span data-pt="O MHL envia lookup com o id 2. Outras chamadas podem usar o mesmo processo.">MHL sends lookup with id 2. Other calls can use the same process.</span></li>
-          <li data-path="reply" data-active="result" data-done="init call" data-skip="cancel"><span data-pt="O id 2 associa a resposta à chamada original. O workflow recebe o resultado.">Id 2 matches the reply to the original request. The workflow receives the result.</span></li>
-          <li data-path="timeout" data-active="cancel" data-done="init call" data-skip="result"><span data-pt="A etapa expira. Como a extensão anunciou cancel, o MHL envia $/cancel para o id 2.">The step times out. Since the extension advertised cancel, MHL sends $/cancel for id 2.</span></li>
-          <li data-path="reply" data-active="shutdown" data-done="init call result" data-skip="cancel"><span data-pt="Ao terminar a execução, o MHL envia shutdown e fecha a entrada do processo.">At the end of the run, MHL sends shutdown and closes the process's stdin.</span></li>
-          <li data-path="timeout" data-active="shutdown" data-done="init call cancel" data-skip="result"><span data-pt="O MHL descarta uma resposta atrasada e encerra o processo ao final da execução.">MHL drops a late reply and closes the process at the end of the run.</span></li>
+          <li data-active="init"><span>On first use, MHL starts the executable and negotiates API v1. The extension advertises cancel.</span></li>
+          <li data-active="call" data-done="init"><span>MHL sends lookup with id 2. Other calls can use the same process.</span></li>
+          <li data-path="reply" data-active="result" data-done="init call" data-skip="cancel"><span>Id 2 matches the reply to the original request. The workflow receives the result.</span></li>
+          <li data-path="timeout" data-active="cancel" data-done="init call" data-skip="result"><span>The step times out. Since the extension advertised cancel, MHL sends $/cancel for id 2.</span></li>
+          <li data-path="reply" data-active="shutdown" data-done="init call result" data-skip="cancel"><span>At the end of the run, MHL sends shutdown and closes the process's stdin.</span></li>
+          <li data-path="timeout" data-active="shutdown" data-done="init call cancel" data-skip="result"><span>MHL drops a late reply and closes the process at the end of the run.</span></li>
         </ol>
         <p class="trace-status" aria-live="polite" aria-atomic="true" hidden></p>
         <div class="trace-footer">
           <div class="trace-controls" hidden>
-            <button type="button" data-trace-play data-pt="Reproduzir">Play</button>
-            <button type="button" data-trace-next data-pt="Avançar">Next</button>
-            <button type="button" data-trace-reset data-pt="Reiniciar">Reset</button>
+            <button type="button" data-trace-play>Play</button>
+            <button type="button" data-trace-next>Next</button>
+            <button type="button" data-trace-reset>Reset</button>
           </div>
-          <a href="#wire-examples" class="trace-source" data-pt="Ver mensagens JSON">View JSON messages</a>
+          <a href="#wire-examples" class="trace-source">View JSON messages</a>
         </div>
       </figure>
     </section>
@@ -125,25 +128,25 @@
     <div class="container docs-layout">
       <aside class="docs-index">
         <details class="docs-toc" open>
-          <summary id="on-this-page" data-pt="Índice desta página">On this page</summary>
+          <summary id="on-this-page">On this page</summary>
           <nav aria-labelledby="on-this-page">
             <div class="toc-group">
-              <p data-pt="Usar extensões">Using extensions</p>
-              <a href="#layout" data-toc data-pt="Instalar e usar">Install and use</a>
-              <a href="#model" data-toc data-pt="Como o runtime chama extensões">How the runtime calls extensions</a>
-              <a href="#provider" data-toc data-pt="Escolher um provedor">Choose a provider</a>
-              <a href="#telemetry-kind" data-toc data-pt="Kind telemetry">Telemetry kind</a>
-              <a href="#model-kind" data-toc data-pt="Kind model">Model kind</a>
+              <p>Using extensions</p>
+              <a href="#layout" data-toc>Install and use</a>
+              <a href="#model" data-toc>How the runtime calls extensions</a>
+              <a href="#provider" data-toc>Choose a provider</a>
+              <a href="#telemetry-kind" data-toc>Telemetry kind</a>
+              <a href="#model-kind" data-toc>Model kind</a>
             </div>
             <div class="toc-group">
-              <p data-pt="Criar extensões">Building extensions</p>
-              <a href="#manifest" data-toc data-pt="Manifesto e interface">Manifest and interface</a>
-              <a href="#property-rules" data-toc data-pt="Valores e credenciais">Values and credentials</a>
-              <a href="#protocol" data-toc data-pt="Protocolo JSON-RPC">JSON-RPC protocol</a>
-              <a href="#permissions" data-toc data-pt="Permissões e segredos">Permissions and secrets</a>
-              <a href="#workflow" data-toc data-pt="Testar e distribuir">Test and distribute</a>
-              <a href="#bundle" data-toc data-pt="Pacotes distribuídos com o MHL">Bundled extensions</a>
-              <a href="#checklist" data-toc data-pt="Checklist de publicação">Release checklist</a>
+              <p>Building extensions</p>
+              <a href="#manifest" data-toc>Manifest and interface</a>
+              <a href="#property-rules" data-toc>Values and credentials</a>
+              <a href="#protocol" data-toc>JSON-RPC protocol</a>
+              <a href="#permissions" data-toc>Permissions and secrets</a>
+              <a href="#workflow" data-toc>Test and distribute</a>
+              <a href="#bundle" data-toc>Bundled extensions</a>
+              <a href="#checklist" data-toc>Release checklist</a>
             </div>
           </nav>
         </details>
@@ -151,26 +154,26 @@
 
       <div class="docs-reading">
         <p id="search-status" class="visually-hidden" role="status"></p>
-        <section class="search-results" id="search-results" aria-labelledby="search-title" data-empty="No results. Try manifest, cancel, or bundle." data-pt-empty="Nenhum resultado. Tente manifesto, cancelamento ou bundle." hidden>
+        <section class="search-results" id="search-results" aria-labelledby="search-title" data-empty="No results. Try manifest, cancel, or bundle." hidden>
           <div class="search-heading">
-            <h2 id="search-title" data-pt="Resultados da busca" tabindex="-1">Search results</h2>
-            <button type="button" class="docs-button" data-clear-search data-pt="Limpar busca">Clear search</button>
+            <h2 id="search-title" tabindex="-1">Search results</h2>
+            <button type="button" class="docs-button" data-clear-search>Clear search</button>
           </div>
           <p data-search-summary></p>
           <ol data-search-list></ol>
-          <button type="button" class="docs-button" data-more-results data-pt="Ver mais resultados">Show more results</button>
+          <button type="button" class="docs-button" data-more-results>Show more results</button>
         </section>
 
         <article class="docs-content" aria-labelledby="docs-title" lang="en-US">
           <section class="doc-section" id="layout" data-title="install instalar local project layout .mhl extensions.lock sqlite">
-            <h2 data-pt="Instalar e usar uma extensão">Install and use an extension</h2>
+            <h2>Install and use an extension</h2>
             <p class="feature-lede">Install from the project where you run MHL. The CLI copies the package under <code>.mhl/extensions/</code> and pins its executable in <code>.mhl/extensions.lock</code>.</p>
 
-            <h3 id="sqlite-example" data-pt="Consultar SQLite em um workflow">Query SQLite from a workflow</h3>
+            <h3 id="sqlite-example">Query SQLite from a workflow</h3>
             <p>Use the official <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages/mhl.data.sqlite">SQLite package</a>, <code>mhl.data.sqlite</code>, which installs by id. Run the install commands in a fresh project and save the MHL tab as <code>query.mh</code>. The workflow creates a local database and prints <code>42</code>.</p>
-            <div class="code-examples" data-label="SQLite example" data-pt-label="Exemplo com SQLite">
+            <div class="code-examples" data-label="SQLite example">
               <div>
-                <span data-pt="Instalar e executar">Install and run</span>
+                <span>Install and run</span>
                 <pre><code class="language-sh">mhl extension install mhl.data.sqlite
 mhl extension doctor
 mhl run query.mh</code></pre>
@@ -189,7 +192,7 @@ workflow Calculate {
 }</code></pre>
               </div>
               <div>
-                <span data-pt="Arquivos instalados">Installed files</span>
+                <span>Installed files</span>
                 <pre><code>project/
 ├── query.mh
 └── .mhl/
@@ -203,34 +206,34 @@ workflow Calculate {
             </div>
 
             <details class="doc-note">
-              <summary id="lock-discovery" data-pt="Onde o MHL procura a extensão">Where MHL finds a locked extension</summary>
+              <summary id="lock-discovery">Where MHL finds a locked extension</summary>
               <p>For a project pin, MHL looks under <code>.mhl/extensions/&lt;id&gt;</code> first, then <code>~/.mhl/extensions/&lt;id&gt;</code>. The lock is the allow-list. A file copied into either directory still needs a matching pin. MHL verifies the executable hash before loading it.</p>
             </details>
 
             <details class="doc-note">
-              <summary id="reserved-ids" data-pt="Ids reservados mhl.*">Reserved <code>mhl.*</code> ids</summary>
+              <summary id="reserved-ids">Reserved <code>mhl.*</code> ids</summary>
               <p>Ids starting with <code>mhl.</code> belong to the official packages. From an archive or git URL, <code>mhl extension install</code> takes such a package only when it is the archive the runtime's official list pins: its <code>#sha256=</code> is the listed one, whatever URL serves it. <code>mhl extension install mhl.data.sqlite</code> always is. Anything else is refused, unless you pass <code>--allow-unofficial</code> after the source.</p>
               <p>A local directory is allowed with a warning, for a development build of an official package. Both exceptions are recorded in <code>.mhl/extensions.lock</code> as <code>"unofficial": true</code>. Pick another prefix for your own packages, such as <code>com.acme.</code>.</p>
             </details>
           </section>
 
           <section class="doc-section" id="model" data-title="external process host first use lifecycle start request id shutdown cli runtime">
-            <h2 data-pt="Como o runtime chama extensões">How the runtime calls extensions</h2>
+            <h2>How the runtime calls extensions</h2>
             <p class="feature-lede">An external extension is an executable with a manifest. MHL evaluates a workflow's properties and arguments, then sends those values to the executable over stdin and stdout.</p>
             <p>The host starts a process per extension on first use and reuses it for the run. Requests can overlap and responses can arrive out of order. Match each response to its unsigned request <code>id</code>.</p>
             <p>The MCP and A2A clients are extensions too, like the database and state backends: every official package (<code>mhl.mcp</code>, <code>mhl.a2a</code>, <code>mhl.data.*</code>, <code>mhl.state.*</code>) installs by id (<code>mhl extension install mhl.mcp</code>) at the version the runtime lists. For their declarations and methods, see the <a href="Docs-Reference.dc.html#mcp">MCP client</a> and <a href="Docs-Reference.dc.html#a2a">A2A client</a> sections of the language reference.</p>
 
-            <h3 id="provider" data-pt="Escolher um provedor">Choose a provider</h3>
+            <h3 id="provider">Choose a provider</h3>
             <p>Without <code>from</code>, MHL looks for the kind in the project lock first, then in the runtime bundle. If the highest-priority origin has multiple providers, choose the manifest <code>id</code> with <code>from</code>.</p>
-            <div class="code-examples" data-label="Provider selection" data-pt-label="Seleção de provedor">
+            <div class="code-examples" data-label="Provider selection">
               <div>
-                <span data-pt="Por prioridade">By priority</span>
+                <span>By priority</span>
                 <pre><code class="language-mhl">extension crm Customer {
     endpoint: env("CRM_URL")
 }</code></pre>
               </div>
               <div>
-                <span data-pt="Por ID">By ID</span>
+                <span>By ID</span>
                 <pre><code class="language-mhl">extension crm Customer from "com.acme.crm" {
     endpoint: env("CRM_URL")
 }</code></pre>
@@ -239,10 +242,10 @@ workflow Calculate {
             <figure class="workflow-trace" data-trace>
               <div class="trace-header">
                 <div class="trace-heading">
-                  <p class="trace-label" data-pt="Simulação">Simulation</p>
-                  <figcaption><span data-pt="Resolução de uma declaração">Resolving a declaration</span></figcaption>
+                  <p class="trace-label">Simulation</p>
+                  <figcaption><span>Resolving a declaration</span></figcaption>
                 </div>
-                <label class="trace-input" hidden><span data-pt="Declaração">Declaration</span>
+                <label class="trace-input" hidden><span>Declaration</span>
                   <select data-trace-input>
                     <option value="default">extension crm Customer</option>
                     <option value="explicit">from "com.acme.crm"</option>
@@ -255,27 +258,27 @@ workflow Calculate {
                 <div class="trace-row"><code data-node="bind" class="trace-node">Bind provider</code></div>
               </div>
               <ol class="trace-frames">
-                <li data-active="declaration"><span data-pt="Dois provedores oferecem crm. Cada um tem um ID diferente.">Two providers offer crm. Each has a different id.</span></li>
-                <li data-path="default" data-active="project" data-done="declaration" data-skip="bundled"><span data-pt="Sem from, o provedor fixado no projeto tem prioridade.">Without from, the project pin has priority.</span></li>
-                <li data-path="explicit" data-active="bundled" data-done="declaration" data-skip="project"><span data-pt="O from pede com.acme.crm, o ID disponível no bundle.">The from clause requests com.acme.crm, the id available in the bundle.</span></li>
-                <li data-path="default" data-active="bind" data-done="declaration project" data-skip="bundled"><span data-pt="Customer usa o provedor do projeto.">Customer uses the project provider.</span></li>
-                <li data-path="explicit" data-active="bind" data-done="declaration bundled" data-skip="project"><span data-pt="Customer usa o provedor do bundle selecionado pelo ID.">Customer uses the bundled provider selected by id.</span></li>
+                <li data-active="declaration"><span>Two providers offer crm. Each has a different id.</span></li>
+                <li data-path="default" data-active="project" data-done="declaration" data-skip="bundled"><span>Without from, the project pin has priority.</span></li>
+                <li data-path="explicit" data-active="bundled" data-done="declaration" data-skip="project"><span>The from clause requests com.acme.crm, the id available in the bundle.</span></li>
+                <li data-path="default" data-active="bind" data-done="declaration project" data-skip="bundled"><span>Customer uses the project provider.</span></li>
+                <li data-path="explicit" data-active="bind" data-done="declaration bundled" data-skip="project"><span>Customer uses the bundled provider selected by id.</span></li>
               </ol>
               <p class="trace-status" aria-live="polite" aria-atomic="true" hidden></p>
               <div class="trace-footer">
                 <div class="trace-controls" hidden>
-                  <button type="button" data-trace-play data-pt="Reproduzir">Play</button>
-                  <button type="button" data-trace-next data-pt="Avançar">Next</button>
-                  <button type="button" data-trace-reset data-pt="Reiniciar">Reset</button>
+                  <button type="button" data-trace-play>Play</button>
+                  <button type="button" data-trace-next>Next</button>
+                  <button type="button" data-trace-reset>Reset</button>
                 </div>
               </div>
             </figure>
             <details class="doc-note">
-              <summary id="same-provider-id" data-pt="O mesmo ID no projeto e no bundle">The same id in a project and a bundle</summary>
+              <summary id="same-provider-id">The same id in a project and a bundle</summary>
               <p>A project pin replaces a bundled entry with the same id. If that project pin is invalid, <code>mhl extension doctor</code> reports it. Use <code>from</code> to reach another provider by its distinct id.</p>
             </details>
             <details class="doc-note storage-note">
-              <summary id="storage-architecture" data-pt="Arquitetura de uma extensão de armazenamento">Storage extension architecture</summary>
+              <summary id="storage-architecture">Storage extension architecture</summary>
               <p>A host can bind a <code>state</code> extension and delegate checkpoints or server state through the same process boundary. See the <a href="Docs-Servers.dc.html">server guide</a> for server configuration.</p>
               <figure class="extension-architecture">
                 <div class="extension-diagram-scroll" tabindex="0" role="group" aria-labelledby="storage-architecture">
@@ -347,7 +350,7 @@ workflow Calculate {
               </figure>
             </details>
 
-            <h3 id="telemetry-kind" data-pt="Kind telemetry: receber spans">Kind <code>telemetry</code>: receive spans</h3>
+            <h3 id="telemetry-kind">Kind <code>telemetry</code>: receive spans</h3>
             <p>An extension of kind <code>telemetry</code> receives the spans of runs; no workflow declares it. When <code>MHL_TELEMETRY</code> names its <code>id</code>, <code>mhl run</code> and <code>mhl serve</code> bind it themselves, with no properties, and call one method with each batch of finished spans: <code>export(spans)</code>, the spans as the named argument <code>spans</code>. An error fails nothing: the runtime reports it on stderr. The official <code>mhl.otel</code> sends the spans over OpenTelemetry OTLP; another backend is another extension of this kind.</p>
             <pre><code class="language-mhl">extensible telemetry {
     manifest: { id: "com.acme.traces", version: "0.1.0", api_version: "1", executable: "bin/traces" }
@@ -356,7 +359,7 @@ workflow Calculate {
 }</code></pre>
             <p>Each record has <code>trace_id</code> (32 lower-case hex digits), <code>span_id</code> (16), <code>parent_span_id</code> (absent on a root), <code>trace_state</code> (W3C, as received), <code>name</code>, <code>start_unix_nano</code>, <code>end_unix_nano</code>, <code>attributes</code> (strings, numbers, booleans, keyed <code>mhl.*</code>), <code>status</code> (<code>ok</code> or <code>error</code>) and <code>error</code> (the redacted message). Batches come one at a time, at most 512 spans, about once a second. Spans carry no prompts, responses or argument values.</p>
 
-            <h3 id="model-kind" data-pt="Kind model: responder um agente">Kind <code>model</code>: answer an agent</h3>
+            <h3 id="model-kind">Kind <code>model</code>: answer an agent</h3>
             <p>An extension of kind <code>model</code> is an agent's engine: an agent whose <code>engine:</code> is the name of its declaration (<code>engine: Claude</code>) is answered by it, and the <code>tool</code> methods the agent lists in <code>tools:</code> are its model's to call (<a href="Docs-Reference.dc.html#model-engine">Reference</a>). The runtime calls one method per attempt, <code>generate</code>, with the named arguments <code>prompt</code> (the prompt, as the agent built it), <code>schema</code> (a JSON Schema object, only when the agent call passed one) and <code>tools</code> (only when the agent lists some: <code>{name, description, input_schema}</code> each, the name written <code>Tool-method</code>). It expects <code>{text, usage?, turns?}</code>: <code>text</code> is the agent's response, and <code>usage.input_tokens</code>, <code>usage.output_tokens</code> and <code>turns</code>, when given, are recorded on the attempt's span. The official ones are <code>mhl.model.anthropic</code> (Claude, through the Claude API), <code>mhl.model.openai</code> (the OpenAI Responses API) and <code>mhl.model.google</code> (the Gemini API).</p>
             <pre><code class="language-mhl">extensible model {
     manifest: { id: "com.acme.model", version: "0.1.0", api_version: "1", executable: "bin/model" }
@@ -373,13 +376,13 @@ workflow Calculate {
           </section>
 
           <section class="doc-section" id="manifest" data-title="manifest manifesto extension.mh extensible api_version executable declaration signature">
-            <h2 data-pt="Manifesto e interface">Manifest and interface</h2>
+            <h2>Manifest and interface</h2>
             <p class="feature-lede">Put <code>extension.mh</code> at the package root. Give the <code>extensible</code> kind one <code>manifest</code> block with <code>id</code>, <code>api_version</code>, and <code>executable</code>. Set <code>version</code> for a versioned package.</p>
             <p>Add properties and method signatures so the linter and LSP can describe the extension without starting it. Write a method's return type after <code>:</code>.</p>
 
-            <div class="code-examples" data-label="Manifest variants" data-pt-label="Variantes do manifesto">
+            <div class="code-examples" data-label="Manifest variants">
               <div>
-                <span data-pt="Manifesto mínimo">Minimal manifest</span>
+                <span>Minimal manifest</span>
                 <pre><code class="language-mhl">extensible crm {
     manifest: {
         id: "com.acme.crm",
@@ -389,7 +392,7 @@ workflow Calculate {
 }</code></pre>
               </div>
               <div>
-                <span data-pt="Interface e permissões">Interface and permissions</span>
+                <span>Interface and permissions</span>
                 <pre><code class="language-mhl" data-example="extension.mh">/**
 Fetch a customer from Acme CRM.
 **/
@@ -426,18 +429,18 @@ workflow FindCustomer {
               </div>
             </div>
             <details class="doc-note">
-              <summary id="manifest-doc-comments" data-pt="Comentários de documentação no manifesto">Manifest doc comments</summary>
+              <summary id="manifest-doc-comments">Manifest doc comments</summary>
               <p>Use <code>/** ... **/</code> to document the kind and <code>/// ...</code> after a property or method. A <code>///</code> comment runs to the end of the line. Put the closing <code>}</code> of a documented property block on the next line. Property and method names must be unique within the kind.</p>
               <p>To document a method's parameters, write one parameter per line: a <code>///</code> on a parameter's line documents that parameter, and the method's own comment stays on its first line, as in <code>call( /// Invoke a tool.</code>. A parameter with a default is optional, and signature help shows it as <code>name?: type</code>.</p>
               <p>Legacy manifests may use <code>method(...) -&gt; T</code>. The loader accepts that form, and <code>mhl lint</code> requires <code>method(...): T</code>.</p>
             </details>
 
-            <h3 id="property-rules" data-pt="Validar valores e mascarar credenciais">Validate values and redact credentials</h3>
+            <h3 id="property-rules">Validate values and redact credentials</h3>
             <p>Use <code>in [...]</code> for a closed set of strings. Lint catches invalid literals and the runtime checks evaluated values before binding. Put <code>in</code> before <code>sensitive</code> when combining them.</p>
             <p><code>sensitive</code> registers strings for redaction before binding. On an object, <code>sensitive [keys]</code> targets the values of those case-insensitive keys. The host masks registered values in errors, logs and captured stderr.</p>
             <p>The <code>properties</code> block is the complete set. A declaration that gives a property the kind does not declare, such as a typo, is an error in <code>mhl lint</code> and before binding, so declare every property the extension reads.</p>
             <p>A program may still read a property with <code>env("KEY")</code>, which is masked too. With <code>env("KEY", sensitive: false)</code> it is not, so do not rely on <code>env()</code> to mask a secret: mark every property that can carry one <code>sensitive</code>, a password or a connection string included.</p>
-            <div class="code-examples" data-label="Property rule formats" data-pt-label="Formatos das regras de propriedades">
+            <div class="code-examples" data-label="Property rule formats">
               <div>
                 <span>extension.mh</span>
                 <pre><code class="language-mhl">properties: {
@@ -447,7 +450,7 @@ workflow FindCustomer {
 }</code></pre>
               </div>
               <div>
-                <span data-pt="Campos JSON">JSON fields</span>
+                <span>JSON fields</span>
                 <pre><code class="language-json">[
   {
     "name": "protocol",
@@ -466,11 +469,11 @@ workflow FindCustomer {
           </section>
 
           <section class="doc-section" id="protocol" data-title="wire protocol protocolo api v1 json rpc stdin stdout stderr newline ndjson frames multiplex request notification">
-            <h2 data-pt="Protocolo JSON-RPC">JSON-RPC protocol</h2>
+            <h2>JSON-RPC protocol</h2>
             <p class="feature-lede">Send one JSON object per line over stdin and stdout. Use stderr for human diagnostics. The host rejects lines over 8 MiB. Version 1 uses line framing without headers or batches.</p>
             <div class="table-scroll">
               <table class="doc-table">
-                <thead><tr><th scope="col" data-pt="Mensagem">Message</th><th scope="col" data-pt="Direção">Direction</th><th scope="col" data-pt="Comportamento">Behavior</th></tr></thead>
+                <thead><tr><th scope="col">Message</th><th scope="col">Direction</th><th scope="col">Behavior</th></tr></thead>
                 <tbody>
                   <tr><th scope="row"><code>initialize</code></th><td>Host → extension</td><td>First request. Negotiates the API and identifies the extension.</td></tr>
                   <tr><th scope="row"><code>call</code></th><td>Host → extension</td><td>Invokes a method with evaluated properties and arguments.</td></tr>
@@ -483,9 +486,9 @@ workflow FindCustomer {
               </table>
             </div>
 
-            <h3 id="wire-examples" data-pt="Exemplos de mensagens">Wire examples</h3>
+            <h3 id="wire-examples">Wire examples</h3>
             <p>Requests carry an <code>id</code> and a <code>method</code>. Reply with the same <code>id</code> and either <code>result</code> or <code>error</code>. Notifications carry <code>method</code> and omit the top-level <code>id</code>.</p>
-            <div class="code-examples" data-label="JSON-RPC messages" data-pt-label="Mensagens JSON-RPC">
+            <div class="code-examples" data-label="JSON-RPC messages">
               <div>
                 <span>initialize</span>
                 <pre><code class="language-json">{"id":1,"method":"initialize","params":{"api_version":"1","host":"mhl","host_version":"2.3.0"}}
@@ -497,7 +500,7 @@ workflow FindCustomer {
 {"id":2,"result":{"id":"123"}}</code></pre>
               </div>
               <div>
-                <span data-pt="Resposta de erro">Error response</span>
+                <span>Error response</span>
                 <pre><code class="language-json">{"id":2,"error":{"code":"not_found","message":"Customer 123 was not found"}}</code></pre>
               </div>
               <div>
@@ -510,40 +513,40 @@ workflow FindCustomer {
               </div>
             </div>
             <details class="doc-note">
-              <summary id="cancellation" data-search="timeout deadline cancel" data-pt="Cancelamento e prazo de uma chamada">Cancellation and call deadlines</summary>
+              <summary id="cancellation" data-search="timeout deadline cancel">Cancellation and call deadlines</summary>
               <p>Advertise <code>"cancel"</code> in <code>initialize.result.capabilities</code> to receive <code>$/cancel</code> when the caller stops waiting. Stop the work identified by <code>params.id</code>. The host drops late replies for that request.</p>
             </details>
             <details class="doc-note">
-              <summary id="shutdown" data-pt="Encerramento do processo">Process shutdown</summary>
+              <summary id="shutdown">Process shutdown</summary>
               <p>After <code>shutdown</code>, the host closes stdin and gives the process about three seconds to exit before forcing termination. Flush output and exit cleanly.</p>
             </details>
           </section>
 
           <section class="doc-section" id="permissions" data-title="permissions permissões secret segredo environment inherit path credentials redaction network filesystem subprocess security sandbox">
-            <h2 data-pt="Permissões e segredos">Permissions and secrets</h2>
+            <h2>Permissions and secrets</h2>
             <p class="feature-lede">Use <code>permissions.environment</code> to pass named host variables. The process also receives the host's <code>MHL_EXTENSION_*</code> variables and the manifest's explicit <code>env</code> entries.</p>
 
             <aside class="doc-warning">
-              <strong data-pt="Permissões de rede e arquivos são declarativas">Network and file permissions are declarations</strong>
+              <strong>Network and file permissions are declarations</strong>
               <p>MHL enforces <code>secrets</code> and <code>environment</code>. An extension is a child process with the privileges of the user running MHL. Apply OS or <a href="Docs-Servers.dc.html#container">container</a> policy to restrict access to networks, files, and subprocesses. The host emits a notice for these OS-level declarations, except for an extension bundled with MHL, which ships pinned inside the runtime's own release. CLI <code>agent</code> declarations use a separate execution path.</p>
             </aside>
 
-            <h3 id="inherit-environment" data-pt="Herdar variáveis específicas">Inherit specific variables</h3>
+            <h3 id="inherit-environment">Inherit specific variables</h3>
             <p>For an extension that launches a stdio server, pass <code>PATH</code> and any other variables the server needs.</p>
             <pre><code class="language-mhl">permissions: {
     subprocess: true,
     environment: ["PATH", "HOME", "SYSTEMROOT"]
 }</code></pre>
             <details class="doc-note">
-              <summary id="environment-wildcard" data-pt="Ambiente completo e credenciais">Full environment and credentials</summary>
+              <summary id="environment-wildcard">Full environment and credentials</summary>
               <p><code>environment: ["*"]</code> copies the whole environment. Inherited values are outside automatic redaction. Use <code>secret.resolve</code> for credentials.</p>
             </details>
 
-            <h3 id="secret-resolution" data-pt="Solicitar um segredo e emitir logs">Resolve a secret and emit diagnostics</h3>
+            <h3 id="secret-resolution">Resolve a secret and emit diagnostics</h3>
             <p>Declare an exact reference in <code>permissions.secrets</code>. The extension can request it with <code>secret.resolve</code>. The host registers the resolved value for redaction. Log descriptions of what happened and keep protocol messages on stdout.</p>
-            <div class="code-examples" data-label="Host services" data-pt-label="Serviços do host">
+            <div class="code-examples" data-label="Host services">
               <div>
-                <span data-pt="Permitir a referência">Allow the reference</span>
+                <span>Allow the reference</span>
                 <pre><code class="language-mhl">permissions: {
     secrets: ["env(\"CRM_TOKEN\")"]
 }</code></pre>
@@ -554,7 +557,7 @@ workflow FindCustomer {
 {"id":7,"result":"&lt;resolved credential&gt;"}</code></pre>
               </div>
               <div>
-                <span data-pt="Referência não autorizada">Denied reference</span>
+                <span>Denied reference</span>
                 <pre><code class="language-json">{"id":7,"error":{"code":"denied","message":"Secret reference is outside the allow-list"}}</code></pre>
               </div>
               <div>
@@ -565,14 +568,14 @@ workflow FindCustomer {
           </section>
 
           <section class="doc-section" id="workflow" data-title="cli init test package install list doctor archive tar zip git subdir ref lock sha256">
-            <h2 data-pt="Testar e distribuir">Test and distribute</h2>
+            <h2>Test and distribute</h2>
             <p class="feature-lede"><code>mhl extension init</code> scaffolds a JSON manifest and a declarations sidecar. Implement the executable and place it at the path specified by the manifest before testing.</p>
 
-            <h3 id="install-sources" data-pt="Instalar de um diretório, Git ou arquivo">Install from a directory, Git, or an archive</h3>
+            <h3 id="install-sources">Install from a directory, Git, or an archive</h3>
             <p>All three install paths copy the selected executable and write a project pin without launching it. The commands below use a sample package and illustrative URLs.</p>
-            <div class="code-examples" data-label="Install sources" data-pt-label="Origens de instalação">
+            <div class="code-examples" data-label="Install sources">
               <div>
-                <span data-pt="Diretório">Directory</span>
+                <span>Directory</span>
                 <pre><code class="language-sh">mhl extension test ./ext/crm
 mhl extension install ./ext/crm
 mhl extension list
@@ -584,23 +587,23 @@ mhl extension doctor</code></pre>
 mhl extension install 'git@github.com:acme/monorepo.git//ext/crm#main'</code></pre>
               </div>
               <div>
-                <span data-pt="Arquivo">Archive</span>
+                <span>Archive</span>
                 <pre><code class="language-sh"># Set SHA256 to the digest published for this archive.
 url=https://example.com/releases/mhl-crm.tar.gz
 mhl extension install "${url}#sha256=${SHA256}"</code></pre>
               </div>
             </div>
             <details class="doc-note">
-              <summary id="remote-install-rules" data-pt="Referências Git e formatos de arquivo">Git refs and archive formats</summary>
+              <summary id="remote-install-rules">Git refs and archive formats</summary>
               <p>Git sources require <code>git</code> on <code>PATH</code>. Use <code>//subdir</code> for a package inside the repo and <code>#ref</code> for a branch, tag, or commit. Archive URLs can end in <code>.tar.gz</code>, <code>.tgz</code>, or <code>.zip</code>. A supplied <code>#sha256=…</code> is checked before extraction. Put the manifest at the archive root or inside its single top-level directory.</p>
             </details>
             <details class="doc-note">
-              <summary id="declarations-sidecar" data-pt="Gerar declarations.json para um manifesto JSON">Generate declarations.json for a JSON manifest</summary>
+              <summary id="declarations-sidecar">Generate declarations.json for a JSON manifest</summary>
               <p><code>mhl extension package</code> captures the optional <code>declarations</code> in the initialize reply. An MHL manifest keeps its declarations inline.</p>
               <pre><code class="language-sh">mhl extension package ./ext/crm</code></pre>
             </details>
 
-            <h3 id="lock-entry" data-pt="Inspecionar um lock">Inspect a lock entry</h3>
+            <h3 id="lock-entry">Inspect a lock entry</h3>
             <p>Locks record <code>version</code> and the executable <code>sha256</code>. Recent installs also record <code>package_sha256</code>. Remote installs add <code>source</code>, and Git adds the resolved <code>commit</code>. Older locks with just the version and executable hash still load.</p>
             <pre><code class="language-json">{
   "extensions": {
@@ -615,20 +618,20 @@ mhl extension install "${url}#sha256=${SHA256}"</code></pre>
 }</code></pre>
             <p>Run <code>mhl extension list</code> to see the origin of each pin and <code>mhl extension doctor</code> to check the manifest, API and executable hash.</p>
 
-            <h3 id="platforms" data-pt="Empacotar para várias plataformas">Package for multiple platforms</h3>
+            <h3 id="platforms">Package for multiple platforms</h3>
             <p>Keep <code>executable: "bin/crm"</code> in the manifest. Supply the plain file for a local build or add platform suffixes in a distribution archive. The installer prefers the plain file and otherwise selects and pins only the binary for the host.</p>
             <pre><code>bin/
 ├── crm-linux-amd64
 ├── crm-darwin-arm64
 └── crm-windows-amd64.exe</code></pre>
             <aside class="doc-warning">
-              <strong data-pt="Publique um binário por plataforma suportada">Ship a binary for each supported platform</strong>
+              <strong>Ship a binary for each supported platform</strong>
               <p>Installation fails if the archive has no matching executable. Publish the target list and archive checksums so consumers can verify their package.</p>
             </aside>
 
-            <h3 id="bundle" data-pt="Distribuir extensões com o MHL">Bundle extensions with MHL</h3>
+            <h3 id="bundle">Bundle extensions with MHL</h3>
             <p>Distributions can ship an <code>extensions/</code> directory beside <code>mhl</code>, or <code>lib/mhl/extensions</code> beside the installation's <code>bin/</code>. The bundle uses its own <code>extensions.lock</code>. Set <code>MHL_BUNDLED_EXTENSIONS</code> to another location or set it to an empty value to disable bundled discovery.</p>
-            <div class="code-examples" data-label="Bundle input and command" data-pt-label="Entrada e comando do bundle">
+            <div class="code-examples" data-label="Bundle input and command">
               <div>
                 <span>pin.json</span>
                 <pre><code class="language-json">{
@@ -638,11 +641,11 @@ mhl extension install "${url}#sha256=${SHA256}"</code></pre>
 }</code></pre>
               </div>
               <div>
-                <span data-pt="Montar o bundle">Build the bundle</span>
+                <span>Build the bundle</span>
                 <pre><code class="language-sh">mhl extension bundle pin.json --out extensions --target linux/amd64</code></pre>
               </div>
               <div>
-                <span data-pt="Fixar por URL">Pin an archive</span>
+                <span>Pin an archive</span>
                 <pre><code class="language-json">{
   "extensions": {
     "com.acme.crm": "https://example.com/mhl-crm.tar.gz#sha256=&lt;digest&gt;"
@@ -651,13 +654,13 @@ mhl extension install "${url}#sha256=${SHA256}"</code></pre>
               </div>
             </div>
             <details class="doc-note">
-              <summary id="bundle-validation" data-pt="Como o bundle valida cada pacote">How a bundle validates each package</summary>
+              <summary id="bundle-validation">How a bundle validates each package</summary>
               <p>The bundle command accepts a local directory or a remote archive with a SHA-256 pin. It checks the package id, vendors the target's binary, and writes the bundle lock. The runtime verifies the selected executable on discovery. A project pin for the same id takes precedence. Repeat <code>--only &lt;id&gt;</code> to bundle just those packages of the pin. A <a href="#reserved-ids">reserved <code>mhl.*</code> id</a> follows the install rule: from an archive, only the one the official list pins unless <code>--allow-unofficial</code>; from a directory, with a warning; the bundle lock marks both exceptions.</p>
             </details>
           </section>
 
           <section class="doc-section" id="checklist" data-title="release publish checklist smoke tests tar.gz SHA256SUMS packages official">
-            <h2 data-pt="Checklist de publicação">Release checklist</h2>
+            <h2>Release checklist</h2>
             <ul>
               <li>Return the requested <code>api_version</code> in the handshake.</li>
               <li>Declare supported kinds, properties, methods and permissions in the manifest.</li>
@@ -672,9 +675,16 @@ mhl extension install "${url}#sha256=${SHA256}"</code></pre>
     </div>
     <span class="visually-hidden" id="copy-status" role="status"></span>
   </main>
-  <footer class="container site-footer">
-    <a class="footer-brand" href="index.html">MHL <span>Meta-Harness Language</span></a>
-    <a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a>
-  </footer>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div><a class="brand" href="index.html"><img src="assets/mhl-logo.png" alt="" width="30" height="30"><div><b>MHL</b><span>Meta-Harness Language</span></div></a><p style="margin-top:14px">A typed language and runtime for AI agent workflows. MIT licensed.</p></div>
+      <div><h4>Learn</h4><ul><li><a href="tour.html">Language tour</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="examples.html">Examples</a></li><li><a href="playground-en.html">Playground</a></li></ul></div>
+      <div><h4>Reference</h4><ul><li><a href="reference.html">Language at a glance</a></li><li><a href="reference.html#stdlib">Standard library</a></li><li><a href="reference.html#cli">CLI</a></li><li><a href="Docs-Reference.dc.html">Full specification</a></li></ul></div>
+      <div><h4>Guides</h4><ul><li><a href="Docs-Servers.dc.html">Serving workflows</a></li><li><a href="Docs-Studio.dc.html">mhl studio</a></li><li><a href="Docs-Extensions.dc.html">Writing extensions</a></li><li><a href="why-mhl.html">Why MHL</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a></li><li><a href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">Changelog ↗</a></li><li><a href="benchmark-en.html">Benchmark</a></li><li><a href="download.html">Downloads</a></li></ul></div>
+    </div>
+  </div>
+</footer>
 </body>
 </html>

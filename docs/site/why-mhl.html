@@ -1,214 +1,233 @@
 <!DOCTYPE html>
-<html lang="en-US">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Why MHL? — Meta-Harness Language</title>
-  <meta name="description" content="Compare MHL with AI orchestration frameworks and see how it works with agent harnesses such as Claude Code and Codex.">
+  <title>Why MHL — MHL</title>
+  <meta name="description" content="Why a dedicated language for AI agent workflows: the problem it solves, how it compares with prompt-only harnesses and frameworks, when it fits, when it does not, and what it deliberately is not.">
+  <link rel="canonical" href="https://mh-language.github.io/mhl-core-runtime/why-mhl.html">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Meta-Harness Language">
-  <meta property="og:title" content="Why MHL? — Meta-Harness Language">
-  <meta property="og:description" content="Compare MHL with AI orchestration frameworks and see how it works with agent harnesses such as Claude Code and Codex.">
+  <meta property="og:site_name" content="MHL — Meta-Harness Language">
+  <meta property="og:title" content="Why MHL — MHL">
+  <meta property="og:description" content="Why a dedicated language for AI agent workflows: the problem it solves, how it compares with prompt-only harnesses and frameworks, when it fits, when it does not, and what it deliberately is not.">
   <meta property="og:url" content="https://mh-language.github.io/mhl-core-runtime/why-mhl.html">
   <meta property="og:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
-  <meta property="og:image:alt" content="MHL — Control the workflow. Guide the agent.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Why MHL? — Meta-Harness Language">
-  <meta name="twitter:description" content="Compare MHL with AI orchestration frameworks and see how it works with agent harnesses such as Claude Code and Codex.">
-  <meta name="twitter:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
   <link rel="icon" href="assets/mhl-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="home.css">
-  <script src="home.js" defer></script>
+  <script>try{var t=localStorage.getItem('mhl-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+  <style>
+    .fit { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    .fit li { padding-left: 28px; position: relative; max-width: none; margin: 0; }
+    .fit li::before { position: absolute; left: 0; top: 0; font-weight: 800; }
+    .fit.yes li::before { content: "✓"; color: var(--green); }
+    .fit.no li::before { content: "–"; color: var(--accent); }
+    .problem { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .problem .card p { font-size: 14.5px; }
+    .problem .card .cost { color: var(--accent); font-size: 13.5px; font-weight: 650; }
+    @media (max-width: 960px) { .problem { grid-template-columns: minmax(0, 1fr); } }
+  </style>
 </head>
 <body>
-  <a class="skip-link" href="#main" data-pt="Ir para o conteúdo">Skip to content</a>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="index.html" aria-label="MHL — Meta-Harness Language">
-        <img src="assets/mhl-logo.png" alt="" width="36" height="36">
-        <span>MHL<small>Meta-Harness Language</small></span>
-      </a>
-      <nav class="site-menu" aria-label="Main navigation" data-pt-aria-label="Navegação principal">
-        <a href="start.html" data-pt="Começar">Get started</a>
-        <a href="examples.html" data-pt="Exemplos">Examples</a>
-        <a href="playground-en.html" data-playground>Playground</a>
-        <a href="docs.html" data-pt="Documentação">Documentation</a>
-        <a href="download.html" data-pt="Download">Download</a>
-      </nav>
-      <div class="header-actions">
-        <button id="lang-toggle" class="icon-button" type="button" aria-label="Mudar para português">PT</button>
-        <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Switch to dark theme">◐</button>
-        <a class="github-link" href="https://github.com/mh-language/mhl-core-runtime" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
-      </div>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html" aria-label="MHL home">
+      <img src="assets/mhl-logo.png" alt="" width="30" height="30">
+      <div><b>MHL</b><span>Meta-Harness Language</span></div>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="why-mhl.html" aria-current="page">Why MHL</a>
+      <a href="tour.html">Tour</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="examples.html">Examples</a>
+      <a href="ecosystem.html">Ecosystem</a>
+      <a href="reference.html">Reference</a>
+      <a href="playground-en.html">Playground</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
+      <a class="icon-btn gh" href="https://github.com/mh-language/mhl-core-runtime" aria-label="GitHub">↗</a>
+      <a class="btn btn-primary btn-sm" href="ecosystem.html#install">Install</a>
     </div>
-  </header>
+  </div>
+</header>
 
-  <main id="main">
-    <section id="why" class="page-intro container">
-      <div class="section-heading comparison-heading">
-        <h1 data-pt="Por que MHL?">Why MHL?</h1>
-        <p data-pt="Com um framework, você compõe uma biblioteca dentro da sua aplicação. Com MHL, o workflow é um programa próprio, com sintaxe e runtime para agentes, prompts e etapas.">With a framework, you compose a library inside your application. With MHL, the workflow is its own program, with syntax and a runtime for agents, prompts and steps.</p>
-        <div class="home-doc-links">
-          <a class="text-link" href="#harness-comparison" data-pt="Ver o comparativo com harnesses de agentes →">Compare with agent harnesses →</a>
-          <a class="text-link" href="benchmark-en.html" data-pt-href="benchmark.html" data-pt="Ver o benchmark MHL × LangGraph na AWS →">See the MHL × LangGraph benchmark on AWS →</a>
-        </div>
+<main id="main">
+<section class="page-head">
+  <div class="wrap">
+    <span class="eyebrow">Why MHL</span>
+    <h1>Why a language for agent workflows?</h1>
+    <p class="lead">Because the part of an agent system that must be reliable, the order of work, its limits, its recovery and its approvals, deserves to be a program of its own: readable, checkable and executable without the model in the loop.</p>
+  </div>
+</section>
+
+<div class="wrap doc">
+  <nav class="toc" aria-label="On this page">
+    <p class="toc-title">On this page</p>
+    <ol>
+      <li><a href="#problem"><span class="num">01</span>The problem</a></li>
+      <li><a href="#bet"><span class="num">02</span>The bet</a></li>
+      <li><a href="#compare"><span class="num">03</span>Compared with the alternatives</a></li>
+      <li><a href="#harnesses"><span class="num">04</span>MHL and agent harnesses</a></li>
+      <li><a href="#fit"><span class="num">05</span>When it fits, and when it does not</a></li>
+      <li><a href="#not"><span class="num">06</span>What MHL is not</a></li>
+      <li><a href="#evidence"><span class="num">07</span>Performance evidence</a></li>
+      <li><a href="#status"><span class="num">08</span>Maturity and known limits</a></li>
+    </ol>
+  </nav>
+
+  <div class="content">
+
+    <section id="problem">
+      <h2><span class="num">01</span>The problem</h2>
+      <p class="lead">Agents are good at the steps. The trouble starts between them.</p>
+      <p>As soon as work needs more than one call (review every file, then summarize; draft, get two reviews, revise at most three times; wait for a person before publishing), someone has to own the flow. Today that flow usually lands in one of three places:</p>
+      <div class="problem">
+        <div class="card"><span class="kicker">In a prompt</span><h3>“First do X, then Y”</h3><p class="muted">Instructions ask one agent to follow a procedure.</p><p class="cost">Nothing enforces the order or the limits. A crash loses the progress. Approvals and audits depend on the model's cooperation.</p></div>
+        <div class="card"><span class="kicker">In application code</span><h3>A framework in your app</h3><p class="muted">The flow is a graph built with a library's API inside a service.</p><p class="cost">Powerful, but the flow is entangled with application code and its runtime, harder to read for people who did not write it, and tied to one ecosystem.</p></div>
+        <div class="card"><span class="kicker">In glue scripts</span><h3>Shell around CLIs</h3><p class="muted">A script calls <code>claude -p</code> and <code>codex exec</code> in sequence.</p><p class="cost">Quick to start. No state, retries, concurrency limits, typed contracts, approvals or tests, until each is rebuilt by hand.</p></div>
       </div>
-      <div class="comparison-scroll" tabindex="0" role="region" aria-label="Comparison between frameworks and MHL" data-pt-aria-label="Comparação entre frameworks e MHL">
-        <table>
-          <caption class="visually-hidden" data-pt="Abordagens para implementar workflows de IA">Approaches to implementing AI workflows</caption>
-          <thead><tr><th scope="col" data-pt="Na prática">In practice</th><th scope="col" data-pt="Com um framework">With a framework</th><th scope="col"><span class="status-dot" aria-hidden="true"></span> MHL</th></tr></thead>
+      <p>The same questions come back in all three: <em>Which step are we on? What happens if this one fails at minute forty? Who approved this? Can another agent call it? How do we know the new prompt is not worse?</em></p>
+    </section>
+
+    <section id="bet">
+      <h2><span class="num">02</span>The bet</h2>
+      <p>MHL answers those questions by making the flow its own program, in a language designed for exactly that job:</p>
+      <div class="grid grid-2" style="margin-bottom:20px">
+        <div class="card"><h3>Readable by people and agents</h3><p class="small muted">A <code>.mh</code> file reads top to bottom: the agents, the prompts, the steps, the gates. A reviewer can approve a workflow change in a pull request. A coding agent can write one, guided by the skills <code>mhl init</code> installs.</p></div>
+        <div class="card"><h3>Checked before it runs</h3><p class="small muted">The linter knows every declaration kind: undeclared agents, unknown properties, wrong argument types, missing <code>goto</code> targets and loops with no way to stop are caught without a model call.</p></div>
+        <div class="card"><h3>Executed by a runtime that owns the hard parts</h3><p class="small muted">Checkpoints after every step, resume, timeouts that abort calls in flight, concurrency limits, retries and fallbacks, typed human gates, guardrails, tracing. Written once in the runtime instead of per project.</p></div>
+        <div class="card"><h3>Callable by anything</h3><p class="small muted">The same file runs from a terminal, from CI, from a test, or as an MCP tool or A2A skill with schemas derived from its types. No server code.</p></div>
+      </div>
+      <p>The language stays deliberately small (no classes, no unions, no <code>continue</code>) so the runtime can make strong statements about every program it runs.</p>
+    </section>
+
+    <section id="compare">
+      <h2><span class="num">03</span>Compared with the alternatives</h2>
+      <p>Each approach has a place. This table compares where things live, not which tool is better in general; mature frameworks also offer persistence, interrupts and tracing through their own APIs.</p>
+      <div class="table-wrap">
+        <table class="compare">
+          <thead><tr><th></th><th>Instructions to one harness</th><th>Framework in application code</th><th>MHL</th></tr></thead>
           <tbody>
-            <tr><th scope="row" data-pt="O que você escreve">What you write</th><td data-pt="Código na linguagem da aplicação, usando as APIs da biblioteca.">Application-language code using the library's APIs.</td><td data-pt="Um arquivo .mh com declarações de agentes, prompts e fluxo.">A .mh file declaring agents, prompts and execution flow.</td></tr>
-            <tr><th scope="row" data-pt="Quem executa">What runs it</th><td data-pt="O runtime da aplicação e as dependências do framework.">The application runtime and framework dependencies.</td><td data-pt="O runtime MHL, via CLI ou servidor MCP/A2A.">The MHL runtime, through the CLI or an MCP/A2A server.</td></tr>
-            <tr><th scope="row" data-pt="Regras de execução">Execution rules</th><td data-pt="Configuradas nas APIs e abstrações de cada framework.">Configured through each framework's APIs and abstractions.</td><td data-pt="workflow, goto, loop/max, fan-out, parallel e pause/resume expressos na linguagem.">workflow, goto, loop/max, fan-out, parallel and pause/resume expressed in the language.</td></tr>
-            <tr><th scope="row" data-pt="Integração">Integration</th><td data-pt="Composição direta com o código e as bibliotecas da aplicação.">Direct composition with application code and libraries.</td><td data-pt="Comandos, ferramentas, HTTP e extensões MCP/A2A nas fronteiras do fluxo.">Commands, tools, HTTP and MCP/A2A extensions at workflow boundaries.</td></tr>
-            <tr><th scope="row" data-pt="Tende a fazer sentido quando…">A good fit when…</th><td data-pt="A orquestração precisa estar profundamente integrada à sua aplicação.">Orchestration needs to be deeply embedded in your application.</td><td data-pt="O workflow precisa ser lido, versionado e executado como uma unidade própria.">The workflow needs to be read, versioned and run as a standalone unit.</td></tr>
+            <tr><td><b>Where the flow lives</b></td><td>Prose in a prompt or instructions file</td><td>Library calls in your application's language</td><td>A <code>.mh</code> program, separate from any application</td></tr>
+            <tr><td><b>Order and limits</b></td><td>Requested from the model</td><td>Enforced by your code and the library</td><td>Enforced by the runtime: steps, <code>goto</code> targets, <code>max N</code>, visit limits, timeouts</td></tr>
+            <tr><td><b>Recovery after a crash</b></td><td>Start over</td><td>Depends on the checkpointer you configure</td><td>Automatic checkpoint per step; <code>--resume</code></td></tr>
+            <tr><td><b>Human approval</b></td><td>Conversational</td><td>Interrupt APIs you wire into your service</td><td><code>pause(reason, decision: T)</code>, validated, resumable from CLI, MCP or studio</td></tr>
+            <tr><td><b>Contracts</b></td><td>None</td><td>Your application's types</td><td>Typed inputs, enums, signatures, <code>output:</code>, published as JSON Schema</td></tr>
+            <tr><td><b>Testing</b></td><td>Manual runs</td><td>Your test framework, with mocks</td><td><code>test</code> blocks with stand-in agents; <code>eval</code> for model quality</td></tr>
+            <tr><td><b>Exposing it to other agents</b></td><td>Not applicable</td><td>You build a server</td><td><code>mhl serve mcp</code> or <code>mhl serve a2a</code></td></tr>
+            <tr><td><b>Switching model vendors</b></td><td>Switch harness</td><td>Switch integration package</td><td>Change one agent's <code>engine</code>; the policy around it stays</td></tr>
+            <tr><td><b>What you deploy</b></td><td>The harness</td><td>Your app and its dependencies</td><td>One binary and a folder of <code>.mh</code> files (optionally a sealed pack)</td></tr>
           </tbody>
         </table>
       </div>
-      <div class="comparison-note"><b data-pt="O diferencial é onde o fluxo vive.">The difference is where the flow lives.</b><p data-pt="Frameworks também podem oferecer testes, persistência e observabilidade. A proposta do MHL é tornar a orquestração parte da linguagem. As regras de execução ficam explícitas; as respostas do modelo continuam variáveis.">Frameworks can also offer testing, persistence and observability. MHL's approach is to make orchestration part of the language. Execution rules are explicit; model responses still vary.</p></div>
+      <p class="small muted">MHL can also orchestrate harnesses that follow instructions: a step may call Claude Code with a prompt and let it use its own tools. The two approaches compose.</p>
     </section>
 
-    <section id="harness-comparison" class="container harness-comparison" aria-labelledby="harness-title">
-      <div class="harness-intro">
-        <h2 id="harness-title" data-pt="MHL e os harnesses de agentes">MHL and agent harnesses</h2>
-        <p data-pt="A MHL funciona como o harness externo do workflow. O runtime executa o fluxo do arquivo .mh, registra o estado de cada etapa e coordena chamadas a agentes, aprovações humanas e publicação via MCP ou A2A.">MHL is the outer harness for the workflow. Its runtime executes the flow defined in the .mh file, records step state, and coordinates agent calls, human approvals, and serving over MCP or A2A.</p>
-        <p>
-          <span data-pt="Uma chamada a agent inicia um processo cli/*, como Claude Code ou Codex, ou envia uma requisição a ollama/*. Quando o CLI oferece um loop entre modelo e ferramentas, compactação de contexto ou sandbox, esses recursos seguem as regras e a configuração do próprio CLI.">An agent call starts a cli/* process, such as Claude Code or Codex, or sends an ollama/* request. When the CLI provides a model and tool loop, context compaction, or a sandbox, those features follow the CLI’s own rules and configuration.</span>
-          <a href="https://code.claude.com/docs/en/how-claude-code-works" data-pt="Como o Claude Code funciona">How Claude Code works</a>
-        </p>
-      </div>
-
-      <div class="harness-table">
-        <table role="table" aria-labelledby="harness-title">
-          <thead role="rowgroup">
-            <tr role="row">
-              <th scope="col" role="columnheader" data-pt="Camada">Layer</th>
-              <th scope="col" role="columnheader" data-pt="O que a MHL oferece">What MHL provides</th>
-              <th scope="col" role="columnheader" data-pt="O que falta">Gaps</th>
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            <tr role="row">
-              <th scope="row" role="rowheader" data-pt="Orquestração e loop">Orchestration and loops</th>
-              <td role="cell">
-                <span class="harness-cell-label" aria-hidden="true" data-pt="O que a MHL oferece">What MHL provides</span>
-                <p data-pt="Workflows com goto, entry route, estágios e loops com max N. O parallel pode reunir resultados com merge, e spawn faz fan-out de chamadas com limite de concorrência. O router seleciona por regra ou recorre a um LLM opcional. Com delegate(), também executa o agente escolhido.">Workflows support goto, entry routes, stages, and loops capped by max N. A parallel group can combine results with merge, and spawn fans out calls with a concurrency limit. A router selects by rule or falls back to an optional LLM. Its delegate() method also calls the selected agent.</p>
-                <a href="Docs-Reference.dc.html#pipeline" data-pt="Workflows">Workflows</a> ·
-                <a href="Docs-Reference.dc.html#router" data-pt="Roteamento">Routing</a>
-              </td>
-              <td class="harness-gap" role="cell">
-                <span class="harness-cell-label" aria-hidden="true" data-pt="O que falta">Gaps</span>
-                <p data-pt="Um loop nativo de chamadas de ferramentas a partir de APIs de modelos, como as da Anthropic e da OpenAI.">A built-in tool-calling loop over model APIs such as Anthropic’s and OpenAI’s.</p>
-              </td>
-            </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader" data-pt="Estado e memória">State and memory</th>
-              <td role="cell">
-                <span class="harness-cell-label" aria-hidden="true" data-pt="O que a MHL oferece">What MHL provides</span>
-                <p data-pt="Checkpoints por etapa, sessões, variáveis mem e memória KV, JSON, JSONL ou append_log. Use --resume para continuar ou --resume --from &lt;stage&gt; para reexecutar a partir de um estágio. Há cache de respostas de agentes. Extensões de estado oferecem SQLite local ou armazenamento compartilhado, como PostgreSQL e Redis, com leases quando o backend oferece CAS.">Step checkpoints, sessions, mem variables, and KV, JSON, JSONL, or append_log memory. Use --resume to continue or --resume --from &lt;stage&gt; to replay from a stage. Agent responses can be cached. State extensions support local SQLite or shared backends such as PostgreSQL and Redis, with leases on backends that support CAS.</p>
-                <a href="Docs-Reference.dc.html#memory" data-pt="Memória">Memory</a> ·
-                <a href="Docs-Servers.dc.html#server-state" data-pt="Estado durável">Durable state</a>
-              </td>
-              <td class="harness-gap" role="cell">
-                <span class="harness-cell-label" aria-hidden="true" data-pt="O que falta">Gaps</span>
-                <p data-pt="Gerenciamento e compactação do histórico da conversa. A MHL passa o contexto explicitamente a cada chamada. Uma conversa persistente depende do backend e dos parâmetros usados.">Conversation history management and compaction. MHL passes context explicitly on each call. A persistent conversation depends on the backend and the arguments used.</p>
-              </td>
-            </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader" data-pt="Regras e contexto">Rules and context</th>
-              <td role="cell">
-                <span class="harness-cell-label" aria-hidden="true" data-pt="O que a MHL oferece">What MHL provides</span>
-                <p data-pt="Prompts com composição, frontmatter e variantes por harness ou modelo com for &quot;pattern&quot;. Declarações skill, schema e hooks before permitem preparar e passar contexto.">Prompts support composition, frontmatter, and harness or model variants via for &quot;pattern&quot;. Skill and schema declarations and before hooks help prepare and pass context.</p>
-                <a href="Docs-Reference.dc.html#prompt">Prompts</a> ·
-                <a href="Docs-Reference.dc.html#before-after-hooks" data-pt="Hooks de agente">Agent hooks</a>
-              </td>
-              <td class="harness-gap" role="cell">
-                <span class="harness-cell-label" aria-hidden="true" data-pt="O que falta">Gaps</span>
-                <p data-pt="A descoberta da hierarquia de instruções do repositório fica com o CLI chamado. Para Ollama, o workflow precisa incluir o contexto desejado. Para buscar fontes durante a execução e incluí-las no contexto, o workflow integra uma ferramenta ou extensão de busca.">Discovery of repository instructions belongs to the invoked CLI. For Ollama, the workflow supplies the desired context. To retrieve sources at runtime and include them in the context, the workflow integrates a search tool or extension.</p>
-              </td>
-            </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader" data-pt="Execução e sandbox">Execution and sandboxing</th>
-              <td role="cell">
-                <span class="harness-cell-label" aria-hidden="true" data-pt="O que a MHL oferece">What MHL provides</span>
-                <p data-pt="Operações nativas (cmd, fs, git, http), declarações tool, clientes e servidores MCP e A2A. Os agentes CLI têm controles de cwd e env_clear, e o timeout encerra o grupo de processos. Extensões rodam em processos separados e recebem variáveis de ambiente conforme o manifesto.">Native operations (cmd, fs, git, http), tool declarations, and MCP and A2A clients and servers. CLI agents support cwd and env_clear, and a timeout terminates the process group. Extensions run in separate processes and receive environment variables according to the manifest.</p>
-                <a href="Docs-Reference.dc.html#native" data-pt="Operações nativas">Native operations</a> ·
-                <a href="Docs-Extensions.dc.html#permissions" data-pt="Permissões de extensões">Extension permissions</a> ·
-                <a href="Docs-Servers.dc.html#container" data-pt="Servidor num container">Server in a container</a>
-              </td>
-              <td class="harness-gap" role="cell">
-                <span class="harness-cell-label" aria-hidden="true" data-pt="O que falta">Gaps</span>
-                <p data-pt="Sandbox de execução integrado, em contêiner ou executor remoto. As permissões de rede, arquivos e subprocessos declaradas pela extensão são informativas. Aplicá-las exige uma política externa de isolamento.">An integrated execution sandbox in a container or remote runner. Extension declarations for network, filesystem, and subprocess permissions are advisory. Enforcement requires an external isolation policy.</p>
-              </td>
-            </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader" data-pt="Verificação e segurança">Verification and security</th>
-              <td role="cell">
-                <span class="harness-cell-label" aria-hidden="true" data-pt="O que a MHL oferece">What MHL provides</span>
-                <p data-pt="Contratos tipados de entrada e saída, schema de resposta nos backends compatíveis, mhl lint e mhl test com asserções e decisões simuladas. pause() aceita aprovação tipada. Há mascaramento de segredos, falha em caso de credencial obrigatória ausente, controles HTTP de bearer token, identidade do chamador e Origin, eventos JSONL, métricas Prometheus, tracing distribuído com OpenTelemetry e logs de execução via run/logs no MCP.">Typed input and output contracts, response schemas on compatible backends, mhl lint, and mhl test with assertions and simulated decisions. pause() accepts typed approvals. MHL masks secrets, fails when a required credential is missing, supports HTTP bearer token, caller identity, and Origin controls, and provides JSONL events, Prometheus metrics, distributed tracing with OpenTelemetry, and MCP run/logs.</p>
-                <a href="Docs-Reference.dc.html#tests" data-pt="Testes">Tests</a> ·
-                <a href="Docs-Reference.dc.html#security" data-pt="Segurança">Security</a> ·
-                <a href="Docs-Servers.dc.html#operations" data-pt="Operação">Operations</a> ·
-                <a href="Docs-Servers.dc.html#tracing">Tracing</a>
-              </td>
-              <td class="harness-gap" role="cell">
-                <span class="harness-cell-label" aria-hidden="true" data-pt="O que falta">Gaps</span>
-                <p data-pt="Guardrails nativos de conteúdo, como moderação e detecção de dados pessoais, além de avaliações com datasets, pontuação e LLM como avaliador. Políticas de conteúdo podem ser compostas com hooks ou etapas.">Built-in content guardrails such as moderation and personal data detection, and evaluations with datasets, scores, and an LLM judge. Content policies can be composed with hooks or steps.</p>
-              </td>
-            </tr>
+    <section id="harnesses">
+      <h2><span class="num">04</span>MHL and agent harnesses</h2>
+      <p>What the layer above the harness provides, and where its responsibility stops:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Concern</th><th>What MHL provides</th><th>Scope and limits</th></tr></thead>
+          <tbody>
+            <tr><td><b>Orchestration</b></td><td>Steps, routing, bounded loops, <code>parallel</code> and <code>spawn</code>. A model agent's <code>tools:</code> lists exactly which methods it may call, with typed arguments.</td><td>A CLI agent uses the CLI's own tools and conversation; MHL sees one call. The model packages bound tool loops with <code>max_turns</code>.</td></tr>
+            <tr><td><b>State</b></td><td>Per-step checkpoints, <code>mem</code>, memory stores, reply cache, shared state backends for replicas.</td><td>If the process dies mid-step, the step repeats: effects must be idempotent. Conversation history inside a CLI is the CLI's.</td></tr>
+            <tr><td><b>Context</b></td><td>Typed prompts, Markdown prompts with frontmatter, variants per harness or model, skills, schemas, <code>before</code> hooks that fetch data.</td><td>A CLI discovers repository instructions by its own rules; with an API engine, the workflow supplies the context.</td></tr>
+            <tr><td><b>Isolation</b></td><td><code>sandbox:</code> runs a CLI agent or a command in a fresh container with no network by default; <code>env_clear</code>/<code>env_remove</code> scope credentials.</td><td>Needs Docker or Podman; without one the call fails. Extension manifest permissions are advisory unless the host is isolated.</td></tr>
+            <tr><td><b>Verification</b></td><td>Typed contracts, <code>guard:</code> on prompts and replies (cached ones included), typed approvals, <code>test</code>, <code>eval</code>.</td><td>The policy itself (moderation, PII rules) is yours, written as a function or tool method. An LLM judge is an agent a scorer calls.</td></tr>
+            <tr><td><b>Observability</b></td><td>JSONL step events, lifecycle hooks, spans for runs, steps, attempts, tools; OTLP export through <code>mhl.otel</code>; token usage for API engines.</td><td>Spans never include prompt or reply text, by design.</td></tr>
           </tbody>
         </table>
       </div>
+      <p><strong>Choosing an engine.</strong> Use a CLI agent when your team already relies on Claude Code's or Codex's own tools and instructions. Use a model-API agent when you want to choose exactly which methods the model can call, declared in the <code>.mh</code> file. Either way the workflow can apply guardrails, ask for approval and trace the run.</p>
+    </section>
 
-      <p class="harness-patterns">
-        <span data-pt="Na MHL, um workflow pode chamar agentes de planejamento, geração e avaliação em etapas separadas e usar goto para voltar à geração. Sequência, paralelismo e repetição também são padrões de workflow do Google ADK.">In MHL, a workflow can invoke planner, generator, and evaluator agents in separate steps and use goto to return to generation. Sequence, parallel execution, and loops are also workflow patterns in Google ADK.</span>
-        <a href="https://www.anthropic.com/research/harness-design-long-running-apps" data-pt="Padrão da Anthropic">Anthropic’s pattern</a> ·
-        <a href="https://adk.dev/agents/workflow-agents/" data-pt="Padrões do Google ADK">Google ADK patterns</a>
-      </p>
-
-      <h3 class="harness-subhead" data-pt="Três pontos de convergência">Three points of overlap</h3>
-      <div class="harness-points">
-        <div>
-          <h4 data-pt="Instruções no repositório">Repository instructions</h4>
-          <p data-pt="mhl init gera um AGENTS.md e inclui as skills em .mhl/skills. O agente trabalha com as instruções que seu CLI encontra no repositório.">mhl init scaffolds an AGENTS.md and includes skills under .mhl/skills. The agent works with the instructions its CLI discovers in the repository.</p>
-          <a href="https://code.claude.com/docs/en/how-claude-code-works" data-pt="Instruções no Claude Code">Claude Code instructions</a> ·
-          <a href="https://learn.chatgpt.com/docs/agent-configuration/agents-md" data-pt="Instruções no Codex">Codex instructions</a>
+    <section id="fit">
+      <h2><span class="num">05</span>When it fits, and when it does not</h2>
+      <div class="grid grid-2">
+        <div class="card">
+          <h3>A good fit</h3>
+          <ul class="fit yes">
+            <li>Multi-step agent work that must be repeatable, auditable and resumable: reviews, migrations, triage, report generation, release chores.</li>
+            <li>Flows with human checkpoints: approve, revise, reject.</li>
+            <li>Teams mixing harnesses or vendors, or wanting to swap them without rewriting.</li>
+            <li>Workflows you want to offer as tools to other agents, over MCP or A2A.</li>
+            <li>Organizations that review automation as code, in pull requests.</li>
+            <li>Running agents in CI, where a single binary and plain files are an advantage.</li>
+          </ul>
         </div>
-        <div>
-          <h4>MCP</h4>
-          <p data-pt="A extensão mhl.mcp chama ferramentas externas. O servidor publica workflows como ferramentas MCP e oferece recursos, execuções assíncronas por HTTP e ferramentas de controle mhl_run_*. O servidor A2A publica workflows como skills.">The mhl.mcp extension calls external tools. The server publishes workflows as MCP tools and offers resources, asynchronous HTTP runs, and mhl_run_* control tools. The A2A server exposes workflows as skills.</p>
-          <a href="Docs-Reference.dc.html#mcp" data-pt="Cliente MCP">MCP client</a> ·
-          <a href="Docs-Servers.dc.html#async" data-pt="Servidor MCP">MCP server</a> ·
-          <a href="Docs-Servers.dc.html#a2a" data-pt="Servidor A2A">A2A server</a>
+        <div class="card">
+          <h3>Probably not the right tool</h3>
+          <ul class="fit no">
+            <li>The orchestration must run inside your service's process and share its in-memory objects: use a library in your application language.</li>
+            <li>A single interactive session where the harness alone is enough.</li>
+            <li>General-purpose programming or heavy data processing: MHL is intentionally small; call out to a command or an extension instead.</li>
+            <li>Exactly-once side effects without your cooperation: MHL is at-least-once per step and asks you to make effects idempotent.</li>
+          </ul>
         </div>
-        <div>
-          <h4 data-pt="Compactação e isolamento">Compaction and isolation</h4>
-          <p data-pt="Os ramos de parallel têm cópias separadas das variáveis do workflow, e spawn abre chamadas concorrentes dentro da etapa. O CLI pode compactar a própria conversa. Arquivos e rede exigem controles de isolamento no ambiente de execução.">Parallel branches have separate copies of workflow variables, and spawn starts concurrent calls within a step. The CLI can compact its own conversation. Filesystem and network isolation require controls in the execution environment.</p>
-          <a href="Docs-Reference.dc.html#branch-isolation-checkpoints-and-control-transfer" data-pt="Isolamento de variáveis">Variable isolation</a>
-        </div>
-      </div>
-
-      <div class="harness-summary">
-        <p data-pt="A MHL reúne orquestração declarativa, estado retomável e distribuição via MCP ou A2A em um workflow que pode ser versionado e testado.">MHL puts declarative orchestration, resumable state, and serving over MCP or A2A into a workflow you can version and test.</p>
-        <h3 class="harness-subhead" data-pt="Lacunas em ordem de impacto nesta comparação">Gaps ranked by impact in this comparison</h3>
-        <ol>
-          <li data-pt="Integração direta com APIs de modelos e loop de chamadas de ferramentas.">Direct model API integration with a tool-calling loop.</li>
-          <li data-pt="Sandbox de execução.">Execution sandbox.</li>
-          <li data-pt="Guardrails de conteúdo.">Content guardrails.</li>
-          <li data-pt="Tracing distribuído e avaliações com pontuação.">Distributed tracing and scored evaluations.</li>
-        </ol>
       </div>
     </section>
 
-  </main>
-  <footer class="container site-footer">
-    <a class="footer-brand" href="index.html">MHL <span>Meta-Harness Language</span></a>
-    <a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a>
-  </footer>
-  <div id="copy-status" class="visually-hidden" role="status"></div>
+    <section id="not">
+      <h2><span class="num">06</span>What MHL is not</h2>
+      <dl class="kv">
+        <dt>not a model</dt><dd>It calls models; it does not host or train them.</dd>
+        <dt>not a harness</dt><dd>It does not replace Claude Code or Codex; it coordinates them, alongside API engines and Ollama.</dd>
+        <dt>not a framework</dt><dd>There is nothing to import into your application. The program is the <code>.mh</code> file; the runtime is the <code>mhl</code> binary.</dd>
+        <dt>not a hosted service</dt><dd>It runs where you run it: a laptop, CI, a container, a VM. <code>mhl serve</code> is a server you operate.</dd>
+        <dt>not general-purpose</dt><dd>The language covers orchestration and light data shaping. Real computation belongs in a command, a tool backed by native ops, or an extension.</dd>
+      </dl>
+    </section>
+
+    <section id="evidence">
+      <h2><span class="num">07</span>Performance evidence</h2>
+      <p>The orchestration layer should cost little next to the model. To check, the same workflow (two classifications in parallel, then a join) was implemented in MHL 3.5.1 and LangGraph 1.2.25 and run on fresh AWS instances in São Paulo on December 8, 2026, against a local gateway that simulates a model with a fixed 300 ms delay.</p>
+      <div class="stats" style="margin-bottom:20px">
+        <div class="stat"><b>7.9×</b><span>orchestration time, LangGraph ÷ MHL, x86 median (6.7× on Graviton)</span></div>
+        <div class="stat"><b>11.7×</b><span>CPU time per run on x86 (13.5× on Graviton)</span></div>
+        <div class="stat"><b>2.2×</b><span>peak memory of the process tree</span></div>
+        <div class="stat"><b>264</b><span>fault-injection recoveries, all correct, across four runs</span></div>
+      </div>
+      <p>Most of the difference is before the first model call (interpreter start-up and imports) and after the last one (checkpointing and shutdown). Per step, a state-only step cost 0.22 ms in MHL and 4.97 ms in LangGraph on x86.</p>
+      <div class="note warn"><strong>Read the caveats</strong><p>LangGraph's SQLite checkpoints used one fsync per commit while MHL's did not, which inflates LangGraph's per-step cost; the harness has since been aligned and awaits a new run. The accuracy comparison stopped at 114 pairs on the free API tier and was inconclusive. Each instance type was measured once, in one zone, on one day.</p></div>
+      <p><a class="link" href="benchmark-en.html">Full report, methodology and raw data</a></p>
+    </section>
+
+    <section id="status">
+      <h2><span class="num">08</span>Maturity and known limits</h2>
+      <p>MHL is at version 3.5.1, released December 8, 2026, under the MIT license. The language, the VS Code extension, mhl studio and the official packages are released independently, each with its own changelog.</p>
+      <ul>
+        <li>The model-API engines (<code>mhl.model.anthropic</code>, <code>openai</code>, <code>google</code>) and <code>mhl.otel</code> are new, at 0.1.0.</li>
+        <li>mhl studio builds are not code-signed yet.</li>
+        <li>A typed gate is not allowed inside a <code>loop</code> workflow yet, and <code>mhl eval</code> cannot evaluate a loop workflow yet.</li>
+        <li>Agent replies are strings; structured output is a schema plus <code>json.parse</code> and validation in a tool.</li>
+        <li>A parallel group interrupted by a process crash runs again as a whole on resume.</li>
+        <li>Memory stores are local to one process; use an extension-backed database for state shared across server replicas.</li>
+      </ul>
+      <p style="margin-top:28px"><a class="btn btn-primary" href="tour.html">See the language: take the tour →</a> <a class="btn btn-ghost" href="concepts.html">Read the concepts</a></p>
+    </section>
+
+  </div>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div><a class="brand" href="index.html"><img src="assets/mhl-logo.png" alt="" width="30" height="30"><div><b>MHL</b><span>Meta-Harness Language</span></div></a><p style="margin-top:14px">A typed language and runtime for AI agent workflows. MIT licensed.</p></div>
+      <div><h4>Learn</h4><ul><li><a href="tour.html">Language tour</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="examples.html">Examples</a></li><li><a href="playground-en.html">Playground</a></li></ul></div>
+      <div><h4>Reference</h4><ul><li><a href="reference.html">Language at a glance</a></li><li><a href="reference.html#stdlib">Standard library</a></li><li><a href="reference.html#cli">CLI</a></li><li><a href="Docs-Reference.dc.html">Full specification</a></li></ul></div>
+      <div><h4>Guides</h4><ul><li><a href="Docs-Servers.dc.html">Serving workflows</a></li><li><a href="Docs-Studio.dc.html">mhl studio</a></li><li><a href="Docs-Extensions.dc.html">Writing extensions</a></li><li><a href="why-mhl.html">Why MHL</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a></li><li><a href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">Changelog ↗</a></li><li><a href="benchmark-en.html">Benchmark</a></li><li><a href="download.html">Downloads</a></li></ul></div>
+    </div>
+  </div>
+</footer>
 </body>
 </html>

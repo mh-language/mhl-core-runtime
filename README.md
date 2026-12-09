@@ -4,7 +4,7 @@
 
 # Meta-Harness Language (mhl)
 
-**mhl** is a declarative language for describing AI agent pipelines: agents, tools, memory, MCP servers, prompts, and the pipelines that wire them together. **[Run your first MHL workflow](https://mh-language.github.io/mhl-core-runtime/start.html)**.
+**mhl** is a declarative language for describing AI agent pipelines: agents, tools, memory, MCP servers, prompts, and the pipelines that wire them together. **[Run your first MHL workflow](https://mh-language.github.io/mhl-core-runtime/tour.html)**.
 
 ## Install
 
@@ -97,7 +97,7 @@ Then install the `.vsix` in VS Code via **Extensions → ⋯ → Install from VS
 
 The v1.4 language profile is in release-candidate stabilization.
 
-Browse **[guides by task](https://mh-language.github.io/mhl-core-runtime/docs.html)** or open the **[full language reference](https://mh-language.github.io/mhl-core-runtime/Docs-Reference.dc.html)**.
+Take the **[language tour](https://mh-language.github.io/mhl-core-runtime/tour.html)**, read the **[concepts](https://mh-language.github.io/mhl-core-runtime/concepts.html)**, or open the **[full language reference](https://mh-language.github.io/mhl-core-runtime/Docs-Reference.dc.html)**.
 
 
 ## Examples
@@ -120,7 +120,8 @@ feature — run any of them directly with `mhl test <file>`:
   kept in sync with the `.mh` code, with live runs
 - [`src/mhl-packages/`](src/mhl-packages) — the official extension packages (state and data
   backends), installed with `mhl extension install`
-- [`docs/site/`](docs/site) — the canonical language reference, deployed to GitHub Pages
+- [`docs/site/`](docs/site) — the public site (tour, concepts, examples, guides and the canonical
+  language reference), deployed to GitHub Pages
 - [`skills/`](skills) — agent skills that teach models to write `.mh`
 - [`sample/`](sample) — worked `.mh` examples, doubling as the docs-facing test suite
 - [`tests_e2e/cloud/`](tests_e2e/cloud) — scenarios that aren't `go test`, exercising

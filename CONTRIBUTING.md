@@ -32,7 +32,7 @@ editor support, and runtime changes.
   `packages-v*` tags, outside the language's release gate. Their CI
   (`.github/workflows/packages.yml`) runs no Docker: run `make integration` there locally for
   the live-database tests and the service packages' smoke.
-- `docs/` contains the public documentation under `docs/site/` (reference, specification, guides),
+- `docs/` contains the public site under `docs/site/` (tour, concepts, examples, reference, guides),
   plus design notes (`docs/MHL-*.md`).
 - `skills/` contains agent skills that teach models to write `.mh`; check their examples with
   `MHL=src/mhl-runtime/dist/mhl skills/check.sh`.

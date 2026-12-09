@@ -1,35 +1,55 @@
 # MHL documentation site
 
-Public documentation for the Meta-Harness Language. The site is static and the
-playground runs the MHL runtime compiled to WebAssembly in a browser worker.
+The public site of the Meta-Harness Language, deployed as-is to GitHub Pages
+(<https://mh-language.github.io/mhl-core-runtime/>) by `.github/workflows/page.yml`. It is
+static; the playground runs the MHL runtime compiled to WebAssembly in a browser worker. The
+site is in English. Only the playground and the benchmark report also have a Portuguese edition.
+
+## Main pages
+
+They present the language: what MHL is, why it exists, how it thinks, its whole surface, and
+the tools around it. Every page of the site loads `site.css` and `site.js` and shows the same
+header and footer.
 
 | File | What it is |
 | --- | --- |
-| `index.html` | Short introduction with an abstract workflow illustration and links to the first run and examples. |
-| `start.html` | CLI installation, a runnable `hello.mh`, and a follow-up example that branches based on input. |
-| `examples.html`, `examples-runner.js` | Six examples that run in the browser, including a resumable approval and contract tests. The model-backed refinement example runs in a terminal. |
-| `docs.html` | Architecture diagram and index of task guides, the language reference, and advanced documentation. |
-| `why-mhl.html` | Comparison with framework-based orchestration and an overview of how MHL works with agent harnesses, including capability gaps. |
-| `benchmark.html`, `benchmark-en.html` | Portuguese and English MHL × LangGraph comparison of four AWS runs on x86 and Graviton on 2026-12-08, with charts, architecture diagrams, methodology, cost estimates, and raw results. Both pages share the benchmark styles, chart script, and data files. |
-| `home.css`, `home.js` | Responsive layout, light/dark themes, en/pt translation, and copy controls for the introductory pages. Reuses the playground tokenizer without its editor UI. |
-| `home-redirects.js` | Compatibility redirects for links to sections previously hosted on the homepage. |
-| `home.test.cjs` | Checks navigation, links, copy targets and legacy fragments. Optional runtime checks run the first workflow, routing, loop ceilings, fan-out/wait policies, parallel steps, pause/resume, and typed contracts. |
+| `index.html` | Home. Code in the first screen (source, `mhl run`, `mhl serve mcp` tabs), what "meta-harness" means, the anatomy of a `.mh` file, seven language features with code, the developer loop, benchmark figures with their caveats, the ecosystem, learning paths (`#learn`). |
+| `why-mhl.html` | The problem, the bet, a comparison with prompt-only harnesses and frameworks, MHL and harnesses (provides / scope and limits), when it fits and when it does not, what it is not, evidence, maturity and known limits. |
+| `concepts.html` | The mental model: program model, execution, the four end states, recovery and resume, where state lives, inside an agent call, the determinism boundary, callers, runtime architecture, design principles. |
+| `tour.html` | The language tour: every construct, chapter by chapter, with checked programs and links to playground lessons and the full reference. Its first program is the `main.mh` that `mhl init` writes. |
+| `examples.html` | Complete, realistic programs, each with the commands to run it and real output. |
+| `reference.html` | Language at a glance: declarations, types, operators, statements, every agent property, the standard library, the CLI, environment variables and limits. `mhl help` links here. A fragment this page does not have is forwarded to `Docs-Reference.dc.html` (the page used to be only that redirect). |
+| `ecosystem.html` | Install, CLI, mhl studio, VS Code, playground, skills for coding agents, the official packages, the container recipe, release channels. |
+| `site.css`, `site.js` | Shared styles (light and dark) and behavior for every page: theme (the `mhl-theme` preference), menu, MHL/shell/JSON highlighting with wrapped lines, copy buttons, tabs, table-of-contents tracking. |
+| `redirects.js` | Fragments of the previous home and examples pages (`#start`, `#panel-approval`, …) open the place their content moved to. |
+| `start.html`, `docs.html` | Redirects for pages of the previous site: Get started → `tour.html#hello` (`#install-*` → `ecosystem.html#install`), Documentation → `index.html#learn`. The README and older posts link to both. |
+| `examples.test.cjs` | Lints, and runs the `test` blocks of, every complete program on the main pages with a real `mhl`. |
+| `home.test.cjs` | Every page on `site.css`/`site.js` with one navigation; links, copy targets and anchors of the main, download, benchmark and playground pages; old fragments and redirects; the tour's `mhl init` sample; the benchmark pages and their published data. |
+
+## Guides, playground, download and benchmark
+
+These pages add their own sheet (and script) on top of `site.css`/`site.js`, under the same header
+and footer as the main pages.
+
+| File | What it is |
+| --- | --- |
+| `benchmark.html`, `benchmark-en.html` | Portuguese and English MHL × LangGraph comparison of four AWS runs on x86 and Graviton on 2026-12-08, with charts, architecture diagrams, methodology, cost estimates, and raw results. Both pages share `benchmark.css`, `benchmark.js` (chart tooltips; `#lang-toggle`, the link to the other edition, keeps the section being read) and the data files. |
 | `playground.html`, `playground-en.html` | Portuguese and English playgrounds: 18 lessons in four sections, editable MHL, per-lesson drafts, explicit completion, challenges, source links, downloads, and CLI commands. |
 | `playground-lessons.js` | Complete `.mh` programs and teaching notes, from values to loops, deadlines, concurrency, recovery, routing, and MCP/A2A. |
 | `playground-lessons.en.js` | English lesson text, comments, and program messages; preserves the original lesson IDs, filenames, and execution contracts. |
-| `playground-core.js`, `playground.js`, `playground.css` | Editor, syntax highlighting, lesson state, run controls, and responsive layout. |
-| `playground-runner.js`, `playground-worker.js` | Shared browser execution used by Examples and Playground. The worker loads the compiled Go runtime on the first run. |
+| `playground-core.js`, `playground.js`, `playground.css` | Editor, syntax highlighting, lesson state, run controls, and responsive layout. The editor's highlight layer is a `<pre data-plain>`, which `site.js` leaves alone. |
+| `playground-runner.js`, `playground-worker.js` | Browser execution for the playground. The worker loads the compiled Go runtime on the first run. |
 | `playground.test.cjs` | Node regression tests with optional integration against the CLI and WebAssembly builds. |
 | `download.html`, `download.css`, `download.js` | The download page: detects the visitor's system, then reads the latest `studio-v*` and `v*` releases from the GitHub API (cached 15 min in `sessionStorage`) to link the right studio installer, CLI archive and `.vsix` directly, beside the CLI one-liners and the VS Code Marketplace/Open VSX links. Without JavaScript, or when the API can't be reached, every button still leads to the matching releases page; while no `studio-v*` release exists it says so and offers build-from-source. |
 | `download.test.cjs` | Download-page link checks, and unit tests of `download.js`'s system detection and release/asset picking (against the real `v1.11.1` asset names and tauri-action's installer names). |
 | `Docs-Reference.dc.html` | The canonical language reference. Copyable examples sit beside execution rules, standard-library signatures, and the formal grammar. |
-| `Docs-Specification.dc.html`, `reference.html` | Redirects for older reference URLs. The specification redirect maps renamed or moved section anchors. |
+| `Docs-Specification.dc.html` | Redirect for an older reference URL. It maps renamed or moved section anchors. |
 | `language-docs.css`, `language-docs.js` | Shared documentation layout, search, code tabs, tables, and traces. |
 | `language-docs.test.cjs` | Checks anchors and trace frames, and optionally runs the copyable examples with the MHL CLI. |
 | `Docs-Servers.dc.html` | Serve example workflows over MCP stdio, Streamable HTTP, or A2A. Includes tabbed calls and traces for async progress, cancellation, and approval. Covers resources, caller ownership, state, and deployment options. |
 | `Docs-Studio.dc.html` | Install Studio, explore the annotated window, and edit, run, or serve the tabbed SupportTriage example. Includes screenshots of the actual app and interactive diagrams for approval and drag-and-drop. |
 | `Docs-Extensions.dc.html` | Install and call an extension, look up manifest and JSON-RPC examples, and trace provider selection and cancellation. Covers permissions, locks, and distribution bundles. |
-| `Docs-Proposta.html` | A pt-BR executive deck, not part of the language documentation set. |
+| `mhl-one-page.html` | A pt-BR one-page pitch, not linked from the site. |
 | `review-types.mh` | Shared type module retained for existing review examples. |
 | `studio-guide.css` | Styles for screenshot figures and markers in the Studio window tour. |
 | `extensions.css` | Storage architecture diagram styles in the extensions guide. |
@@ -64,9 +84,8 @@ agent examples. Remote integrations, other commands, and host files require the 
 Completion is user-controlled. Drafts, current lesson, and completed lesson IDs are
 stored separately per language: the existing `mhl-playground-v2` key for Portuguese
 and `mhl-playground-v2-en` for English. The language link preserves the current
-lesson's URL fragment; it never translates or overwrites a user's draft. The examples page
-links to the playground matching the selected language. The introductory pages share the
-`mhl-lang` and `mhl-theme` preferences with the reference pages and stay usable if storage is unavailable.
+lesson's URL fragment; it never translates or overwrites a user's draft. Every page shares the
+`mhl-theme` preference and stays usable if storage is unavailable.
 Unavailable storage keeps editing functional for
 the current tab. Tab moves focus by default; indentation is opt-in and Escape
 restores focus navigation. Each lesson has a stable URL fragment.
@@ -101,16 +120,29 @@ in the same session and the assertions embedded in the typed workflow example.
 
 ## Keeping it honest
 
-Every `.mh` snippet on these pages is meant to be accepted by the runtime in
-`src/mhl-runtime`. To re-check after a language change, extract the
-`<code class="language-mhl">` blocks and run them through `mhl lint`; standalone
-programs must report *No problems found.* (Deliberate fragments — a few statements with
-no enclosing pipeline, or a call to an agent declared elsewhere on the page — will
-report a parse or "not found" error and are fine.)
+On the main pages, every complete program is written as
+`<code class="language-mhl" data-example="page-name.mh">`; blocks without `data-example` are
+deliberate fragments. `data-env="NAME=value"` swaps a model CLI for a stand-in in that program's
+tests, and names with a folder (`ex-release/main.mh`) are written side by side, so multi-file
+examples can import each other. `examples.test.cjs` lints each one (a warning that an official
+package is not installed is allowed) and runs its `test` block. The guides use `data-example`
+for `language-docs.test.cjs` instead.
+
+```sh
+cd src/mhl-runtime && go build -o /tmp/mhl ./cmd/mhl && cd ../..
+MHL_BIN=/tmp/mhl node --test docs/site/examples.test.cjs
+```
+
+Terminal output on the main pages was captured from real runs (3.5.1), with stand-in agents
+where a model would be called. Re-capture it when a change alters what a command prints.
 
 ## Publishing
 
 The GitHub Pages workflow builds the runtime assets before uploading `docs/site`.
+
+A language release changes two hand-written version mentions: the hero eyebrow of `index.html`
+(`v3.5`) and the *Latest* column of `ecosystem.html#releases`. The download page reads the
+releases API and needs no edit.
 
 `benchmark.html` integrates the full comparative report from
 `benchmark/runs/aws-relatorio-20261208/relatorio.html`. `benchmark-en.html`
