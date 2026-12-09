@@ -196,8 +196,16 @@
         <div class="stat"><b>264</b><span>fault-injection recoveries, all correct, across four runs</span></div>
       </div>
       <p>Most of the difference is before the first model call (interpreter start-up and imports) and after the last one (checkpointing and shutdown). Per step, a state-only step cost 0.22 ms in MHL and 4.97 ms in LangGraph on x86.</p>
-      <div class="note warn"><strong>Read the caveats</strong><p>LangGraph's SQLite checkpoints used one fsync per commit while MHL's did not, which inflates LangGraph's per-step cost; the harness has since been aligned and awaits a new run. The accuracy comparison stopped at 114 pairs on the free API tier and was inconclusive. Each instance type was measured once, in one zone, on one day.</p></div>
-      <p><a class="link" href="benchmark-en.html">Full report, methodology and raw data</a></p>
+      <p>A server removes the start-up from every request, so a second suite, on December 9, served both over MCP: <code>mhl serve mcp --http</code>, and the LangGraph graph behind the official MCP SDK under uvicorn with 3 workers. Up to 64 clients sent requests in a closed loop, each waiting for its answer.</p>
+      <div class="stats" style="margin-bottom:20px">
+        <div class="stat"><b>211 req/s</b><span>MHL's server at 64 clients on x86, 99% of the closed-loop ceiling (LangGraph's: 179)</span></div>
+        <div class="stat"><b>11×</b><span>orchestration per request, LangGraph ÷ MHL, x86 median at 64 clients (7.4× on Graviton)</span></div>
+        <div class="stat"><b>2.1×</b><span>CPU per request at 64 clients (2.7 ms vs 5.6 ms on x86)</span></div>
+        <div class="stat"><b>3.1×</b><span>peak server memory at 64 clients (132 MB vs 414 MB on x86)</span></div>
+      </div>
+      <p>On x86, MHL's orchestration stayed between 2.4 and 3.3 ms from 1 to 64 clients; LangGraph's went from 5.7 ms to 27.0 ms while its server used about one of its three CPUs. With a new process per request instead, MHL served 14× LangGraph's throughput at 64 clients (55.6 vs 4.0 req/s on x86): a cold LangGraph process spends about 0.76 s of CPU.</p>
+      <div class="note warn"><strong>Read the caveats</strong><p>LangGraph's SQLite checkpoints used one fsync per commit while MHL's did not, which inflates LangGraph's per-step cost; the harness has since been aligned and awaits a new run. The accuracy comparison stopped at 114 pairs on the free API tier and was inconclusive. Each instance type was measured once, in one zone, on one day. The concurrency suite already uses the aligned checkpoint setting, but its LangGraph MCP server is the benchmark's own (LangGraph ships none), and with a simulated model, orchestration weighs more in latency than it would with a real one; in CPU and memory it weighs the same.</p></div>
+      <p><a class="link" href="benchmark-en.html">Per-run report, methodology and raw data</a> · <a class="link" href="benchmark-concurrency-en.html">Concurrency report and raw data</a></p>
     </section>
 
     <section id="status">

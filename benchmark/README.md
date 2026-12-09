@@ -146,6 +146,7 @@ A retomada roda em um processo novo, a partir do estado salvo. Uma chamada é co
 | `serve.py` | A suíte `concurrency`: os servidores MCP, o cliente MCP, os N clientes em laço fechado e a medida de cada nível. |
 | `cgroups.py` | Um cgroup v2 por execução: pico de memória e CPU da árvore de processos. |
 | `report.py` | Análise e página HTML autocontida, com SVG inline e sem dependências externas. |
+| `site_concurrency.py` | O relatório de concorrência do site (`docs/site/benchmark-concurrency.html` e `-en.html`), feito só com as rodadas publicadas em `docs/site/benchmarks/`; o cabeçalho e o rodapé vêm de `benchmark.html`. |
 | `workflows/` | Os workflows comparados. |
 | `dependencies.txt`, `requirements.lock` | As versões fixadas e o lock com os hashes, gerado por `uv pip compile dependencies.txt --universal --generate-hashes --python-version 3.13 --only-binary :all: --no-header -o requirements.lock`. |
 | `tests/` | Testes de unidade do harness: `.venv/bin/python -m unittest discover -s tests`. |

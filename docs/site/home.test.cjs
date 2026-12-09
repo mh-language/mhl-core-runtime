@@ -7,10 +7,11 @@ const lessons = require('./playground-lessons.js');
 
 const read = file => fs.readFileSync(path.join(__dirname, file), 'utf8');
 const benchmarkPages = ['benchmark-en.html', 'benchmark.html'];
+const concurrencyPages = ['benchmark-concurrency-en.html', 'benchmark-concurrency.html'];
 const mainPages = ['index.html', 'why-mhl.html', 'concepts.html', 'tour.html', 'examples.html', 'reference.html', 'ecosystem.html'];
 const playgroundPages = ['playground.html', 'playground-en.html'];
 // Every page sits on site.css/site.js and its header; the guides, download, benchmark and playground add their own styles.
-const shellPages = [...mainPages, 'download.html', ...benchmarkPages, ...playgroundPages,
+const shellPages = [...mainPages, 'download.html', ...benchmarkPages, ...concurrencyPages, ...playgroundPages,
   ...['Reference', 'Extensions', 'Servers', 'Studio'].map(name => 'Docs-' + name + '.dc.html')];
 const redirectPages = ['start.html', 'docs.html'];
 const navigation = ['why-mhl.html', 'tour.html', 'concepts.html', 'examples.html', 'ecosystem.html', 'reference.html'];
@@ -21,7 +22,8 @@ const decode = text => text.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#3
 
 test('page links, copy targets and anchors point to existing content', () => {
   const lessonIds = lessons.map(lesson => lesson.id);
-  for (const page of [...mainPages, 'download.html', ...benchmarkPages, ...playgroundPages, ...redirectPages]) {
+  for (const page of [...mainPages, 'download.html', ...benchmarkPages, ...concurrencyPages, ...playgroundPages,
+    ...redirectPages]) {
     const html = read(page);
     const ids = idsIn(html);
     assert.equal(new Set(ids).size, ids.length, 'IDs must be unique in ' + page);
@@ -50,32 +52,23 @@ test('every page shows the same primary navigation', () => {
     assert.ok(html.includes('<script src="site.js" defer></script>'), page + ' does not load site.js');
     const menu = html.match(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
     assert.ok(menu, page + ' is missing the primary navigation');
-    // The Portuguese editions (benchmark, playground) lead to the Portuguese playground.
-    const playground = ['playground.html', 'benchmark.html'].includes(page) ? 'playground.html' : 'playground-en.html';
+    // The Portuguese editions (benchmark reports, playground) lead to the Portuguese playground.
+    const portuguese = ['playground.html', 'benchmark.html', 'benchmark-concurrency.html'];
+    const playground = portuguese.includes(page) ? 'playground.html' : 'playground-en.html';
     assert.deepEqual(hrefsIn(menu), [...navigation, playground], page);
     if (playgroundPages.includes(page)) assert.ok(menu.includes(`href="${playground}" aria-current="page"`), page);
   }
 });
 
-test('both benchmark languages share section links and published run data', () => {
-  for (const source of ['index.html', 'why-mhl.html']) {
-    assert.match(read(source), /href="benchmark-en\.html"/, source);
-  }
-  const [english, portuguese] = benchmarkPages.map(read);
-  assert.match(english, /<a id="lang-toggle" [^>]*href="benchmark\.html" hreflang="pt-BR"/);
-  assert.match(portuguese, /<a id="lang-toggle" [^>]*href="benchmark-en\.html" hreflang="en"/);
+// The runs both editions of a report link to, each with its manifest and raw results, checked for
+// what a published run must never contain. Both editions share their section ids.
+const publishedRuns = (english, portuguese) => {
   const sectionIds = html => [...html.matchAll(/<section id="([^"]+)"/g)].map(([, id]) => id);
   assert.deepEqual(sectionIds(english), sectionIds(portuguese));
-  // Every published run (one per machine, plus superseded ones), linked from both languages.
   const runsOf = html => [...new Set([...html.matchAll(/href="(benchmarks\/[\w.-]+)\/manifest\.json"/g)]
     .map(([, run]) => run))].sort();
   const runs = runsOf(portuguese);
-  assert.equal(runs.filter(run => run.startsWith('benchmarks/aws-')).length, 4);
-  assert.ok(runs.includes('benchmarks/20261208-135435'));
   assert.deepEqual(runsOf(english), runs);
-  for (const page of [english, portuguese]) {
-    assert.ok(page.includes('href="benchmarks/20261208-135435/MASSIVE-LICENSE.txt"'));
-  }
   // What a run must never publish: local paths, AWS account and instance ids, private
   // addresses and hostnames, API keys.
   const leaks = [
@@ -100,6 +93,47 @@ test('both benchmark languages share section links and published run data', () =
     assert.ok(!Object.hasOwn(manifest.environment, 'mhl_path'), run);
     const rows = raw.results.trim().split('\n').map(line => JSON.parse(line));
     assert.deepEqual(new Set(rows.map(row => row.suite)), new Set(manifest.suites), run);
+  }
+  return runs;
+};
+
+test('both benchmark languages share section links and published run data', () => {
+  for (const source of ['index.html', 'why-mhl.html']) {
+    assert.match(read(source), /href="benchmark-en\.html"/, source);
+  }
+  const [english, portuguese] = benchmarkPages.map(read);
+  assert.match(english, /<a id="lang-toggle" [^>]*href="benchmark\.html" hreflang="pt-BR"/);
+  assert.match(portuguese, /<a id="lang-toggle" [^>]*href="benchmark-en\.html" hreflang="en"/);
+  // Every published run (one per machine, plus superseded ones), linked from both languages.
+  const runs = publishedRuns(english, portuguese);
+  assert.equal(runs.filter(run => run.startsWith('benchmarks/aws-')).length, 4);
+  assert.ok(runs.includes('benchmarks/20261208-135435'));
+  for (const page of [english, portuguese]) {
+    assert.ok(page.includes('href="benchmarks/20261208-135435/MASSIVE-LICENSE.txt"'));
+  }
+});
+
+test('the concurrency report: both languages, its two runs, and the pages that lead to it', () => {
+  for (const source of ['index.html', 'why-mhl.html', 'benchmark-en.html']) {
+    assert.match(read(source), /href="benchmark-concurrency-en\.html"/, source);
+  }
+  assert.match(read('benchmark.html'), /href="benchmark-concurrency\.html"/);
+  const [english, portuguese] = concurrencyPages.map(read);
+  assert.match(english, /<a id="lang-toggle" [^>]*href="benchmark-concurrency\.html" hreflang="pt-BR"/);
+  assert.match(portuguese, /<a id="lang-toggle" [^>]*href="benchmark-concurrency-en\.html" hreflang="en"/);
+  const runs = publishedRuns(english, portuguese);
+  assert.deepEqual(runs, ['benchmarks/aws-arm64-20261209-110306', 'benchmarks/aws-x86_64-20261209-110306']);
+  for (const run of runs) assert.deepEqual(JSON.parse(read(run + '/manifest.json')).suites, ['concurrency'], run);
+  const sections = ['resumo', 'rodadas', 'metodologia', 'vazao', 'latencia', 'orquestracao', 'memoria', 'cpu',
+    'tabelas', 'limites', 'fontes'];
+  for (const file of concurrencyPages) {
+    const html = read(file);
+    assert.deepEqual([...html.matchAll(/<section id="([^"]+)"/g)].map(([, id]) => id), sections, file);
+    assert.equal([...html.matchAll(/<table\b/g)].length, 5, file);
+    assert.equal([...html.matchAll(/<svg class="chart"/g)].length, 12, file);
+    assert.equal([...html.matchAll(/<svg class="diagram"/g)].length, 1, file);
+    // 4 variants × 4 levels on each of the 12 panels.
+    assert.equal([...html.matchAll(/\bdata-tip="/g)].length, 192, file);
   }
 });
 

@@ -3,7 +3,7 @@
 The public site of the Meta-Harness Language, deployed as-is to GitHub Pages
 (<https://mh-language.github.io/mhl-core-runtime/>) by `.github/workflows/page.yml`. It is
 static; the playground runs the MHL runtime compiled to WebAssembly in a browser worker. The
-site is in English. Only the playground and the benchmark report also have a Portuguese edition.
+site is in English. Only the playground and the two benchmark reports also have a Portuguese edition.
 
 ## Main pages
 
@@ -24,7 +24,7 @@ header and footer.
 | `redirects.js` | Fragments of the previous home and examples pages (`#start`, `#panel-approval`, …) open the place their content moved to. |
 | `start.html`, `docs.html` | Redirects for pages of the previous site: Get started → `tour.html#hello` (`#install-*` → `ecosystem.html#install`), Documentation → `index.html#learn`. The README and older posts link to both. |
 | `examples.test.cjs` | Lints, and runs the `test` blocks of, every complete program on the main pages with a real `mhl`. |
-| `home.test.cjs` | Every page on `site.css`/`site.js` with one navigation; links, copy targets and anchors of the main, download, benchmark and playground pages; old fragments and redirects; the tour's `mhl init` sample; the benchmark pages and their published data. |
+| `home.test.cjs` | Every page on `site.css`/`site.js` with one navigation; links, copy targets and anchors of the main, download, benchmark and playground pages; old fragments and redirects; the tour's `mhl init` sample; both benchmark reports and their published data. |
 
 ## Guides, playground, download and benchmark
 
@@ -34,6 +34,7 @@ and footer as the main pages.
 | File | What it is |
 | --- | --- |
 | `benchmark.html`, `benchmark-en.html` | Portuguese and English MHL × LangGraph comparison of four AWS runs on x86 and Graviton on 2026-12-08, with charts, architecture diagrams, methodology, cost estimates, and raw results. Both pages share `benchmark.css`, `benchmark.js` (chart tooltips; `#lang-toggle`, the link to the other edition, keeps the section being read) and the data files. |
+| `benchmark-concurrency.html`, `benchmark-concurrency-en.html` | Portuguese and English concurrency report of 2026-12-09: both orchestrators as MCP servers and as cold processes under 1 to 64 concurrent clients, on x86 and Graviton, with throughput, latency, orchestration, memory and CPU charts, the suite's architecture, and raw results. Same `benchmark.css`/`benchmark.js` as the per-run report. |
 | `playground.html`, `playground-en.html` | Portuguese and English playgrounds: 18 lessons in four sections, editable MHL, per-lesson drafts, explicit completion, challenges, source links, downloads, and CLI commands. |
 | `playground-lessons.js` | Complete `.mh` programs and teaching notes, from values to loops, deadlines, concurrency, recovery, routing, and MCP/A2A. |
 | `playground-lessons.en.js` | English lesson text, comments, and program messages; preserves the original lesson IDs, filenames, and execution contracts. |
@@ -147,7 +148,13 @@ releases API and needs no edit.
 `benchmark.html` integrates the full comparative report from
 `benchmark/runs/aws-relatorio-20261208/relatorio.html`. `benchmark-en.html`
 translates the same snapshot and uses the same section anchors. The four
-`benchmarks/aws-*/` directories hold the manifests and raw results. The
+`benchmarks/aws-*-20261208-*/` directories hold its manifests and raw results. The
 previous Mac run's data and the shared MASSIVE license are in
 `benchmarks/20261208-135435/`. See the [benchmark README](../../benchmark/README.md)
 for running the harness again.
+
+`benchmark-concurrency.html` and `benchmark-concurrency-en.html` are generated, `<main>` and
+head metadata only, by `benchmark/site_concurrency.py` from the two runs in
+`benchmarks/aws-{x86_64,arm64}-20261209-110306/`; the header and footer come from
+`benchmark.html`/`benchmark-en.html`. After changing those runs or the generator, rebuild with
+`cd benchmark && .venv/bin/python site_concurrency.py` and run `node --test home.test.cjs`.

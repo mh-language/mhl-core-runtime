@@ -731,15 +731,23 @@ eval RoutingQuality {
     <div class="section-head">
       <span class="eyebrow">Measured, with the caveats published</span>
       <h2>A thin runtime around the model</h2>
-      <p class="lead">The same two-agent workflow (parallel classification, then a join) was implemented in MHL 3.5.1 and in LangGraph 1.2.25 and measured on fresh AWS machines on December 8, 2026, with a simulated 300 ms model.</p>
+      <p class="lead">The same two-agent workflow (parallel classification, then a join) was implemented in MHL 3.5.1 and in LangGraph 1.2.25 and measured on fresh AWS machines, with a simulated 300 ms model: one run at a time on December 8, 2026, and as MCP servers under up to 64 concurrent clients on December 9.</p>
     </div>
+    <h3>One run at a time</h3>
     <div class="stats">
       <div class="stat"><b>7.9×</b><span>less orchestration time per run on x86 (82.8 ms vs 653 ms, median; 6.7× on Graviton)</span></div>
       <div class="stat"><b>11.7×</b><span>less CPU time per run on x86 (52.5 ms vs 616 ms; 13.5× on Graviton)</span></div>
       <div class="stat"><b>2.2×</b><span>less peak memory (26.9 MB vs 58.7 MB, model extension included)</span></div>
       <div class="stat"><b>264 / 264</b><span>recoveries after injected faults completed correctly, across four runs</span></div>
     </div>
-    <p class="small muted" style="margin-top:18px">Caveats: LangGraph's SQLite checkpoints used one fsync per step in these runs, the accuracy comparison stopped at 114 pairs and was inconclusive, and each machine type was measured once. <a class="link" href="benchmark-en.html">Full report and raw data →</a></p>
+    <h3 style="margin-top:28px">As MCP servers, 64 concurrent clients</h3>
+    <div class="stats">
+      <div class="stat"><b>211 req/s</b><span>served by MHL's MCP server on x86, 99% of the closed-loop ceiling (210.5 on Graviton; LangGraph's server: 179 and 193)</span></div>
+      <div class="stat"><b>11×</b><span>less orchestration per request on x86 (2.4 ms vs 27.0 ms, median; 7.4× on Graviton)</span></div>
+      <div class="stat"><b>3.1×</b><span>less peak server memory on x86 (132 MB vs 414 MB; anonymous memory 43 MB vs 326 MB)</span></div>
+      <div class="stat"><b>14×</b><span>the throughput with a new process per request (55.6 vs 4.0 req/s on x86)</span></div>
+    </div>
+    <p class="small muted" style="margin-top:18px">Caveats: LangGraph's SQLite checkpoints used one fsync per step in the per-run measurements, the accuracy comparison stopped at 114 pairs and was inconclusive, and each machine type was measured once. LangGraph ships no MCP server, so the concurrency suite serves the graph with the official MCP SDK under uvicorn with 3 workers, one deployment among several. <a class="link" href="benchmark-en.html">Per-run report and raw data →</a> · <a class="link" href="benchmark-concurrency-en.html">Concurrency report and raw data →</a></p>
   </div>
 </section>
 
