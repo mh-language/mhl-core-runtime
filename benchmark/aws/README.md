@@ -16,7 +16,8 @@ A máquina não tem porta de entrada nem chave SSH. Ela é operada pelo SSM Run 
 - **AWS CLI v2** com credenciais que possam criar instâncias EC2, roles IAM, um bucket S3 e usar o SSM. A região padrão é `sa-east-1`. `AWS_REGION` ou `--region` escolhem outra.
 - **Este clone do repositório.** `benchmark/` precisa estar commitado e sem alterações, porque só os arquivos versionados vão para a máquina. A tag da release também precisa existir no clone (`git fetch --tags`).
 - **`curl`**, para conferir o `checksums.txt` da release antes de lançar.
-- **A chave do Gemini**, só para a suíte `quality`. Ela fica no SSM Parameter Store, cifrada, e nunca passa pelos scripts. Use uma chave dedicada, com cota limitada, e rotacione-a depois da rodada:
+- **Para a suíte `quality`, o acesso ao Claude Haiku 5.5 no Bedrock** (o padrão): a conta aceita uma vez a oferta do modelo no Marketplace, pelo console do Bedrock ou com `aws bedrock list-foundation-model-agreement-offers` e `create-foundation-model-agreement --model-id anthropic.claude-haiku-5-5`. A máquina chama o Bedrock com a role dela, sem chave nenhuma.
+- **A chave do Gemini**, só para a suíte `quality` com `--model gemini-*`. Ela fica no SSM Parameter Store, cifrada, e nunca passa pelos scripts. Use uma chave dedicada, com cota limitada, e rotacione-a depois da rodada:
 
   ```sh
   read -rs GEMINI_API_KEY
@@ -41,12 +42,13 @@ Rode o smoke antes da rodada completa, nas duas arquiteturas:
 benchmark/aws/run.sh --arch both --smoke
 ```
 
-O smoke roda `overhead`, `scaling` e `resume` com poucas repetições (`--runs 3 --scaling-reps 1 --steps 1,128 --resume-reps 1 --warmup 1`). Ele não usa o Gemini. Confira no resultado:
+O smoke roda as quatro suítes simuladas (`offline`) com poucas repetições (`--runs 3 --scaling-reps 1 --steps 1,128 --resume-reps 1 --warmup 1`; na `concurrency`, `--concurrency 1,16 --concurrency-reps 1 --concurrency-window 5 --concurrency-warmup 2`). Ele não usa o Gemini. Confira no resultado:
 
 - `environment.mhl` é a 3.5.1, e o `run.sh` mostra "conferido" para o sha256 do binário;
 - a memória vem do cgroup (o harness aborta se o cgroup falhar);
 - nenhuma execução tem erro de orquestrador, e K = 128 roda;
 - a falha `kill` volta com exit -9 e a retomada funciona;
+- os dois servidores MCP (MHL e LangGraph) sobem nos dois níveis da `concurrency`, sem requisições com falha;
 - a instância termina sozinha (o `run.sh` espera por isso).
 
 ## Rodada completa
@@ -61,8 +63,9 @@ benchmark/aws/run.sh --arch both --publish
 | Suítes | `all`, com `--quality-cases 400` | `offline` |
 | Repetições | `--runs 30 --scaling-reps 20 --resume-reps 10 --warmup 5` | igual |
 | Cadeias | `--steps 1,2,4,8,16,32,64,128` | igual |
+| Concorrência | `--concurrency 1,4,16,64 --concurrency-reps 3 --concurrency-window 30 --concurrency-warmup 5` | igual |
 
-A qualidade roda só na x86, porque a acurácia não depende da máquina. `--publish` exige que o HEAD já esteja em `origin/main` e que o sha256 do `checksums.txt` esteja fixado. Para a v3.5.1 ele já vem fixado no `run.sh`: `eefc016543fed0cc059278d5fdab25eccdd9884200a87fdfc37b88de6c3094b9`. Para outra release, anote o valor e passe-o com `--checksums-sha256`.
+A qualidade roda só na x86, porque a acurácia não depende da máquina. A concorrência completa são 48 níveis (4 N × 3 repetições × 4 variantes) de uns 37 s cada, cerca de 30 min por máquina; com ela, a x86 leva perto de 2 h e a arm64 perto de 40 min, dentro do watchdog de 180 min. `--publish` exige que o HEAD já esteja em `origin/main` e que o sha256 do `checksums.txt` esteja fixado. Para a v3.5.1 ele já vem fixado no `run.sh`: `eefc016543fed0cc059278d5fdab25eccdd9884200a87fdfc37b88de6c3094b9`. Para outra release, anote o valor e passe-o com `--checksums-sha256`.
 
 | Opção | Padrão | Efeito |
 | --- | --- | --- |
@@ -74,7 +77,8 @@ A qualidade roda só na x86, porque a acurácia não depende da máquina. `--pub
 | `--release` | `v3.5.1` | A release do `mhl` a medir. |
 | `--checksums-sha256` | fixado para a v3.5.1 | O sha256 esperado do `checksums.txt`. Sem ele, o `run.sh` fixa o que baixar agora e avisa. |
 | `--quality-cases` | 400 (10 no smoke) | Frases do MASSIVE na suíte `quality`. |
-| `--max-calls` | 4 × `--quality-cases` | Teto de chamadas ao Gemini. |
+| `--model` | `claude-haiku-5-5` | Modelo real da suíte `quality`: o Claude Haiku 5.5 no Bedrock, ou `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` com a chave do SSM. |
+| `--max-calls` | 4 × `--quality-cases` | Teto de chamadas ao modelo. |
 | `--order-seed` | sorteada | Semente da ordem embaralhada. Ela fica gravada no manifest. |
 | `--publish` | — | Rodada para publicação. Ver acima. |
 | `-- <flags>` | — | Flags extras para o `benchmark.py`, depois das do `bootstrap.sh`. |
@@ -142,7 +146,7 @@ No S3, cada máquina usa `s3://mhl-bench-<conta>-<região>/mhl-bench/<rodada>/<a
 - **Tipos.** Só `c7i` e `c7g`, `.2xlarge` ou `.4xlarge`, on-demand. Para o preço por hora, consulte a página de preços do EC2 na sua região.
 - **Uma rodada por vez.** O `run.sh` recusa lançar se já houver uma instância `Project=mhl-bench` pendente ou rodando.
 - **Tempo.** O watchdog desliga a máquina `--max-minutes` depois do boot, 180 por padrão e 360 no máximo, mesmo se o `run.sh` daqui tiver parado. Quando o harness termina antes, a máquina se desliga 1 minuto depois.
-- **Gemini.** `--max-calls` limita as chamadas da suíte `quality`.
+- **Modelo.** `--max-calls` limita as chamadas da suíte `quality`. Com o Haiku 5.5 (US$ 0,10 por milhão de tokens de entrada e US$ 0,50 de saída), as 1.600 chamadas de uma rodada com `--quality-cases 400` custam em torno de US$ 0,10.
 - **Ctrl-C.** No `run.sh`, ele oferece encerrar as máquinas na hora.
 - **Armazenamento.** O volume gp3 de 20 GB é apagado com a instância. O bucket expira `mhl-bench/` em 90 dias.
 
@@ -167,7 +171,7 @@ aws ec2 describe-volumes --filters Name=tag:Project,Values=mhl-bench --query 'Vo
 
 - **Sem entrada.** O security group não tem regra de entrada, não há key pair e não há SSH. O acesso é só pelo SSM.
 - **IMDSv2 obrigatório**, com hop limit 1.
-- **A role da instância** lê e grava só em `mhl-bench/*` do bucket e lê só o parâmetro `/mhl-bench/gemini-api-key`, com `kms:Decrypt` restrito ao SSM. Para o agente SSM, ela tem uma policy mínima (`ssm:UpdateInstanceInformation`, `ssmmessages:*Channel`, `ec2messages:*`) no lugar da `AmazonSSMManagedInstanceCore`, que libera `ssm:GetParameter*` em qualquer parâmetro.
+- **A role da instância** lê e grava só em `mhl-bench/*` do bucket, lê só o parâmetro `/mhl-bench/gemini-api-key`, com `kms:Decrypt` restrito ao SSM, e só pode invocar o Claude Haiku 5.5 no Bedrock (`bedrock:InvokeModel` no perfil global e no modelo). Para o agente SSM, ela tem uma policy mínima (`ssm:UpdateInstanceInformation`, `ssmmessages:*Channel`, `ec2messages:*`) no lugar da `AmazonSSMManagedInstanceCore`, que libera `ssm:GetParameter*` em qualquer parâmetro.
 - **A chave do Gemini** fica só no Parameter Store. A máquina só a lê quando a suíte `quality` roda, e a exporta só para o processo do harness, que a tira do ambiente dos orquestradores. Ela nunca vai nos parâmetros do Run Command, na linha de comando nem nos logs.
 - **O bucket** é privado, com Block Public Access, SSE-S3 e TLS obrigatório.
 - **Nada identifica a conta nos resultados.** O manifest não grava instance-id, conta, IP nem hostname. O nome do bucket contém o número da conta, e os logs em `.state/` contêm o instance-id. Por isso, nunca publique uma URL do S3 nem os logs, só o que está em `benchmark/runs/`.

@@ -4,7 +4,10 @@
     {
       "Sid": "BenchObjects",
       "Effect": "Allow",
-      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
       "Resource": "arn:aws:s3:::${BUCKET}/mhl-bench/*"
     },
     {
@@ -12,7 +15,13 @@
       "Effect": "Allow",
       "Action": "s3:ListBucket",
       "Resource": "arn:aws:s3:::${BUCKET}",
-      "Condition": { "StringLike": { "s3:prefix": ["mhl-bench/*"] } }
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "mhl-bench/*"
+          ]
+        }
+      }
     },
     {
       "Sid": "GeminiKey",
@@ -25,7 +34,21 @@
       "Effect": "Allow",
       "Action": "kms:Decrypt",
       "Resource": "arn:aws:kms:${REGION}:${ACCOUNT}:key/*",
-      "Condition": { "StringEquals": { "kms:ViaService": "ssm.${REGION}.amazonaws.com" } }
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "ssm.${REGION}.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "BedrockClaudeHaiku",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": [
+        "arn:aws:bedrock:${REGION}:${ACCOUNT}:inference-profile/global.anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:::foundation-model/anthropic.claude-haiku-5-5"
+      ]
     },
     {
       "Sid": "SsmAgentMinimal",

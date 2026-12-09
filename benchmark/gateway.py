@@ -1,14 +1,16 @@
-"""The model gateway both workflows call in place of the Gemini API.
+"""The model gateway both workflows call in place of the model's API.
 
-Every generateContent request of a run arrives here. The gateway answers it from one of two
-backends and records when each request arrived and when its answer left, so the harness can
-split a run's wall time into time spent waiting on the model and time spent orchestrating.
+Every generateContent request of a run arrives here (both workflows speak Gemini's API to it).
+The gateway answers it from one of two backends and records when each request arrived and when
+its answer left, so the harness can split a run's wall time into time spent waiting on the model
+and time spent orchestrating.
 
 - sim: waits a fixed latency and answers the expected label ("ok" for a chain step).
   Deterministic and free, so what varies between runs is the orchestrator alone.
-- gemini: sends one normalized request to the Gemini API (the same prompt, schema and
-  generation config whichever workflow asked) and returns its answer. Transient errors are
-  retried here, inside the model time, so they never count against an orchestrator.
+- the live model (the quality suite): sends one normalized request upstream (the same prompt,
+  schema and generation config whichever workflow asked) and returns its answer, from the
+  Gemini API or from Claude on Amazon Bedrock (bedrock.py, the Converse API). Transient errors
+  are retried here, inside the model time, so they never count against an orchestrator.
 
 POST /fault is the hook of the injected failure: it holds the failing branch until the domain
 call has answered, so the failure always lands after one completed model call. For the `kill`
@@ -22,11 +24,13 @@ from time import perf_counter, sleep
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import bedrock
+
 GEMINI_API = "https://generativelanguage.googleapis.com"
 API_TIMEOUT_S = 30  # one attempt
 RETRY_BUDGET_S = 50  # every attempt and wait of one call
 MAX_ATTEMPTS = 5
-RETRYABLE = {429, 500, 502, 503, 504}
+RETRYABLE = {408, 429, 500, 502, 503, 504}
 
 
 def model_path(model: str, version: str = "v1beta") -> str:
@@ -46,21 +50,32 @@ class Exchange:
         self.domain_done = Event()
         self.fault = "none"
         self.kill = None  # set by the harness: kills the running workflow's process tree
+        # The concurrency suite: many requests share one exchange, each with prompts of its own;
+        # owners maps a prompt to the request it belongs to, recorded as the call's "req".
+        self.owners = {}
+
+
+class _Server(ThreadingHTTPServer):
+    # Up to 2 × N model calls connect at once under the concurrency suite: a backlog of 5 (the
+    # default) would drop connections and turn the retry into orchestration time.
+    request_queue_size = 1024
+    daemon_threads = True
 
 
 class Gateway:
-    def __init__(self, model: str, api_key: str | None = None, max_calls: int = 0,
-                 schemas: dict | None = None):
+    """model is the name the workflows ask for (the request path); upstream answers the live
+    model's calls (GeminiUpstream or BedrockUpstream), None when only the simulated one runs."""
+
+    def __init__(self, model: str, upstream=None, max_calls: int = 0, schemas: dict | None = None):
         self.model = model
-        self.api_key = api_key
+        self.upstream = upstream
         self.max_calls = max_calls
         self.schemas = schemas or {}
         self.api_calls = 0
         self.budget_exhausted = False
         self.exchange: Exchange | None = None
         self.lock = Lock()
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
-        self.server.daemon_threads = True
+        self.server = _Server(("127.0.0.1", 0), self._handler())
         self.thread = Thread(target=self.server.serve_forever, daemon=True)
 
     @property
@@ -123,6 +138,9 @@ class Gateway:
                     self.send_error(400, "unexpected prompt for the current case")
                     return
                 call = {"task": task, "phase": exchange.phase, "t_start": arrived}
+                owner = exchange.owners.get(prompt)
+                if owner is not None:
+                    call["req"] = owner
                 try:
                     if exchange.backend == "sim":
                         sleep(exchange.latency_s)
@@ -131,7 +149,7 @@ class Gateway:
                         call.update(label=expected, input_tokens=0, output_tokens=0,
                                     cached_input_tokens=0, retries=0)
                     else:
-                        result, status = self.gemini(prompt, task, call)
+                        result, status = self.live(prompt, task, call)
                 finally:
                     call["t_end"] = perf_counter()
                     if task == "scenario":
@@ -144,7 +162,11 @@ class Gateway:
                 else:
                     self.send_error(status, call.get("error", "model unavailable"))
 
-            def gemini(self, prompt, task, call):
+            def live(self, prompt, task, call):
+                upstream = gateway.upstream
+                if upstream is None:
+                    call["error"] = "no live model configured"
+                    return None, 503
                 with gateway.lock:
                     if gateway.max_calls and gateway.api_calls >= gateway.max_calls:
                         gateway.budget_exhausted = True
@@ -152,13 +174,12 @@ class Gateway:
                         return None, 429
                     gateway.api_calls += 1
                 try:
-                    result, retries = call_gemini(gateway.api_key, gateway.model, prompt,
-                                                  gateway.schemas.get(task))
+                    result, retries = upstream.generate(prompt, gateway.schemas.get(task))
                 except HTTPError as error:
-                    call["error"] = f"Gemini HTTP {error.code}"
+                    call["error"] = f"{upstream.name} HTTP {error.code}"
                     return None, 502
-                except (URLError, TimeoutError, ValueError) as error:
-                    call["error"] = f"Gemini {type(error).__name__}"
+                except (URLError, TimeoutError, ValueError, bedrock.CredentialError) as error:
+                    call["error"] = f"{upstream.name} {type(error).__name__}"
                     return None, 502
                 usage = result.get("usageMetadata", {})
                 call.update(label=answer_label(result), model_version=result.get("modelVersion"),
@@ -195,25 +216,19 @@ def answer_label(result: dict):
         return None
 
 
-def call_gemini(api_key: str, model: str, prompt: str, schema: dict | None):
-    """One normalized generateContent call: (result, retries).
+def with_retries(make_request, budget_s: float = RETRY_BUDGET_S, attempt_s: float = API_TIMEOUT_S):
+    """One upstream call: (parsed JSON answer, retries).
 
-    A transient error (429, 5xx, a network failure) is retried with exponential backoff, or
-    after the server's Retry-After, for as long as the whole call stays within RETRY_BUDGET_S,
-    below the 60 s the workflows wait for a reply.
+    make_request builds each attempt's request (Bedrock signs every attempt anew). A transient
+    error (408, 429, 5xx, a network failure) is retried with exponential backoff, or after the
+    server's Retry-After, for as long as the whole call stays within budget_s, by default below
+    the 60 s the workflows wait for a reply.
     """
-    config = {"thinkingConfig": {"thinkingLevel": "MINIMAL"}, "maxOutputTokens": 128}
-    if schema:
-        config.update(responseMimeType="application/json", responseJsonSchema=schema)
-    payload = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                          "generationConfig": config}).encode()
     started = perf_counter()
     for attempt in range(MAX_ATTEMPTS):
-        remaining = RETRY_BUDGET_S - (perf_counter() - started)
-        request = Request(GEMINI_API + model_path(model), payload,
-                          {"Content-Type": "application/json", "x-goog-api-key": api_key})
+        remaining = budget_s - (perf_counter() - started)
         try:
-            with urlopen(request, timeout=max(1.0, min(API_TIMEOUT_S, remaining))) as response:
+            with urlopen(make_request(), timeout=max(1.0, min(attempt_s, remaining))) as response:
                 return json.load(response), attempt
         except HTTPError as error:
             if error.code not in RETRYABLE:
@@ -221,10 +236,43 @@ def call_gemini(api_key: str, model: str, prompt: str, schema: dict | None):
             failure, wait = error, retry_after(error) or 2 ** attempt
         except (URLError, TimeoutError) as error:
             failure, wait = error, 2 ** attempt
-        if attempt == MAX_ATTEMPTS - 1 or perf_counter() - started + wait > RETRY_BUDGET_S:
+        if attempt == MAX_ATTEMPTS - 1 or perf_counter() - started + wait > budget_s:
             raise failure
         sleep(wait)
     raise AssertionError("unreachable")
+
+
+class GeminiUpstream:
+    """The Gemini API: one normalized generateContent call per request."""
+
+    name = "Gemini"
+
+    def __init__(self, api_key: str, model: str):
+        self.api_key = api_key
+        self.model = model
+
+    def generate(self, prompt: str, schema: dict | None, **limits):
+        config = {"thinkingConfig": {"thinkingLevel": "MINIMAL"}, "maxOutputTokens": 128}
+        if schema:
+            config.update(responseMimeType="application/json", responseJsonSchema=schema)
+        payload = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                              "generationConfig": config}).encode()
+        return with_retries(lambda: Request(GEMINI_API + model_path(self.model), payload,
+                                            {"Content-Type": "application/json", "x-goog-api-key": self.api_key}),
+                            **limits)
+
+
+class BedrockUpstream:
+    """Claude on Amazon Bedrock: one Converse call per request, answered in Gemini's shape."""
+
+    name = "Bedrock"
+
+    def __init__(self, client: bedrock.Bedrock):
+        self.client = client
+
+    def generate(self, prompt: str, schema: dict | None, **limits):
+        response, retries = with_retries(lambda: self.client.request(prompt, schema), **limits)
+        return bedrock.Bedrock.as_gemini(response), retries
 
 
 def retry_after(error: HTTPError) -> float | None:

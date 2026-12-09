@@ -1,15 +1,16 @@
 # MHL × LangGraph
 
-Este benchmark compara o MHL com o LangGraph no mesmo workflow de agentes e responde a quatro perguntas. Cada execução termina com uma página `report.html`, que traz as conclusões em texto, gráficos e tabelas.
+Este benchmark compara o MHL com o LangGraph no mesmo workflow de agentes e responde a cinco perguntas. Cada execução termina com uma página `report.html`, que traz as conclusões em texto, gráficos e tabelas.
 
 | Suíte | Pergunta | Modelo | Custo |
 | --- | --- | --- | --- |
 | `overhead` | Quanto custa orquestrar uma execução, descontada a espera pelo modelo? Os dois ramos paralelos rodam de fato em paralelo? | simulado, 300 ms | nenhum |
 | `scaling` | Quanto custa cada passo a mais, com e sem chamada ao modelo? A partir de quantos passos um orquestrador ultrapassa o outro? | simulado, 0 ms | nenhum |
 | `resume` | Quando uma execução falha e é retomada em outro processo, quantas chamadas ao modelo ela repete? | simulado, 300 ms | nenhum |
-| `quality` | Com o Gemini real, as respostas estão certas? Os dois orquestradores chegam ao mesmo resultado? | Gemini | tokens |
+| `concurrency` | Com N clientes ao mesmo tempo, quanto cada orquestrador atende, com que latência, memória e CPU, como servidor MCP e como N processos frios simultâneos? | simulado, 300 ms | nenhum |
+| `quality` | Com o modelo real, as respostas estão certas? Os dois orquestradores chegam ao mesmo resultado? | Claude Haiku 5.5 no Amazon Bedrock (ou Gemini) | tokens |
 
-As três primeiras suítes usam um modelo simulado com latência fixa. Elas rodam sem chave de API e dão o mesmo resultado em qualquer máquina, salvo o ruído do sistema operacional. Com o modelo constante, as diferenças medidas vêm só do orquestrador. A quarta suíte usa o modelo real e mede a qualidade das respostas.
+As quatro primeiras suítes usam um modelo simulado com latência fixa. Elas rodam sem chave de API e dão o mesmo resultado em qualquer máquina, salvo o ruído do sistema operacional. Com o modelo constante, as diferenças medidas vêm só do orquestrador. A última usa o modelo real e mede a qualidade das respostas.
 
 ## Como rodar
 
@@ -23,8 +24,8 @@ uv pip sync --python .venv/bin/python --require-hashes --only-binary :all: --com
 ```
 
 ```sh
-.venv/bin/python benchmark.py                  # overhead, scaling e resume: ~2 min, sem chave
-.venv/bin/python benchmark.py --suites all     # inclui quality: precisa de GEMINI_API_KEY
+.venv/bin/python benchmark.py                  # overhead, scaling, resume e concurrency: ~5 min, sem chave
+.venv/bin/python benchmark.py --suites all     # inclui quality: precisa de credenciais da AWS com acesso ao Bedrock
 .venv/bin/python benchmark.py --open           # abre o relatório no navegador ao final
 ```
 
@@ -49,16 +50,22 @@ Para rodar numa máquina limpa da AWS (x86 e Graviton), veja [`aws/README.md`](a
 
 | Opção | Padrão | Efeito |
 | --- | --- | --- |
-| `--suites` | `offline` | `offline` roda as três suítes simuladas, `all` roda as quatro. Também aceita uma lista, como `overhead,resume`. |
+| `--suites` | `offline` | `offline` roda as quatro suítes simuladas, `all` roda as cinco. Também aceita uma lista, como `overhead,resume`. |
 | `--runs` | 20 | Execuções por orquestrador na suíte `overhead`. |
 | `--reps` | 5 | Padrão de `--scaling-reps` e `--resume-reps`. |
 | `--scaling-reps` | `--reps` | Repetições por célula na suíte `scaling`. |
 | `--resume-reps` | `--reps` | Repetições por ponto de falha na suíte `resume`. |
 | `--steps` | `1,8,32` | Tamanhos da cadeia na suíte `scaling`. |
-| `--sim-latency-ms` | 300 | Latência do modelo simulado nas suítes `overhead` e `resume`. |
+| `--sim-latency-ms` | 300 | Latência do modelo simulado nas suítes `overhead`, `resume` e `concurrency`. |
+| `--concurrency` | `1,4,16` | Níveis da suíte `concurrency`: quantos clientes ao mesmo tempo. |
+| `--concurrency-reps` | 2 | Repetições de cada nível, cada uma com um servidor novo. |
+| `--concurrency-window` | 10 | Segundos medidos em cada nível. |
+| `--concurrency-warmup` | 3 | Segundos descartados no começo de cada nível, antes da janela. |
+| `--langgraph-workers` | as CPUs de `--cpus-workload` (sem elas, todas) | Processos do uvicorn no servidor MCP do LangGraph. |
 | `--quality-cases` | 40 | Frases do MASSIVE na suíte `quality`. |
-| `--max-calls` | 4 × casos | Teto de chamadas à API do Gemini. |
-| `--model` | `gemini-3.5-flash-lite` | Modelo da suíte `quality`. |
+| `--max-calls` | 4 × casos | Teto de chamadas à API do modelo. |
+| `--model` | `claude-haiku-5-5` | Modelo da suíte `quality`: `claude-haiku-5-5` pelo Amazon Bedrock, ou `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` pela API do Gemini (com `GEMINI_API_KEY`). |
+| `--bedrock-region` | `AWS_REGION`, a da instância, a do AWS CLI | Região do endpoint do Bedrock. |
 | `--seed` | 42 | Semente da amostra do MASSIVE. |
 | `--order` | `shuffle` | Ordem das execuções: blocos aleatórios (`shuffle`) ou alternância fixa (`rotate`, a das rodadas antigas). |
 | `--order-seed` | `--seed` | Semente da ordem. |
@@ -77,7 +84,7 @@ Para rodar numa máquina limpa da AWS (x86 e Graviton), veja [`aws/README.md`](a
 
 ## Como medimos
 
-Os dois workflows chamam um gateway local (`gateway.py`) no lugar da API do Gemini. O gateway registra quando cada requisição chega e quando a resposta sai, no mesmo relógio do processo que lança o workflow. Com esses registros, o tempo de cada processo se divide em quatro partes:
+Os dois workflows chamam um gateway local (`gateway.py`) no lugar da API do modelo, sempre no formato da API do Gemini. O gateway registra quando cada requisição chega e quando a resposta sai, no mesmo relógio do processo que lança o workflow. Com esses registros, o tempo de cada processo se divide em quatro partes:
 
 - **Partida**: do início do processo até a primeira requisição ao modelo. Inclui carregar o runtime, ler o workflow e, no MHL, iniciar o processo da extensão.
 - **Espera pelo modelo**: o tempo em que há ao menos uma chamada aberta.
@@ -92,6 +99,14 @@ A **orquestração** é o tempo de parede menos a espera pelo modelo.
 
 Os dois orquestradores gravam checkpoints, com a mesma garantia: sobrevivem à queda do processo, não à do sistema operacional. O MHL grava um por passo num arquivo e o renomeia, sem fsync, que é o padrão dele. O LangGraph grava em SQLite em WAL com `durability="sync"` e `synchronous=NORMAL` (`workflows/checkpoint_db.py`), que também não faz fsync a cada commit. O padrão do SQLite (`FULL`) faz fsync a cada commit: num disco de rede, como o EBS, isso custa cerca de 5 ms por passo e dominaria a medida. `--langgraph-sync full` mede essa variante. As rodadas anteriores a essa opção usaram o padrão `FULL`.
 
+**Concorrência (`serve.py`).** A suíte `concurrency` mede os dois orquestradores em dois modos de implantação, com os mesmos workflows das outras suítes. Cada nível N roda uma vez por variante e repetição, as quatro na mesma ordem embaralhada dos outros blocos:
+
+- **MHL servidor MCP**: um `mhl serve mcp --http` novo por nível, sem `--state-dir` (sessões em memória), num cgroup próprio e nas CPUs dos orquestradores. N clientes, cada um com uma conexão HTTP persistente e uma sessão MCP (`initialize`), chamam a ferramenta `Classify` com `tools/call` síncrono, cada um assim que a chamada anterior responde (laço fechado). O servidor inicia o processo da extensão uma vez e todas as execuções o compartilham. Ele roda cada execução num diretório temporário; `TMPDIR` põe esse diretório no `--work-dir`, onde as outras suítes guardam o estado.
+- **LangGraph servidor MCP**: o LangGraph não traz um servidor MCP, então o benchmark tem o seu, `workflows/classify_langgraph_mcp.py`. Ele põe o mesmo grafo e o mesmo checkpointer SQLite de `classify_langgraph.py` atrás do SDK oficial do MCP para Python (`mcp`), sem sessão (`stateless_http`) e com respostas JSON, e roda sob o uvicorn com `--langgraph-workers` processos, um por CPU dos orquestradores: um processo Python executa código Python numa CPU por vez (GIL), e o `mhl serve` usa todas essas CPUs. Cada processo grava num arquivo SQLite próprio e roda cada execução numa thread, até 256 (o padrão do SDK é 40, pouco para N = 64). Sobe no mesmo tipo de cgroup e nas mesmas CPUs que o do MHL.
+- **MHL** e **LangGraph** (processos frios): N clientes, cada um rodando `mhl run --no-cache` ou `python classify_langgraph.py` de novo assim que o anterior termina, cada execução num processo e num diretório novos, como nas outras suítes. Todos os processos do nível rodam num mesmo cgroup, então o pico de memória é o que as N execuções ocupam juntas.
+
+Cada nível começa com `--concurrency-warmup` segundos descartados e mede `--concurrency-window` segundos. A **vazão** conta as requisições concluídas dentro da janela, e a **latência** usa as que começaram dentro dela, todas esperadas até o fim. Cada requisição manda prompts próprios, marcados com o número dela, para o gateway saber a que requisição cada chamada ao modelo pertence. A **orquestração** de uma requisição é a latência dela menos a união das suas chamadas ao modelo. A **memória** é o `memory.peak` do cgroup do nível, com o cache de página dos arquivos gravados, e a mediana da memória anônima na janela, sem esse cache. Sem cgroup (macOS), é a maior soma de RSS amostrada com `ps` a cada 0,2 s, que conta mais de uma vez as páginas compartilhadas. A **CPU por requisição** é a CPU do cgroup durante a janela dividida pelas requisições concluídas. Clientes e gateway rodam no harness, na CPU dele, e cada linha registra a fração dessa CPU que usaram (`harness_cpu`): perto de 100%, parte da latência vem do próprio cliente.
+
 **Workloads.** `workflows/classify.mh` e `workflows/classify_langgraph.py` classificam o domínio e a intenção de uma frase com dois agentes em paralelo e depois executam um passo final. A suíte `scaling` gera cadeias de K passos sequenciais. No MHL, elas ficam em `runs/<rodada>/workflows/chain-*.mh`. No LangGraph, o grafo é montado em `workflows/chain_langgraph.py`. Há dois tipos de passo: um só atualiza o estado, o outro faz uma chamada ao modelo.
 
 **Falhas injetadas.** A suíte `resume` injeta a falha em três pontos:
@@ -102,13 +117,16 @@ Os dois orquestradores gravam checkpoints, com a mesma garantia: sobrevivem à q
 
 A retomada roda em um processo novo, a partir do estado salvo. Uma chamada é contada como repetida quando a retomada refaz uma chamada que o processo anterior já tinha respondido. A suíte compara quatro variantes: MHL com `--no-cache`, MHL com o cache de agente em disco, LangGraph, e LangGraph com o cache de nó (`CachePolicy` com `SqliteCache`, chaveado pelo modelo e pelo prompt, como o cache de agente do MHL).
 
-**Qualidade.** A amostra vem da partição de teste do MASSIVE `pt-PT`. Ela é estratificada por intenção, então as primeiras 59 frases cobrem cada intenção uma vez. O gateway envia ao Gemini a mesma requisição pelos dois orquestradores, com o mesmo prompt, o mesmo schema e a mesma configuração. Por isso, uma diferença de acurácia entre eles vem do não-determinismo do modelo ou de uma falha de encanamento. O gateway tenta de novo os erros transitórios da API (429, 5xx e falhas de rede), até 5 tentativas e 50 s por chamada, e esse tempo entra na espera pelo modelo. Quando o erro persiste, o relatório o atribui à API, e não ao orquestrador. O relatório mostra intervalos de Wilson, o teste exato de McNemar sobre os pares, a concordância entre os rótulos dos dois e o κ de Cohen.
+**Qualidade.** A amostra vem da partição de teste do MASSIVE `pt-PT`. Ela é estratificada por intenção, então as primeiras 59 frases cobrem cada intenção uma vez. O gateway envia ao modelo a mesma requisição pelos dois orquestradores, com o mesmo prompt, o mesmo schema e a mesma configuração. Por isso, uma diferença de acurácia entre eles vem do não-determinismo do modelo ou de uma falha de encanamento. O gateway tenta de novo os erros transitórios da API (408, 429, 5xx e falhas de rede), até 5 tentativas e 50 s por chamada, e esse tempo entra na espera pelo modelo. Quando o erro persiste, o relatório o atribui à API, e não ao orquestrador. O relatório mostra intervalos de Wilson, o teste exato de McNemar sobre os pares, a concordância entre os rótulos dos dois e o κ de Cohen.
+
+**O modelo real é o Claude Haiku 5.5 no Amazon Bedrock** (`--model claude-haiku-5-5`, o padrão), pelo perfil de inferência global `global.anthropic.claude-haiku-5-5`, que pode atender em outra região. Os workflows continuam falando a API do Gemini com o gateway, e o `bedrock.py` traduz cada requisição para a API Converse: o mesmo prompt, `maxTokens` 128, o raciocínio desligado (o Haiku 5.5 raciocina por padrão, e isso é cobrado como saída) e a saída estruturada com o schema da tarefa, ao qual o Bedrock exige `additionalProperties: false`. A resposta volta no formato do Gemini. As credenciais vêm, nesta ordem, de `AWS_BEARER_TOKEN_BEDROCK`, de `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`, da role da instância EC2 ou do `aws configure export-credentials` (perfis e SSO do AWS CLI), e saem do ambiente antes de qualquer processo filho. Na primeira chamada com um schema novo, o Bedrock compila a gramática da saída estruturada, o que pode levar ~90 s: antes da suíte, o harness faz uma chamada por schema, fora das medidas (`config.model_prime_ms`). A conta precisa ter aceitado a oferta do modelo no Marketplace uma vez (`aws bedrock create-foundation-model-agreement`, ou o console do Bedrock); sem isso, o Bedrock responde 403 "not available for this account". A identidade precisa de `bedrock:InvokeModel` no perfil e no modelo. Com `--model gemini-*`, o gateway chama a API do Gemini com `GEMINI_API_KEY`, como nas rodadas anteriores.
 
 **Margem de equivalência, fixada antes das rodadas publicadas: δ = 3 pontos percentuais.** A diferença de acurácia entre os orquestradores é pareada: o intervalo de 90% vem de um bootstrap que reamostra frases, com as duas respostas de cada frase juntas. Se o intervalo inteiro fica dentro de (−3, +3) pp, os dois são equivalentes em acurácia (TOST a 5%). Se não fica, o resultado é inconclusivo, não uma diferença. As rodadas publicadas usam `--quality-cases 400`.
 
 ## Limites
 
-- Todas as medidas usam processos frios, como em `mhl run` ou em um job agendado. Um servidor de longa duração paga a partida uma vez só, como `mhl serve` ou o LangGraph dentro de uma API. Nesse cenário, desconte a linha **Partida**.
+- As suítes `overhead`, `scaling`, `resume` e `quality` usam processos frios, como em `mhl run` ou em um job agendado. Um servidor de longa duração paga a partida uma vez só, como `mhl serve` ou o LangGraph dentro de uma API. Nesse cenário, desconte a linha **Partida**.
+- O servidor MCP do LangGraph da suíte `concurrency` foi escrito para o benchmark: é uma implantação possível, não a do produto. A LangGraph Platform e o `langgraph dev` não foram medidos. Compare servidor com servidor e processo frio com processo frio. A suíte é um laço fechado: a vazão é a que N clientes alcançam esperando cada resposta, não a vazão máxima sob chegada aberta.
 - O lado LangGraph chama o modelo com `urllib`, sem o ChatModel do LangChain, que acrescentaria importações e camadas. É a comparação conservadora: o LangGraph idiomático custaria mais. O MHL usa o pacote oficial `mhl.model.google`, que roda o SDK genai em um processo de extensão.
 - O gateway padroniza a requisição. Sem ele, o `mhl.model.google` enviaria o schema como instrução de sistema, e não como `responseJsonSchema`.
 - A memória só é comparável entre rodadas que usaram o mesmo método (`config.memory_method`). A do macOS é a do maior processo.
@@ -121,9 +139,11 @@ A retomada roda em um processo novo, a partir do estado salvo. Uma chamada é co
 | Arquivo | Papel |
 | --- | --- |
 | `benchmark.py` | Linha de comando: prepara o ambiente, planeja e executa as suítes, grava os resultados e gera o relatório. |
-| `gateway.py` | Gateway do modelo, com os backends simulado e Gemini e o registro do tempo de cada chamada. |
+| `gateway.py` | Gateway do modelo, com o backend simulado e o modelo real (Gemini ou Bedrock), e o registro do tempo de cada chamada. |
+| `bedrock.py` | O Amazon Bedrock só com a biblioteca padrão: credenciais, assinatura SigV4 e a tradução para a API Converse e de volta. |
 | `massive.py` | Download do dataset, amostra reproduzível, prompts e schemas. |
 | `stats.py` | Quantis, bootstrap, diferença pareada, ajuste linear, intervalo de Wilson, teste de McNemar e κ de Cohen, só com a biblioteca padrão. |
+| `serve.py` | A suíte `concurrency`: os servidores MCP, o cliente MCP, os N clientes em laço fechado e a medida de cada nível. |
 | `cgroups.py` | Um cgroup v2 por execução: pico de memória e CPU da árvore de processos. |
 | `report.py` | Análise e página HTML autocontida, com SVG inline e sem dependências externas. |
 | `workflows/` | Os workflows comparados. |

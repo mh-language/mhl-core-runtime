@@ -30,7 +30,8 @@ export SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt
 export LANG=C.UTF-8
 export AWS_PAGER=""
 export PYTHONUNBUFFERED=1
-# A chave do Gemini só entra pelo SSM, e só quando a suíte quality roda (run_harness).
+# A chave do Gemini só entra pelo SSM, e só quando a suíte quality roda com um modelo
+# gemini-* (run_harness). Com o Bedrock (o padrão), o harness usa a role da instância.
 unset GEMINI_API_KEY GOOGLE_API_KEY
 
 readonly UV_VERSION=0.9.8
@@ -356,14 +357,20 @@ run_harness() (
     --resume-reps "$BENCH_RESUME_REPS"
     --steps "$BENCH_STEPS"
     --warmup "$BENCH_WARMUP"
+    --concurrency "${BENCH_CONCURRENCY:-1,4,16}"
+    --concurrency-reps "${BENCH_CONCURRENCY_REPS:-2}"
+    --concurrency-window "${BENCH_CONCURRENCY_WINDOW:-10}"
+    --concurrency-warmup "${BENCH_CONCURRENCY_WARMUP:-3}"
     --archive "$BASE/massive-1.1.tar.gz"
   )
+  local model=${BENCH_QUALITY_MODEL:-claude-haiku-5-5}
+  args+=(--model "$model")
   if wants_quality; then
     args+=(--quality-cases "$BENCH_QUALITY_CASES" --max-calls "$BENCH_MAX_CALLS")
   fi
   args+=(${BENCH_EXTRA_ARGS[@]+"${BENCH_EXTRA_ARGS[@]}"})
   log "benchmark.py ${args[*]}"
-  if wants_quality; then
+  if wants_quality && [[ $model == gemini-* ]]; then
     GEMINI_API_KEY=$(aws ssm get-parameter --name /mhl-bench/gemini-api-key \
       --with-decryption --query Parameter.Value --output text) ||
       die "não consegui ler /mhl-bench/gemini-api-key no SSM Parameter Store"

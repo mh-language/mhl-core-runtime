@@ -16,15 +16,17 @@ Uso:
 
 Opções:
   --arch A               x86_64 (c7i), arm64 (c7g) ou both
-  --smoke                rodada curta: overhead, scaling e resume com poucas repetições
-  --suites S             all, offline ou lista de overhead,scaling,resume,quality
-                         (padrão: all na x86_64, offline na arm64; overhead,scaling,resume no --smoke)
+  --smoke                rodada curta: overhead, scaling, resume e concurrency com poucas repetições
+  --suites S             all, offline ou lista de overhead,scaling,resume,concurrency,quality
+                         (padrão: all na x86_64, offline na arm64; offline no --smoke)
   --instance-type T      c7i.2xlarge|c7i.4xlarge (x86_64), c7g.2xlarge|c7g.4xlarge (arm64)
   --max-minutes N        watchdog: a instância se desliga N min depois do boot (padrão 180, teto 360)
   --release vX.Y.Z       release do mhl a medir (padrão v3.5.1)
   --checksums-sha256 H   sha256 esperado do checksums.txt da release (fixado para a v3.5.1)
   --quality-cases N      frases do MASSIVE na suíte quality (padrão 400; 10 no --smoke)
-  --max-calls N          teto de chamadas ao Gemini (padrão 4 × quality-cases)
+  --model M              modelo real da suíte quality: claude-haiku-5-5 (Amazon Bedrock, padrão),
+                         gemini-3.5-flash-lite ou gemini-3.1-flash-lite (chave do Gemini no SSM)
+  --max-calls N          teto de chamadas ao modelo (padrão 4 × quality-cases)
   --order-seed N         semente da ordem embaralhada (padrão: sorteada e gravada no config)
   --region R             região (padrão: AWS_REGION, AWS_DEFAULT_REGION, aws configure, sa-east-1)
   --publish              rodada para publicação: exige HEAD em origin/main e sha256 fixado
@@ -82,6 +84,7 @@ probe() {
 
 ARCH="" SMOKE=0 SUITES_OPT="" TYPE_OPT="" MAX_MINUTES=180 RELEASE=$DEFAULT_RELEASE
 CHECKSUMS_SHA256="" QUALITY_CASES_OPT="" MAX_CALLS_OPT="" ORDER_SEED="" REGION_OPT=""
+MODEL=claude-haiku-5-5
 PUBLISH=0 ATTACH=""
 EXTRA_ARGS=()
 while [ $# -gt 0 ]; do
@@ -95,6 +98,7 @@ while [ $# -gt 0 ]; do
     --checksums-sha256) need_value "$@"; CHECKSUMS_SHA256=$2; shift 2 ;;
     --quality-cases) need_value "$@"; QUALITY_CASES_OPT=$2; shift 2 ;;
     --max-calls) need_value "$@"; MAX_CALLS_OPT=$2; shift 2 ;;
+    --model) need_value "$@"; MODEL=$2; shift 2 ;;
     --order-seed) need_value "$@"; ORDER_SEED=$2; shift 2 ;;
     --region) need_value "$@"; REGION_OPT=$2; shift 2 ;;
     --publish) PUBLISH=1; shift ;;
@@ -148,13 +152,13 @@ valid_suites() {
   local IFS=, s
   case $1 in all | offline) return 0 ;; '') return 1 ;; esac
   for s in $1; do
-    case $s in overhead | scaling | resume | quality) ;; *) return 1 ;; esac
+    case $s in overhead | scaling | resume | concurrency | quality) ;; *) return 1 ;; esac
   done
 }
 
 suites_for() {
   if [ -n "$SUITES_OPT" ]; then echo "$SUITES_OPT"
-  elif [ "$SMOKE" = 1 ]; then echo overhead,scaling,resume
+  elif [ "$SMOKE" = 1 ]; then echo offline
   elif [ "$1" = x86_64 ]; then echo all
   else echo offline
   fi
@@ -167,11 +171,14 @@ kv() { printf '%s=%q\n' "$1" "$2"; }
 # config.env: lido pelo bootstrap.sh com ".", por isso cada valor sai com printf %q.
 write_config() { # write_config <índice> <arquivo>
   local file=$2 arch=${ARCHES[$1]} type=${TYPES[$1]} suites runs scaling resume steps warmup cases a
+  local levels creps cwindow cwarmup
   suites=$(suites_for "$arch")
   if [ "$SMOKE" = 1 ]; then
     runs=3 scaling=1 resume=1 steps=1,128 warmup=1 cases=10
+    levels=1,16 creps=1 cwindow=5 cwarmup=2
   else
     runs=30 scaling=20 resume=10 steps=1,2,4,8,16,32,64,128 warmup=5 cases=400
+    levels=1,4,16,64 creps=3 cwindow=30 cwarmup=5
   fi
   cases=${QUALITY_CASES_OPT:-$cases}
   {
@@ -193,7 +200,12 @@ write_config() { # write_config <índice> <arquivo>
     kv BENCH_RESUME_REPS "$resume"
     kv BENCH_STEPS "$steps"
     kv BENCH_WARMUP "$warmup"
+    kv BENCH_CONCURRENCY "$levels"
+    kv BENCH_CONCURRENCY_REPS "$creps"
+    kv BENCH_CONCURRENCY_WINDOW "$cwindow"
+    kv BENCH_CONCURRENCY_WARMUP "$cwarmup"
     kv BENCH_QUALITY_CASES "$cases"
+    kv BENCH_QUALITY_MODEL "$MODEL"
     kv BENCH_MAX_CALLS "${MAX_CALLS_OPT:-$((4 * cases))}"
     kv BENCH_ORDER shuffle
     kv BENCH_ORDER_SEED "$ORDER_SEED"
@@ -228,6 +240,10 @@ validate_launch_options() {
   [ "$MAX_MINUTES" -le "$MAX_MINUTES_CAP" ] || die "--max-minutes passa do teto de $MAX_MINUTES_CAP"
   [ "$MAX_MINUTES" -ge "$MIN_MINUTES" ] || die "--max-minutes precisa ser ao menos $MIN_MINUTES (o preparo e a margem do watchdog levam ~25 min)"
   [ -z "$SUITES_OPT" ] || valid_suites "$SUITES_OPT" || die "--suites inválido: $SUITES_OPT"
+  case $MODEL in
+    claude-haiku-5-5 | gemini-3.5-flash-lite | gemini-3.1-flash-lite) ;;
+    *) die "--model inválido: $MODEL" ;;
+  esac
   [ -z "$QUALITY_CASES_OPT" ] || { is_uint "$QUALITY_CASES_OPT" && [ "$QUALITY_CASES_OPT" -ge 1 ]; } ||
     die "--quality-cases precisa ser um inteiro ≥ 1"
   [ -z "$MAX_CALLS_OPT" ] || { is_uint "$MAX_CALLS_OPT" && [ "$MAX_CALLS_OPT" -ge 1 ]; } ||
@@ -327,10 +343,11 @@ preflight_key() {
     i=$((i + 1))
   done
   [ "$needs" = 1 ] || return 0
+  case $MODEL in gemini-*) ;; *) return 0 ;; esac  # o Bedrock usa a role da instância, sem chave
   # describe-parameters não devolve o valor: só confere que a chave existe.
   found=$(aws ssm describe-parameters --parameter-filters "Key=Name,Values=$PARAM_NAME" \
     --query 'length(Parameters)' --output text)
-  [ "$found" = 1 ] || die "a suíte quality precisa da chave do Gemini em $PARAM_NAME (veja README.md)"
+  [ "$found" = 1 ] || die "a suíte quality com $MODEL precisa da chave do Gemini em $PARAM_NAME (veja README.md)"
 }
 
 # --- recursos (descreve; cria só o que falta) --------------------------------------------

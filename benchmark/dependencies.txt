@@ -39,3 +39,6 @@ uuid_utils==0.20.0
 websockets==17.4
 xxhash==4.1.0
 zstandard==0.26.0
+# Suíte concurrency: o servidor MCP do lado LangGraph (SDK oficial do MCP) e o servidor ASGI dele.
+mcp==2.3.0
+uvicorn==0.56.0

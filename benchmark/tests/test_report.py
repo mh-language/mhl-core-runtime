@@ -128,9 +128,21 @@ def call(task, phase="initial", start=30.0, end=335.0):
     return {"task": task, "phase": phase, "status": 200, "start_ms": start, "end_ms": end}
 
 
-def synthetic_run(root: Path, memory_method: str, failure: bool = True) -> Path:
-    """A small schema-3 run: overhead for two engines, the kill fault for four variants, quality pairs and
-    (failure) one failed run whose error names a local path."""
+def concurrency_row(variant, n, throughput, orchestration, memory, cpu):
+    return {"suite": "concurrency", "variant": variant, "engine": variant.split("-")[0],
+            "mode": "serve" if variant.endswith("-serve") else "cold", "concurrency": n, "warmup_s": 2, "window_s": 10, "status": "ok", "requests": 20,
+            "failed": 0, "correct": 20, "completed": 20, "throughput_rps": throughput,
+            "latency_ms": [305.0 + orchestration + i for i in range(20)],
+            "orchestration_ms": [orchestration + i for i in range(20)], "model_ms": 305.0, "model_calls": 2,
+            "gateway_errors": 0, "mem_method": "cgroup", "mem_peak_mb": memory, "mem_window_mb": memory - 5,
+            "anon_window_mb": memory - 20, "cpu_ms": cpu * 20, "cpu_per_request_ms": cpu, "harness_cpu": 0.1,
+            "errors": []}
+
+
+def synthetic_run(root: Path, memory_method: str, failure: bool = True, concurrency: bool | str = False) -> Path:
+    """A small schema-3 run: overhead for two engines, the kill fault for four variants, quality pairs,
+    (failure) one failed run whose error names a local path and (concurrency) each engine's MCP server and
+    cold runs at two levels, or MHL's alone when concurrency is "mhl"."""
     mem = 40.0 if memory_method == "cgroup" else None
     rss = 35.0 if memory_method == "rusage" else None
     rows, seq = [], 0
@@ -172,14 +184,24 @@ def synthetic_run(root: Path, memory_method: str, failure: bool = True) -> Path:
                  "backend": "gemini", "output": {"scenario": "alarm" if right else "news", "intent": "alarm_query"},
                  "correct": {"scenario": right, "intent": True},
                  "processes": [process(wall=2000.0, mem=mem, rss=rss)], "calls": [call("scenario"), call("intent")]})
+    if concurrency:
+        for n, factor in ((1, 1), (16, 16)):
+            add(concurrency_row("mhl-serve", n, 3.2 * factor, 5.0 * factor ** 0.5, 60.0 + factor, 6.0))
+            add(concurrency_row("mhl", n, 2.8 * factor * 0.8, 55.0 * factor ** 0.5, 30.0 * factor, 50.0))
+            if concurrency != "mhl":
+                add(concurrency_row("langgraph-serve", n, 3.0 * factor * 0.9, 7.0 * factor ** 0.5, 300.0 + factor, 8.0))
+                add(concurrency_row("langgraph", n, 1.5 * factor * 0.5, 370.0 * factor ** 0.5, 85.0 * factor, 400.0))
     manifest = {
-        "schema": 3, "started_at": "2026-12-08T16:43:35-03:00", "suites": ["overhead", "resume", "quality"],
+        "schema": 3, "started_at": "2026-12-08T16:43:35-03:00",
+        "suites": ["overhead", "resume"] + (["concurrency"] if concurrency else []) + ["quality"],
         "config": {"seed": 42, "runs": 3, "reps": 1, "scaling_reps": 1, "resume_reps": 1, "steps": [1, 8],
                    "faults": ["intent", "done", "kill"], "sim_latency_ms": 300, "quality_cases": 12, "max_calls": 48,
                    "model": "gemini-3.5-flash-lite", "warmup": 1, "order": "shuffle", "order_seed": 7,
                    "memory_method": memory_method, "cpus": {"harness": "0", "workload": "1-3"},
                    "calibration": {"launcher_ms": 0.4, "plain_start_ms": 0.6, "samples": 30}
-                   if memory_method == "cgroup" else None, "equivalence_margin_pp": 3},
+                   if memory_method == "cgroup" else None, "equivalence_margin_pp": 3,
+                   "concurrency": [1, 16], "concurrency_reps": 1, "concurrency_window_s": 10,
+                   "concurrency_warmup_s": 2, "langgraph_workers": 3},
         "dataset": {"name": "MASSIVE 1.1", "locale": "pt-PT", "partition": "test", "cases": cases},
         "environment": {"mhl": "mhl 3.5.1", "mhl_sha256": "ab" * 32, "python": "3.13.9", "cpu": "Neoverse-V1",
                         "cores": 4, "os": "Linux 6.1", "os_release": "Amazon Linux 2023", "machine": "aarch64",
@@ -189,7 +211,7 @@ def synthetic_run(root: Path, memory_method: str, failure: bool = True) -> Path:
                          "agent_cache": k.endswith("cache")} for k in report.ORDER},
         "load": {"overhead": {"start": [0.5, 0.2, 0.1]}, "end": [0.6, 0.2, 0.1]},
         "duration_s": 1234.5}
-    run = root / f"run-{memory_method}{'' if failure else '-clean'}"
+    run = root / f"run-{memory_method}{'' if failure else '-clean'}{f'-concurrency-{concurrency}' if concurrency else ''}"
     run.mkdir()
     (run / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     (run / "results.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
@@ -261,6 +283,47 @@ class SyntheticRun(unittest.TestCase):
         self.assertNotIn("<style", fragment)
         self.assertIn(f'href="benchmarks/{run.name}/manifest.json"', fragment)
         self.assertIn(f'href="benchmarks/{run.name}/report-en.html"', fragment)
+
+    def test_concurrency_section_finding_and_tile(self):
+        run = synthetic_run(self.root, "cgroup", concurrency=True)
+        for lang in report.LANGS:
+            page = report.build(run, lang)
+            self.assertIn('<section id="concurrency"', page)
+            self.assertIn('href="#concurrency"', page)
+            for chart in re.findall(r"<svg[\s\S]*?</svg>", page):
+                ET.fromstring(chart)
+        c = report.Ctx(report.Analysis(run), "en")
+        levels = c.a.concurrency["mhl-serve"]
+        self.assertEqual(sorted(levels), [1, 16])
+        self.assertEqual(levels[16]["throughput"]["median"], 51.2)
+        found = dict(report.findings(c))
+        servers, cold = found["MCP servers under load"], found["Cold processes under load"]
+        self.assertIn("With 16 concurrent clients, MHL MCP server served 51.2 req/s", servers)
+        self.assertIn("LangGraph MCP server served 43.2 req/s", servers)
+        self.assertIn("Peak memory: 76 MB against 316 MB", servers)
+        self.assertIn("grew 16× and 16× respectively", servers)
+        self.assertIn("MHL (cold processes) served 35.8 req/s", cold)
+        self.assertIn("LangGraph (cold processes) served 12.0 req/s", cold)
+        self.assertIn("Peak memory: 480 MB against 1,360 MB", cold)
+        page = report.build(run, "en")
+        self.assertIn("Orchestration per request, 16 clients", page)
+        self.assertEqual(page.count('class="swatch-line"'), 4 + 4)  # the tile's and the legend's
+        self.assertIn("memory.peak", page)
+        self.assertIn("anonymous 56 MB", page)
+        self.assertIn("3 uvicorn process(es)", page)
+
+    def test_concurrency_with_mhl_alone_compares_its_two_modes(self):
+        run = synthetic_run(self.root, "cgroup", concurrency="mhl")
+        found = dict(report.findings(report.Ctx(report.Analysis(run), "en")))
+        self.assertNotIn("MCP servers under load", found)
+        both = found["MCP server and cold processes under load"]
+        self.assertIn("MHL MCP server served 51.2 req/s", both)
+        self.assertIn("MHL (cold processes) served 35.8 req/s", both)
+
+    def test_no_concurrency_no_section(self):
+        run = synthetic_run(self.root, "cgroup")
+        self.assertIsNone(report.Analysis(run).concurrency)
+        self.assertNotIn('id="concurrency"', report.build(run, "en"))
 
     def test_console_summary_keeps_portuguese_by_default(self):
         run = synthetic_run(self.root, "cgroup")

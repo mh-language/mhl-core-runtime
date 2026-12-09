@@ -29,14 +29,20 @@ import stats
 ROOT = Path(__file__).resolve().parent
 LANGS = ("pt", "en")
 HTML_LANG = {"pt": "pt-BR", "en": "en"}
-ORDER = ("mhl", "mhl-cache", "langgraph", "langgraph-cache")
+ORDER = ("mhl", "mhl-cache", "langgraph", "langgraph-cache", "mhl-serve", "langgraph-serve")
 COLOR = {"mhl": "var(--series-1)", "langgraph": "var(--series-2)", "mhl-cache": "var(--series-3)",
-         "langgraph-cache": "var(--series-4, #8a63d2)"}  # the site's CSS has no --series-4
+         "langgraph-cache": "var(--series-4, #8a63d2)",  # the site's CSS has no --series-4
+         "mhl-serve": "var(--series-1)", "langgraph-serve": "var(--series-2)"}
+# The concurrency suite colors a variant by its engine and draws it by mode: a server is a solid
+# line with filled markers, cold processes a dashed line with hollow ones.
+SERVERS = ("mhl-serve", "langgraph-serve")
 FAULTS = ("intent", "kill", "done")
 TASKS = ("scenario", "intent")
 DEFAULT_LABELS = {"mhl": "MHL", "mhl-cache": "MHL + cache de agente", "langgraph": "LangGraph",
-                  "langgraph-cache": "LangGraph + cache de nó"}
-EN_LABELS = {"MHL + cache de agente": "MHL + agent cache", "LangGraph + cache de nó": "LangGraph + node cache"}
+                  "langgraph-cache": "LangGraph + cache de nó", "mhl-serve": "MHL servidor MCP",
+                  "langgraph-serve": "LangGraph servidor MCP"}
+EN_LABELS = {"MHL + cache de agente": "MHL + agent cache", "LangGraph + cache de nó": "LangGraph + node cache",
+             "MHL servidor MCP": "MHL MCP server", "LangGraph servidor MCP": "LangGraph MCP server"}
 SOURCE_URL = "https://github.com/mh-language/mhl-core-runtime/tree/main/benchmark"
 MASSIVE_URL = "https://github.com/alexa/massive"
 ABS_PATH = re.compile(r"(?<![\w.~-])/(?:Users|home|root|tmp|private|var|opt|mnt|srv|Volumes)/[^\s'\"<>,;)\]]*")
@@ -64,7 +70,7 @@ MSG = {
     "kind.agent": ("Passos com uma chamada ao modelo", "Steps with a model call"),
     "noun.agent": ("com chamada ao modelo", "with a model call"),
     "noun.plain": ("sem chamada ao modelo", "without a model call"),
-    "cause.provider": ("erro da API do Gemini", "Gemini API error"),
+    "cause.provider": ("erro da API do modelo", "model API error"),
     "cause.budget": ("teto de chamadas atingido", "call budget reached"),
     "cause.orchestrator": ("erro do workflow ou do orquestrador", "workflow or orchestrator error"),
     # fault descriptions
@@ -183,7 +189,7 @@ MSG = {
                     "the parallel group."),
     "f.done.some": ("Com a falha no passo final: {parts}.", "When the final step fails: {parts}."),
     "f.done.part": ("{label} repete {n} chamada(s)", "{label} repeats {n} call(s)"),
-    "f.quality.title": ("Qualidade com o Gemini real", "Accuracy with the live Gemini"),
+    "f.quality.title": ("Qualidade com o modelo real", "Accuracy with the live model"),
     "f.quality": ("Domínio e intenção corretos: {parts}.", "Both domain and intent correct: {parts}."),
     "f.quality.part": ("{label} {p} (IC 95% {low}–{high}, n = {n})", "{label} {p} (95% CI {low}–{high}, n = {n})"),
     "f.quality.paired": (" Em {n} pares, os dois deram o mesmo par de rótulos em {agree} dos casos; a diferença de "
@@ -238,7 +244,7 @@ MSG = {
     "tile.repeat.kill": ("média por retomada, queda por SIGKILL no grupo paralelo",
                          "mean per resume, SIGKILL in the parallel group"),
     "tile.accuracy": ("Acurácia (domínio e intenção)", "Accuracy (domain and intent)"),
-    "tile.accuracy.note": ("Gemini real, {n} frases", "live Gemini, {n} utterances"),
+    "tile.accuracy.note": ("modelo real, {n} frases", "live model, {n} utterances"),
     # charts
     "chart.tip_metric": ("{label} · {name}\nmediana {m}\np25–p75 {p25}–{p75} · p95 {p95} · n = {n}",
                          "{label} · {name}\nmedian {m}\np25–p75 {p25}–{p75} · p95 {p95} · n = {n}"),
@@ -401,14 +407,15 @@ MSG = {
     # quality
     "q.title": ("Qualidade com o modelo real", "Accuracy with the live model"),
     "q.lede_h": ("As duas classificações rodam com {model} em frases do MASSIVE {locale}, estratificadas por "
-                 "intenção. O gateway envia ao Gemini a mesma requisição para os dois orquestradores, então uma "
+                 "intenção. O gateway envia ao modelo a mesma requisição para os dois orquestradores, então uma "
                  "diferença de acurácia vem do não-determinismo do modelo ou de uma falha de encanamento, não do "
                  "prompt. Intervalos de Wilson a 95%.",
                  "Both classifications run with {model} on MASSIVE {locale} utterances, stratified by intent. The "
-                 "gateway sends Gemini the same request for both orchestrators, so a difference in accuracy comes "
+                 "gateway sends the model the same request for both orchestrators, so a difference in accuracy comes "
                  "from the model's nondeterminism or a plumbing failure, not from the prompt. 95% Wilson "
                  "intervals."),
     "q.version": (" (versão {v})", " (version {v})"),
+    "q.bedrock": (" (Amazon Bedrock, {id})", " (Amazon Bedrock, {id})"),
     "q.chart": ("Acurácia com IC 95%", "Accuracy with 95% CI"),
     "q.chart.caption": ("Acurácia por tarefa; a barra é o IC 95%.", "Accuracy by task; the bar is the 95% CI."),
     "q.chart.tip": ("{label} · {name}\n{p} (IC 95% {low}–{high}, n = {n})",
@@ -545,12 +552,12 @@ MSG = {
                   "Each run starts in a fresh process and a fresh temporary directory{fs}; nothing is reused "
                   "between runs except the operating system's cache (the warm-up leaves it warm for both)."),
     "m.fresh.fs_h": (" (sistema de arquivos <code>{fs}</code>)", " (filesystem: <code>{fs}</code>)"),
-    "m.gateway_h": ("Os dois workflows chamam um gateway local no lugar da API do Gemini. Ele registra quando cada "
+    "m.gateway_h": ("Os dois workflows chamam um gateway local no lugar da API do modelo. Ele registra quando cada "
                     "requisição chega e quando a resposta sai, no mesmo relógio do processo que lança o workflow. "
                     "Daí vêm a <em>partida</em> (início do processo → 1ª requisição), a <em>espera pelo modelo</em> "
                     "(tempo com ao menos uma chamada em aberto), o <em>encerramento</em> (última resposta → fim do "
                     "processo) e a <em>orquestração</em> (parede − espera pelo modelo).",
-                    "Both workflows call a local gateway instead of the Gemini API. It records when each request "
+                    "Both workflows call a local gateway instead of the model's API. It records when each request "
                     "arrives and when its response leaves, on the same clock as the process that launches the "
                     "workflow. That gives <em>startup</em> (process start → first request), <em>model wait</em> "
                     "(time with at least one call in flight), <em>shutdown</em> (last response → process exit) and "
@@ -609,10 +616,10 @@ MSG = {
                    "são descartadas.",
                    "Warm-up runs ({n} per orchestrator), covering the classification and the chains, are "
                    "discarded."),
-    "m.retries_h": ("Com o Gemini real, o gateway retenta erros transitórios da API (429, 5xx, rede) até 5 vezes, em "
+    "m.retries_h": ("Com o modelo real, o gateway retenta erros transitórios da API (408, 429, 5xx, rede) até 5 vezes, em "
                     "até 50 s por chamada. Esse tempo conta como espera pelo modelo; uma falha que persiste é contada "
                     "como erro da API, não do orquestrador.",
-                    "With the live Gemini, the gateway retries transient API errors (429, 5xx, network) up to 5 "
+                    "With the live model, the gateway retries transient API errors (408, 429, 5xx, network) up to 5 "
                     "times, within 50 s per call. That time counts as model wait; a failure that persists counts "
                     "as an API error, not an orchestrator's."),
     "m.checkpoints_h": ("Checkpoints ligados nos dois: o MHL grava um checkpoint em disco por passo (o padrão); o "
@@ -686,6 +693,19 @@ MSG = {
                           "schema como instrução de sistema, e não como <code>responseJsonSchema</code>.",
                           "The gateway standardizes the request. Without it, <code>mhl.model.google</code> would "
                           "send the schema as a system instruction rather than as <code>responseJsonSchema</code>."),
+    "m.limit.bedrock_h": (
+        "Na suíte <code>quality</code>, o modelo é o <code>{id}</code> no Amazon Bedrock, chamado de {region}. Um "
+        "perfil de inferência <code>global.</code> pode atender em outra região: o tempo da API varia com isso, a "
+        "acurácia não. O gateway traduz a requisição de cada workflow para a API Converse, igual para os dois: o "
+        "schema ganha <code>additionalProperties: false</code>, que o Bedrock exige, e o raciocínio do modelo fica "
+        "desligado. Antes da suíte, uma chamada por schema compila a gramática da saída estruturada, fora das "
+        "medidas.",
+        "In the <code>quality</code> suite, the model is <code>{id}</code> on Amazon Bedrock, called from {region}. "
+        "A <code>global.</code> inference profile may serve from another region: API time varies with that, "
+        "accuracy does not. The gateway translates each workflow's request into the Converse API, the same for "
+        "both: the schema gets <code>additionalProperties: false</code>, which Bedrock requires, and the model's "
+        "thinking is off. Before the suite, one call per schema compiles the structured output's grammar, outside "
+        "the measurements."),
     "m.limit.memory_h": ("A memória só é comparável entre rodadas que usaram o mesmo método "
                          "(<code>config.memory_method</code>).{this}",
                          "Memory is only comparable between runs that used the same method "
@@ -741,6 +761,146 @@ MSG = {
                     "afiliadas, sob a licença <a href=\"{license}\">CC BY 4.0</a>.",
                     "The utterance sample comes from <a href=\"{massive}\">MASSIVE 1.1</a>, © Amazon.com Inc. or its "
                     "affiliates, under the <a href=\"{license}\">CC BY 4.0 license</a>."),
+    # concurrency
+    "cc.title": ("Concorrência: servidores MCP e processos frios", "Concurrency: MCP servers and cold processes"),
+    "cc.lede_h": ("Cada orquestrador recebe N clientes ao mesmo tempo, de dois jeitos. Como servidor MCP (linha "
+                  "cheia): o <code>mhl serve mcp --http</code>, ou o grafo do LangGraph atrás do SDK oficial do MCP; "
+                  "cada cliente chama a ferramenta <code>Classify</code> de novo assim que a chamada anterior "
+                  "responde (laço fechado). Como processos frios (linha tracejada): N execuções simultâneas de "
+                  "<code>mhl run</code> ou do script do LangGraph, cada uma num processo novo, como nas outras "
+                  "suítes. N = {levels}; {window} medidos por nível, depois de {warmup} de aquecimento; {reps} "
+                  "repetição(ões) por nível; modelo simulado com {latency} por chamada.",
+                  "Each orchestrator takes N clients at once, in two ways. As an MCP server (solid line): "
+                  "<code>mhl serve mcp --http</code>, or the LangGraph graph behind the official MCP SDK; each "
+                  "client calls the <code>Classify</code> tool again as soon as the previous call answers (a closed "
+                  "loop). As cold processes (dashed line): N concurrent executions of <code>mhl run</code> or of "
+                  "the LangGraph script, each in a fresh process, as in the other suites. N = {levels}; {window} "
+                  "measured per level after {warmup} of warm-up; {reps} repetition(s) per level; simulated model "
+                  "with {latency} per call."),
+    "cc.cold": ("{label} (processos frios)", "{label} (cold processes)"),
+    "cc.throughput": ("Vazão (requisições por segundo)", "Throughput (requests per second)"),
+    "cc.latency": ("Latência p95", "p95 latency"),
+    "cc.memory": ("Memória (pico do nível)", "Memory (level peak)"),
+    "cc.cpu": ("CPU por requisição", "CPU per request"),
+    "cc.clients_axis": ("clientes simultâneos (N)", "concurrent clients (N)"),
+    "cc.tip": ("{label} · N = {n} · {stat}: {value}", "{label} · N = {n} · {stat}: {value}"),
+    "cc.stat.median": ("mediana das repetições", "median of the repetitions"),
+    "cc.stat.p95": ("p95", "p95"),
+    "cc.note": ("Escalas verticais independentes por painel; os níveis ficam a distâncias iguais no eixo horizontal. "
+                "Vazão, memória e CPU são a mediana das repetições do nível; a latência junta as requisições de "
+                "todas elas. A tabela traz também p50 e p99.",
+                "Independent vertical scales per panel; the levels sit at equal distances on the horizontal axis. "
+                "Throughput, memory and CPU are the median of the level's repetitions; latency pools the requests "
+                "of all of them. The table also has p50 and p99."),
+    "cc.table": ("Medições por nível de concorrência", "Measurements by concurrency level"),
+    "cc.level": ("{n} clientes simultâneos", "{n} concurrent clients"),
+    "cc.level1": ("1 cliente", "1 client"),
+    "cc.h.variant": ("Variante", "Variant"),
+    "cc.h.throughput": ("Vazão", "Throughput"),
+    "cc.h.latency": ("Latência p50 · p95 · p99", "Latency p50 · p95 · p99"),
+    "cc.h.orch": ("Orquestração por requisição", "Orchestration per request"),
+    "cc.h.memory": ("Memória (pico)", "Memory (peak)"),
+    "cc.h.cpu": ("CPU por requisição", "CPU per request"),
+    "cc.h.failed": ("Falhas", "Failures"),
+    "cc.rps": ("{v} req/s", "{v} req/s"),
+    "cc.range": ("{low}–{high}", "{low}–{high}"),
+    "cc.anon": ("anônima {v}", "anonymous {v}"),
+    "cc.failed": ("{f} de {n}", "{f} of {n}"),
+    "cc.memory.cgroup_h": ("Memória: o pico do cgroup do nível (<code>memory.peak</code>): o servidor inteiro (no "
+                           "MHL, com a extensão do modelo; no LangGraph, com todos os processos do uvicorn), ou todos "
+                           "os processos frios do nível juntos. Inclui o cache de página dos "
+                           "arquivos que eles gravam; a linha <em>anônima</em> é a mediana da memória anônima "
+                           "durante a janela, sem esse cache.",
+                           "Memory: the level cgroup's peak (<code>memory.peak</code>): the whole server (MHL's with "
+                           "the model extension; LangGraph's with every uvicorn process), or every cold process of the "
+                           "level together. It includes the page cache of "
+                           "the files they write; the <em>anonymous</em> line is the median anonymous memory during "
+                           "the window, without that cache."),
+    "cc.memory.ps_h": ("Memória: a maior soma de RSS amostrada com <code>ps</code> a cada 0,2 s (sem cgroup). Ela "
+                       "conta mais de uma vez as páginas que os processos compartilham, o que pesa contra quem roda "
+                       "vários processos (os processos frios e o servidor do LangGraph); serve para ver a "
+                       "tendência, não o valor exato.",
+                       "Memory: the largest RSS sum sampled with <code>ps</code> every 0.2 s (no cgroup). It counts "
+                       "pages the processes share more than once, which weighs against whatever runs several "
+                       "processes (the cold processes and LangGraph's server); read it for the trend, not the exact "
+                       "value."),
+    "cc.harness_h": ("O harness (clientes e gateway) usou até {pct} de uma CPU em N = {n}. Perto de 100%, parte da "
+                     "latência desse nível vem do próprio cliente, não do orquestrador.",
+                     "The harness (clients and gateway) used up to {pct} of one CPU at N = {n}. Near 100%, part of "
+                     "that level's latency comes from the client itself, not from the orchestrator."),
+    "f.cc.servers.title": ("Servidores MCP sob carga", "MCP servers under load"),
+    "f.cc.cold.title": ("Processos frios sob carga", "Cold processes under load"),
+    "f.cc.modes.title": ("Servidor MCP e processos frios sob carga", "MCP server and cold processes under load"),
+    "f.cc.pair": ("Com {n} clientes simultâneos, {a} atendeu {ta} req/s, com latência p95 de {pa} e {oa} de "
+                  "orquestração por requisição (mediana); {b} atendeu {tb} req/s, com p95 de {pb} e {ob}. Memória "
+                  "no pico: {ma} contra {mb}; CPU por requisição: {ca} contra {cb}.",
+                  "With {n} concurrent clients, {a} served {ta} req/s, with a p95 latency of {pa} and {oa} of "
+                  "orchestration per request (median); {b} served {tb} req/s, with a p95 of {pb} and {ob}. Peak "
+                  "memory: {ma} against {mb}; CPU per request: {ca} against {cb}."),
+    "f.cc.scale": (" De 1 para {n} clientes, a vazão cresceu {xa} e {xb}, respectivamente; {n}× seria a escala "
+                   "perfeita de um laço fechado.",
+                   " From 1 to {n} clients, throughput grew {xa} and {xb} respectively; {n}× would be a closed "
+                   "loop's perfect scaling."),
+    "f.cc.harness": (" O harness usou {pct} de uma CPU nesse nível: parte da latência pode vir do cliente.",
+                     " The harness used {pct} of one CPU at that level: part of the latency may come from the "
+                     "client."),
+    "tile.cc": ("Orquestração por requisição, {n} clientes", "Orchestration per request, {n} clients"),
+    "tile.cc.note": ("mediana sob carga, sem a espera pelo modelo", "median under load, model wait excluded"),
+    "m.concurrency": ("Concorrência", "Concurrency"),
+    "m.concurrency.value": ("N = {levels}; {window} medidos por nível após {warmup} de aquecimento; {reps} "
+                            "repetição(ões); modelo simulado com {latency}; servidor do LangGraph com {workers} "
+                            "processo(s) do uvicorn",
+                            "N = {levels}; {window} measured per level after {warmup} of warm-up; {reps} "
+                            "repetition(s); simulated model with {latency}; LangGraph server with {workers} uvicorn "
+                            "process(es)"),
+    "m.concurrency_h": (
+        "Na suíte <code>concurrency</code>, cada nível sobe um servidor novo, num cgroup próprio quando há cgroup. "
+        "O do MHL é o <code>mhl serve mcp --http</code>, sem <code>--state-dir</code> (sessões em memória), que roda "
+        "cada execução num diretório temporário. O do LangGraph é <code>workflows/classify_langgraph_mcp.py</code>: o "
+        "mesmo grafo e o mesmo checkpointer SQLite das outras suítes, atrás do SDK oficial do MCP para Python, sem "
+        "sessão e com respostas JSON, sob o uvicorn com {workers} processo(s), cada um com até 256 threads para as "
+        "execuções e um arquivo SQLite próprio. Os dois gravam no mesmo disco de trabalho das outras suítes. Cada "
+        "cliente usa uma conexão HTTP persistente, e o <code>tools/call</code> é síncrono. Cada requisição manda "
+        "prompts próprios, marcados com o número dela, para o gateway saber a que requisição cada chamada ao modelo "
+        "pertence: a orquestração de uma requisição é a latência dela menos a união das suas chamadas. A vazão "
+        "conta as requisições concluídas dentro da janela; a latência, as que começaram dentro dela. A CPU por "
+        "requisição é a CPU do nível durante a janela dividida pelas requisições concluídas.",
+        "In the <code>concurrency</code> suite, each level starts a fresh server, in a cgroup of its own when there "
+        "is one. MHL's is <code>mhl serve mcp --http</code>, without <code>--state-dir</code> (sessions in memory), "
+        "which runs each execution in a temporary directory. LangGraph's is "
+        "<code>workflows/classify_langgraph_mcp.py</code>: the same graph and SQLite checkpointer as the other "
+        "suites, behind the official MCP SDK for Python, without sessions and with JSON responses, under uvicorn "
+        "with {workers} process(es), each with up to 256 threads for the executions and a SQLite file of its own. "
+        "Both write to the same working disk as the other suites. Each client uses a persistent HTTP connection, "
+        "and <code>tools/call</code> is synchronous. Each request sends prompts of its own, tagged with its number, "
+        "so the gateway knows which request each model call belongs to: a request's orchestration time is its "
+        "latency minus the union of its calls. Throughput counts the requests that finished inside the window; "
+        "latency, those that started inside it. CPU per request is the level's CPU during the window divided by "
+        "the requests that finished."),
+    "m.limit.cold.serve_h": ("As suítes <code>overhead</code>, <code>scaling</code>, <code>resume</code> e "
+                             "<code>quality</code> usam processos frios, como em <code>mhl run</code> ou em um job "
+                             "agendado. A suíte <code>concurrency</code> mede também o outro cenário, um servidor "
+                             "de longa duração, que paga a partida uma vez só.",
+                             "The <code>overhead</code>, <code>scaling</code>, <code>resume</code> and "
+                             "<code>quality</code> suites use cold processes, as in <code>mhl run</code> or a "
+                             "scheduled job. The <code>concurrency</code> suite also measures the other setup, a "
+                             "long-running server, which pays the startup once."),
+    "m.limit.concurrency_h": (
+        "O LangGraph não traz um servidor MCP: o da suíte <code>concurrency</code> foi escrito para o benchmark com "
+        "o SDK oficial do MCP e é uma implantação possível, não a do produto (a LangGraph Platform e o "
+        "<code>langgraph dev</code> não foram medidos). Ele roda {workers} processo(s) do uvicorn, um por CPU dos "
+        "orquestradores, porque um processo Python executa código Python numa CPU por vez (GIL); o "
+        "<code>mhl serve</code> é um processo só, que usa as mesmas CPUs. É um laço fechado: a vazão é a que N "
+        "clientes alcançam esperando cada resposta, não a vazão máxima sob chegada aberta. Clientes e gateway "
+        "dividem a CPU do harness; a fração usada fica em cada linha (<code>harness_cpu</code>).",
+        "LangGraph ships no MCP server: the <code>concurrency</code> suite's was written for the benchmark with the "
+        "official MCP SDK and is one possible deployment, not the product's (LangGraph Platform and "
+        "<code>langgraph dev</code> were not measured). It runs {workers} uvicorn process(es), one per orchestrator "
+        "CPU, because a Python process runs Python code on one CPU at a time (the GIL); <code>mhl serve</code> is a "
+        "single process using the same CPUs. It is a closed loop: throughput is what N clients reach while waiting "
+        "for each answer, not the maximum throughput under open arrivals. Clients and gateway share the harness's "
+        "CPU; the share used is in each row (<code>harness_cpu</code>)."),
+    "nav.concurrency": ("Concorrência", "Concurrency"),
     # drift
     "d.line_h": ("Deriva ao longo da suíte (ρ de Spearman entre <code>seq</code> e a orquestração normalizada pela "
                  "mediana de cada célula): {parts}. Perto de 0, nenhuma tendência; |ρ| ≥ 0,5 indica que a máquina "
@@ -977,6 +1137,7 @@ class Analysis:
         self.scaling = self._scaling()
         self.resume = self._resume()
         self.quality = self._quality()
+        self.concurrency = self._concurrency()
         if self.overhead and not any(v["summary"]["rss"] for v in self.overhead.values()):
             self.mem_field = None  # declared but every value is null: say "not measured", never 0
         if self.memory_method != "cgroup" and self.mem_field is None:
@@ -998,7 +1159,7 @@ class Analysis:
     def cause(row: dict) -> str:
         """Why a failed execution failed: the model provider, the call budget or the orchestrator."""
         errors = [c.get("error") or "" for c in row.get("calls", []) if c.get("status") != 200]
-        if any(e.startswith("Gemini") for e in errors):
+        if any(e.startswith(("Gemini", "Bedrock")) for e in errors):
             return "provider"
         if any("budget" in e for e in errors):
             return "budget"
@@ -1106,6 +1267,39 @@ class Analysis:
                 "executed": procs.get("resume", {}).get("executed"),
                 "resume_wall": procs["resume"]["wall_ms"] if ok else None,
                 "total_wall": sum(p["wall_ms"] for p in row["processes"]) if ok else None}
+
+    def _concurrency(self):
+        """Per variant and level: the repetitions' throughput, memory and CPU, and every request's
+        latency and orchestration pooled."""
+        rows = self.suite("concurrency")
+        if not rows:
+            return None
+        result = {}
+        for key in self.variants(rows):
+            mine = [row for row in rows if row["variant"] == key]
+            levels = {}
+            for n in sorted({row["concurrency"] for row in mine}):
+                at = [row for row in mine if row["concurrency"] == n]
+                ok = [row for row in at if row["status"] == "ok"]
+                latency = [v for row in ok for v in row.get("latency_ms", [])]
+                levels[n] = {
+                    "reps": len(at), "ok": len(ok),
+                    "errors": [row.get("error") for row in at if row["status"] != "ok"],
+                    "requests": sum(row.get("requests", 0) for row in ok),
+                    "failed": sum(row.get("failed", 0) for row in ok),
+                    "correct": sum(row.get("correct", 0) for row in ok),
+                    "throughput": stats.summary([row.get("throughput_rps") for row in ok]),
+                    "latency": stats.summary(latency),
+                    "p99": stats.quantile(latency, 0.99) if latency else None,
+                    "orchestration": stats.summary([v for row in ok for v in row.get("orchestration_ms", [])]),
+                    "memory": stats.summary([row.get("mem_peak_mb") for row in ok]),
+                    "anon": stats.summary([row.get("anon_window_mb") for row in ok]),
+                    "cpu": stats.summary([row.get("cpu_per_request_ms") for row in ok]),
+                    "harness": max((row.get("harness_cpu") or 0 for row in ok), default=None),
+                    "mem_methods": sorted({row.get("mem_method") for row in ok if row.get("mem_method")}),
+                }
+            result[key] = levels
+        return result
 
     def _quality(self):
         rows = self.suite("quality")
@@ -1294,6 +1488,7 @@ def findings(c: Ctx) -> list[tuple[str, str]]:
                         cheaper_after = "LangGraph" if fm["slope"] > fg["slope"] else "MHL"
                         text += c.t("f.step.cross", n=c.num(cross), who=cheaper_after)
                 out.append((c.t("f.step.title", noun=noun), text))
+    out += concurrency_findings(c)
     r = a.resume
     if r and "intent" in r:
         text = c.t("f.resume.intent", parts="; ".join(resume_parts(c, r["intent"])))
@@ -1348,6 +1543,54 @@ def findings(c: Ctx) -> list[tuple[str, str]]:
             out.append((c.t("f.share.title"), c.t("f.share", parts=c.t("and").join(
                 c.t("f.share.part", share=c.pct(share), label=c.label(key)) for key, share in shares.items()))))
     return out
+
+
+def concurrency_levels(cc: dict, key: str) -> dict:
+    return {n: lv for n, lv in (cc.get(key) or {}).items() if lv["ok"] and lv["throughput"] and lv["latency"]}
+
+
+def cc_label(c: Ctx, key: str) -> str:
+    """A concurrency variant's name: a server's label says so already, a cold one gets "(cold processes)"."""
+    return c.label(key) if key in SERVERS else c.t("cc.cold", label=c.label(key))
+
+
+def concurrency_pair(c: Ctx, a: str, b: str, title: str):
+    """The finding comparing two concurrency variants at the highest level both completed."""
+    cc = c.a.concurrency
+    la, lb = concurrency_levels(cc, a), concurrency_levels(cc, b)
+    common = sorted(set(la) & set(lb))
+    if not common:
+        return None
+    med = lambda summary, fmt: fmt(summary["median"]) if summary else "—"  # noqa: E731
+    rps = lambda summary: c.num(summary["median"], 1) if summary else "—"  # noqa: E731
+    n = common[-1]
+    x, y = la[n], lb[n]
+    text = c.t("f.cc.pair", n=n, a=cc_label(c, a), b=cc_label(c, b), ta=rps(x["throughput"]),
+               tb=rps(y["throughput"]), pa=c.ms(x["latency"]["p95"]), pb=c.ms(y["latency"]["p95"]),
+               oa=med(x["orchestration"], c.ms), ob=med(y["orchestration"], c.ms), ma=med(x["memory"], c.mb),
+               mb=med(y["memory"], c.mb), ca=med(x["cpu"], c.ms), cb=med(y["cpu"], c.ms))
+    if common[0] == 1 and n > 1:
+        grew = lambda levels: c.ratio(levels[n]["throughput"]["median"] / levels[1]["throughput"]["median"])  # noqa: E731
+        text += c.t("f.cc.scale", n=n, xa=grew(la), xb=grew(lb))
+    return [c.t(title), text]
+
+
+def concurrency_findings(c: Ctx) -> list[tuple[str, str]]:
+    """Servers against servers and cold processes against cold processes; a run with MHL alone
+    compares its two modes."""
+    cc = c.a.concurrency
+    if not cc:
+        return []
+    out = [f for f in (concurrency_pair(c, "mhl-serve", "langgraph-serve", "f.cc.servers.title"),
+                       concurrency_pair(c, "mhl", "langgraph", "f.cc.cold.title")) if f]
+    if not out:
+        out = [f for f in (concurrency_pair(c, "mhl-serve", "mhl", "f.cc.modes.title"),) if f]
+    if not out:
+        return []
+    busiest = max((lv["harness"] or 0 for levels in cc.values() for lv in levels.values()), default=0)
+    if busiest >= 0.7:
+        out[-1][1] += c.t("f.cc.harness", pct=c.pct(busiest))
+    return [tuple(f) for f in out]
 
 
 def verdict_text(c: Ctx, verdict, margin_pp) -> str:
@@ -1406,6 +1649,8 @@ def axis_formatter(c: Ctx, ticks, unit: str):
         return lambda v: c.num(100 * v) + "%"
     if unit == "mb":
         return lambda v: c.num(v) + " MB" if v else "0"
+    if unit == "rps":
+        return lambda v: c.num(v, 0 if ticks[-1] >= 10 else 1) if v else "0"
     if ticks[-1] >= 2000:
         step = ticks[1] - ticks[0] if len(ticks) > 1 else ticks[-1]
         digits = 0 if step >= 1000 and float(step / 1000).is_integer() else 1
@@ -1566,6 +1811,62 @@ def line_panel(c: Ctx, title: str, series: dict, label: str) -> str:
     return chart_box(svg(width, height, label, body), label)
 
 
+def line_swatch(key: str) -> str:
+    """A concurrency line's legend sample: solid with a filled marker for a server, dashed with a
+    hollow one for cold processes."""
+    color = COLOR.get(key, "var(--ink-2)")
+    served = key in SERVERS
+    dash = "" if served else ' stroke-dasharray="5 4"'
+    return (f'<svg class="swatch-line" width="22" height="10" aria-hidden="true">'
+            f'<line x1="1" y1="5" x2="21" y2="5" stroke="{color}" stroke-width="2"{dash}/>'
+            f'<circle cx="11" cy="5" r="3.5" fill="{color if served else "var(--surface)"}" stroke="{color}" '
+            'stroke-width="2"/></svg>')
+
+
+def line_legend(c: Ctx, keys) -> str:
+    items = "".join(f'<span class="key">{line_swatch(k)}{esc(cc_label(c, k))}</span>' for k in keys)
+    return f'<div class="legend">{items}</div>'
+
+
+def level_panel(c: Ctx, title: str, series: dict, unit: str, label: str, stat: str = "median") -> str:
+    """A metric against the concurrency level, over equally spaced levels: one line per variant,
+    colored by engine and drawn by mode (line_swatch). Cold processes go under the servers."""
+    width, height, left, right, top, bottom_pad = 370, 250, 58, 24, 30, 34
+    levels = sorted({n for v in series.values() for n, y in v.items() if y is not None})
+    values = [y for v in series.values() for y in v.values() if y is not None]
+    if not values:
+        return f'<p class="note">{esc(c.t("chart.no_runs", title=title))}</p>'
+    y_ticks = nice_ticks(max(values) * 1.05)
+    sx = lambda n: left + (levels.index(n) + 0.5) / len(levels) * (width - left - right)  # noqa: E731
+    sy = lambda v: height - bottom_pad - v / y_ticks[-1] * (height - bottom_pad - top)  # noqa: E731
+    fmt = axis_formatter(c, y_ticks, unit)
+    value_fmt = {"mb": c.mb, "rps": lambda v: c.t("cc.rps", v=c.num(v, 1))}.get(unit, c.ms)
+    body = [text(0, 14, title, "t strong")]
+    for tick in y_ticks:
+        y = sy(tick)
+        body.append(f'<line x1="{left}" x2="{width - right}" y1="{y:.1f}" y2="{y:.1f}" class="grid"/>')
+        body.append(text(left - 6, y + 4, fmt(tick), "axis", "end"))
+    for n in levels:
+        body.append(text(sx(n), height - bottom_pad + 16, c.num(n), "axis", "middle"))
+    body.append(text((left + width - right) / 2, height - 4, c.t("cc.clients_axis"), "axis", "middle"))
+    body.append(f'<line x1="{left}" x2="{width - right}" y1="{sy(0):.1f}" y2="{sy(0):.1f}" class="baseline"/>')
+    for key in sorted(series, key=lambda k: k in SERVERS):
+        color, served = COLOR.get(key, "var(--ink-2)"), key in SERVERS
+        known = [(n, y) for n, y in sorted(series[key].items()) if y is not None]
+        if len(known) > 1:
+            path = " ".join(f"{sx(n):.1f},{sy(y):.1f}" for n, y in known)
+            dash = "" if served else ' stroke-dasharray="5 4"'
+            body.append(f'<polyline points="{path}" fill="none" stroke="{color}" stroke-width="2"{dash} '
+                        'stroke-linejoin="round" stroke-linecap="round"/>')
+        for n, y in known:
+            tip = c.t("cc.tip", label=cc_label(c, key), n=c.num(n), stat=c.t(f"cc.stat.{stat}"), value=value_fmt(y))
+            body.append(f'<circle cx="{sx(n):.1f}" cy="{sy(y):.1f}" r="4" fill="{color if served else "var(--surface)"}" '
+                        f'stroke="{color}" stroke-width="2"/>')
+            body.append(f'<circle cx="{sx(n):.1f}" cy="{sy(y):.1f}" r="12" class="hit" tabindex="0" '
+                        f'data-tip="{esc(tip)}"/>')
+    return chart_box(svg(width, height, label, body), label)
+
+
 def timeline_chart(c: Ctx, executions: dict, label: str) -> str:
     """A Gantt of one representative resumed execution per variant: processes and model calls."""
     width, left, right, sub, gap = 760, 210, 120, 15, 10
@@ -1650,9 +1951,11 @@ def cell(summary, fmt) -> str:
 def kpi_tiles(c: Ctx) -> str:
     a, tiles = c.a, []
 
-    def tile(title, entries, note):
-        rows = "".join(f'<div class="kv"><i style="background:{COLOR.get(k, "var(--ink-2)")}"></i>'
-                       f'<span>{esc(c.label(k))}</span><b>{esc(v)}</b></div>' for k, v in entries)
+    def tile(title, entries, note, lines=False):
+        mark = lambda k: line_swatch(k) if lines else f'<i style="background:{COLOR.get(k, "var(--ink-2)")}"></i>'  # noqa: E731
+        name = lambda k: cc_label(c, k) if lines else c.label(k)  # noqa: E731
+        rows = "".join(f'<div class="kv">{mark(k)}<span>{esc(name(k))}</span><b>{esc(v)}</b></div>'
+                       for k, v in entries)
         tiles.append(f'<div class="tile"><div class="tile-label">{esc(title)}</div>{rows}'
                      f'<div class="tile-note">{esc(note)}</div></div>')
 
@@ -1668,6 +1971,15 @@ def kpi_tiles(c: Ctx) -> str:
         if fault:
             tile(c.t("tile.repeat"), [(k, c.count(v["repeated"])) for k, v in a.resume[fault].items() if v["ok"]],
                  c.t(f"tile.repeat.{fault}"))
+    if a.concurrency:
+        done = {k: concurrency_levels(a.concurrency, k) for k in concurrency_keys(a.concurrency)}
+        done = {k: levels for k, levels in done.items() if levels}
+        common = sorted(set.intersection(*(set(levels) for levels in done.values()))) if done else []
+        if common:
+            n = common[-1]
+            entries = [(k, c.ms(levels[n]["orchestration"]["median"])) for k, levels in done.items()
+                       if levels[n]["orchestration"]]
+            tile(c.t("tile.cc", n=c.num(n)), entries, c.t("tile.cc.note"), lines=True)
     if a.quality and a.quality["variants"]:
         tile(c.t("tile.accuracy"),
              [(k, c.pct(v["both"][0])) for k, v in a.quality["variants"].items() if v["both"]],
@@ -1681,6 +1993,77 @@ def section_summary(c: Ctx) -> str:
         items = f"<li>{esc(c.t('s.empty'))}</li>"
     return (f'<section id="resumo"><h2>{esc(c.t("s.title"))}</h2>{kpi_tiles(c)}'
             f'<ul class="findings">{items}</ul></section>')
+
+
+def concurrency_keys(cc: dict) -> list[str]:
+    known = (*SERVERS, "mhl", "langgraph")
+    return [k for k in known if k in cc] + [k for k in cc if k not in known]
+
+
+def section_concurrency(c: Ctx) -> str:
+    a, cc = c.a, c.a.concurrency
+    if not cc:
+        return ""
+    cfg, keys = a.config, concurrency_keys(cc)
+
+    def pick(metric, stat="median"):
+        return {k: {n: lv[metric][stat] if lv[metric] else None for n, lv in cc[k].items()} for k in keys}
+
+    panels = [level_panel(c, c.t("cc.throughput"), pick("throughput"), "rps", c.t("cc.throughput")),
+              level_panel(c, c.t("cc.latency"), pick("latency", "p95"), "ms", c.t("cc.latency"), stat="p95"),
+              level_panel(c, c.t("cc.memory"), pick("memory"), "mb", c.t("cc.memory")),
+              level_panel(c, c.t("cc.cpu"), pick("cpu"), "ms", c.t("cc.cpu"))]
+    panels_html = "".join(f'<div class="panel">{panel}</div>' for panel in panels)
+
+    def value(text_, sub=""):
+        return (f'<td class="num"><strong>{esc(text_)}</strong>'
+                + (f'<span class="sub">{esc(sub)}</span>' if sub else "") + "</td>")
+
+    def spread(summary, fmt):
+        return c.t("cc.range", low=fmt(summary["min"]), high=fmt(summary["max"])) if summary and summary["n"] > 1 else ""
+
+    heads = [c.t("cc.h.variant"), c.t("cc.h.throughput"), c.t("cc.h.latency"), c.t("cc.h.orch"),
+             c.t("cc.h.memory"), c.t("cc.h.cpu"), c.t("cc.h.failed")]
+    body = ""
+    for n in sorted({n for k in keys for n in cc[k]}):
+        level = c.t("cc.level1") if n == 1 else c.t("cc.level", n=c.num(n))
+        body += f'<tr class="group"><th colspan="{len(heads)}">{esc(level)}</th></tr>'
+        for k in keys:
+            lv = cc[k].get(n)
+            if lv is None:
+                continue
+            if not lv["ok"]:
+                body += (f'<tr><th scope="row">{esc(cc_label(c, k))}</th>' + '<td class="num">—</td>' * (len(heads) - 2)
+                         + value(c.t("cc.failed", f=len(lv["errors"]), n=lv["reps"])) + "</tr>")
+                continue
+            rps = lambda v: c.num(v, 1)  # noqa: E731
+            t, lat, mem, anon = lv["throughput"], lv["latency"], lv["memory"], lv["anon"]
+            body += (f'<tr><th scope="row">{esc(cc_label(c, k))}</th>'
+                     + value(c.t("cc.rps", v=rps(t["median"])), spread(t, rps))
+                     + value(f'{c.ms(lat["median"])} · {c.ms(lat["p95"])} · {c.ms(lv["p99"])}')
+                     + cell(lv["orchestration"], c.ms)
+                     + value(c.mb(mem["median"]) if mem else "—", c.t("cc.anon", v=c.mb(anon["median"])) if anon else "")
+                     + value(c.ms(lv["cpu"]["median"]) if lv["cpu"] else "—")
+                     + value(c.t("cc.failed", f=c.count(lv["failed"]), n=c.count(lv["requests"])))
+                     + "</tr>")
+    head = "".join(f"<th>{esc(h)}</th>" for h in heads)
+    table = table_box(f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>", c.t("cc.table"))
+    methods = sorted({m for k in keys for lv in cc[k].values() for m in lv["mem_methods"]})
+    notes = "".join(f'<p class="note">{c.h(f"cc.memory.{m}_h")}</p>' for m in methods if f"cc.memory.{m}_h" in c.messages)
+    busiest = max(((lv["harness"] or 0, n) for k in keys for n, lv in cc[k].items()), default=(0, None))
+    if busiest[0] >= 0.5:
+        notes += f'<p class="note">{c.h("cc.harness_h", pct=c.pct(busiest[0]), n=c.num(busiest[1]))}</p>'
+    levels = ", ".join(c.num(n) for n in cfg.get("concurrency", []))
+    seconds = lambda v: f"{c.num(v, 0 if float(v).is_integer() else 1)} s"  # noqa: E731
+    lede = c.h("cc.lede_h", levels=levels, window=seconds(cfg.get("concurrency_window_s", 0)),
+               warmup=seconds(cfg.get("concurrency_warmup_s", 0)), reps=cfg.get("concurrency_reps"),
+               latency=c.ms(cfg.get("sim_latency_ms")))
+    return f"""<section id="concurrency"><h2>{esc(c.t("cc.title"))}</h2>
+<p class="lede">{lede}</p>
+{line_legend(c, keys)}<div class="panels">{panels_html}</div>
+<p class="note">{esc(c.t("cc.note"))}</p>
+{table}
+{notes}{errors_block(c, "concurrency")}</section>"""
 
 
 def drift_note(c: Ctx, suite: str) -> str:
@@ -1927,6 +2310,8 @@ def section_quality(c: Ctx) -> str:
     model = a.config.get("model")
     versions = sorted({m for v in q["variants"].values() for m in v["model_versions"]} - {model})
     model_text = (model or "") + (c.t("q.version", v=", ".join(versions)) if versions else "")
+    if a.config.get("model_provider") == "bedrock":
+        model_text += c.t("q.bedrock", id=a.config.get("model_id"))
     table = table_box(
         f'<table><thead><tr><th>{esc(c.t("r.variant"))}</th><th>{esc(c.t("Task.scenario"))}</th>'
         f'<th>{esc(c.t("Task.intent"))}</th><th>{esc(c.t("Task.both"))}</th>\n<th>{esc(c.t("q.answered"))}</th>'
@@ -2014,9 +2399,16 @@ def method_rows(c: Ctx):
     if "resume" in suites:
         config_rows.append((c.t("m.resume"), c.t("m.resume.value", reps=resume_reps,
                                                  faults=", ".join(present_faults(a)))))
+    if "concurrency" in suites:
+        config_rows.append((c.t("m.concurrency"), c.t(
+            "m.concurrency.value", workers=cfg.get("langgraph_workers", "—"),
+            levels=", ".join(map(str, cfg.get("concurrency", []))),
+            window=f"{c.num(cfg.get('concurrency_window_s') or 0, 1)} s",
+            warmup=f"{c.num(cfg.get('concurrency_warmup_s') or 0, 1)} s", reps=cfg.get("concurrency_reps"),
+            latency=c.ms(cfg.get("sim_latency_ms")))))
     if "quality" in suites:
         config_rows.append((c.t("m.quality"), c.t("m.quality.value", cases=cfg.get("quality_cases"),
-                                                  cap=cfg.get("max_calls"), made=m.get("gemini_api_calls", 0))))
+                                                  cap=cfg.get("max_calls"), made=m.get("model_api_calls", m.get("gemini_api_calls", 0)))))
         if a.margin_pp is not None:
             config_rows.append((c.t("m.margin"), c.t("m.margin.value", m=c.count(a.margin_pp))))
     by_suite = defaultdict(list)
@@ -2119,6 +2511,8 @@ def method_items(c: Ctx) -> list[str]:
         items.append(c.h("m.warmup_h", n=cfg["warmup"]))
     if any(row.get("seq") is not None for row in a.rows):
         items.append(c.h("m.drift_h"))
+    if "concurrency" in suites:
+        items.append(c.h("m.concurrency_h", workers=cfg.get("langgraph_workers", "—")))
     if "quality" in suites:
         items.append(c.h("m.retries_h"))
     sync = (c.a.config.get("langgraph_sqlite_synchronous") or "FULL").upper()  # runs before the flag: FULL
@@ -2142,8 +2536,11 @@ def method_items(c: Ctx) -> list[str]:
 def limit_items(c: Ctx) -> list[str]:
     a = c.a
     cfg, env = a.config, a.manifest.get("environment", {})
-    items = [c.h("m.limit.cold_h"), c.h("m.limit.urllib_h"), c.h("m.limit.gateway_h"),
+    serving = "concurrency" in a.manifest.get("suites", [])
+    items = [c.h("m.limit.cold.serve_h" if serving else "m.limit.cold_h"), c.h("m.limit.urllib_h"), c.h("m.limit.gateway_h"),
              c.h("m.limit.memory_h", this=c.h(f"m.limit.memory.{a.memory_method}_h"))]
+    if "quality" in a.manifest.get("suites", []) and cfg.get("model_provider") == "bedrock":
+        items.append(c.h("m.limit.bedrock_h", id=cfg.get("model_id"), region=cfg.get("model_region")))
     kill = (a.resume or {}).get("kill")
     if kill:
         mhl, cached, lg = kill.get("mhl"), kill.get("mhl-cache"), kill.get("langgraph")
@@ -2166,6 +2563,8 @@ def limit_items(c: Ctx) -> list[str]:
     items.append(c.h("m.limit.machine_h", where=where))
     if (cfg.get("langgraph_sqlite_synchronous") or "FULL").upper() == "FULL" and env.get("os", "").startswith("Linux"):
         items.append(c.h("m.limit.fsync_h"))
+    if serving:
+        items.append(c.h("m.limit.concurrency_h", workers=cfg.get("langgraph_workers", "—")))
     items.append(c.h("m.limit.author_h"))
     return items
 
@@ -2233,7 +2632,7 @@ h2{font-size:20px;margin:0 0 10px}h3{font-size:15px;margin:22px 0 6px}
 .tile-label{font-size:13px;color:var(--ink-2);margin-bottom:8px}
 .tile-note{font-size:12px;color:var(--ink-2);margin-top:8px}
 .kv{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0}
-.kv i,.key i{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+.kv i,.key i{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}.swatch-line{flex:none}
 .kv b{margin-left:auto;font-size:18px;font-weight:600}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink-2);margin:4px 0 8px}
 .key{display:inline-flex;align-items:center;gap:6px}
@@ -2305,12 +2704,12 @@ SCRIPT = """
 })();
 """
 
-SECTION_IDS = ("resumo", "overhead", "scaling", "resume", "quality", "codigo", "metodo")
+SECTION_IDS = ("resumo", "overhead", "scaling", "resume", "concurrency", "quality", "codigo", "metodo")
 
 
 def sections(c: Ctx) -> list[str]:
     return [section_summary(c), section_overhead(c), section_scaling(c), section_resume(c),
-            section_quality(c), section_code(c), section_method(c)]
+            section_concurrency(c), section_quality(c), section_code(c), section_method(c)]
 
 
 def page_name(lang: str) -> str:

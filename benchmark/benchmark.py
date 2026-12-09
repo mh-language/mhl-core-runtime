@@ -5,11 +5,14 @@ Suites (see README.md):
   overhead  sim     the fixed cost of a run and whether parallel branches really overlap
   scaling   sim     the marginal cost of one more step, with and without a model call
   resume    sim     the model calls repeated when a failed or killed run is resumed in a new process
-  quality   gemini  accuracy on MASSIVE with the real model (needs GEMINI_API_KEY; costs tokens)
+  concurrency sim   each orchestrator's MCP server under N concurrent clients, and N concurrent
+                    cold runs of each (serve.py)
+  quality   live    accuracy on MASSIVE with the real model: Claude Haiku 5.5 on Amazon Bedrock
+                    (AWS credentials) or Gemini (GEMINI_API_KEY); costs tokens
 
-Every run is a fresh process in a fresh directory, talking to a local gateway that stands in
-for the Gemini API and timestamps every model call. The run directory gets manifest.json,
-results.jsonl, report.html and report-en.html.
+Every run is a fresh process in a fresh directory (the concurrency suite's server excepted),
+talking to a local gateway that stands in for the model's API and timestamps every model call.
+The run directory gets manifest.json, results.jsonl, report.html and report-en.html.
 """
 import argparse
 from dataclasses import dataclass, field
@@ -29,12 +32,15 @@ import sys
 from tempfile import TemporaryDirectory, gettempdir
 from threading import Thread, Timer
 from time import perf_counter
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from cgroups import CgroupError, Meter, parse_cpus
-from gateway import Exchange, Gateway
+import bedrock
+from gateway import BedrockUpstream, Exchange, Gateway, GeminiUpstream
 import massive
 import report
+import serve
 from stats import quantile, union_length
 
 ROOT = Path(__file__).resolve().parent
@@ -42,9 +48,15 @@ REPO = ROOT.parent
 WORKFLOWS = ROOT / "workflows"
 DEFAULT_MHL = REPO / "src" / "mhl-runtime" / "dist" / "mhl"
 OFFICIAL_LIST = REPO / "src" / "mhl-runtime" / "internal" / "extension" / "official" / "extensions.json"
-MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
-SUITES = ("overhead", "scaling", "resume", "quality")
-OFFLINE = ("overhead", "scaling", "resume")
+# --model: the name the workflows ask the gateway for → (provider, the provider's model id).
+MODELS = {
+    "claude-haiku-5-5": ("bedrock", "global.anthropic.claude-haiku-5-5"),  # global profile: any source region
+    "gemini-3.5-flash-lite": ("gemini", "gemini-3.5-flash-lite"),
+    "gemini-3.1-flash-lite": ("gemini", "gemini-3.1-flash-lite"),
+}
+PRIME_TIMEOUT_S = 150  # Bedrock compiles a new schema's grammar on its first use: up to ~90 s
+SUITES = ("overhead", "scaling", "resume", "concurrency", "quality")
+OFFLINE = ("overhead", "scaling", "resume", "concurrency")
 FAULTS = ("intent", "done", "kill")
 PROCESS_TIMEOUT_S = 90
 INJECTED = "injected benchmark failure"
@@ -71,7 +83,9 @@ MHL = Variant("mhl", "mhl", "MHL")
 MHL_CACHE = Variant("mhl-cache", "mhl", "MHL + cache de agente", agent_cache=True)
 LANGGRAPH = Variant("langgraph", "langgraph", "LangGraph")
 LANGGRAPH_CACHE = Variant("langgraph-cache", "langgraph", "LangGraph + cache de nó", agent_cache=True)
-VARIANTS = {v.key: v for v in (MHL, MHL_CACHE, LANGGRAPH, LANGGRAPH_CACHE)}
+MHL_SERVE = Variant("mhl-serve", "mhl", "MHL servidor MCP")  # the concurrency suite only
+LANGGRAPH_SERVE = Variant("langgraph-serve", "langgraph", "LangGraph servidor MCP")  # likewise
+VARIANTS = {v.key: v for v in (MHL, MHL_CACHE, LANGGRAPH, LANGGRAPH_CACHE, MHL_SERVE, LANGGRAPH_SERVE)}
 
 
 @dataclass
@@ -86,6 +100,7 @@ class Job:
     steps: int | None = None
     kind: str | None = None
     rep: int = 0
+    concurrency: int | None = None  # the concurrency suite: clients at once
 
 
 @dataclass
@@ -247,6 +262,7 @@ class Context:
         self.gateway = gateway
         self.run_dir = run_dir
         self.launch = launch
+        self.cases = []  # the MASSIVE sample, which the concurrency suite cycles through
         # The orchestrators get no credential: the Gemini key stays in the gateway, and no
         # AWS variable reaches a workflow.
         self.env = {k: v for k, v in os.environ.items()
@@ -285,7 +301,10 @@ class Context:
 
 
 def execute(ctx: Context, job: Job) -> dict:
-    """One execution: a single process, or the failing process plus the one that resumes it."""
+    """One execution: a single process, or the failing process plus the one that resumes it (a
+    concurrency job is one whole level instead: serve.run_level)."""
+    if job.suite == "concurrency":
+        return serve.run_level(ctx, job, ctx.cases)
     if job.workload == "classify":
         prompts = {task: massive.prompt(task, job.case["utt"]) for task in massive.TASKS}
         answers = {text: (task, job.case[task]) for task, text in prompts.items()}
@@ -393,9 +412,14 @@ def plan(args, cases) -> list[Job]:
                  fault=fault, rep=rep)
              for variant in rotated([MHL, MHL_CACHE, LANGGRAPH, LANGGRAPH_CACHE], rep)]
             for rep in range(args.resume_reps) for fault in FAULTS]
+    if "concurrency" in args.suites:
+        suites["concurrency"] = [
+            [Job("concurrency", variant, "classify", latency_ms=latency, concurrency=clients, rep=rep)
+             for variant in rotated([MHL_SERVE, LANGGRAPH_SERVE, MHL, LANGGRAPH], rep + index)]
+            for rep in range(args.concurrency_reps) for index, clients in enumerate(args.concurrency)]
     if "quality" in args.suites:
         suites["quality"] = [
-            [Job("quality", variant, "classify", backend="gemini", case=case, rep=index)
+            [Job("quality", variant, "classify", backend=MODELS[args.model][0], case=case, rep=index)
              for variant in rotated([MHL, LANGGRAPH], index)]
             for index, case in enumerate(cases[:args.quality_cases])]
     return [job for suite in SUITES if suite in suites for job in arrange(suites[suite], args.order, rng)]
@@ -409,7 +433,7 @@ def mhl_version(mhl: Path) -> str | None:
     return output.split()[-1].lstrip("v") if output else None
 
 
-def check_setup(args, gemini_key: str | None) -> None:
+def check_setup(args) -> None:
     if not (args.mhl.is_file() and os.access(args.mhl, os.X_OK)):
         sys.exit(f"mhl não encontrado em {args.mhl}: rode (cd src/mhl-runtime && make build) "
                  "ou passe --mhl <caminho>")
@@ -418,8 +442,6 @@ def check_setup(args, gemini_key: str | None) -> None:
         sys.exit(f"o mhl em {args.mhl} é a versão {version}, não {args.expect_mhl_version}")
     if importlib.util.find_spec("langgraph") is None:
         sys.exit("LangGraph não está instalado neste Python: rode com .venv/bin/python (veja README.md)")
-    if "quality" in args.suites and not gemini_key:
-        sys.exit("a suíte quality chama a API do Gemini: defina GEMINI_API_KEY no ambiente")
     if args.cpus_workload and not shutil.which("taskset"):
         sys.exit("--cpus-workload precisa do taskset (util-linux)")
     if not args.official_list.is_file():
@@ -662,8 +684,8 @@ def parse_args(argv=None):
     parser.add_argument("--extensions-dir", type=Path,
                         help="bundle da extensão (padrão: .mhl/extensions-<versão>-<so>-<arq>)")
     parser.add_argument("--suites", default="offline",
-                        help="lista separada por vírgulas de overhead,scaling,resume,quality; "
-                             "'offline' = as três primeiras (sem custo), 'all' = as quatro")
+                        help="lista separada por vírgulas de overhead,scaling,resume,concurrency,quality; "
+                             "'offline' = as quatro primeiras (sem custo), 'all' = as cinco")
     parser.add_argument("--runs", type=int, default=20, help="overhead: execuções por orquestrador")
     parser.add_argument("--reps", type=int, default=5,
                         help="padrão de --scaling-reps e --resume-reps")
@@ -671,11 +693,25 @@ def parse_args(argv=None):
     parser.add_argument("--resume-reps", type=int, help="resume: repetições por falha")
     parser.add_argument("--steps", default="1,8,32", help="scaling: tamanhos da cadeia")
     parser.add_argument("--sim-latency-ms", type=float, default=300,
-                        help="overhead e resume: latência do modelo simulado")
+                        help="overhead, resume e concurrency: latência do modelo simulado")
+    parser.add_argument("--concurrency", default="1,4,16",
+                        help="concurrency: clientes simultâneos de cada nível")
+    parser.add_argument("--concurrency-reps", type=int, default=2, help="concurrency: repetições por nível")
+    parser.add_argument("--concurrency-window", type=float, default=10,
+                        help="concurrency: segundos medidos por nível")
+    parser.add_argument("--concurrency-warmup", type=float, default=3,
+                        help="concurrency: segundos descartados no início de cada nível")
+    parser.add_argument("--langgraph-workers", type=int,
+                        help="concurrency: processos do servidor MCP do LangGraph (padrão: as CPUs dos "
+                             "orquestradores, as que o mhl serve usa)")
     parser.add_argument("--quality-cases", type=int, default=40, help="quality: frases do MASSIVE")
     parser.add_argument("--max-calls", type=int, default=0,
-                        help="quality: teto de chamadas à API do Gemini (0 = 4 × quality-cases)")
-    parser.add_argument("--model", choices=MODELS, default=MODELS[0])
+                        help="quality: teto de chamadas à API do modelo (0 = 4 × quality-cases)")
+    parser.add_argument("--model", choices=list(MODELS), default="claude-haiku-5-5",
+                        help="quality: o modelo real (claude-* pelo Amazon Bedrock, gemini-* pela API do Gemini)")
+    parser.add_argument("--bedrock-region",
+                        help="quality: região do Bedrock (padrão: AWS_REGION, AWS_DEFAULT_REGION, a da "
+                             "instância, a do AWS CLI, us-east-1)")
     parser.add_argument("--seed", type=int, default=42, help="amostra do MASSIVE")
     parser.add_argument("--order", choices=("shuffle", "rotate"), default="shuffle",
                         help="ordem das execuções: blocos aleatórios ou alternância fixa")
@@ -708,6 +744,16 @@ def parse_args(argv=None):
     args.steps = sorted({int(value) for value in args.steps.split(",")})
     if min(args.steps) < 1 or len(args.steps) < 2:
         parser.error("--steps precisa de ao menos dois tamanhos ≥ 1")
+    args.concurrency = sorted({int(value) for value in args.concurrency.split(",")})
+    if min(args.concurrency) < 1:
+        parser.error("--concurrency precisa de níveis ≥ 1")
+    if args.concurrency_reps < 1 or args.concurrency_window <= 0 or args.concurrency_warmup < 0:
+        parser.error("--concurrency-reps ≥ 1, --concurrency-window > 0 e --concurrency-warmup ≥ 0")
+    if args.langgraph_workers is None:
+        cpus = parse_cpus(args.cpus_workload)
+        args.langgraph_workers = len(cpus) if cpus else os.cpu_count() or 1
+    if args.langgraph_workers < 1:
+        parser.error("--langgraph-workers precisa ser ≥ 1")
     args.scaling_reps = args.scaling_reps or args.reps
     args.resume_reps = args.resume_reps or args.reps
     if min(args.runs, args.scaling_reps, args.resume_reps, args.quality_cases) < 1:
@@ -729,13 +775,56 @@ def loadavg() -> list[float] | None:
         return None
 
 
+def live_model(args, gemini_key: str | None, aws_secrets: dict):
+    """The quality suite's upstream (None without it) and what the manifest records about the model."""
+    provider, model_id = MODELS[args.model]
+    info = {"model_provider": provider, "model_id": model_id}
+    if "quality" not in args.suites:
+        return None, info
+    if provider == "gemini":
+        if not gemini_key:
+            sys.exit(f"a suíte quality com {args.model} chama a API do Gemini: defina GEMINI_API_KEY no ambiente")
+        return GeminiUpstream(gemini_key, model_id), info
+    region = args.bedrock_region or bedrock.default_region(os.environ)
+    credentials = bedrock.CredentialProvider(aws_secrets)
+    try:
+        source = credentials.get().source
+    except bedrock.CredentialError as error:
+        sys.exit(f"a suíte quality com {args.model} chama o Amazon Bedrock: {error}")
+    print(f"Bedrock: {model_id} em {region} (credenciais: {source})", file=sys.stderr)
+    return BedrockUpstream(bedrock.Bedrock(model_id, region, credentials)), {**info, "model_region": region}
+
+
+def prime(upstream, schemas: dict) -> dict | None:
+    """Bedrock compiles each new schema into a grammar on its first call, which can take ~90 s:
+    one untimed call per schema, before anything is measured, keeps that out of the results."""
+    if not isinstance(upstream, BedrockUpstream):
+        return None
+    print("Bedrock: compilando os schemas (até ~90 s cada na primeira vez) …", file=sys.stderr, flush=True)
+    took = {}
+    for task, schema in schemas.items():
+        started = perf_counter()
+        try:
+            upstream.generate(massive.prompt(task, "acorda-me às sete"), schema,
+                              budget_s=2 * PRIME_TIMEOUT_S, attempt_s=PRIME_TIMEOUT_S)
+        except HTTPError as error:
+            detail = error.read().decode(errors="replace")[:300]
+            sys.exit(f"Bedrock recusou a chamada de preparo ({task}): HTTP {error.code} {detail}")
+        except (OSError, ValueError, bedrock.CredentialError) as error:
+            sys.exit(f"Bedrock recusou a chamada de preparo ({task}): {error}")
+        took[task] = round((perf_counter() - started) * 1000)
+    return took
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
-    # The key goes to the gateway and nowhere else: out of the environment before any child
-    # process (mhl extension bundle, git, lscpu, the workflows) starts.
+    # The model's credentials go to the gateway and nowhere else: out of the environment before
+    # any child process (mhl extension bundle, git, lscpu, the workflows) starts.
     gemini_key = os.environ.pop("GEMINI_API_KEY", None)
     os.environ.pop("GOOGLE_API_KEY", None)
-    check_setup(args, gemini_key)
+    aws_secrets = {name: os.environ.pop(name) for name in bedrock.SECRETS if name in os.environ}
+    check_setup(args)
+    upstream, model_info = live_model(args, gemini_key, aws_secrets)
     launch = setup_launch(args)
     count = max(args.runs, args.resume_reps, args.quality_cases if "quality" in args.suites else 0,
                 args.warmup, 2)
@@ -757,7 +846,11 @@ def main(argv=None) -> int:
                    "scaling_reps": args.scaling_reps, "resume_reps": args.resume_reps,
                    "steps": args.steps, "faults": list(FAULTS),
                    "sim_latency_ms": args.sim_latency_ms, "quality_cases": args.quality_cases,
-                   "max_calls": args.max_calls, "model": args.model, "warmup": args.warmup,
+                   "concurrency": args.concurrency, "concurrency_reps": args.concurrency_reps,
+                   "concurrency_window_s": args.concurrency_window,
+                   "concurrency_warmup_s": args.concurrency_warmup,
+                   "langgraph_workers": args.langgraph_workers,
+                   "max_calls": args.max_calls, "model": args.model, **model_info, "warmup": args.warmup,
                    "order": args.order, "order_seed": args.order_seed,
                    "langgraph_sqlite_synchronous": args.langgraph_sync.upper(),
                    "memory_method": args.memory_method,
@@ -775,13 +868,18 @@ def main(argv=None) -> int:
     }
     write_json(run_dir / "manifest.json", manifest)
     print(f"{len(jobs)} execuções planejadas em {run_dir}", file=sys.stderr)
-    if "quality" not in args.suites and gemini_key:
-        print("dica: --suites all inclui a suíte quality (Gemini real, consome tokens)", file=sys.stderr)
+    if "quality" not in args.suites:
+        print("dica: --suites all inclui a suíte quality (modelo real, consome tokens)", file=sys.stderr)
+    primed = prime(upstream, schemas)
+    if primed:
+        manifest["config"]["model_prime_ms"] = primed
+        write_json(run_dir / "manifest.json", manifest)
 
-    gateway = Gateway(args.model, gemini_key if "quality" in args.suites else None, args.max_calls, schemas)
+    gateway = Gateway(args.model, upstream, args.max_calls, schemas)
     interrupted = False
     with gateway, (run_dir / "results.jsonl").open("w", encoding="utf-8") as results:
         ctx = Context(args, gateway, run_dir, schemas, launch)
+        ctx.cases = cases
         try:
             if args.warmup:
                 print(f"aquecendo ({args.warmup}× por orquestrador) …", file=sys.stderr, flush=True)
@@ -791,7 +889,7 @@ def main(argv=None) -> int:
                 if job.suite not in manifest["load"]:
                     manifest["load"][job.suite] = {"start": loadavg()}
                 if job.suite == "quality" and gateway.budget_exhausted:
-                    print("orçamento de chamadas ao Gemini esgotado: quality interrompida", file=sys.stderr)
+                    print("orçamento de chamadas ao modelo esgotado: quality interrompida", file=sys.stderr)
                     break
                 started_s = perf_counter() - origin
                 row = {"seq": index, "started_s": round(started_s, 3), **execute(ctx, job)}
@@ -805,7 +903,7 @@ def main(argv=None) -> int:
     finished = datetime.now().astimezone()
     manifest.update(finished_at=finished.isoformat(timespec="seconds"),
                     duration_s=round((finished - started).total_seconds(), 1), interrupted=interrupted,
-                    gemini_api_calls=gateway.api_calls)
+                    model_api_calls=gateway.api_calls)
     manifest["load"]["end"] = loadavg()
     write_json(run_dir / "manifest.json", manifest)
     page = report.write(run_dir)
@@ -819,6 +917,16 @@ def main(argv=None) -> int:
 
 
 def progress(index: int, total: int, job: Job, row: dict) -> None:
+    if job.suite == "concurrency":
+        where = f"{job.concurrency} cliente(s)"
+        if row["status"] == "ok":
+            latency = sorted(row["latency_ms"])
+            status = (f"ok · {row['throughput_rps']:.1f} req/s · p50 {report.fmt_ms(quantile(latency, 0.5))} · "
+                      f"p95 {report.fmt_ms(quantile(latency, 0.95))} · {row['failed']} falha(s)")
+        else:
+            status = f"ERRO · {row.get('error', '')[:120]}"
+        print(f"[{job.suite} {index}/{total}] {job.variant.label} · {where} · {status}", file=sys.stderr, flush=True)
+        return
     where = {"classify": f"caso {row['case_id']}", "chain": f"{job.kind} × {job.steps}"}[job.workload]
     if job.fault != "none":
         where += f" · falha em {job.fault}"

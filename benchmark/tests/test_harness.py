@@ -2,9 +2,14 @@
 
     .venv/bin/python -m unittest discover -s tests
 """
+import contextlib
+import http.server
+import io
+import json
 from pathlib import Path
 import random
 import sys
+import threading
 import tempfile
 import unittest
 
@@ -12,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import benchmark  # noqa: E402
 import cgroups  # noqa: E402
+import serve  # noqa: E402
 import stats  # noqa: E402
 
 
@@ -65,7 +71,7 @@ class Arrange(unittest.TestCase):
             block = first[start:start + 4]
             self.assertEqual(len({(j.fault, j.rep) for j in block}), 1)
             self.assertEqual(sorted(j.variant.key for j in block),
-                             sorted(benchmark.VARIANTS))
+                             ["langgraph", "langgraph-cache", "mhl", "mhl-cache"])
 
     def test_rotate_keeps_the_declared_order(self):
         jobs = benchmark.arrange(blocks(), "rotate", random.Random(1))
@@ -80,6 +86,14 @@ class CgroupFiles(unittest.TestCase):
             (path / "memory.peak").write_text("52428800\n")
             (path / "cpu.stat").write_text("usage_usec 123456\nuser_usec 100000\nsystem_usec 23456\n")
             self.assertEqual(cgroups.Meter.read(path), (52.4288, 123.456))
+
+    def test_sample_memory_now_and_cpu_so_far(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root)
+            (path / "memory.current").write_text("30000000\n")
+            (path / "memory.stat").write_text("anon 12000000\nfile 18000000\n")
+            (path / "cpu.stat").write_text("usage_usec 2500\n")
+            self.assertEqual(cgroups.Meter.sample(path), (30.0, 12.0, 2.5))
 
     def test_parse_cpus(self):
         self.assertEqual(cgroups.parse_cpus("0"), {0})
@@ -96,3 +110,84 @@ class ArmCore(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConcurrencyPlan(unittest.TestCase):
+    def test_each_block_is_one_level_with_the_server_and_the_cold_runs(self):
+        args = benchmark.parse_args(["--suites", "concurrency", "--concurrency", "16,1,4", "--concurrency-reps", "2"])
+        jobs = benchmark.plan(args, [{"id": "1"}])
+        self.assertEqual(args.concurrency, [1, 4, 16])
+        self.assertEqual(len(jobs), 3 * 2 * 4)
+        for i in range(0, len(jobs), 4):
+            block = jobs[i:i + 4]
+            self.assertEqual({job.variant.key for job in block}, {"mhl", "mhl-serve", "langgraph", "langgraph-serve"})
+            self.assertEqual(len({(job.concurrency, job.rep) for job in block}), 1)
+
+    def test_langgraph_workers_default_to_the_workload_cpus(self):
+        self.assertEqual(benchmark.parse_args(["--cpus-workload", "1-3"]).langgraph_workers, 3)
+        self.assertEqual(benchmark.parse_args(["--langgraph-workers", "2"]).langgraph_workers, 2)
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            benchmark.parse_args(["--langgraph-workers", "0"])
+
+    def test_offline_includes_it_and_bad_levels_are_refused(self):
+        self.assertIn("concurrency", benchmark.parse_args([]).suites)
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            benchmark.parse_args(["--concurrency", "0,4"])
+
+
+class PsTime(unittest.TestCase):
+    def test_macos_and_linux_formats(self):
+        self.assertAlmostEqual(serve.cputime("0:01.25"), 1.25)
+        self.assertAlmostEqual(serve.cputime("1:02:03.5"), 3723.5)
+        self.assertAlmostEqual(serve.cputime("00:01:02"), 62)
+        self.assertAlmostEqual(serve.cputime("2-00:00:01"), 172801)
+
+
+class FakeMcp(http.server.BaseHTTPRequestHandler):
+    """Answers like `mhl serve mcp --http`: a session on initialize, then tools/call."""
+    protocol_version = "HTTP/1.1"
+    seen = []
+
+    def log_message(self, *_):
+        return
+
+    def do_POST(self):
+        message = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        FakeMcp.seen.append((message["method"], self.headers.get("Mcp-Session-Id")))
+        headers = {}
+        if message["method"] == "initialize":
+            result, headers = {"protocolVersion": serve.PROTOCOL}, {"Mcp-Session-Id": "s-1"}
+        elif message["method"] == "notifications/initialized":
+            self.send_response(202)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        elif message["params"]["arguments"].get("scenario_prompt") == "fail":
+            result = {"isError": True, "content": [{"type": "text", "text": "step Domain failed"}]}
+        else:
+            result = {"isError": False, "content": [], "structuredContent": {"scenario": "alarm"}}
+        body = json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}).encode()
+        self.send_response(200)
+        for key, value in {"Content-Type": "application/json", "Content-Length": str(len(body)), **headers}.items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class McpClient(unittest.TestCase):
+    def test_session_tool_call_and_tool_error(self):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeMcp)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            client = serve.McpClient(server.server_port)
+            client.initialize()
+            self.assertEqual(client.classify({"scenario_prompt": "ok"}), {"scenario": "alarm"})
+            with self.assertRaisesRegex(serve.RequestError, "step Domain failed"):
+                client.classify({"scenario_prompt": "fail"})
+            client.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(FakeMcp.seen[0], ("initialize", None))
+        self.assertTrue(all(session == "s-1" for _, session in FakeMcp.seen[1:]))

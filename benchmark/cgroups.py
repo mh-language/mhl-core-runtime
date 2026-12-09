@@ -86,6 +86,24 @@ class Meter:
         return peak / 1e6, usage / 1000
 
     @staticmethod
+    def sample(path: Path) -> tuple[float, float | None, float]:
+        """(memory now in MB, anonymous memory now in MB, CPU so far in ms) of what runs in path:
+        for a long-lived process (the MCP server), read before and after a measuring window."""
+        current = int((path / "memory.current").read_text().split()[0])
+        anon = None
+        for line in (path / "memory.stat").read_text().splitlines():
+            key, _, value = line.partition(" ")
+            if key == "anon":
+                anon = int(value)
+                break
+        usage = 0
+        for line in (path / "cpu.stat").read_text().splitlines():
+            key, _, value = line.partition(" ")
+            if key == "usage_usec":
+                usage = int(value)
+        return current / 1e6, None if anon is None else anon / 1e6, usage / 1000
+
+    @staticmethod
     def kill(path: Path) -> None:
         """Kills every process left in path: cgroup.kill (Linux 5.14+), else one by one."""
         try:
