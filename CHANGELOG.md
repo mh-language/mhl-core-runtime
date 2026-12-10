@@ -12,6 +12,24 @@ Per-tag release notes are also generated automatically on the
 
 ### Added
 
+- **`mhl cron`: schedule workflows on this machine.** `mhl cron add "0 5 * * *" daily.mh
+  --workflow Daily --input days=7` validates the job the way `mhl run --dry-run` does, prints
+  the expression in words with its next three runs (`"* * * 5 *"` is every minute of May, and
+  says so), records it under `~/.mhl/cron/<id>/` and installs one system entry, `mhl cron tick`,
+  every minute: a `# mhl-cron` line in the user's crontab on Linux, the launchd agent
+  `io.github.mh-language.mhl.cron` on macOS (not Windows yet). The tick starts each due job,
+  detached. A run enters the directory the job was added from and restores the `PATH` of the
+  add, so that directory's `.env` (or `--env-file`), extension lock and relative paths resolve
+  as in the terminal; its state goes to the job's own `state/` (`--state-dir` to change it).
+  `add` refuses a workflow that can `pause` for a human and a broken project extension, and
+  warns on an every-minute expression or an input named like a secret (inputs are stored in
+  plain text). A run still going makes the next firing `skipped`; occurrences missed while the
+  machine was off run once when it is back (`--catch-up skip` drops them); a workflow edited
+  since the add runs flagged `changed` (`--pin` refuses it). Each firing is a `--format jsonl`
+  file (`mhl cron logs <id>`, with the `--resume` command for a failed run); `mhl cron list`
+  shows the next and last run of each job and warns when the scheduler stopped ticking; `mhl
+  cron run <id>` runs a job now and `mhl cron remove <id>` deletes it (the last one removes the
+  system entry). Design: `docs/MHL-CRON.md`.
 - **`limits` declarations: operational limits that can come from the environment.** A
   `limits Polling { iterations: env("MAX_CHECKS", 5)  timeouts: { default: env("CHECK_TIMEOUT",
   30s), deploy: 5m } }` declaration holds a workflow's iteration ceiling and named timeouts, each

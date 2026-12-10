@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Examples — complete MHL programs</title>
-  <meta name="description" content="Seven complete MHL programs: pull-request review, a support desk served over MCP, a refinement loop, a staged release, a SQLite report, a research assistant with tools, and an eval suite. Each is linted, tested and run.">
+  <meta name="description" content="Eight complete MHL programs: pull-request review, a support desk served over MCP, a refinement loop, a staged release, a SQLite report, a research assistant with tools, an eval suite, and a digest scheduled with mhl cron. Each is linted, tested and run.">
   <link rel="canonical" href="https://mh-language.github.io/mhl-core-runtime/examples.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MHL — Meta-Harness Language">
   <meta property="og:title" content="Examples — complete MHL programs">
-  <meta property="og:description" content="Seven complete MHL programs: pull-request review, a support desk served over MCP, a refinement loop, a staged release, a SQLite report, a research assistant with tools, and an eval suite. Each is linted, tested and run.">
+  <meta property="og:description" content="Eight complete MHL programs: pull-request review, a support desk served over MCP, a refinement loop, a staged release, a SQLite report, a research assistant with tools, an eval suite, and a digest scheduled with mhl cron. Each is linted, tested and run.">
   <meta property="og:url" content="https://mh-language.github.io/mhl-core-runtime/examples.html">
   <meta property="og:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -61,15 +61,15 @@
 <section class="page-head">
   <div class="wrap">
     <span class="eyebrow">Examples</span>
-    <h1>Seven complete programs</h1>
+    <h1>Eight complete programs</h1>
     <p class="lead">Each program here does a real job end to end: review a pull request, run a support desk behind MCP, ship a release in phases. Every one passes <code>mhl lint</code> and its own tests, and every output below was captured from a real run, with a stand-in command wherever a model would answer.</p>
-    <div class="pills"><span class="pill green">7 programs · 9 files</span><span class="pill">41 test assertions</span><span class="pill">outputs from real runs</span></div>
+    <div class="pills"><span class="pill green">8 programs · 10 files</span><span class="pill">45 test assertions</span><span class="pill">outputs from real runs</span></div>
   </div>
 </section>
 <div class="wrap doc">
   <nav class="toc" aria-label="Examples on this page">
     <p class="toc-title">On this page</p>
-    <ol><li><a href="#pr-review"><span class="num">01</span>Pull-request review</a></li><li><a href="#support-desk"><span class="num">02</span>Support desk over MCP</a></li><li><a href="#refine"><span class="num">03</span>Refinement loop</a></li><li><a href="#release"><span class="num">04</span>Staged release, three files</a></li><li><a href="#data-report"><span class="num">05</span>Weekly report from SQLite</a></li><li><a href="#research"><span class="num">06</span>Research assistant with tools</a></li><li><a href="#eval"><span class="num">07</span>Evaluating the support desk</a></li><li><a href="#checked"><span class="num">··</span>How these were checked</a></li></ol>
+    <ol><li><a href="#pr-review"><span class="num">01</span>Pull-request review</a></li><li><a href="#support-desk"><span class="num">02</span>Support desk over MCP</a></li><li><a href="#refine"><span class="num">03</span>Refinement loop</a></li><li><a href="#release"><span class="num">04</span>Staged release, three files</a></li><li><a href="#data-report"><span class="num">05</span>Weekly report from SQLite</a></li><li><a href="#research"><span class="num">06</span>Research assistant with tools</a></li><li><a href="#eval"><span class="num">07</span>Evaluating the support desk</a></li><li><a href="#schedule"><span class="num">08</span>Digest on a schedule</a></li><li><a href="#checked"><span class="num">··</span>How these were checked</a></li></ol>
   </nav>
   <div class="content">
 
@@ -1736,11 +1736,179 @@ mhl eval evals/ --baseline main.json --tolerance 0.05   # on a branch: fail on a
 mhl eval evals/ --eval DeskQuality --repeat 1 --cache   # tune scorers without new model calls</code></pre></figure>
 </section>
 
+<section id="schedule">
+<h2><span class="num">08 · mhl cron · limits · complete()</span>Write a digest of the repository every weekday morning</h2>
+<p class="scenario">Every weekday at seven, before standup, you want a short digest of what landed in the repository since the day before. Nobody starts it and nobody watches it run. The workflow reads the git log, asks a model for a summary and writes one Markdown file per day; <code>mhl cron</code> schedules it on your machine. Nothing in the program says when it runs, so it stays a workflow you can also run by hand, test, or serve.</p>
+<div class="pills"><a class="pill" href="Docs-Reference.dc.html#cron"><code>mhl cron add</code></a><a class="pill" href="Docs-Reference.dc.html#limits"><code>limits</code> + <code>env(…)</code></a><a class="pill" href="tour.html#workflows"><code>complete()</code></a><a class="pill" href="tour.html#extensions"><code>cmd.exec</code></a><a class="pill" href="tour.html#prompts"><code>prompt</code></a></div>
+<figure class="code short"><div class="code-head"><span class="file">digest.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="ex-digest.mh" data-env="DIGEST_CMD=echo">// Step ceilings for an unattended run. One that hangs keeps the job's lock,
+// and every firing after it is skipped, so every step gets one.
+limits Morning {
+    timeouts: {
+        default: env("DIGEST_STEP_TIMEOUT", 1m)
+        summarize: env("DIGEST_SUMMARIZE_TIMEOUT", 5m)
+    }
+}
+
+agent Writer {
+    command: env("DIGEST_CMD", "claude")
+    args: ["-p", "${prompt}"]
+}
+
+prompt Brief(commits: string, hours: string) {
+    """
+    Summarize what changed in this repository in the last ${hours} hours,
+    in at most five bullet points, grouped by theme. Name what a reviewer
+    should look at first. Use only these commits:
+    &lt;commits&gt;${commits}&lt;/commits&gt;
+    """
+}
+
+tool Commits {
+    /// One commit per line of `git log --pretty=format:%h%x09%an%x09%s`.
+    parse(text: string): any[] -&gt; text
+        .split("\n")
+        .filter((line) -&gt; line.trim() != "")
+        .map((line) -&gt; line.split("\t"))
+        .map((f) -&gt; {hash: f[0], author: f[1], subject: f[2]})
+
+    markdown(commits: any[]): string -&gt; commits
+        .map((c) -&gt; "- `${c.hash}` ${c.subject} (${c.author})")
+        .join("\n")
+}
+
+/// What changed in this repository since yesterday morning, as a Markdown
+/// digest. Scheduled with `mhl cron`; runnable by hand like any workflow.
+workflow MorningDigest limits Morning {
+    /// How far back to look, in hours.
+    input hours: number = 24
+    /// Folder the digests are written to.
+    input out_dir: string = "digests"
+
+    var commits = []
+    var summary = ""
+    var path = ""
+
+    output: {
+        path: path
+        commits: commits.size()
+    }
+
+    step Collect {
+        var res = cmd.exec([
+            "git", "log", "--no-merges",
+            "--since=${hours} hours ago",
+            "--pretty=format:%h%x09%an%x09%s"
+        ])
+
+        if (res.exit_code != 0) {
+            fail("git log failed: ${res.stderr}")
+        }
+
+        self.commits = Commits.parse(res.stdout)
+
+        // A quiet day ends the run as a success, with no empty digest.
+        if (commits.is_empty()) {
+            log("no commits in the last ${hours} hours")
+            complete()
+        }
+    }
+
+    step Summarize timeout Morning.timeouts.summarize {
+        var listed = Commits.markdown(commits)
+
+        self.summary = Writer
+            .run(prompt: Brief(commits: listed, hours: "${hours}"))
+            .trim()
+    }
+
+    // One file per day: a catch-up run or a second run by hand
+    // replaces the day's digest instead of adding another.
+    step Write {
+        dir.create(out_dir)
+        var day = time.format(time.now(), "yyyy-MM-dd")
+        self.path = fs.join(out_dir, "${day}.md")
+
+        var sections = [
+            "# What changed in the last ${hours} hours",
+            summary,
+            "## Commits",
+            Commits.markdown(commits)
+        ]
+
+        fs.write(path, "${sections.join("\n\n")}\n")
+        log("wrote ${path}")
+    }
+}
+
+test morning_digest {
+    describe parses_git_log {
+        var commits = Commits.parse("a1b2c3d\tAna\tFix the retry loop\n\ne4f5a6b\tBo\tAdd the export endpoint\n")
+
+        are_equal(commits.size(), 2)
+        are_equal(commits[1].author, "Bo")
+        are_equal(commits[1].subject, "Add the export endpoint")
+    }
+
+    describe renders_markdown {
+        var text = Commits.markdown([{hash: "a1b2c3d", author: "Ana", subject: "Fix the retry loop"}])
+
+        are_equal(text, "- `a1b2c3d` Fix the retry loop (Ana)")
+    }
+}</code></pre></figure>
+<h3>What to notice</h3><ul><li>The schedule lives outside the program. <code>mhl cron add</code> validates the job the way <code>mhl run --dry-run</code> does, shows the expression in words with its next three runs, and installs one entry that the system runs every minute (a crontab line on Linux, a launchd agent on macOS).</li><li>A scheduled run enters the directory the job was added from. That directory's <code>.env</code>, extension lock and relative paths resolve as they do in your terminal, so <code>git log</code> reads this repository and <code>digests/</code> lands in it.</li><li>Every step has a ceiling. The <code>limits</code> policy gives each step one minute and <code>Summarize</code> five; the project's <code>.env</code> raises that to eight minutes without touching the program. A run that hangs keeps the job's lock, and every firing after it would be <code>skipped</code>.</li><li><code>complete()</code> ends a quiet day as a success, so <code>mhl cron list</code> does not report a failure when nothing was committed, and no empty digest is written.</li><li>The digest is one file per day. A run that catches up after the laptop was closed, or a second run by hand, replaces it instead of adding another.</li><li>There is no <code>pause</code>: with nobody to answer, <code>mhl cron add</code> refuses a workflow that can stop for a human.</li><li>Prompt arguments are text, so <code>hours</code> is passed as <code>"${hours}"</code>.</li></ul>
+<h3>Run it</h3>
+<p>Schedule the digest from the repository, then try it at once with <code>mhl cron run</code>, which runs the job the way the scheduler will.</p>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ cat .env
+DIGEST_SUMMARIZE_TIMEOUT=8m
+$ mhl cron add "0 7 * * 1-5" digest.mh --name morning-digest
+scheduled morning-digest: MorningDigest from /Users/me/work/api/digest.mh
+  when:   at 07:00, on Monday through Friday (local time)
+  next:   2026-12-11 07:00, 2026-12-14 07:00, 2026-12-15 07:00
+  runs in /Users/me/work/api, state in /Users/me/.mhl/cron/morning-digest/state
+the scheduler is installed (launchd)
+try it now: mhl cron run morning-digest
+$ DIGEST_CMD=echo mhl cron run morning-digest
+morning-digest: started 2026-12-10 09:29:21 (by hand), mhl v3.6.0-2-g33844de-dirty
+  | session: b871a0b8a5fc89b6f16140dc002213fe
+MorningDigest, session b871a0b8a5fc89b6f16140dc002213fe
+  | step: Collect
+step Collect: ok (5ms)
+  | step: Summarize
+step Summarize: ok (1ms)
+  | step: Write
+  | wrote digests/2026-12-10.md
+step Write: ok (0s)
+result: ok
+$ mhl cron list
+ID              WORKFLOW                 WHEN         NEXT              LAST
+morning-digest  digest.mh:MorningDigest  0 7 * * 1-5  2026-12-11 07:00  ok 2026-12-10 09:29 (0s)
+scheduler: launchd, no tick yet
+$ sed -n "/^## Commits/,\$p" digests/*.md
+## Commits
+
+- `3767a17` Bump the Postgres driver to 1.14 (Caio)
+- `669f337` Fix the pagination cursor in /orders (Ana)
+- `8658e7b` Retry the export upload on 503 (Bo)
+- `2724be2` Add the morning digest workflow (Ana)</code></pre></figure>
+<p><code>mhl cron logs morning-digest</code> shows the latest firing the same way, with the <code>--resume</code> command when it failed. The expression is the part to read twice: a <code>*</code> in the minute field means every minute, and <code>add</code> says so.</p>
+<figure class="code term"><div class="code-head"><span class="tag">a schedule that reads like seven o'clock</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ mhl cron add "* 7 * * 1-5" digest.mh
+warning: the minute field is "*": this runs every minute while the other fields match
+scheduled 819b8e: MorningDigest from /Users/me/work/api/digest.mh
+  when:   every minute during hour 7, on Monday through Friday (local time)
+  next:   2026-12-11 07:00, 2026-12-11 07:01, 2026-12-11 07:02
+  runs in /Users/me/work/api, state in /Users/me/.mhl/cron/819b8e/state
+the scheduler is installed (launchd)
+try it now: mhl cron run 819b8e
+$ mhl cron remove 819b8e
+removed 819b8e</code></pre></figure>
+</section>
+
 <section id="checked">
 <h2><span class="num">How these were checked</span>Every program here runs</h2>
 <p>Each program on this page is a <code>data-example</code> block that <code>examples.test.cjs</code> extracts, lints with <code>mhl lint</code>, and, when it declares a <code>test</code>, runs with <code>mhl test</code>. The test swaps each model CLI for <code>echo</code> or <code>true</code> through the variables the agents read, which is the same technique the programs' own tests rely on.</p>
 <figure class="code term"><div class="code-head"><span class="tag">from the repository root</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ MHL_BIN=/abs/path/to/mhl node --test docs/site/examples.test.cjs</code></pre></figure>
 <p>The outputs were captured on December 8, 2026, from a build of the runtime at the 3.5.1 line, with the stand-in commands shown beside each run. Session ids, run ids and times are whatever those runs produced; lines cut for length end in <code>…</code>.</p>
+<p>The scheduled digest was captured on December 10, 2026, on macOS, from a build of <code>main</code> after 3.6.0. <code>launchctl</code> was a stand-in, so the capture left no agent installed, and the home directory is shown as <code>/Users/me</code>.</p>
 <ul>
   <li>Programs that use an official package (<code>mhl.data.sqlite</code>, <code>mhl.model.anthropic</code>, <code>mhl.mcp</code>) were linted and run with the package installed. Without it, <code>mhl lint</code> warns and names the install command.</li>
   <li>Want to run them in the browser? The <a class="link" href="playground-en.html">playground</a> has smaller versions of most of these patterns.</li>

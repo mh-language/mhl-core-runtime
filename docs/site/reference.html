@@ -124,7 +124,7 @@
       <tr><td class="nowrap">alias</td><td><code>workflow Quick = Review with { depth: 1 }</code></td><td>Publishes the same flow with some inputs bound. May carry its own <code>///</code> description.</td></tr>
       <tr><td class="nowrap"><code>type</code></td><td><code>type Finding = { file: string, line?: number }</code></td><td>A name for a type expression. Aliases may reference aliases; cycles are an error.</td></tr>
       <tr><td class="nowrap"><code>enum</code></td><td><code>enum Level { Low, High }</code></td><td>A closed set of tagged values. <code>Level.parse("Low")</code>, <code>Level.values()</code>.</td></tr>
-      <tr><td class="nowrap"><code>limits</code></td><td><code>limits Name { iterations: env("N", 5)  timeouts: { default: 30s, deploy: 5m } }</code></td><td>Operational limits, each a literal or <code>env("NAME", default)</code>, read once per run. Applied with a <code>limits Name</code> header clause; a literal <code>max</code> / <code>timeout</code> wins over it.</td></tr>
+      <tr><td class="nowrap"><code>limits</code></td><td><code>limits Name { iterations: env("N", 5)  timeouts: { default: 30s, deploy: 5m } }</code></td><td>Operational limits, each a literal or <code>env("NAME", default)</code>, read once per run. Applied with a <code>limits Name</code> header clause; a literal <code>max</code> / <code>timeout</code> wins over it. See <a class="link" href="Docs-Reference.dc.html#limits">limits</a>.</td></tr>
       <tr><td class="nowrap"><code>test</code></td><td><code>test name { describe case { … } }</code></td><td>Hermetic checks run by <code>mhl test</code>.</td></tr>
       <tr><td class="nowrap"><code>eval</code></td><td><code>eval Name { workflow: W cases: … score: {…} }</code></td><td>A scored measurement over cases, run only by <code>mhl eval</code>.</td></tr>
     </tbody>
@@ -139,12 +139,12 @@
       <tr><td><code>partial</code></td><td>pipeline, workflow</td><td>One fragment of a workflow split across files. Exactly one <code>entry step</code> or <code>entry route</code> across all fragments.</td></tr>
       <tr><td><code>loop</code></td><td>pipeline, workflow</td><td>Repeats the steps after the last one. Ends on <code>break</code> or at <code>max N</code>.</td></tr>
       <tr><td><code>max N</code></td><td>loop header</td><td><code>loop workflow Poll max 5 { … }</code>: iteration ceiling, a positive integer.</td></tr>
-      <tr><td><code>limits Name</code></td><td>pipeline, workflow header</td><td><code>loop workflow Poll limits Polling { … }</code>: the policy's <code>iterations</code> cap a loop, its <code>timeouts.default</code> every step without a timeout of its own.</td></tr>
+      <tr><td><code>limits Name</code></td><td>pipeline, workflow header</td><td><code>loop workflow Poll limits Polling { … }</code>: the policy's <code>iterations</code> cap a loop, its <code>timeouts.default</code> every step without a timeout of its own. See <a class="link" href="Docs-Reference.dc.html#limits">limits</a>.</td></tr>
       <tr><td><code>stage Name</code></td><td>partial header</td><td><code>partial workflow Story stage Review { … }</code>: names the fragment's phase.</td></tr>
       <tr><td><code>entry</code></td><td>step (in a partial), route</td><td>Where the run starts. <code>entry route</code> dispatches on an input of the same name.</td></tr>
     </tbody>
   </table></div>
-  <p class="small"><a class="link" href="Docs-Reference.dc.html#program">Details: programs and modules</a></p>
+  <p class="small"><a class="link" href="Docs-Reference.dc.html#program">Details: programs and modules</a> · <a class="link" href="Docs-Reference.dc.html#limits">limits</a></p>
 </section>
 
 <!-- ================= LEXICAL ================= -->
@@ -355,7 +355,7 @@ test syntax_at_a_glance {
   <div class="table-wrap"><table>
     <thead><tr><th>Form</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>step Name [timeout 5m] { … }</code></td><td>The unit of progress, checkpoint and resume. The timeout covers the whole step, every call and retry, and aborts calls in flight (error kind <code>timeout</code>). <code>timeout Policy.timeouts.name</code> takes the value from a <code>limits</code> declaration.</td></tr>
+      <tr><td><code>step Name [timeout 5m] { … }</code></td><td>The unit of progress, checkpoint and resume. The timeout covers the whole step, every call and retry, and aborts calls in flight (error kind <code>timeout</code>). <code>timeout Policy.timeouts.name</code> takes the value from a <a class="link" href="Docs-Reference.dc.html#limits"><code>limits</code> declaration</a>.</td></tr>
       <tr><td><code>entry step Name { … }</code></td><td>Start of a <code>partial</code> workflow. Rejected elsewhere.</td></tr>
       <tr><td><code>parallel Name [timeout 2m] { var a = …  step A {…}  step B {…}  merge (b) {…} }</code></td><td>Runs its steps at once on copies of the pipeline vars, merged at the barrier. Group vars are fresh each time the group starts and gone after it. Two branches writing one var differently fail the group unless <code>merge</code> assigns it. <code>goto</code> and <code>break</code> are not allowed inside a branch.</td></tr>
       <tr><td><code>merge { … }</code> · <code>merge (branches) { … }</code></td><td>Runs once after every branch; <code>branches.&lt;Step&gt;.&lt;var&gt;</code> is what each branch left. May end with <code>goto</code> or <code>complete()</code>; <code>break</code> and <code>pause()</code> are refused.</td></tr>
@@ -686,11 +686,12 @@ wait hs timeout 90s collect         // all, never raising: read .ok .result .err
       <tr><td><code>mhl serve a2a [dir]</code></td><td><code>--addr</code> (127.0.0.1:8710) · <code>--token</code> · <code>--principal-header</code></td><td>Each workflow as an A2A skill.</td></tr>
       <tr><td><code>mhl pack &lt;dir&gt; -o &lt;file&gt;</code></td><td><code>--new-key</code></td><td>Seals a folder into an encrypted pack served from memory; key in <code>MHL_SERVE_WORKFLOWS_KEY</code>.</td></tr>
       <tr><td><code>mhl extension &lt;sub&gt;</code></td><td><code>list</code> · <code>doctor</code> · <code>init &lt;dir&gt;</code> · <code>test &lt;dir&gt;</code> · <code>package &lt;dir&gt;</code> · <code>install &lt;src&gt; [--allow-unofficial]</code> · <code>bundle &lt;pin.json&gt; --out &lt;dir&gt;</code></td><td>Installs and pins packages under <code>.mhl/extensions</code> (an id, a git remote, an archive URL or a directory), checks them, and scaffolds new ones.</td></tr>
+      <tr><td><code>mhl cron &lt;sub&gt;</code></td><td><code>add &lt;expr&gt; &lt;file.mh&gt;</code> · <code>list</code> · <code>run &lt;id&gt;</code> · <code>logs &lt;id&gt;</code> · <code>remove &lt;id&gt;</code></td><td>Schedules workflows on this machine (crontab on Linux, launchd on macOS); a job runs as if typed in the directory it was added from.</td></tr>
       <tr><td><code>mhl version</code></td><td><code>--version</code> · <code>-v</code></td><td>Prints the version.</td></tr>
     </tbody>
   </table></div>
   <p><code>run</code>, <code>test</code> and <code>eval</code> load <code>./.env</code> first (or each <code>--env-file</code> instead); a variable already set always wins.</p>
-  <p class="small"><a class="link" href="Docs-Reference.dc.html#cli">Details: CLI</a> · <a class="link" href="Docs-Servers.dc.html">Serving guide</a></p>
+  <p class="small"><a class="link" href="Docs-Reference.dc.html#cli">Details: CLI</a> · <a class="link" href="Docs-Reference.dc.html#cron">Scheduling</a> · <a class="link" href="Docs-Servers.dc.html">Serving guide</a></p>
 </section>
 
 <!-- ================= ENV ================= -->

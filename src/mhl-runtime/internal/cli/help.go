@@ -38,6 +38,7 @@ Commands:
   serve <mcp|a2a> [flags]    Expose workflows as MCP tools or A2A skills
   pack <dir> -o <file>       Seal a workflow directory into an encrypted pack
   extension <subcommand>     Manage extensions: list, doctor, init, test, package, install
+  cron <subcommand>          Schedule workflows on this machine: add, list, run, logs, remove
   version                    Print the mhl version
   help                       Show this help (aliases: -h, --help)
 
@@ -59,6 +60,7 @@ Examples:
   mhl test ./sample/features
   mhl eval ./evals --baseline main.json -o report.json
   mhl serve mcp --http --addr :8080 ./workflows
+  mhl cron add "0 5 * * *" daily.mh --input days=7
 
 Language reference: https://mh-language.github.io/mhl-core-runtime/reference.html
 `
@@ -105,6 +107,48 @@ func helpPath(args []string) string {
 // subcommand, keyed by the command path helpPath produces. Hand-maintained
 // alongside the argument parsing in cli.go / serve.go / extension.go.
 var commandHelp = map[string]string{
+	"cron": `mhl cron <subcommand> [args]
+
+Schedule workflows on this machine (Linux: the user's crontab; macOS: a
+launchd agent; not Windows yet). The system runs one entry, ` + "`mhl cron tick`" + `,
+every minute; it starts each due job. A job runs as if ` + "`mhl run`" + ` were typed
+in the directory it was added from: that directory's .env (or the
+--env-file given), extension lock and relative paths, the PATH of the add.
+Jobs live in ~/.mhl/cron/<id>/: job.json, one runs/*.jsonl per firing (the
+--format jsonl stream), and state/, the run's state dir by default.
+
+Subcommands:
+  add <expr> <file.mh> [flags]
+                   Validate like ` + "`mhl run --dry-run`" + `, record the job, install
+                   the scheduler. <expr> is five fields (minute hour
+                   day-of-month month day-of-week) or @hourly/@daily/@weekly/
+                   @monthly/@yearly; it is shown in words, with the next runs.
+                   Refuses a workflow that can pause for a human.
+      --workflow <name>     The workflow to run (default: the first)
+      --input key=value     Bind an input (repeatable; stored in plain text)
+      --env-file <path>     Env file to load (repeatable; default: the dir's .env)
+      --name <id>           Name the job (default: a random id)
+      --replace             Replace the job --name names, keeping its runs
+      --state-dir <dir>     Root of the run's .mhl/state (default: the job's state/)
+      --catch-up once|skip  Run a missed occurrence once when the machine is
+                            back (default), or skip it
+      --pin                 Refuse to run once the workflow's definition changed
+      --no-install          Record the job, print the scheduler entry, install nothing
+  list [--format text|json]
+                   Every job: schedule, next run, last result; the scheduler
+  run <id>         Run a job now, the way the scheduler would
+  logs <id> [--format text|jsonl]
+                   The latest firing, with a resume command if it failed
+  remove <id>      Delete a job, its runs and its state (aliases: rm, del);
+                   with the last job, the scheduler entry too
+  tick             What the system runs every minute (not for direct use)
+
+Examples:
+  mhl cron add "0 5 * * *" daily.mh --workflow Daily --input days=7
+  mhl cron add "*/15 9-18 * * 1-5" poll.mh --name poll --env-file prod.env
+  mhl cron list
+  mhl cron logs poll
+`,
 	"init": `mhl init [dir]
 
 Scaffold a new project in dir (default "."):

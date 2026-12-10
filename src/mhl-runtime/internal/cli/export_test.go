@@ -1,6 +1,12 @@
 package cli
 
-import "sort"
+import (
+	"io"
+	"sort"
+	"time"
+
+	"github.com/mh-language/mhl-core-runtime/internal/features/cron"
+)
 
 // SetOfficialList swaps the official package list `mhl extension install
 // <id>` reads (internal/extension/official) for list, so a test in cli_test
@@ -20,4 +26,18 @@ func SetOfficialList(list map[string]string) func() {
 		return ids
 	}
 	return func() { officialSource, officialIDs = prevSource, prevIDs }
+}
+
+// SetCron swaps `mhl cron`'s scheduler backend and clock for a test, and
+// makes a tick run each due job in-process, synchronously, instead of
+// spawning a detached `mhl cron run`. It returns the restore.
+func SetCron(b cron.Backend, now func() time.Time) func() {
+	prevBackend, prevNow, prevSpawn := cronBackend, cronNow, cronSpawn
+	cronBackend = func() (cron.Backend, error) { return b, nil }
+	cronNow = now
+	cronSpawn = func(_ *cron.Registry, id string, scheduled time.Time) error {
+		_ = runCron([]string{"run", id, "--scheduled", scheduled.Format(time.RFC3339)}, io.Discard)
+		return nil
+	}
+	return func() { cronBackend, cronNow, cronSpawn = prevBackend, prevNow, prevSpawn }
 }

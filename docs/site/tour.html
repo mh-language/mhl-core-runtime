@@ -1148,7 +1148,66 @@ loop "PollBuild" ran 3 iteration(s), stopped: break
     <li>A loop with neither <code>max</code> nor a <code>break</code> never stops, and lint warns about it. The older <code>repeat: { … }</code> block is deprecated.</li>
     <li><code>Name.run</code> in a test refuses a loop: test its steps' tool methods, and run the loop end to end with <code>mhl run</code>.</li>
   </ul>
-  <p class="try"><a href="playground-en.html#loop-max">Playground: execution limits</a><a href="playground-en.html#loop-condicao">Playground: loop until a condition</a><a href="Docs-Reference.dc.html#bounded-loop">Reference: loops</a></p>
+  <h3>Limits from a policy</h3>
+  <p>When a ceiling or a timeout should change per deployment, write it in a <code>limits</code> declaration instead. Each value keeps its default in the code, and <code>env("NAME", default)</code> lets a variable override it. <code>limits Polling</code> in the header applies the policy.</p>
+<figure class="code"><div class="code-head"><span class="file">poll.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-limits.mh">/// The same poll, its limits read from the environment.
+limits Polling {
+    iterations: env("MAX_CHECKS", 5)
+
+    timeouts: {
+        default: env("CHECK_TIMEOUT", 30s)
+    }
+}
+
+loop workflow PollBuild limits Polling {
+    mem checks = 0
+    var status = ""
+
+    output: { checks: checks, status: status }
+
+    step Check {
+        self.checks += 1
+        self.status = if (checks &gt;= 3) "done" else "pending"
+    }
+
+    step Decide {
+        log("check ${checks}: ${status}")
+
+        if (status == "done") {
+            break "build finished"
+        }
+    }
+}</code></pre></figure>
+<figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ MAX_CHECKS=2 mhl run poll.mh
+session: e18a76a9b42d8964b311b7344cce4fb5
+step: Check
+step: Decide
+check 1: pending
+step: Check
+step: Decide
+check 2: pending
+loop "PollBuild" ran 2 iteration(s), stopped: max_iterations
+
+$ CHECK_TIMEOUT=10s mhl run poll.mh --dry-run
+loop workflow PollBuild  (poll.mh)
+  steps (2):
+     1. Check  (timeout 10s)
+     2. Decide  (timeout 10s)
+  checkpoint: enabled (per_step, ttl 30d)
+  max iterations: 5
+  limits Polling:
+    max iterations 5             Polling.iterations (MAX_CHECKS unset, default)
+    Check: timeout 10s           Polling.timeouts.default (CHECK_TIMEOUT)
+    Decide: timeout 10s          Polling.timeouts.default (CHECK_TIMEOUT)
+  output: explicit projection declared
+dry-run: validated parse, imports, lint and the input contract (names and declared value types), and projected the static step plan. No step ran, no agent or tool was called, and any branching that depends on a step's output is not evaluated.</code></pre></figure>
+  <ul>
+    <li><code>iterations</code> caps the loop, like <code>max</code>. <code>timeouts.default</code> covers every step without a <code>timeout</code> of its own, and <code>timeout Polling.timeouts.&lt;name&gt;</code> on a step names another entry.</li>
+    <li>A literal always wins: <code>max 3</code> in the header or <code>timeout 10m</code> on a step overrides the policy.</li>
+    <li>The environment is read once per run, before the first step. A value that isn't a positive whole number or duration (<code>MAX_CHECKS=two</code>) fails the run there. It never falls back to the default.</li>
+    <li><code>--dry-run</code> shows where each value came from. <code>mhl lint</code> and the editor never read the environment.</li>
+  </ul>
+  <p class="try"><a href="playground-en.html#loop-max">Playground: execution limits</a><a href="playground-en.html#loop-condicao">Playground: loop until a condition</a><a href="Docs-Reference.dc.html#bounded-loop">Reference: loops</a><a href="Docs-Reference.dc.html#limits">Reference: limits</a></p>
 </section>
 
 <!-- ===================================================== 12 -->

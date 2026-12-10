@@ -20,7 +20,7 @@ func TestHelpCommandAndAliasesListEveryCommand(t *testing.T) {
 		got := buf.String()
 		for _, want := range []string{
 			"Meta-Harness Language",
-			"init", "run", "test", "lint", "lsp", "serve", "pack", "extension", "version",
+			"init", "run", "test", "lint", "lsp", "serve", "pack", "extension", "cron", "version",
 			"--dry-run", "--resume",
 		} {
 			if !strings.Contains(got, want) {
@@ -50,6 +50,8 @@ func TestPerCommandHelp(t *testing.T) {
 		{[]string{"pack", "./workflows", "--help"}, "mhl pack <dir> -o <file>"},
 		{[]string{"extension", "-h"}, "mhl extension <subcommand>"},
 		{[]string{"extension", "install", "--help"}, "mhl extension <subcommand>"},
+		{[]string{"cron", "-h"}, "mhl cron <subcommand>"},
+		{[]string{"cron", "add", "--help"}, "--catch-up once|skip"},
 	}
 	for _, tc := range cases {
 		var buf bytes.Buffer
