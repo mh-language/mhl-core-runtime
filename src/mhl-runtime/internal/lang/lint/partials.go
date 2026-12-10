@@ -108,7 +108,7 @@ func mergePartialGroup(file, name, kind string, frags []*ast.Pipeline) (*ast.Pip
 	out := &ast.Pipeline{Pos: frags[0].Pos, Partial: true, Kind: kind, Name: name}
 	var findings []Finding
 
-	loopSet, maxSet := false, false
+	loopSet, maxSet, limitsSet := false, false, false
 	entries := 0
 	for _, f := range frags {
 		if f.Internal {
@@ -129,6 +129,14 @@ func mergePartialGroup(file, name, kind string, frags []*ast.Pipeline) (*ast.Pip
 			}
 			maxSet = true
 			out.Max = f.Max
+		}
+		if f.Limits != "" {
+			if limitsSet {
+				findings = append(findings, Finding{File: fileAt(file, f.Pos), Line: f.Pos.Line, Column: f.Pos.Column,
+					Message: fmt.Sprintf("partial %s %q: `limits` is declared on more than one fragment", kind, name)})
+			}
+			limitsSet = true
+			out.Limits = f.Limits
 		}
 		if f.Param != nil || f.Returns != nil {
 			if out.Param != nil || out.Returns != nil {

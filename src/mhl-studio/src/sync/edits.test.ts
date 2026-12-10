@@ -130,6 +130,25 @@ describe.skipIf(!MHL)("edits round-trip through mhl graph", () => {
     expect(() => setTimeoutClause(d, "Orders", "Ship", "5 minutes")).toThrow(EditError);
   });
 
+  it("replaces and clears a timeout that names a limits declaration's value", () => {
+    const src = `limits Polling {
+    timeouts: { deploy: 5m }
+}
+
+workflow Ship {
+    step Deploy timeout Polling.timeouts.deploy {
+        log("deploy")
+    }
+}
+`;
+    const d = new Doc(src, graphOf(src));
+    expect(d.workflow("Ship").nodes[0].timeout).toBe("Polling.timeouts.deploy");
+    let out = apply(d, setTimeoutClause(d, "Ship", "Deploy", "30s"));
+    expect(out.src).toContain("    step Deploy timeout 30s {");
+    out = apply(d, setTimeoutClause(d, "Ship", "Deploy", ""));
+    expect(out.src).toContain("    step Deploy {");
+  });
+
   it("connects steps with goto, complete() and fail()", () => {
     const d = doc();
     let out = apply(d, connect(d, "Orders", "Ship", "Intake"));

@@ -154,8 +154,15 @@ type Pipeline struct {
 	StopWhen     *ast.Expr
 	// MaxIterations is the loop's hard iteration ceiling, from either the
 	// `max <N>` header clause or a `repeat { max_iterations: N }` block (the
-	// block wins if both are written — a lint finding). Zero means no ceiling.
+	// block wins if both are written — a lint finding), else from the
+	// `limits` policy's `iterations` (applyLimits). Zero means no ceiling.
 	MaxIterations int
+	// Limits names the `limits` declaration the header applies (`limits
+	// Polling`), "" without one. LimitSources lists every value a `limits`
+	// declaration gave StepTimeouts / MaxIterations, in declaration order —
+	// nil when none did (applyLimits).
+	Limits       string
+	LimitSources []LimitSource
 	// InstanceID is not derived from the AST at all — PipelineFromAST never
 	// sets it. It's a runtime-only field LoopRunner.Run fills in (resolved
 	// or freshly generated from its own LoopCheckpoint, see loop.go) right
@@ -607,7 +614,11 @@ func FindPipeline(prog *ast.Program, name string) (Pipeline, error) {
 			if err := checkBlockLimits(d.Pipeline); err != nil {
 				return Pipeline{}, err
 			}
-			return PipelineFromAST(d.Pipeline, aliases, prog), nil
+			out := PipelineFromAST(d.Pipeline, aliases, prog)
+			if err := applyLimits(d.Pipeline, prog, &out); err != nil {
+				return Pipeline{}, err
+			}
+			return out, nil
 		}
 	}
 	if name == "" {

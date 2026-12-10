@@ -207,6 +207,8 @@ export interface Workflow {
   merged?: boolean;
   internal?: boolean;
   max?: string;
+  /** The `limits <Policy>` header clause: a `limits` declaration whose iterations / timeouts.default apply. */
+  limits?: string;
   description?: string;
   /** The `///` block above the declaration (the description's source); absent when there is none. */
   docSpan?: Span;

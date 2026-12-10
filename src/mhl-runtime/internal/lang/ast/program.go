@@ -50,6 +50,7 @@ type Declaration struct {
 	Enum       *Enum          `parser:"| @@"`
 	Schema     *Schema        `parser:"| @@" digest:"omitzero"`
 	Eval       *Eval          `parser:"| @@" digest:"omitzero"`
+	Limits     *Limits        `parser:"| @@" digest:"omitzero"`
 	Test       *Test          `parser:"| @@ )"`
 }
 

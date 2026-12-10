@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Highlights `limits` declarations and the `limits <Policy>` header clause.
+
 ## 0.23.0
 
 ### Added

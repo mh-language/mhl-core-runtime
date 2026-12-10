@@ -113,6 +113,8 @@ func declHover(path, text string, s symbol) *hover {
 		}
 	case symSchema:
 		parts = append(parts, "Value: `{content: string, path: string}` — the JSON text, and the file's absolute path.")
+	case symLimits:
+		parts = append(parts, "A limits policy: a workflow applies it with `limits "+s.Name+"` (its `iterations` and `timeouts.default`); a step names one of its timeouts with `timeout "+s.Name+".timeouts.<name>`.")
 	case symAgent, symMemory:
 		if len(s.Methods) > 0 {
 			parts = append(parts, "Methods: "+backtickJoin(s.Methods))

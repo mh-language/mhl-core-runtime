@@ -136,6 +136,7 @@ func printDryRunText(out io.Writer, ins *execsvc.Inspection, warnings []string) 
 	if ins.Loop && ins.MaxIterations > 0 {
 		fmt.Fprintf(out, "  max iterations: %d\n", ins.MaxIterations)
 	}
+	printDryRunLimits(out, ins)
 	if ins.HasOutputProjection {
 		fmt.Fprintln(out, "  output: explicit projection declared")
 	}
@@ -159,4 +160,32 @@ func printDryRunText(out io.Writer, ins *execsvc.Inspection, warnings []string) 
 		}
 	}
 	fmt.Fprintln(out, dryRunScope)
+}
+
+// printDryRunLimits lists the values `limits` declarations gave the plan,
+// each with its source — nothing at all for a pipeline that uses none.
+func printDryRunLimits(out io.Writer, ins *execsvc.Inspection) {
+	if ins.Limits == "" && len(ins.LimitSources) == 0 {
+		return
+	}
+	head := "  limits:"
+	if ins.Limits != "" {
+		head = "  limits " + ins.Limits + ":"
+	}
+	fmt.Fprintln(out, head)
+	if len(ins.LimitSources) == 0 {
+		fmt.Fprintln(out, "    (no value used: every step and the ceiling are written literally)")
+		return
+	}
+	for _, src := range ins.LimitSources {
+		what := fmt.Sprintf("max iterations %d", ins.MaxIterations)
+		if src.Limit == "timeout" {
+			what = fmt.Sprintf("%s: timeout %s", src.Target, ins.StepTimeouts[src.Target])
+		}
+		from := src.Ref
+		if src.From != "" {
+			from += " (" + src.From + ")"
+		}
+		fmt.Fprintf(out, "    %-28s %s\n", what, from)
+	}
 }

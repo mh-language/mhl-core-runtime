@@ -104,7 +104,7 @@ func definitionAt(path, text string, pos position, cache *refCache) []location {
 // recoverable. extDeclLocRe is its `extension <kind> <Name>` counterpart
 // (two identifiers), capturing the name in group 1.
 var (
-	declLocRe    = regexp.MustCompile(`(?m)^[ \t]*(?:export[ \t]+)?(?:internal[ \t]+)?(?:partial[ \t]+)?(?:loop[ \t]+)?(agent|router|memory|tool|prompt|pipeline|workflow|type|enum|extensible|schema)[ \t]+([A-Za-z_][A-Za-z0-9_]*)`)
+	declLocRe    = regexp.MustCompile(`(?m)^[ \t]*(?:export[ \t]+)?(?:internal[ \t]+)?(?:partial[ \t]+)?(?:loop[ \t]+)?(agent|router|memory|tool|prompt|pipeline|workflow|type|enum|extensible|schema|limits)[ \t]+([A-Za-z_][A-Za-z0-9_]*)`)
 	extDeclLocRe = regexp.MustCompile(`(?m)^[ \t]*(?:export[ \t]+)?extension[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]+([A-Za-z_][A-Za-z0-9_]*)`)
 )
 
@@ -463,6 +463,8 @@ func declKind(keyword string) symbolKind {
 		return symSchema
 	case "extensible":
 		return symExtensible
+	case "limits":
+		return symLimits
 	default: // "type"
 		return symType
 	}

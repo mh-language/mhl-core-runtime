@@ -68,6 +68,8 @@ func declaredNameExists(prog *ast.Program, name string) bool {
 			return true
 		case decl.Enum != nil && decl.Enum.Name == name:
 			return true
+		case decl.Limits != nil && decl.Limits.Name == name:
+			return true
 		case decl.Extensible != nil && decl.Extensible.Kind == name:
 			return true
 		}

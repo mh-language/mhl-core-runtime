@@ -230,6 +230,51 @@ loop workflow PollBuild max 5 {
   result's `terminal_reason` tells them apart: `"break"` (with `break_reason`) or
   `"max_iterations"`. Check it if the outcome matters.
 
+### Limits from a policy
+
+When a ceiling or a timeout must change per environment without editing the program,
+declare a `limits` policy instead of the literal clauses:
+
+```mh
+limits Polling {
+    iterations: env("MAX_CHECKS", 5)
+
+    timeouts: {
+        default: env("CHECK_TIMEOUT", 30s)
+        deploy:  env("DEPLOY_TIMEOUT", 5m)
+    }
+}
+
+loop workflow PollBuild limits Polling {
+    mem checks = 0
+
+    step Check {
+        checks = checks + 1
+        if (checks >= 3) {
+            break "build done"
+        }
+    }
+}
+
+workflow Release limits Polling {
+    step Build timeout 10m { log.info("build") }
+    step Deploy timeout Polling.timeouts.deploy { log.info("deploy") }
+}
+```
+
+- `limits Polling` in the header applies the policy: `iterations` is a `loop`'s
+  ceiling (ignored without `loop`), `timeouts.default` caps every step without a
+  `timeout` of its own, parallel branches included (not the group's barrier).
+- `timeout Polling.timeouts.deploy` names one entry; only `timeouts.<name>` can be named.
+- A literal wins: `max 3` in the header, `timeout 10m` on a step. Keep `max N` and
+  `timeout <dur>` when the value is fixed; reach for `limits` only for values that vary.
+- Each value is a literal or `env("NAME", default)` with literal arguments; nothing
+  computed (lint error). A variable that is set but invalid fails the run before any
+  step runs; it never falls back to the default. `mhl run --dry-run` shows each value's
+  source.
+- The clause goes after `max` and before a fragment's `stage`:
+  `loop workflow W max 3 limits Polling stage S { ... }`.
+
 ## Concurrency
 
 | Need | Use |

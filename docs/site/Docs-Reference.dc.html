@@ -770,6 +770,54 @@ mhl run count-to.mh --input target=5 --format json</code></pre>
 
 <details class="doc-note"><summary id="loop-terminal-reasons-and-legacy-syntax">Loop terminal reasons and legacy syntax</summary><p>A loop repeats its body until a step runs <code>break "reason"</code> or until the <code>max &lt;N&gt;</code> header clause's ceiling — <code>loop workflow Refine max 3 { … }</code>. <code>break</code> ends the whole loop (<code>terminal_reason: "break"</code>, its reason in <code>break_reason</code>); reaching the ceiling gives <code>terminal_reason: "max_iterations"</code>. Both are clean stops that fire <code>session_end</code>. <code>complete()</code> does <strong>not</strong> end a loop: inside one it only ends the current iteration, and the next starts. A loop with neither <code>max N</code> nor any <code>break</code> never stops on its own, and <code>mhl lint</code> warns on it. The word <code>max</code> is reserved only in that position (after the declaration name), so a pipeline may still be <em>named</em> <code>max</code>; <code>max</code> without the leading <code>loop</code> keyword is flagged as inert. The old <code>repeat: { stop_when, max_iterations }</code> block is <em>deprecated</em> (a <code>mhl lint</code> warning) but still honoured — its <code>max_iterations</code> only as a positive integer literal: a computed value is an error at <code>mhl lint</code> and <code>mhl run</code> alike, since it would leave the loop with no ceiling. Move <code>max_iterations</code> into the header and the <code>stop_when</code> condition into a step as <code>if (…) break</code>.</p></details>
 
+<h3 id="limits" data-search="limites teto timeout ambiente variável env política limits iterations timeouts default">Take limits from a policy</h3>
+
+<p>A <code>limits</code> declaration writes a workflow's operational limits once, each with a default in the code and, optionally, an environment variable that overrides it per deployment. It is an alternative to <code>max N</code> and <code>timeout &lt;duration&gt;</code>, which keep working unchanged.</p>
+
+<pre class="code-block"><code class="language-mhl" data-example="limits.mh">limits Polling {
+    iterations: env("MAX_CHECKS", 5)
+
+    timeouts: {
+        default: env("CHECK_TIMEOUT", 30s)
+        deploy:  env("DEPLOY_TIMEOUT", 5m)
+        smoke:   2m
+    }
+}
+
+loop workflow PollBuild limits Polling {
+    mem checks = 0
+
+    step Check {
+        checks += 1
+        if (checks &gt;= 3) break "build done"
+    }
+}
+
+workflow Release limits Polling {
+    step Build timeout 10m { log.info("build") }
+
+    parallel Smoke timeout Polling.timeouts.smoke {
+        step Api { log.info("smoke api") }
+        step Web { log.info("smoke web") }
+    }
+
+    step Deploy timeout Polling.timeouts.deploy { log.info("deploy") }
+}</code></pre>
+
+<pre class="code-block"><code class="language-sh">MAX_CHECKS=2 mhl run limits.mh
+DEPLOY_TIMEOUT=1m mhl run limits.mh --workflow Release --dry-run</code></pre>
+
+<ul>
+  <li><code>limits Polling</code> in a header applies the policy: its <code>iterations</code> are the ceiling of a <code>loop</code> declaration, and its <code>timeouts.default</code> caps every step without a <code>timeout</code> of its own, a <code>parallel</code> group's branches included (not the group's own barrier). A declaration without <code>loop</code> ignores <code>iterations</code>, since it runs once anyway.</li>
+  <li><code>timeout Polling.timeouts.deploy</code> on a step or a <code>parallel</code> group names one entry. Only <code>timeouts.&lt;name&gt;</code> can be named; <code>default</code> is the entry the policy applies by itself.</li>
+  <li>A literal always wins over the policy: <code>max 3</code> in the header (<code>mhl lint</code> warns when both set the ceiling) and <code>timeout 10m</code> on a step.</li>
+  <li>Each value is a literal or <code>env("NAME", default)</code> with a literal name and default; the default may be written as a number or duration, or as a string in the same notation (<code>"5m"</code>). <code>env("NAME")</code> without a default is required. Anything computed is a <code>mhl lint</code> error, because limits are read before the run starts.</li>
+  <li>The environment is read once per run (and on each <code>--resume</code>), only for the values the workflow uses. A variable that is set but blank counts as unset. A variable that holds anything other than a positive whole number (<code>iterations</code>) or a positive duration (a timeout) fails the run before any step runs; it never falls back to the default.</li>
+  <li><code>mhl run --dry-run</code> lists each value the policy gave the plan and where it came from: a literal, the variable, or the variable's default. <code>mhl lint</code>, <code>mhl graph</code> and the editor never read the environment.</li>
+  <li>A policy is a declaration like any other: <code>export limits Polling { … }</code> in one file, <code>import { Polling } from "./limits.mh"</code> in another. On a <code>partial</code> workflow, only one fragment may write the <code>limits</code> clause. The clause goes after <code>max</code> and before a fragment's <code>stage</code>: <code>loop workflow W max 3 limits Polling stage S { … }</code>.</li>
+  <li>The policy is part of the definition, so editing it invalidates checkpoints, as editing an agent does. A variable's value is not: changing <code>MAX_CHECKS</code> between a run and its <code>--resume</code> is allowed, and the resumed run uses the new value.</li>
+</ul>
+
 <h3 id="parallel-steps" data-search="paralelo concorrência juntar barreira merge fan in">Run steps in parallel</h3>
 
 <p>Distinct branch writes combine at the barrier. See <a href="#parallel-join">the merge example below</a> when both branches write the same variable.</p>
@@ -797,7 +845,7 @@ mhl run count-to.mh --input target=5 --format json</code></pre>
             <div><b><code>var</code></b><span>state shared across steps in the current execution</span></div>
             <div><b><code>mem</code></b><span>session state kept across iterations and <code>--resume</code> (a pipeline <code>var</code> resets every iteration)</span></div>
             <div><b><code>context</code></b><span>read-only view of this session and the previous run's <code>vars</code></span></div>
-            <div><b><code>step</code></b><span>ordered, named, resumable unit; optional <code>timeout &lt;duration&gt;</code> header clause</span></div>
+            <div><b><code>step</code></b><span>ordered, named, resumable unit; optional <code>timeout &lt;duration&gt;</code> header clause, or <code>timeout Policy.timeouts.&lt;name&gt;</code> naming a <a href="#limits"><code>limits</code></a> value</span></div>
             <div><b><code>parallel</code></b><span>named group whose steps run concurrently; a barrier before the next step; takes the same <code>timeout</code> clause</span></div>
             <div><b><code>merge</code></b><span>optional last member of a <code>parallel</code> group — <code>merge { … }</code> runs once after every branch; <code>merge (branches) { … }</code> also reads each branch's own view, <code>branches.&lt;Step&gt;.&lt;var&gt;</code>, to combine a var several branches wrote</span></div>
             <div><b>group <code>var</code></b><span>a <code>var</code> declared inside a <code>parallel</code> group, before its steps: fresh each time the group starts, seen by its branches and merge, gone after it</span></div>

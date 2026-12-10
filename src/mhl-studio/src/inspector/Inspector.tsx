@@ -252,6 +252,7 @@ function WorkflowInspector({ wf }: { wf: Workflow }) {
         {wf.kind}
         {wf.partial ? " (partial)" : ""}
         {wf.max ? ` · max ${wf.max}` : ""}
+        {wf.limits ? ` · limits ${wf.limits}` : ""}
       </div>
       <Field label="Name" value={wf.name} mono onCommit={(v) => void edit((d) => renameWorkflow(d, wf.name, v.trim())).then((ok) => ok && set({ workflow: v.trim() }))} />
       <Field label="Description" value={wf.description ?? ""} multiline onCommit={(v) => void edit((d) => setDescription(d, wf.name, v.trim()))} />

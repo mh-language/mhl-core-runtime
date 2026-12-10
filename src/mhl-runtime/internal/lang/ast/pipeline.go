@@ -67,6 +67,11 @@ type Pipeline struct {
 	Param    *PipelineParam `parser:"( '(' @@ ')' )?" digest:"omitzero"`
 	Returns  *TypeExpr      `parser:"( ':' @@ )?" digest:"omitzero"`
 	Max      string         `parser:"( 'max' @Number )?"`
+	// Limits is the optional `limits <Name>` header clause, after `max`:
+	// the `limits` declaration (ast.Limits) whose `iterations` and
+	// `timeouts.default` apply where no literal `max` / `timeout` is
+	// written. "" when absent.
+	Limits string `parser:"( 'limits' @Ident )?" digest:"omitzero"`
 	// Stage (`partial workflow Story stage Implementation { ... }`) puts the
 	// whole fragment in one stage — the only way to declare one: a workflow
 	// that wants named phases is split into one `partial` fragment per phase.
@@ -344,10 +349,14 @@ type ParallelGroup struct {
 	Pos     lexer.Position
 	EndPos  lexer.Position `parser:"" digest:"-"` // set by the parser; read only by internal/lang/flow
 	Name    string         `parser:"'parallel' @Ident"`
-	Timeout string         `parser:"( 'timeout' @Duration )?"`
-	Vars    []*GroupVar    `parser:"'{' @@*" digest:"omitzero"`
-	Steps   []*Step        `parser:"@@+"`
-	Merge   *ParallelMerge `parser:"@@? '}'" digest:"omitzero"`
+	Timeout string         `parser:"( 'timeout' ( @Duration"`
+	// TimeoutRef is the clause written as a reference to a `limits`
+	// declaration's named timeout (`timeout Polling.timeouts.slow`) instead
+	// of a literal; nil otherwise. Timeout is "" then.
+	TimeoutRef *LimitRef      `parser:"| @@ ) )?" digest:"omitzero"`
+	Vars       []*GroupVar    `parser:"'{' @@*" digest:"omitzero"`
+	Steps      []*Step        `parser:"@@+"`
+	Merge      *ParallelMerge `parser:"@@? '}'" digest:"omitzero"`
 	// Stage is as Step.Stage.
 	Stage string `parser:"" digest:"omitzero"`
 }
@@ -473,8 +482,11 @@ type Step struct {
 	EndPos  lexer.Position `parser:"" digest:"-"` // set by the parser; read only by internal/lang/flow
 	Entry   bool           `parser:"@'entry'?"`
 	Name    string         `parser:"'step' @Ident"`
-	Timeout string         `parser:"( 'timeout' @Duration )?"`
-	Body    []*Statement   `parser:"'{' @@* '}'"`
+	Timeout string         `parser:"( 'timeout' ( @Duration"`
+	// TimeoutRef is as ParallelGroup.TimeoutRef: `timeout
+	// Polling.timeouts.deploy`.
+	TimeoutRef *LimitRef    `parser:"| @@ ) )?" digest:"omitzero"`
+	Body       []*Statement `parser:"'{' @@* '}'"`
 	// Stage names the stage of the fragment the step was declared in ("" when
 	// the fragment has none, and for a parallel group's branch — its group
 	// carries it).

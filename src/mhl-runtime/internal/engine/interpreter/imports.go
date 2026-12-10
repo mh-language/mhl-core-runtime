@@ -399,6 +399,8 @@ func mergeableDecl(decl *ast.Declaration) (kind, name string, ok bool) {
 		return "type", decl.Type.Name, true
 	case decl.Enum != nil:
 		return "enum", decl.Enum.Name, true
+	case decl.Limits != nil:
+		return "limits", decl.Limits.Name, true
 	default:
 		return "", "", false
 	}
@@ -561,6 +563,8 @@ func findExport(module *ast.Program, name string) (*ast.Declaration, bool) {
 		case decl.Type != nil && decl.Type.Name == name:
 			return decl, true
 		case decl.Enum != nil && decl.Enum.Name == name:
+			return decl, true
+		case decl.Limits != nil && decl.Limits.Name == name:
 			return decl, true
 		}
 	}
