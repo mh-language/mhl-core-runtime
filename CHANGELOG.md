@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.7.0 — 2026-12-10
+
 ### Added
 
 - **`mhl cron`: schedule workflows on this machine.** `mhl cron add "0 5 * * *" daily.mh
