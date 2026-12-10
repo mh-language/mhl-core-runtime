@@ -9,16 +9,17 @@ matches the task.
 | Skill | Teaches |
 |---|---|
 | [mhl-language](mhl-language/SKILL.md) | Syntax, types, scope, the verification loop, and the habits that break. Start here |
+| [mhl-style](mhl-style/SKILL.md) | The style guide: naming, file and module layout, spacing, method and step size, constants, comments |
 | [mhl-workflows](mhl-workflows/SKILL.md) | Pipelines and workflows: steps, branching, loops, concurrency, pause, resume |
 | [mhl-agents](mhl-agents/SKILL.md) | Agents, prompts, routers, skills, structured output, resilience |
 | [mhl-tools](mhl-tools/SKILL.md) | Tools, native ops, memory, MCP and A2A clients, credentials |
 | [mhl-testing](mhl-testing/SKILL.md) | Hermetic tests, agent mocks, workflow assertions, evals over a dataset, reading failures |
 | [mhl-serving](mhl-serving/SKILL.md) | `mhl serve`: workflows as MCP tools and A2A skills, hardening, `mhl pack` |
 
-The shared [code layout conventions](mhl-language/SKILL.md#code-layout) keep method
-signatures on one line, expand conditional and loop bodies, and separate logical
-phases with blank lines. Apply them when writing or editing `.mh` code with any
-of these skills.
+The [style guide](mhl-style/SKILL.md) applies to all `.mh` code written with any of these
+skills: PascalCase declarations, snake_case methods and variables, CONSTANT_CASE constants,
+kebab-case files, workflows isolated from the tools they call, small methods, and blank
+lines between phases.
 
 ## Install
 

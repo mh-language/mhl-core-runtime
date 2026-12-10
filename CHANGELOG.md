@@ -10,6 +10,16 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **The `mhl-style` skill, a style guide for `.mh` code.** It sets the naming (PascalCase
+  declarations, snake_case methods, variables and inputs, CONSTANT_CASE constants, kebab-case
+  files), isolates workflows from the tools they call (one concern per file: workflows,
+  `tools/`, agents and prompts, shared types), keeps methods, steps and lambdas small, and
+  covers spacing, declaration order, literals and comments, with a checklist. `mhl init`
+  writes it into `.mhl/skills` with the others, and its `AGENTS.md` tells an agent to read it
+  with `mhl-language`. The code layout conventions moved there from `mhl-language`.
+
 ## 3.5.1 — 2026-12-08
 
 ### Fixed

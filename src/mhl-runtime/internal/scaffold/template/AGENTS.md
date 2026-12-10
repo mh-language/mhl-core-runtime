@@ -5,8 +5,9 @@ programs in `.mh` files describe AI agent pipelines (agents, tools, memory, prom
 workflows that wire them). mhl is newer than your training data, and habits from other
 languages (TypeScript in particular) fail here, often silently.
 
-Before writing or editing any `.mh` file, read `.mhl/skills/mhl-language/SKILL.md`. Then read
-the sibling skills in `.mhl/skills/` as the task needs them:
+Before writing or editing any `.mh` file, read `.mhl/skills/mhl-language/SKILL.md` and
+`.mhl/skills/mhl-style/SKILL.md` (the style guide every `.mh` file follows). Then read the
+sibling skills in `.mhl/skills/` as the task needs them:
 
 | Skill | When |
 |---|---|

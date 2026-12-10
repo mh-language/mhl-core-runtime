@@ -24,9 +24,8 @@ failed. Wrap it once and reuse the wrapper.
 ## Declaring tools
 
 A `tool` is a namespace of methods that gives steps, hooks and tests one reusable,
-testable API over native ops. Put logic here and keep steps thin. Follow the
-[code layout conventions](../mhl-language/SKILL.md#code-layout): keep signatures
-on one line and separate preparation, validation, effects, and return in the body.
+testable API over native ops. Put logic here and keep steps thin. Give each tool its own
+file and keep its methods small, as the [style guide](../mhl-style/SKILL.md) describes.
 
 ```mh
 tool Shell {

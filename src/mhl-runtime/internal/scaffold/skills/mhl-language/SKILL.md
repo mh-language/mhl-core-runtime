@@ -10,6 +10,9 @@ servers, prompts, and the pipelines that wire them together. It reads like TypeS
 and that resemblance is where most bugs come from. Trust this file and the compiler
 over your priors.
 
+Write every line in the house style of the `mhl-style` skill: naming, file layout,
+spacing, method size. Load it with this one whenever you write or edit code.
+
 The other `mhl-*` skills go deeper: `mhl-workflows` (steps, branching, resume),
 `mhl-agents` (agents, prompts, routers), `mhl-tools` (tools, native ops, memory,
 extensions), `mhl-testing`, `mhl-serving`. Every native op and value method is in
@@ -83,54 +86,8 @@ test main {
 }
 ```
 
-`mhl run file.mh` runs the first non-`internal` pipeline in the file; there is no flag
-to pick another. Keep one entry point per file.
-
-Naming convention: `PascalCase` for declarations, enum variants and steps; `snake_case`
-for inputs, vars, tool methods, tests and describes.
-
-## Code layout
-
-Use this layout when writing or editing `.mh` code with any of the `mhl-*` skills.
-These are readability conventions, not additional language syntax rules.
-
-- Keep method signatures on one line; do not put each parameter on its own line.
-- Indent block bodies with four spaces.
-- Separate logical phases with one blank line: preparation, validation, effects,
-  and the final return. Keep closely related declarations and calls together.
-- Write statement `if`/`else`, loops, steps, and block-bodied methods and lambdas
-  with braces and their bodies on separate lines, even for a single statement.
-  Keep short expression bodies (`-> expr`) and expression `if`/`else` compact.
-- Leave a blank line between independent conditional blocks and before the final
-  `return` after other work. Do not insert a blank line after every statement.
-- Apply the same spacing inside workflow and pipeline `step` bodies: separate
-  guards, context preparation, agent/tool calls, result validation, and artifact
-  writes when they form distinct phases. Separate a final `goto`, `break`, or
-  `complete()` from preceding work. Leave one blank line between sibling steps
-  and parallel branches, and before a `merge` block. A step with one action needs
-  no extra blank lines inside its braces.
-- Break long calls or expressions in the body at natural argument or operation
-  boundaries. Do not expand the method signature just to add visual spacing.
-- Use comments to explain constraints or intent; use spacing to separate phases
-  without adding comments that only repeat the code.
-
-```mh
-tool Documents {
-    required(ui_changes: bool, database_changes: bool): string[] {
-        var names = ["acceptance.md", "design.md"]
-
-        if (ui_changes) {
-            names = names.append("views.md")
-        }
-
-        if (database_changes) {
-            names = names.append("tables.md")
-        }
-
-        return names
-    }
-}
-```
+`mhl run file.mh` runs the first non-`internal` pipeline in the file; `--workflow <name>`
+picks another.
 
 ## Scope and state
 

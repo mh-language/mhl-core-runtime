@@ -26,13 +26,9 @@ promise to the reader that it runs top to bottom.
 ## Anatomy
 
 Keep this order: the `///` description above the header, then inside the body inputs,
-`const`/`var`/`mem`, hooks, `output`, steps.
-Apply the [code layout conventions](../mhl-language/SKILL.md#code-layout) inside
-steps as well: expand conditional bodies and separate guards, data preparation,
-agent/tool calls, result validation, artifact writes, and the final control-flow
-exit with blank lines when these are distinct phases. Keep related assignments
-together, leave one blank line between sibling steps, and keep step headers on
-one line. A step with a single action stays a simple three-line block.
+`const`/`var`/`mem`, hooks, `output`, steps. Lay out each step by the
+[style guide](../mhl-style/SKILL.md#layout): its phases separated by blank lines, its
+header on one line.
 
 ```mh
 type ReviewInput = { diff: string, base?: string }
@@ -567,13 +563,13 @@ only logged), and none of them can change the flow. `session_end` does not fire 
 
 ```mh-fragment
 // discovery.mh
-import "discovery.brief.mh"
+import "discovery/brief.mh"
 
 partial workflow Discovery {
     var data = null
 
     entry step Dispatch {
-        goto BriefGenerate
+        goto GenerateBrief
     }
 
     step Done {
@@ -581,9 +577,9 @@ partial workflow Discovery {
     }
 }
 
-// discovery.brief.mh
+// discovery/brief.mh
 partial workflow Discovery {
-    step BriefGenerate {
+    step GenerateBrief {
         self.data = {title: "brief"}
 
         goto Done
@@ -705,5 +701,5 @@ Before finishing a workflow, confirm each item:
 - A long workflow is split by phase, each fragment naming its `stage`.
 - `output:` exposes only what callers should see, and a `///` description is written.
 - Each branch and terminal state has a test (see `mhl-testing`).
-- Steps use the shared code layout: logical phases and final exits are separated
+- Steps follow the `mhl-style` layout: logical phases and final exits are separated
   by blank lines, and sibling steps and parallel branches are visually distinct.

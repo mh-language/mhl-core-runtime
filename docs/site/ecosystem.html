@@ -186,11 +186,12 @@ $ mhl test hello/main.mh</code></pre></figure>
 <!-- ================= SKILLS ================= -->
 <section id="skills">
   <h2>Skills for coding agents</h2>
-  <p>MHL is newer than any model's training data, and models bring habits from TypeScript that fail here, often silently: <code>break</code> leaving a loop, closures writing outer variables, durations in variables. So the language ships its own teaching material for agents: six skills, each a <code>SKILL.md</code> whose every <code>mh</code> block is a complete program checked by <code>mhl lint</code> and <code>mhl test</code>.</p>
+  <p>MHL is newer than any model's training data, and models bring habits from TypeScript that fail here, often silently: <code>break</code> leaving a loop, closures writing outer variables, durations in variables. So the language ships its own teaching material for agents: seven skills, each a <code>SKILL.md</code> whose every <code>mh</code> block is a complete program checked by <code>mhl lint</code> and <code>mhl test</code>.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Skill</th><th>Teaches</th></tr></thead>
     <tbody>
       <tr><td><code>mhl-language</code></td><td>Syntax, types, scope, the verification loop and the habits that break. Read first.</td></tr>
+      <tr><td><code>mhl-style</code></td><td>The style guide: naming, file and module layout, spacing, method and step size, constants, comments.</td></tr>
       <tr><td><code>mhl-workflows</code></td><td>Steps, branching, loops, concurrency, pause and resume, stages, hooks.</td></tr>
       <tr><td><code>mhl-agents</code></td><td>Agents, prompts, routers, skills, structured output, guardrails, resilience.</td></tr>
       <tr><td><code>mhl-tools</code></td><td>Tools, native operations, memory, MCP and A2A clients, credentials.</td></tr>
@@ -204,7 +205,7 @@ created main.mh
 created mhlproj.json
 created AGENTS.md
 created .gitignore
-created .mhl/skills: mhl-agents, mhl-language, mhl-serving, mhl-testing, mhl-tools, mhl-workflows</code></pre></figure>
+created .mhl/skills: mhl-agents, mhl-language, mhl-serving, mhl-style, mhl-testing, mhl-tools, mhl-workflows</code></pre></figure>
   <p>To install them for Claude Code outside a project, copy the folders together, since they refer to each other:</p>
   <figure class="code"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh"># for every project
 cp -R skills/mhl-* ~/.claude/skills/

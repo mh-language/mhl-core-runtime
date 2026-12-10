@@ -70,7 +70,7 @@ func TestInitWritesTheProjectLayout(t *testing.T) {
 		t.Errorf("mhlproj.json = %+v, want mhl and skills %q", proj, want)
 	}
 
-	for _, skill := range []string{"mhl-language", "mhl-workflows", "mhl-agents", "mhl-tools", "mhl-testing", "mhl-serving"} {
+	for _, skill := range []string{"mhl-language", "mhl-style", "mhl-workflows", "mhl-agents", "mhl-tools", "mhl-testing", "mhl-serving"} {
 		if _, err := os.Stat(filepath.Join(dir, ".mhl", "skills", skill, "SKILL.md")); err != nil {
 			t.Errorf("missing skill %s: %v", skill, err)
 		}
