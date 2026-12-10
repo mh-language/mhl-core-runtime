@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.24.0
 
 ### Added
 
 - Highlights `limits` declarations and the `limits <Policy>` header clause.
+
+### Changed
+
+- Bundles the mhl runtime v3.7.0.
 
 ## 0.23.0
 
