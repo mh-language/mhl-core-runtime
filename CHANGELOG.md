@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.6.0 — 2026-12-10
+
 ### Added
 
 - **The `mhl-style` skill, a style guide for `.mh` code.** It sets the naming (PascalCase
