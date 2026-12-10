@@ -14,6 +14,16 @@ not `mhl test` — pipelines aren't assertions, they're programs.
   ```
   mhl run sample/features/pipelines/loop_poll_pipeline_example.mh
   ```
+- [limits_workflow_example.mh](limits_workflow_example.mh) — a `limits Polling { ... }`
+  declaration holds operational limits — `iterations` and named `timeouts` — each a literal
+  or `env("NAME", default)`. A workflow applies it with `limits Polling` (its `iterations`
+  cap a `loop`, its `timeouts.default` every step without a timeout of its own) and a step
+  or `parallel` group names one timeout with `timeout Polling.timeouts.deploy`. The literal
+  `max N` / `timeout 30s` clauses are unchanged and win over the policy. Run with:
+  ```
+  MAX_CHECKS=2 mhl run sample/features/pipelines/limits_workflow_example.mh
+  mhl run sample/features/pipelines/limits_workflow_example.mh --workflow Release --dry-run
+  ```
 - [concurrent_agents_pipeline_example.mh](concurrent_agents_pipeline_example.mh) — `spawn`
   starts an agent call in the background and binds a task handle; `wait` joins them
   (`wait a, b`, `wait any a, b`, `wait 2 of a, b, c`, `wait xs timeout 10s collect`). The fan-out form

@@ -385,6 +385,14 @@ Key packages:
   projected onto `runtime.Pipeline.MaxIterations` in `PipelineFromAST` (an explicit
   `repeat` block's `max_iterations` still wins). `lint.checkLoopMax` rejects a non-positive
   value, use without the `loop` prefix, and use alongside `repeat { max_iterations }`.
+  The alternative to those literal clauses is a `limits Name { iterations, timeouts: { default,
+  <name> } }` declaration (`ast.Limits`, each value a literal or `env("NAME", default)` read by
+  the shared `ast.ReadLimits`), applied by a `limits Name` header clause (`Pipeline.Limits`) and
+  named by `timeout Name.timeouts.<entry>` (`Step`/`ParallelGroup.TimeoutRef`, `ast.LimitRef`);
+  all three AST fields are `digest:"omitzero"`. Only `runtime.applyLimits` (from `FindPipeline` and
+  `pipelineFromAlias`, after `PipelineFromAST`) reads the environment, once per resolution and only
+  for values used; a literal `max`/`timeout` wins; it fills `StepTimeouts`/`MaxIterations` and
+  `Pipeline.LimitSources` (dry-run). Lint: `lint/limits.go`; LSP/graph/studio never read the env.
 - **`internal/engine/value`** — value vs. reference semantics. Plain `[]any`/`map[string]any`
   are values: `interpreter.evalPostfix` returns `value.DeepCopy` of any variable read, so names
   never alias (writes go through `execAssign` on the stored value). `ref { ... }` / `ref (expr)`

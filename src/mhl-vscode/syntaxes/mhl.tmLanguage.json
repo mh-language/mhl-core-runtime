@@ -139,6 +139,14 @@
           }
         },
         {
+          "comment": "a `limits Polling { ... }` declaration, and a workflow header's `limits Polling` clause — only before `{` (or a fragment's `stage`), so an identifier named `limits` is not highlighted",
+          "match": "\\b(limits)[ \\t]+([a-zA-Z_][a-zA-Z0-9_]*)(?=[ \\t]*(?:\\{|stage\\b))",
+          "captures": {
+            "1": { "name": "storage.type.declaration.mhl" },
+            "2": { "name": "entity.name.type.mhl" }
+          }
+        },
+        {
           "name": "storage.type.declaration.mhl",
           "match": "\\b(from|import|as|export|extension|extensible|agent|router|memory|tool|loop|partial|pipeline|workflow|prompt|parallel|merge|step|route|on|timeout|concurrency|collect|input|test|describe|eval|type|enum)\\b"
         },

@@ -34,7 +34,12 @@ const (
 	symEnum
 	symExtensible
 	symSchema
+	symLimits
 )
+
+// limitsMembers is what follows a `limits` name in a `timeout
+// Polling.timeouts.<entry>` reference (ast.LimitRef).
+var limitsMembers = []string{"timeouts"}
 
 // schemaFields is what a declared `schema` evaluates to (ast.Schema.Value).
 var schemaFields = []string{"content", "path"}
@@ -71,6 +76,8 @@ func (k symbolKind) label() string {
 		return "extensible"
 	case symSchema:
 		return "schema"
+	case symLimits:
+		return "limits"
 	default:
 		return ""
 	}
@@ -151,6 +158,8 @@ func symbolsFromProgram(path string, prog *ast.Program) []symbol {
 			syms = append(syms, symbol{Name: decl.Type.Name, Kind: symType})
 		case decl.Enum != nil:
 			syms = append(syms, symbol{Name: decl.Enum.Name, Kind: symEnum, Methods: decl.Enum.Variants})
+		case decl.Limits != nil:
+			syms = append(syms, symbol{Name: decl.Limits.Name, Kind: symLimits, Methods: limitsMembers})
 		case decl.Extensible != nil:
 			syms = append(syms, symbol{Name: decl.Extensible.Kind, Kind: symExtensible, Methods: extensibleMethodNames(decl.Extensible)})
 		default:
@@ -213,7 +222,7 @@ func memoryMethodsForType(memType string) []string {
 // pipeline X`) is skipped, not captured — it's a modifier on `pipeline`, not
 // a declaration kind of its own.
 var (
-	declRe = regexp.MustCompile(`(?m)^\s*(?:export\s+)?(?:internal\s+)?(?:partial\s+)?(?:loop\s+)?(agent|router|memory|tool|prompt|pipeline|workflow|type|enum|schema)\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	declRe = regexp.MustCompile(`(?m)^\s*(?:export\s+)?(?:internal\s+)?(?:partial\s+)?(?:loop\s+)?(agent|router|memory|tool|prompt|pipeline|workflow|type|enum|schema|limits)\s+([A-Za-z_][A-Za-z0-9_]*)`)
 	// extDeclRe recognises `extension <kind> <Name> [from "<id>"]`, which unlike every
 	// other declaration keyword is followed by two identifiers.
 	extDeclRe = regexp.MustCompile(`(?m)^\s*(?:export\s+)?extension\s+([A-Za-z_][A-Za-z0-9_]*)\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+from\s+"([^"]*)")?`)
@@ -240,6 +249,8 @@ func symbolsFromText(path, src string) []symbol {
 			s.Methods = enumVariantsFromText(src, m[2])
 		case symSchema:
 			s.Methods = schemaFields
+		case symLimits:
+			s.Methods = limitsMembers
 		}
 		syms = append(syms, s)
 	}
@@ -378,6 +389,8 @@ func kindFromKeyword(kw string) (symbolKind, bool) {
 		return symEnum, true
 	case "schema":
 		return symSchema, true
+	case "limits":
+		return symLimits, true
 	}
 	return 0, false
 }

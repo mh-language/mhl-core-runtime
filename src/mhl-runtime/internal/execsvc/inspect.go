@@ -36,10 +36,16 @@ type Inspection struct {
 	// name: Type` — the same coercion/type check Run performs, so a dry-run
 	// catches `--input count=abc` for `input count: number` before a real run
 	// would. One human-readable message per bad input.
-	InvalidInputs       []string          `json:"invalid_inputs,omitempty"`
-	Checkpoint          InspectCheckpoint `json:"checkpoint"`
-	StepTimeouts        map[string]string `json:"step_timeouts,omitempty"`
-	HasOutputProjection bool              `json:"has_output_projection"`
+	InvalidInputs []string          `json:"invalid_inputs,omitempty"`
+	Checkpoint    InspectCheckpoint `json:"checkpoint"`
+	StepTimeouts  map[string]string `json:"step_timeouts,omitempty"`
+	// Limits is the `limits` policy the declaration applies, and
+	// LimitSources every value a `limits` declaration gave StepTimeouts /
+	// MaxIterations, with where it came from (runtime.LimitSource). Both
+	// empty for a pipeline that uses no `limits`.
+	Limits              string                `json:"limits,omitempty"`
+	LimitSources        []runtime.LimitSource `json:"limit_sources,omitempty"`
+	HasOutputProjection bool                  `json:"has_output_projection"`
 	// Goto lists the `goto <target>` edges declared in the pipeline's step
 	// bodies (a workflow only). Whether each target resolves is a lint
 	// concern; this is the static control-flow graph.
@@ -124,6 +130,8 @@ func Inspect(req Request) (*Inspection, error) {
 		Kind:                pipelineKindLabel(prog, pipeline.Decl),
 		Loop:                pipeline.Loop,
 		MaxIterations:       pipeline.MaxIterations,
+		Limits:              pipeline.Limits,
+		LimitSources:        pipeline.LimitSources,
 		Steps:               pipeline.Steps,
 		HasOutputProjection: pipeline.Output != nil,
 		Checkpoint: InspectCheckpoint{

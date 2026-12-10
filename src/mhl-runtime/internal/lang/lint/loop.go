@@ -343,7 +343,8 @@ func checkLoopExit(file string, prog *ast.Program) []Finding {
 		if p == nil || !p.Loop || p.Partial || p.Max != "" {
 			continue
 		}
-		exits := false
+		// `limits <Name>` whose policy declares `iterations` is a ceiling.
+		exits := p.Limits != "" && hasIterations(prog.LimitsDecl(p.Limits))
 		for _, m := range p.Body {
 			if m.Prop == nil || m.Prop.Name != "repeat" {
 				continue

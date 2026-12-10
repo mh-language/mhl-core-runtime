@@ -18,7 +18,7 @@
   // ---------- highlighting ----------
   var KW = new Set(('agent router prompt skill schema memory tool extension pipeline workflow type enum test describe eval ' +
     'import export from as internal partial loop entry route step parallel merge spawn wait for in if else while try catch ' +
-    'finally return var const mem input goto match break with ref self base on timeout concurrency collect any of max stage default').split(' '));
+    'finally return var const mem input goto match break with ref self base on timeout concurrency collect any of max stage default limits').split(' '));
   var LIT = new Set(['true', 'false', 'null']);
   var FN = new Set(['log', 'fail', 'pause', 'complete', 'env', 'nameof', 'type_of', 'are_equal', 'are_not_equal', 'is_true',
     'is_false', 'is_null', 'not_null', 'greater_than', 'less_than', 'greater_than_or_equal', 'less_than_or_equal', 'includes',

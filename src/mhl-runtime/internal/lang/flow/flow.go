@@ -122,9 +122,11 @@ type Workflow struct {
 	// (`mhl graph --merged`, BuildMerged) rather than from this file's
 	// fragment alone. Its members then carry File when they come from
 	// another fragment; the workflow's own spans stay this file's.
-	Merged      bool   `json:"merged,omitempty"`
-	Internal    bool   `json:"internal,omitempty"`
-	Max         string `json:"max,omitempty"`
+	Merged   bool   `json:"merged,omitempty"`
+	Internal bool   `json:"internal,omitempty"`
+	Max      string `json:"max,omitempty"`
+	// Limits is the `limits <Name>` header clause's policy name.
+	Limits      string `json:"limits,omitempty"`
 	Description string `json:"description,omitempty"`
 	// DocSpan is the `///` block right above the declaration — the
 	// description's source when it has one — from the first `///` to the end
@@ -406,6 +408,9 @@ func BuildMerged(frags []Fragment) (Workflow, error) {
 		if w.Max == "" {
 			w.Max = p.Max
 		}
+		if w.Limits == "" {
+			w.Limits = p.Limits
+		}
 		if w.Description == "" {
 			w.Description = p.Doc
 		}
@@ -613,6 +618,18 @@ func (b *builder) text(s Span) string { return strings.TrimSpace(b.src[s[0]:s[1]
 
 func tokSpan(t parser.Token) Span { return Span{t.Offset, t.End()} }
 
+// timeoutClauseSpan is the `timeout <value>` header clause whose keyword is
+// ts[i]: through the duration token, or through the last name of a
+// `Polling.timeouts.deploy` reference (ast.LimitRef), so an editor that
+// rewrites the clause replaces all of it.
+func timeoutClauseSpan(ts []parser.Token, i int) Span {
+	end := i + 1
+	for end+2 < len(ts) && ts[end+1].Value == "." && ts[end+2].Kind == "Ident" {
+		end += 2
+	}
+	return Span{ts[i].Offset, ts[end].End()}
+}
+
 // bodyBrace finds the `{` opening the body of a header starting at tokens
 // ts: the first depth-0 `{` that is not an object-shape type (`: { ... }`).
 func bodyBrace(ts []parser.Token) int {
@@ -683,7 +700,7 @@ func (b *builder) workflow(d *ast.Declaration) Workflow {
 func (b *builder) header(d *ast.Declaration) Workflow {
 	p := d.Pipeline
 	w := Workflow{
-		Name: p.Name, Kind: p.Kind, Loop: p.Loop, Partial: p.Partial, Internal: p.Internal, Max: p.Max,
+		Name: p.Name, Kind: p.Kind, Loop: p.Loop, Partial: p.Partial, Internal: p.Internal, Max: p.Max, Limits: p.Limits,
 		Description: p.Doc, DocSpan: b.docSpan(d.Pos.Offset),
 		Span:   declSpan(d),
 		Inputs: []Input{}, Vars: []Var{}, Props: []Prop{}, Routes: []Route{}, Nodes: []Node{}, Edges: []Edge{},
@@ -849,13 +866,16 @@ func (b *builder) arm(a *ast.GotoMatchArm) Arm {
 func (b *builder) step(st *ast.Step, s Span, parent string) Node {
 	n := Node{ID: st.Name, Kind: "step", Name: st.Name, Parent: parent, Entry: st.Entry, Timeout: st.Timeout, Span: s,
 		FallsThrough: !AlwaysDiverts(st.Body)}
+	if st.TimeoutRef != nil {
+		n.Timeout = st.TimeoutRef.String()
+	}
 	ts := b.in(s)
 	for i, t := range ts {
 		switch {
 		case t.Kind == "Ident" && t.Value == "step" && i+1 < len(ts) && n.NameSpan == (Span{}):
 			n.NameSpan = tokSpan(ts[i+1])
 		case t.Kind == "Ident" && t.Value == "timeout" && i+1 < len(ts) && n.TimeoutSpan == nil:
-			ts := Span{t.Offset, ts[i+1].End()}
+			ts := timeoutClauseSpan(ts, i)
 			n.TimeoutSpan = &ts
 		}
 		if t.Kind == "Punct" && t.Value == "{" {
@@ -902,13 +922,16 @@ func (b *builder) choice(body []*ast.Statement) *Choice {
 func (b *builder) parallel(pg *ast.ParallelGroup, s Span) Node {
 	n := Node{ID: pg.Name, Kind: "parallel", Name: pg.Name, Timeout: pg.Timeout, Span: s, FallsThrough: true,
 		Calls: []string{}, CallSites: []CallSite{}, Exits: []string{}}
+	if pg.TimeoutRef != nil {
+		n.Timeout = pg.TimeoutRef.String()
+	}
 	ts := b.in(s)
 	for i, t := range ts {
 		switch {
 		case t.Kind == "Ident" && t.Value == "parallel" && i+1 < len(ts) && n.NameSpan == (Span{}):
 			n.NameSpan = tokSpan(ts[i+1])
 		case t.Kind == "Ident" && t.Value == "timeout" && i+1 < len(ts) && n.TimeoutSpan == nil:
-			ts := Span{t.Offset, ts[i+1].End()}
+			ts := timeoutClauseSpan(ts, i)
 			n.TimeoutSpan = &ts
 		}
 		if t.Kind == "Punct" && t.Value == "{" {

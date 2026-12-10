@@ -6,6 +6,18 @@ section here, and the release workflow uses that section as the release notes.
 
 ## Unreleased
 
+### Added
+
+- The inspector shows a workflow's `limits <Policy>` clause next to its `max`, and a
+  `timeout` that names a policy's value (`timeout Polling.timeouts.deploy`) as that reference,
+  which can be removed there; its badge on the canvas shows it too.
+
+### Fixed
+
+- Turning Loop on, or setting or clearing `max`, in a header that also has a `limits` or
+  `stage` clause writes `max N` before those clauses. It used to be appended after them,
+  which the parser rejects.
+
 ## 0.11.0
 
 ### Changed

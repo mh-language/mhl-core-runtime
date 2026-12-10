@@ -30,6 +30,9 @@ func pipelineFromAlias(a *ast.PipelineAlias, aliases map[string]types.Type, prog
 		return Pipeline{}, err
 	}
 	p := PipelineFromAST(target, aliases, prog)
+	if err := applyLimits(target, prog, &p); err != nil {
+		return Pipeline{}, err
+	}
 	p.Name = a.Name
 	if d := a.Description(); d != "" {
 		p.Description = d

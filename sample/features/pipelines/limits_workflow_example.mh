@@ -1,0 +1,51 @@
+// A `limits` declaration: operational limits written once, with a default in
+// the code and an optional environment variable that overrides it per
+// deployment. It is an alternative to `max N` / `timeout <dur>`, which keep
+// working unchanged and win over the policy wherever both are written.
+//
+//   mhl run sample/features/pipelines/limits_workflow_example.mh
+//   MAX_CHECKS=2 mhl run sample/features/pipelines/limits_workflow_example.mh
+//   DEPLOY_TIMEOUT=1m mhl run sample/features/pipelines/limits_workflow_example.mh --workflow Release --dry-run
+//
+// `--dry-run` lists every value the policy gave the plan and where it came
+// from (a literal, the variable, or the variable's default).
+
+limits Polling {
+    iterations: env("MAX_CHECKS", 5)
+
+    timeouts: {
+        default: env("CHECK_TIMEOUT", 30s)   // every step without a timeout of its own
+        deploy:  env("DEPLOY_TIMEOUT", 5m)
+        smoke:   2m                          // a named value, fixed for now
+    }
+}
+
+// The policy's iterations are the loop's ceiling; Check takes timeouts.default.
+loop workflow PollBuild limits Polling {
+    mem checks = 0
+
+    step Check {
+        checks = checks + 1
+        log.info("[poll] check ${checks}")
+        if (checks >= 3) {
+            break "build done"
+        }
+    }
+}
+
+// Without `loop`, iterations does not apply. A literal timeout wins over the
+// policy's default; a reference names one of its timeouts.
+workflow Release limits Polling {
+    step Build timeout 10m {
+        log.info("[release] build")
+    }
+
+    parallel Smoke timeout Polling.timeouts.smoke {   // the whole group's barrier
+        step Api { log.info("[release] smoke api") }  // each branch: timeouts.default
+        step Web { log.info("[release] smoke web") }
+    }
+
+    step Deploy timeout Polling.timeouts.deploy {
+        log.info("[release] deploy")
+    }
+}

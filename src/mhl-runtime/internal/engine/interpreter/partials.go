@@ -92,7 +92,7 @@ func resolvePartials(prog *ast.Program) error {
 func mergePartialGroup(name, kind string, frags []*ast.Pipeline) (*ast.Pipeline, error) {
 	out := &ast.Pipeline{Pos: frags[0].Pos, Partial: true, Kind: kind, Name: name}
 
-	loopSetBy, maxSetBy := "", ""
+	loopSetBy, maxSetBy, limitsSetBy := "", "", ""
 	for _, f := range frags {
 		if f.Internal {
 			out.Internal = true // any fragment may carry it, like `export`
@@ -110,6 +110,13 @@ func mergePartialGroup(name, kind string, frags []*ast.Pipeline) (*ast.Pipeline,
 			}
 			maxSetBy = "x"
 			out.Max = f.Max
+		}
+		if f.Limits != "" {
+			if limitsSetBy != "" {
+				return nil, fmt.Errorf("partial %s %q: `limits` is declared on more than one fragment", kind, name)
+			}
+			limitsSetBy = "x"
+			out.Limits = f.Limits
 		}
 		if f.Param != nil || f.Returns != nil {
 			if out.Param != nil || out.Returns != nil {

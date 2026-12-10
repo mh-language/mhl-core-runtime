@@ -51,6 +51,9 @@ const (
 	// blockMerge is a parallel group's `merge (param) { ... }` body; Name
 	// carries the param (see mergeParamCompletionAt).
 	blockMerge
+
+	blockLimits         // a `limits <Name>` body
+	blockLimitsTimeouts // its `timeouts: { ... }` object
 )
 
 // blockRef is one classified open "{": its kind plus, for blockExtension, the
@@ -85,8 +88,10 @@ var headerRe = []struct {
 	// are recognized there: an inline `{ ... }` shape in the header opens
 	// braces of its own, which this brace-counting scan can't tell apart.
 	// A `partial` fragment may name its stage last: `partial workflow W stage S {`.
-	{blockLoopPipeline, regexp.MustCompile(`\b(?:partial\s+)?loop\s+(?:pipeline|workflow)\s+(\w+)` + sigRe + `(?:\s+max\s+\d+)?(?:\s+stage\s+\w+)?\s*$`)},
-	{blockPipeline, regexp.MustCompile(`\b(?:partial\s+)?(?:pipeline|workflow)\s+(\w+)` + sigRe + `(?:\s+stage\s+\w+)?\s*$`)},
+	{blockLoopPipeline, regexp.MustCompile(`\b(?:partial\s+)?loop\s+(?:pipeline|workflow)\s+(\w+)` + sigRe + `(?:\s+max\s+\d+)?(?:\s+limits\s+\w+)?(?:\s+stage\s+\w+)?\s*$`)},
+	{blockPipeline, regexp.MustCompile(`\b(?:partial\s+)?(?:pipeline|workflow)\s+(\w+)` + sigRe + `(?:\s+limits\s+\w+)?(?:\s+stage\s+\w+)?\s*$`)},
+	{blockLimits, regexp.MustCompile(`(?m)^[ \t]*(?:export[ \t]+)?limits[ \t]+(\w+)\s*$`)},
+	{blockLimitsTimeouts, regexp.MustCompile(`\btimeouts\s*:\s*$`)},
 	{blockTool, regexp.MustCompile(`\btool\s+(\w+)\s*$`)},
 	{blockAgent, regexp.MustCompile(`\bagent\s+\w*\s*$`)}, // \w* (not \w+): an inline `fallback: [agent { ... }]` literal has no name
 	{blockRouter, regexp.MustCompile(`\brouter\s+\w+\s*$`)},

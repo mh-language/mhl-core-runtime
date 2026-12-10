@@ -12,7 +12,7 @@ var keywords = []string{
 	"agent", "router", "memory", "tool", "prompt", "schema", "internal", "pipeline", "workflow", "extension", "extensible", "loop", "partial",
 	"import", "from", "as", "export", "input", "step", "entry", "test", "describe", "eval",
 	"var", "const", "type", "enum", "match", "if", "else", "while", "for", "in", "try", "catch", "finally",
-	"return", "break", "goto", "route", "on", "spawn", "concurrency", "wait", "collect", "parallel", "merge", "stage", "timeout", "max", "ref", "with", "true", "false", "null",
+	"return", "break", "goto", "route", "on", "spawn", "concurrency", "wait", "collect", "parallel", "merge", "stage", "timeout", "max", "limits", "ref", "with", "true", "false", "null",
 	"kind", "manifest", "properties",
 }
 
@@ -229,6 +229,15 @@ var declarationSnippets = map[string][]declarationSnippet{
 			"\ttransport: \"${2:stdio}\"\n" +
 			"\tcommand: \"${3:npx}\"\n" +
 			"\targs: [${4:\"-y\", \"@modelcontextprotocol/server-filesystem\", \".\"}]\n" +
+			"}\n$0",
+	}},
+	"limits": {{
+		detail: `limits Name { iterations, timeouts: { default, ... } }`,
+		body: "limits ${1:Polling} {\n" +
+			"\titerations: env(\"${2:MAX_CHECKS}\", ${3:5})\n" +
+			"\ttimeouts: {\n" +
+			"\t\tdefault: env(\"${4:CHECK_TIMEOUT}\", ${5:30s})\n" +
+			"\t}\n" +
 			"}\n$0",
 	}},
 	"enum": {{
@@ -467,7 +476,7 @@ func symbolItemKind(k symbolKind) int {
 		return kindProperty
 	case symNative:
 		return kindModule
-	case symType, symEnum:
+	case symType, symEnum, symLimits:
 		return kindKeyword
 	default:
 		return kindText

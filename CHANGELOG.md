@@ -10,6 +10,24 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **`limits` declarations: operational limits that can come from the environment.** A
+  `limits Polling { iterations: env("MAX_CHECKS", 5)  timeouts: { default: env("CHECK_TIMEOUT",
+  30s), deploy: 5m } }` declaration holds a workflow's iteration ceiling and named timeouts, each
+  a literal or `env("NAME", default)`. A pipeline/workflow applies it with a `limits Polling`
+  header clause (after `max`): `iterations` caps a `loop` declaration, `timeouts.default` every
+  step without a timeout of its own (a `parallel` group's branches included, not its barrier).
+  A step or `parallel` group names one entry with `timeout Polling.timeouts.deploy`. The
+  environment is read once per run (and per `--resume`), only for the values a workflow uses;
+  a variable that is set but not a positive number/duration fails the run before any step
+  runs. `mhl run --dry-run` lists each value and where it came from. It is an alternative:
+  `max N` and `timeout <dur>` are unchanged and win over the policy wherever both are written
+  (`mhl lint` warns when `max N` and a policy both set the ceiling). Programs that do not use
+  it keep their definition digest, so their checkpoints still resume. Policies are exported
+  and imported like any declaration; `mhl graph` projects the clause (`limits`) and a
+  reference's text and span (`timeout`, `timeoutSpan`); the LSP completes and hovers them.
+
 ## 3.6.0 — 2026-12-10
 
 ### Added

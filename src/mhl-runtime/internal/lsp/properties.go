@@ -195,6 +195,18 @@ var guardFieldItems = []completionItem{
 // isn't one property-position completion has an opinion about (a step body,
 // an if/while/try block, a plain object literal, ...), in which case
 // completionAt's general keyword+symbol list is left untouched.
+// limitsPropertyItems are a `limits` declaration's properties
+// (ast.ReadLimits), limitsTimeoutsFieldItems its `timeouts` object's one
+// reserved key.
+var limitsPropertyItems = []completionItem{
+	propertyItem("iterations", `positive whole number, or env("NAME", default): the iteration ceiling of a loop workflow that applies this policy (a literal `+"`max N`"+` wins)`),
+	propertyItem("timeouts", `object of named durations, each a literal or env("NAME", default): `+"`default`"+` caps every step without a timeout of its own; any other entry is named by `+"`timeout Name.timeouts.<entry>`"),
+}
+
+var limitsTimeoutsFieldItems = []completionItem{
+	propertyItem("default", `duration, or env("NAME", default): the timeout of every step without a `+"`timeout`"+` clause of its own, in a workflow that applies this policy`),
+}
+
 func propertyItemsFor(path string, stack []blockRef) []completionItem {
 	if len(stack) == 0 {
 		return nil
@@ -235,6 +247,10 @@ func propertyItemsFor(path string, stack []blockRef) []completionItem {
 		return rateLimitFieldItems
 	case blockGuard:
 		return guardFieldItems
+	case blockLimits:
+		return limitsPropertyItems
+	case blockLimitsTimeouts:
+		return limitsTimeoutsFieldItems
 	default:
 		return nil
 	}
