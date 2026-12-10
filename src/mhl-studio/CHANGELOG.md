@@ -6,6 +6,8 @@ section here, and the release workflow uses that section as the release notes.
 
 ## Unreleased
 
+## 0.12.0
+
 ### Added
 
 - The inspector shows a workflow's `limits <Policy>` clause next to its `max`, and a
