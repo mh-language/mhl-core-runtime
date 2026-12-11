@@ -67,6 +67,21 @@ value matching it; the runtime checks the reply against the schema itself.
 The process sees no other environment variable than the proxy ones (`HTTPS_PROXY`,
 `NO_PROXY`, …) and `SSL_CERT_FILE`/`SSL_CERT_DIR`.
 
+## Embeddings
+
+This package has no `embed`: the Claude API has no embeddings endpoint (Anthropic points to
+Voyage AI for them). A program that answers with Claude embeds its texts with something else,
+and keeps this engine for the agent:
+
+- `mhl.model.openai` or `mhl.model.google`: a declaration that names an `embedding_model` has
+  an `embed` method, and needs no `model` when it only embeds. `mhl.model.openai`'s
+  `base_url` also reaches a local, free Ollama (`http://localhost:11434/v1`).
+- A `tool` method of the program: `http.post` to an embeddings API, or `cmd.exec` of a local
+  CLI that prints the vector, e.g. `ollama run nomic-embed-text "<text>"`.
+
+Whichever it is, every vector of one `rag` collection (`mhl.rag.sqlite-vec`) must come from
+the same embedding model: the model that answers does not matter.
+
 ## What a call returns
 
 The runtime calls one operation, `generate(prompt, schema?, tools?)`, and gets:

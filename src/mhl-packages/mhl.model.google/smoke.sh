@@ -6,7 +6,8 @@
 #
 # Runs a workflow whose agent has this package as its engine and a tool,
 # against a fake Gemini API (python3, no key, no network): the model asks
-# for the tool, the runtime runs it, and the reply carries its result.
+# for the tool, the runtime runs it, and the reply carries its result. Then a
+# step calls Gemini.embed itself, against the fake's batchEmbedContents.
 # Override the runtime with: MHL=/path/to/mhl. EXTENSION_SOURCE can select a
 # release archive URL (including #sha256=...).
 #
@@ -56,6 +57,7 @@ cat > "$PROJ/main.mh" <<'MH'
 extension model Gemini from "mhl.model.google" {
     api_key: env("SMOKE_API_KEY")
     model: "gemini-smoke"
+    embedding_model: "embed-smoke"
     base_url: env("SMOKE_BASE_URL", sensitive: false)
 }
 
@@ -71,12 +73,18 @@ agent Reader {
 
 workflow Smoke {
     step Ask { log("reply=" + Reader.run(prompt: "What does notes.txt say?")) }
+    step Embed {
+        const one = Gemini.embed("hello world")
+        const many = Gemini.embed(["a", "bb"], task: "query")
+        log("embed one=${one} count=${many.size()} second=${many[1]}")
+    }
 }
 MH
 printf 'the build is green' > "$PROJ/notes.txt"
 
 # The fake Gemini API: the first request gets a functionCall for Notes-read,
 # the next one (carrying its functionResponse) an answer quoting the result.
+# batchEmbedContents answers [length of the text, 0.5] for each request.
 cat > "$PROJ/api.py" <<'PY'
 import http.server, json, os, sys
 out = sys.argv[1]
@@ -85,6 +93,9 @@ class H(http.server.BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
         with open(os.path.join(out, "requests.log"), "a") as f:
             f.write(json.dumps({"path": self.path, "key": self.headers.get("x-goog-api-key"), "body": body}) + "\n")
+        if self.path.endswith(":batchEmbedContents"):
+            return self.reply({"embeddings": [{"values": [len(r["content"]["parts"][0]["text"]), 0.5]}
+                                              for r in body["requests"]]})
         parts = body["contents"][-1]["parts"]
         responses = [p["functionResponse"] for p in parts if "functionResponse" in p]
         if responses:
@@ -94,6 +105,8 @@ class H(http.server.BaseHTTPRequestHandler):
                             "thoughtSignature": "c2lnbmF0dXJl"}]
         reply = {"candidates": [{"content": {"role": "model", "parts": reply_parts}, "finishReason": "STOP"}],
                  "usageMetadata": {"promptTokenCount": 12, "candidatesTokenCount": 7, "totalTokenCount": 19}}
+        self.reply(reply)
+    def reply(self, reply):
         data = json.dumps(reply).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -127,16 +140,21 @@ echo "--- run output ---"; cat "$OUT"
 
 fails=()
 grep -q 'reply=the note says: the build is green' "$OUT" || fails+=("the reply does not carry the tool's result")
-[[ "$(wc -l < "$PROJ/requests.log")" -eq 2 ]] || fails+=("want 2 requests to the API (functionCall, then the answer)")
-grep -q '/models/gemini-smoke:generateContent"' "$PROJ/requests.log" || fails+=("the requests did not go to the declaration's model")
+[[ "$(grep -c '/models/gemini-smoke:generateContent"' "$PROJ/requests.log")" -eq 2 ]] \
+  || fails+=("want 2 requests to the declaration's model (functionCall, then the answer)")
 grep -q '"key": "sk-smoke-0123456789"' "$PROJ/requests.log" || fails+=("the declaration's api_key was not sent")
 grep -q '"name": "Notes-read"' "$PROJ/requests.log" && grep -q '"description": "Reads a note of the project."' "$PROJ/requests.log" \
   || fails+=("the tool was not offered with its /// doc as its description")
 grep -q '"thoughtSignature": "c2lnbmF0dXJl"' "$PROJ/requests.log" || fails+=("the model's turn did not go back with its thought signature")
+grep -q 'embed one=\[11,0.5\] count=2 second=\[2,0.5\]' "$OUT" || fails+=("Gemini.embed did not return the vectors in input's order")
+[[ "$(grep -c '/models/embed-smoke:batchEmbedContents"' "$PROJ/requests.log")" -eq 2 ]] \
+  || fails+=("want 2 requests to the embedding_model's batchEmbedContents (one per embed call)")
+grep 'batchEmbedContents' "$PROJ/requests.log" | grep -q '"taskType": "RETRIEVAL_QUERY"' \
+  || fails+=("task: \"query\" was not sent as taskType RETRIEVAL_QUERY")
 grep -q 'sk-smoke-0123456789' "$OUT" && fails+=("the api_key reached the run's output")
 
 if [[ ${#fails[@]} -eq 0 ]]; then
-  echo "PASS — an agent with engine: Gemini called a tool through mhl.model.google"
+  echo "PASS — an agent with engine: Gemini called a tool, and Gemini.embed embedded, through mhl.model.google"
 else
   printf 'FAIL:\n'; printf '  - %s\n' "${fails[@]}"
   echo "--- requests ---"; cat "$PROJ/requests.log" 2>/dev/null || true

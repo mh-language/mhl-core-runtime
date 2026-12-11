@@ -6,7 +6,8 @@
 #
 # Runs a workflow whose agent has this package as its engine and a tool,
 # against a fake Responses API (python3, no key, no network): the model asks
-# for the tool, the runtime runs it, and the reply carries its result.
+# for the tool, the runtime runs it, and the reply carries its result. Then a
+# step calls GPT.embed itself, against the fake's /embeddings.
 # Override the runtime with: MHL=/path/to/mhl. EXTENSION_SOURCE can select a
 # release archive URL (including #sha256=...).
 #
@@ -56,6 +57,7 @@ cat > "$PROJ/main.mh" <<'MH'
 extension model GPT from "mhl.model.openai" {
     api_key: env("SMOKE_API_KEY")
     model: "gpt-smoke"
+    embedding_model: "embed-smoke"
     base_url: env("SMOKE_BASE_URL", sensitive: false)
 }
 
@@ -71,13 +73,19 @@ agent Reader {
 
 workflow Smoke {
     step Ask { log("reply=" + Reader.run(prompt: "What does notes.txt say?")) }
+    step Embed {
+        const one = GPT.embed("hello world")
+        const many = GPT.embed(["a", "bb"], task: "query")
+        log("embed one=${one} count=${many.size()} second=${many[1]}")
+    }
 }
 MH
 printf 'the build is green' > "$PROJ/notes.txt"
 
 # The fake Responses API: the first request gets a function_call for
 # Notes-read, the next one (carrying its output, chained to resp_1) an answer
-# quoting the result.
+# quoting the result. /embeddings answers [length of the text, 0.5] for each
+# input, listed last first (the order is the index's).
 cat > "$PROJ/api.py" <<'PY'
 import http.server, json, os, sys
 out = sys.argv[1]
@@ -86,6 +94,10 @@ class H(http.server.BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
         with open(os.path.join(out, "requests.log"), "a") as f:
             f.write(json.dumps({"path": self.path, "auth": self.headers.get("Authorization"), "body": body}) + "\n")
+        if self.path.endswith("/embeddings"):
+            data = [{"object": "embedding", "index": i, "embedding": [len(t), 0.5]} for i, t in enumerate(body["input"])]
+            return self.reply({"object": "list", "data": data[::-1], "model": body["model"],
+                               "usage": {"prompt_tokens": 3, "total_tokens": 3}})
         items = body["input"] if isinstance(body["input"], list) else []
         outputs = [i for i in items if i.get("type") == "function_call_output"]
         if outputs:
@@ -100,6 +112,8 @@ class H(http.server.BaseHTTPRequestHandler):
                  "output": output, "error": None, "incomplete_details": None,
                  "usage": {"input_tokens": 12, "input_tokens_details": {"cached_tokens": 0},
                            "output_tokens": 7, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 19}}
+        self.reply(reply)
+    def reply(self, reply):
         data = json.dumps(reply).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -133,17 +147,21 @@ echo "--- run output ---"; cat "$OUT"
 
 fails=()
 grep -q 'reply=the note says: the build is green' "$OUT" || fails+=("the reply does not carry the tool's result")
-[[ "$(wc -l < "$PROJ/requests.log")" -eq 2 ]] || fails+=("want 2 requests to the API (function_call, then the answer)")
-grep -q '"path": "/responses"' "$PROJ/requests.log" || fails+=("the requests did not go to /responses under base_url")
+[[ "$(grep -c '"path": "/responses"' "$PROJ/requests.log")" -eq 2 ]] \
+  || fails+=("want 2 requests to /responses under base_url (function_call, then the answer)")
 grep -q '"auth": "Bearer sk-smoke-0123456789"' "$PROJ/requests.log" || fails+=("the declaration's api_key was not sent")
 grep -q '"model": "gpt-smoke"' "$PROJ/requests.log" || fails+=("the declaration's model was not sent")
 grep -q '"name": "Notes-read"' "$PROJ/requests.log" && grep -q '"description": "Reads a note of the project."' "$PROJ/requests.log" \
   || fails+=("the tool was not offered with its /// doc as its description")
 grep -q '"previous_response_id": "resp_1"' "$PROJ/requests.log" || fails+=("the second request is not chained to the first response")
+grep -q 'embed one=\[11,0.5\] count=2 second=\[2,0.5\]' "$OUT" || fails+=("GPT.embed did not return the vectors in input's order")
+[[ "$(grep -c '"path": "/embeddings"' "$PROJ/requests.log")" -eq 2 ]] || fails+=("want 2 requests to /embeddings (one per embed call)")
+grep '"path": "/embeddings"' "$PROJ/requests.log" | grep '"model": "embed-smoke"' | grep -q '"input": \["hello world"\]' \
+  || fails+=("embed did not send embedding_model and the text")
 grep -q 'sk-smoke-0123456789' "$OUT" && fails+=("the api_key reached the run's output")
 
 if [[ ${#fails[@]} -eq 0 ]]; then
-  echo "PASS — an agent with engine: GPT called a tool through mhl.model.openai"
+  echo "PASS — an agent with engine: GPT called a tool, and GPT.embed embedded, through mhl.model.openai"
 else
   printf 'FAIL:\n'; printf '  - %s\n' "${fails[@]}"
   echo "--- requests ---"; cat "$PROJ/requests.log" 2>/dev/null || true

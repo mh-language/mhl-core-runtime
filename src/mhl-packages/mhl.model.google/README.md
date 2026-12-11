@@ -11,6 +11,10 @@ tools. This engine is for the other case: a model with no CLI around it, whose o
 the `tool` methods the program declares. `mhl.model.anthropic` and `mhl.model.openai` are the
 same engine for Claude and OpenAI models.
 
+A workflow can also call [`embed`](#embeddings) on a declaration itself: the vectors of its
+texts, through the Gemini API's embeddings, to fill or query a `rag` collection
+(`mhl.rag.sqlite-vec`).
+
 ## Use
 
 ```sh
@@ -51,12 +55,14 @@ failed call: its error goes back to the model as the function response `{"error"
 | Property | |
 |---|---|
 | `api_key` | Required. Use `env("GEMINI_API_KEY")`: the host resolves it and redacts it from every output. It is sent as `x-goog-api-key`. |
-| `model` | Required. The model id. |
+| `model` | Required to generate (an agent's engine). The model id. |
 | `system` | A system prompt for every call (the request's `systemInstruction`). |
 | `max_tokens` | The most tokens of one reply (`maxOutputTokens`). Default: the model's own. A reply cut off there fails the call. |
 | `max_turns` | The most requests of one call: each turn after the first answers the function calls the model made. Default 20. |
 | `effort` | `minimal`, `low`, `medium`, `high` or `xhigh` (`thinkingConfig.thinkingLevel`); a model takes some of these. Default: the model's own. |
 | `base_url` | The API's URL. Default `https://generativelanguage.googleapis.com`. |
+| `embedding_model` | Required to [embed](#embeddings). The embedding model id, e.g. `gemini-embedding-001`. No default: vectors of two models do not compare. |
+| `embedding_dimensions` | The length of each vector (`outputDimensionality`), for a model that can shorten it. Default: the model's own. |
 
 The Gemini API only, with an API key: Vertex AI, which authenticates with Google Cloud
 credentials, is not supported.
@@ -77,9 +83,47 @@ thought signatures included). A prompt the API blocks fails the call with its bl
 does a reply that stops for safety, recitation, a blocklist, prohibited content or sensitive
 personal data, or that does not finish for another reason (a malformed function call, …).
 
+## Embeddings
+
+`embed(input, task?)` returns the embedding of each text, made by `embedding_model`
+(`batchEmbedContents`). A declaration that only embeds needs no `model`; one that names both
+is an agent's engine and an embedder at once.
+
+```mh
+extension model Embedder from "mhl.model.google" {
+    api_key: env("GEMINI_API_KEY")
+    embedding_model: "gemini-embedding-001"
+    embedding_dimensions: 768
+}
+
+workflow Index {
+    step Embed {
+        const chunks = Embedder.embed(["first chunk", "second chunk"], task: "document")
+        const question = Embedder.embed("How many vacation days do I have?", task: "query")
+        log("${chunks.size()} vectors of ${question.size()} numbers")
+    }
+}
+```
+
+- `input` is a string, answered with one vector (`number[]`), or an array of strings,
+  answered with one vector per text in the same order. An empty array is answered `[]`
+  without a request; an empty text fails the call.
+- `task: "document"` (taskType `RETRIEVAL_DOCUMENT`) embeds a text to be found, `task:
+  "query"` (`RETRIEVAL_QUERY`) the question that finds it: retrieval is better when the two
+  sides say so. Left out, the request carries no taskType.
+- Many texts are sent in requests of 100 texts, one after the other; the call returns all the
+  vectors together.
+- A reply carries at most 8 MiB: about 200 vectors of 3072 numbers, 400 of 1536, 850 of 768.
+  A call with more fails, with no request after the one that shows it, and the error says
+  how many texts fit. Embed a long list a slice at a time, e.g.
+  `texts.enumerate().filter((e) -> e.index < 200).map((e) -> e.value)`.
+- A vector shortened by `embedding_dimensions` (768 or 1536 of `gemini-embedding-001`'s 3072)
+  is not normalized: compare it by cosine, the `mhl.rag.sqlite-vec` default, not by `l2`.
+- The numbers are float32s, the API's own precision. The usage is not returned.
+
 ## What a call returns
 
-The runtime calls one operation, `generate(prompt, schema?, tools?)`, and gets:
+An agent call runs the operation `generate(prompt, schema?, tools?)`, which returns:
 
 ```json
 {"text": "…", "turns": 3,
@@ -111,5 +155,5 @@ and any `tool.call` it is waiting on.
 
 ```sh
 make build test vet
-make smoke MHL=/path/to/mhl   # fake Gemini API in python3; exit 77 on a runtime without model engines
+make smoke MHL=/path/to/mhl   # fake Gemini API (generateContent, batchEmbedContents) in python3; exit 77 on a runtime without model engines
 ```

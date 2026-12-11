@@ -10,9 +10,11 @@ import (
 	"google.golang.org/genai"
 )
 
-// modelAPI is the one endpoint generate uses: models.generateContent.
+// modelAPI is the two endpoints this extension uses: models.generateContent
+// for generate, models.batchEmbedContents (through EmbedContent) for embed.
 type modelAPI interface {
 	GenerateContent(ctx context.Context, model string, contents []*genai.Content, config *genai.GenerateContentConfig) (*genai.GenerateContentResponse, error)
+	EmbedContent(ctx context.Context, model string, contents []*genai.Content, config *genai.EmbedContentConfig) (*genai.EmbedContentResponse, error)
 }
 
 // newAPI is the Gemini API client of one declaration. The process inherits

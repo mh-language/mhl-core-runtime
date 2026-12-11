@@ -13,9 +13,10 @@ studio (`src/mhl-studio`), and are released on their own `packages-vX.Y.Z` tags.
 | [mhl.data.sqlite](mhl.data.sqlite/) | data | `mhl-sql-sqlite` | Rust | SQLite data queries (DQL, read-only by default) |
 | [mhl.mcp](mhl.mcp/) | mcp | `mhl-mcp` | Go | Model Context Protocol client (stdio, HTTP; 2026-07-28 and the 2025 handshake); the only one: the runtime has none built in |
 | [mhl.model.anthropic](mhl.model.anthropic/) | model | `mhl-model-anthropic` | Go | Claude through the Claude API, as an agent's engine (`engine: Claude`): runs the tool-use loop over the agent's `tools:`, each tool run by the runtime |
-| [mhl.model.google](mhl.model.google/) | model | `mhl-model-google` | Go | Gemini through the Gemini API, as an agent's engine (`engine: Gemini`): runs the function-calling loop over the agent's `tools:`, each tool run by the runtime |
-| [mhl.model.openai](mhl.model.openai/) | model | `mhl-model-openai` | Go | OpenAI models through the Responses API, as an agent's engine (`engine: GPT`): runs the function-calling loop over the agent's `tools:`, each tool run by the runtime |
+| [mhl.model.google](mhl.model.google/) | model | `mhl-model-google` | Go | Gemini through the Gemini API, as an agent's engine (`engine: Gemini`): runs the function-calling loop over the agent's `tools:`, each tool run by the runtime; `embed` returns a text's embedding |
+| [mhl.model.openai](mhl.model.openai/) | model | `mhl-model-openai` | Go | OpenAI models through the Responses API, as an agent's engine (`engine: GPT`): runs the function-calling loop over the agent's `tools:`, each tool run by the runtime; `embed` returns a text's embedding |
 | [mhl.otel](mhl.otel/) | telemetry | `mhl-otel` | Go | OpenTelemetry: sends the spans of mhl runs over OTLP (http/protobuf, grpc); bound by `MHL_TELEMETRY=mhl.otel`, configured by `OTEL_*` |
+| [mhl.rag.sqlite-vec](mhl.rag.sqlite-vec/) | rag | `mhl-rag-sqlite-vec` | Rust | Vector store for retrieval-augmented generation on SQLite + [sqlite-vec](https://github.com/asg017/sqlite-vec): chunks with embeddings and metadata, KNN search filtered by metadata; the workflow computes the embeddings |
 | [mhl.state.postgres](mhl.state.postgres/) | state | `mhl-store-postgres` | Go | PostgreSQL durable runtime state |
 | [mhl.state.redis](mhl.state.redis/) | state | `mhl-store-redis` | Go | Redis durable runtime state |
 | [mhl.state.sqlite](mhl.state.sqlite/) | state | `mhl-store-sqlite` | Go | Local SQLite durable runtime state |
@@ -68,7 +69,7 @@ source in this repository: compatibility is established with a version users can
 release does not imply compatibility with every older runtime speaking the same API version.
 
 The archives include Linux, macOS, and Windows binaries for amd64 and arm64,
-with CGO disabled for Go packages; the Rust package is cross-compiled with
+with CGO disabled for Go packages; the Rust packages are cross-compiled with
 [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild) (static musl on
 Linux). macOS Intel remains available for existing consumers even
 though current runtime releases publish macOS ARM64 only. CI cross-compiles all
@@ -121,7 +122,7 @@ and always removes the containers and volumes, even after a failure.
 package's smoke script with an archive URL plus SHA-256. It checks installation,
 host binary selection, `extension doctor`, and operations through the runtime.
 To work on one service package, use its own `make up` / `make down` (or `make smoke`).
-The SQLite packages need no service; run one alone with:
+The SQLite packages (and `mhl.rag.sqlite-vec`) need no service; run one alone with:
 
 ```sh
 python3 scripts/package_release.py smoke --runtime /path/to/mhl --extension mhl-store-sqlite

@@ -18,6 +18,11 @@
 // request tool.call, and the outputs go back to the model in the next
 // request, chained to the previous response.
 //
+// A workflow may also call embed(input, task?) itself, on a declaration that
+// names an embedding_model: one vector for a string, one per text, in order,
+// for an array of strings (POST /embeddings, split into as many requests as
+// the API's limits ask for).
+//
 // The wire contract with the host is the extension protocol (API "1"):
 // newline-delimited JSON-RPC on stdin/stdout. Calls run concurrently; the
 // "cancel" capability is advertised, so the host's `$/cancel {id}` aborts that
@@ -38,7 +43,7 @@ import (
 
 const (
 	extID      = "mhl.model.openai"
-	extVersion = "0.1.0"
+	extVersion = "0.2.0"
 	apiVersion = "1"
 
 	// maxLine is the longest line the host reads from an extension (8 MiB,
@@ -263,13 +268,31 @@ func serve(in io.Reader, out io.Writer, newClient newAPIFunc) {
 	wg.Wait()
 }
 
-// operation runs one call. generate is the only operation.
+// operation runs one call: generate, for an agent whose engine is the
+// declaration, or embed, which a workflow calls itself.
 func operation(ctx context.Context, h *host, newClient newAPIFunc, callID uint64, p callParams) (any, error) {
-	if p.Operation != "generate" {
-		return nil, fmt.Errorf("unknown operation %q: this extension serves generate", p.Operation)
+	if p.Operation != "generate" && p.Operation != "embed" {
+		return nil, fmt.Errorf("unknown operation %q: this extension serves generate and embed", p.Operation)
 	}
 	cfg, err := readConfig(p.Declaration)
 	if err != nil {
+		return nil, err
+	}
+	if p.Operation == "embed" {
+		if err := cfg.requireEmbeddingModel(); err != nil {
+			return nil, err
+		}
+		req, err := readEmbedRequest(p)
+		if err != nil {
+			return nil, err
+		}
+		api, err := newClient(cfg)
+		if err != nil {
+			return nil, err
+		}
+		return embed(ctx, api, cfg, req)
+	}
+	if err := cfg.requireModel(); err != nil {
 		return nil, err
 	}
 	req, err := readRequest(p)

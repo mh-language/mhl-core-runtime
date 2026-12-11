@@ -1,0 +1,40 @@
+/**
+Vector store for retrieval-augmented generation in a local SQLite file,
+searched with sqlite-vec: keep text chunks with their embeddings and metadata,
+then fetch the k nearest to a query embedding, optionally filtered by metadata
+before the k are picked. The workflow computes the embeddings (any model, any
+dimension); this package stores and searches them. Written in Rust, SQLite and
+sqlite-vec statically linked — no server, no system library, no network.
+**/
+extensible rag {
+    manifest: {
+        id: "mhl.rag.sqlite-vec",
+        version: "0.1.0",
+        api_version: "1",
+        executable: "bin/mhl-rag-sqlite-vec",
+        permissions: {
+            network: [],
+            secrets: []
+        }
+    }
+
+    properties: {
+        path: string /// Path of the SQLite database file. Required. Created on first use, along with any parent directories, unless read_only is true.
+        collection: string /// The collection (a sqlite-vec vec0 table) in that file. Default "chunks". Several collections can share one file.
+        dimensions: number /// Length of every embedding (768, 1536, …). Required to create the collection; once it exists it may be left out, and must match when given.
+        metric: string in ["cosine", "l2", "l1"] /// Distance search ranks by. Default "cosine". Fixed when the collection is created.
+        filterable: object /// Metadata keys a filter can use, with their types: { source: "text", year: "integer", score: "float", draft: "boolean" }. At most 16. Fixed when the collection is created; every chunk must carry each of them.
+        read_only: bool /// Default false. True opens the file read-only (plus PRAGMA query_only): search, get, count and info only, and the collection must already exist.
+        busy_timeout_ms: number /// How long a call waits on a database another process has locked. Default 5000.
+        log: string /// Optional path to append a JSON-lines wire trace (operation, row count, duration — never ids, text or vectors).
+    }
+
+    upsert(id: string, embedding: number[], text: string = null, metadata: object = null): bool /// Insert the chunk, or replace the one with this id. True when the id was new.
+    upsertMany(items: object[]): number /// Upsert every {id, embedding, text?, metadata?} in ONE transaction (all or nothing). Returns how many ids were new.
+    search(embedding: number[], k: number = 5, filter: object = null, max_distance: number = null): object[] /// The k (1–4096) chunks nearest to embedding that pass filter, nearest first: [{id, distance, text, metadata}]. filter on filterable keys: { key: value }, { key: [a, b] }, { key: { gte: x, lt: y } } (eq ne gt gte lt lte in), keys ANDed. max_distance drops farther chunks.
+    get(id: string): object /// {id, text, metadata, embedding}, or null when no chunk has this id.
+    delete(id: string): bool /// Delete the chunk with this id; false when there was none.
+    deleteWhere(filter: object): number /// Delete every chunk the filter matches (search's syntax; required). Returns how many.
+    count(filter: object = null): number /// How many chunks pass the filter (all of them without one).
+    info(): object /// {collection, dimensions, metric, filterable, count, read_only, sqlite_vec}.
+}

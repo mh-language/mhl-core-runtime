@@ -11,6 +11,10 @@ tools. This engine is for the other case: a model with no CLI around it, whose o
 the `tool` methods the program declares. `mhl.model.anthropic` and `mhl.model.google` are the
 same engine for Claude and Gemini.
 
+A workflow can also call [`embed`](#embeddings) on a declaration itself: the vectors of its
+texts, through the embeddings API, to fill or query a `rag` collection
+(`mhl.rag.sqlite-vec`).
+
 ## Use
 
 ```sh
@@ -51,12 +55,14 @@ prefixed `error: `, and the model can try again. Tools run one at a time.
 | Property | |
 |---|---|
 | `api_key` | Required. Use `env("OPENAI_API_KEY")`: the host resolves it and redacts it from every output. It is sent as `Authorization: Bearer`. |
-| `model` | Required. The model id. |
+| `model` | Required to generate (an agent's engine). The model id. |
 | `system` | A system prompt for every call (the request's `instructions`). |
 | `max_tokens` | The most tokens of one reply, reasoning included (`max_output_tokens`). Default: the model's own. A reply cut off there fails the call. |
 | `max_turns` | The most requests of one call: each turn after the first answers the function calls the model made. Default 20. |
 | `effort` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max` (`reasoning.effort`); a model takes some of these. Default: the model's own. |
 | `base_url` | The API's URL. Default `https://api.openai.com/v1`. Another server that speaks the Responses API works too; `http://` only for a loopback host (the key is never sent in plain text elsewhere). |
+| `embedding_model` | Required to [embed](#embeddings). The embedding model id, e.g. `text-embedding-3-small`. No default: vectors of two models do not compare. |
+| `embedding_dimensions` | The length of each vector, for a model that can shorten it (`dimensions`; the `text-embedding-3-*` models can). Default: the model's own. |
 
 The agent's `timeout:` bounds the whole call, tools included; its `retry:` repeats it. The
 properties a process reads (`command`, `args`, `env`, `cwd`, `sandbox`, `temperature`, …) do
@@ -76,9 +82,57 @@ stored responses. An organization with zero data retention, which cannot store r
 cannot use this package yet. A model that declines answers with a refusal, which fails the
 call; a response that ends `failed` or `incomplete` fails it too, with the API's reason.
 
+## Embeddings
+
+`embed(input, task?)` returns the embedding of each text, made by `embedding_model`. A
+declaration that only embeds needs no `model`; one that names both is an agent's engine and an
+embedder at once.
+
+```mh
+extension model Embedder from "mhl.model.openai" {
+    api_key: env("OPENAI_API_KEY")
+    embedding_model: "text-embedding-3-small"
+}
+
+workflow Index {
+    step Embed {
+        const one = Embedder.embed("How many vacation days do I have?")
+        const many = Embedder.embed(["first chunk", "second chunk"], task: "document")
+        log("${one.size()} numbers, ${many.size()} vectors")
+    }
+}
+```
+
+- `input` is a string, answered with one vector (`number[]`), or an array of strings,
+  answered with one vector per text in the same order. An empty array is answered `[]`
+  without a request; an empty text fails the call.
+- Many texts are sent in requests of at most 2048 texts and 300,000 bytes, one after the
+  other; the call returns all the vectors together.
+- A reply carries at most 8 MiB: about 200 vectors of 3072 numbers, 400 of 1536, 850 of 768.
+  A call with more fails, with no request after the one that shows it, and the error says
+  how many texts fit. Embed a long list a slice at a time, e.g.
+  `texts.enumerate().filter((e) -> e.index < 200).map((e) -> e.value)`.
+- `task` (`"document"` or `"query"`) is accepted so a workflow can move to
+  `mhl.model.google`, which embeds the two differently. OpenAI's models embed both the same
+  way, so it changes nothing here.
+- The numbers are float32s, the models' own precision. The usage is not returned; the API
+  bills each request by its tokens.
+
+`base_url` reaches any server that speaks the OpenAI embeddings API. Ollama, for one, is
+free and local (`ollama pull nomic-embed-text`). It ignores the key, but the package requires
+one:
+
+```mh
+extension model Local from "mhl.model.openai" {
+    api_key: "ollama"
+    base_url: "http://localhost:11434/v1"
+    embedding_model: "nomic-embed-text"
+}
+```
+
 ## What a call returns
 
-The runtime calls one operation, `generate(prompt, schema?, tools?)`, and gets:
+An agent call runs the operation `generate(prompt, schema?, tools?)`, which returns:
 
 ```json
 {"text": "…", "turns": 3,
@@ -111,5 +165,5 @@ API and any `tool.call` it is waiting on.
 
 ```sh
 make build test vet           # Go 1.26 (the OpenAI Go SDK's minimum)
-make smoke MHL=/path/to/mhl   # fake Responses API in python3; exit 77 on a runtime without model engines
+make smoke MHL=/path/to/mhl   # fake Responses and embeddings API in python3; exit 77 on a runtime without model engines
 ```

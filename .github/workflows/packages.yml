@@ -65,21 +65,27 @@ jobs:
           go-version-file: src/mhl-packages/mhl.model.openai/go.mod
           cache-dependency-path: "src/mhl-packages/**/go.sum"
 
-      # mhl.data.sqlite is Rust. rustup reads its rust-toolchain.toml (pinned
-      # channel + all six release targets); zig, via cargo-zigbuild, is the C
-      # cross-compiler for the bundled SQLite. The venv's bin/ goes on PATH so
-      # its python3 can run `-m ziglang` for cargo-zigbuild.
+      # mhl.data.sqlite and mhl.rag.sqlite-vec are Rust. rustup reads each
+      # crate's rust-toolchain.toml (pinned channel + all six release targets;
+      # the second install is a no-op while they agree); zig, via
+      # cargo-zigbuild, is the C cross-compiler for the bundled SQLite and
+      # sqlite-vec. The venv's bin/ goes on PATH so its python3 can run
+      # `-m ziglang` for cargo-zigbuild.
       - name: Install Rust toolchain and cargo-zigbuild
-        working-directory: src/mhl-packages/mhl.data.sqlite
+        working-directory: src/mhl-packages
         run: |
-          rustup toolchain install
+          for crate in mhl.data.sqlite mhl.rag.sqlite-vec; do
+            (cd "$crate" && rustup toolchain install)
+          done
           python3 -m venv "$RUNNER_TEMP/zigbuild"
           "$RUNNER_TEMP/zigbuild/bin/pip" install cargo-zigbuild==0.23.4 ziglang==0.17.0
           echo "$RUNNER_TEMP/zigbuild/bin" >> "$GITHUB_PATH"
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src/mhl-packages/mhl.data.sqlite
+          workspaces: |
+            src/mhl-packages/mhl.data.sqlite
+            src/mhl-packages/mhl.rag.sqlite-vec
 
       - name: Test release tooling
         run: python3 -m unittest discover -s scripts -p 'test_*.py'

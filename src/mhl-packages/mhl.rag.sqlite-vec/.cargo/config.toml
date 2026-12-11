@@ -1,0 +1,9 @@
+# sqlite-vec 0.1.9's C source does `typedef u_int8_t uint8_t;` (and u_int16_t,
+# u_int64_t) on every non-Windows target, before including anything that
+# declares them. glibc and macOS declare them by default; musl only in
+# <sys/types.h> under _GNU_SOURCE/_BSD_SOURCE. So for the musl release
+# targets the C compiler gets both. cc-rs reads CFLAGS_<target> for every C
+# build of the target (SQLite's amalgamation too, which is fine with them).
+[env]
+CFLAGS_x86_64_unknown_linux_musl = "-D_GNU_SOURCE -include sys/types.h"
+CFLAGS_aarch64_unknown_linux_musl = "-D_GNU_SOURCE -include sys/types.h"

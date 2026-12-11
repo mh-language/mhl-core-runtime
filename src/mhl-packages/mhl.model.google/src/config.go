@@ -17,6 +17,7 @@ var efforts = []string{"minimal", "low", "medium", "high", "xhigh"}
 // config is one `extension model Name from "mhl.model.google" { ... }`
 // declaration, read for each call.
 type config struct {
+	Name      string // the declaration's, for messages
 	Model     string
 	APIKey    string
 	BaseURL   string // "": the SDK's, https://generativelanguage.googleapis.com/
@@ -24,10 +25,13 @@ type config struct {
 	MaxTurns  int
 	Effort    string
 	System    string
+
+	EmbeddingModel      string
+	EmbeddingDimensions int32 // 0: the model's own
 }
 
 func readConfig(d declaration) (config, error) {
-	cfg := config{MaxTurns: defaultMaxTurns}
+	cfg := config{Name: d.Name, MaxTurns: defaultMaxTurns}
 	for _, p := range d.Props {
 		var err error
 		switch p.Name {
@@ -47,6 +51,12 @@ func readConfig(d declaration) (config, error) {
 			cfg.MaxTokens = int32(n)
 		case "max_turns":
 			cfg.MaxTurns, err = positiveInt(p)
+		case "embedding_model":
+			cfg.EmbeddingModel, err = stringProp(p)
+		case "embedding_dimensions":
+			var n int
+			n, err = positiveInt(p)
+			cfg.EmbeddingDimensions = int32(n)
 		default:
 			err = fmt.Errorf("%s: unknown property %q", d.Name, p.Name)
 		}
@@ -57,10 +67,25 @@ func readConfig(d declaration) (config, error) {
 	if strings.TrimSpace(cfg.APIKey) == "" {
 		return config{}, fmt.Errorf(`%s: api_key is required: api_key: env("GEMINI_API_KEY")`, d.Name)
 	}
-	if strings.TrimSpace(cfg.Model) == "" {
-		return config{}, fmt.Errorf(`%s: model is required, e.g. model: "gemini-3.8-flash"`, d.Name)
-	}
 	return cfg, nil
+}
+
+// requireModel is the check generate makes: a declaration that only embeds
+// needs no model.
+func (c config) requireModel() error {
+	if strings.TrimSpace(c.Model) == "" {
+		return fmt.Errorf(`%s: model is required, e.g. model: "gemini-3.8-flash"`, c.Name)
+	}
+	return nil
+}
+
+// requireEmbeddingModel is the check embed makes. There is no default: a
+// default would go stale, and the vectors of two models cannot be compared.
+func (c config) requireEmbeddingModel() error {
+	if strings.TrimSpace(c.EmbeddingModel) == "" {
+		return fmt.Errorf(`%s: embedding_model is required to embed, e.g. embedding_model: "gemini-embedding-001"`, c.Name)
+	}
+	return nil
 }
 
 func stringProp(p property) (string, error) {

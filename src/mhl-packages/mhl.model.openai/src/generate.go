@@ -13,15 +13,21 @@ import (
 	"github.com/openai/openai-go/v4/shared"
 )
 
-// modelAPI is the one endpoint generate uses: POST /responses.
+// modelAPI is the two endpoints this extension uses: POST /responses for
+// generate, POST /embeddings for embed.
 type modelAPI interface {
 	New(ctx context.Context, params responses.ResponseNewParams) (*responses.Response, error)
+	Embed(ctx context.Context, params openai.EmbeddingNewParams) (*openai.CreateEmbeddingResponse, error)
 }
 
-type sdkResponses struct{ client openai.Client }
+type sdkClient struct{ client openai.Client }
 
-func (s sdkResponses) New(ctx context.Context, params responses.ResponseNewParams) (*responses.Response, error) {
+func (s sdkClient) New(ctx context.Context, params responses.ResponseNewParams) (*responses.Response, error) {
 	return s.client.Responses.New(ctx, params)
+}
+
+func (s sdkClient) Embed(ctx context.Context, params openai.EmbeddingNewParams) (*openai.CreateEmbeddingResponse, error) {
+	return s.client.Embeddings.New(ctx, params)
 }
 
 // newAPI is the OpenAI client of one declaration. The process inherits no
@@ -33,7 +39,7 @@ func newAPI(cfg config) (modelAPI, error) {
 	if strings.HasPrefix(strings.ToLower(cfg.BaseURL), "http://") {
 		opts = append(opts, option.WithUnsafeAllowHTTP())
 	}
-	return sdkResponses{client: openai.NewClient(opts...)}, nil
+	return sdkClient{client: openai.NewClient(opts...)}, nil
 }
 
 // toolFunc runs one tool through the host: its value as JSON, or an error —

@@ -10,13 +10,13 @@
 # README.md — for `mhl lint`, the LSP and review, not installable on its own.
 # `make release` adds bin/<name>-<goos>-<goarch> for linux/amd64, linux/arm64,
 # darwin/arm64, darwin/amd64, windows/amd64 and windows/arm64 (Go packages: CGO off — every
-# dependency is pure Go; the Rust package cross-compiles with cargo-zigbuild) and tars
+# dependency is pure Go; the Rust packages cross-compile with cargo-zigbuild) and tars
 # each tree for a GitHub release. `mhl extension install`
 # resolves the binary for the runtime host (the "<goos>-<goarch>" name
 # convention) and vendors only that one; the lock pins its sha256:
 #   mhl extension install <asset-url>/<name>.tar.gz#sha256=<hex from SHA256SUMS>
 
-EXTENSIONS := mhl.a2a mhl.mcp mhl.model.anthropic mhl.model.google mhl.model.openai mhl.otel mhl.data.redis mhl.data.postgres mhl.data.sqlite mhl.state.postgres mhl.state.redis mhl.state.sqlite
+EXTENSIONS := mhl.a2a mhl.mcp mhl.model.anthropic mhl.model.google mhl.model.openai mhl.otel mhl.data.redis mhl.data.postgres mhl.data.sqlite mhl.rag.sqlite-vec mhl.state.postgres mhl.state.redis mhl.state.sqlite
 .DEFAULT_GOAL := dist
 DIST       := dist
 DIST_OSARCH ?= linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64 windows/arm64

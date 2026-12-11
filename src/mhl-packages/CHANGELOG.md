@@ -7,6 +7,45 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+### Added
+
+- **`mhl.rag.sqlite-vec` 0.1.0: a vector store for retrieval-augmented generation.** A new
+  package of the new `rag` kind, in Rust, with SQLite and
+  [sqlite-vec](https://github.com/asg017/sqlite-vec) 0.1.9 linked statically: no server, no
+  system library, no network. A declaration names a SQLite file and a collection (a `vec0`
+  table: `extension rag Docs { path: "data/docs.db", dimensions: 768, filterable: { source:
+  "text" } }`). `upsert`/`upsertMany` keep chunks (an id, an embedding, its text, a metadata
+  object; a batch in one transaction), `search(embedding, k?, filter?, max_distance?)` returns
+  the k nearest, nearest first, as `{id, distance, text, metadata}`, and `get`, `delete`,
+  `deleteWhere`, `count` and `info` complete it. A filter (`eq`, `ne`, `gt`, `gte`, `lt`,
+  `lte`, `in`) applies to the `filterable` metadata keys before the k nearest are picked.
+  Metrics: `cosine` (default), `l2`, `l1`. A collection's shape is recorded in the file, so a
+  query-side declaration needs only its `path`, and one that contradicts it fails. The package
+  does not compute embeddings: the workflow does, with any model. The musl builds pass
+  `-D_GNU_SOURCE -include sys/types.h` to the C compiler (`.cargo/config.toml`), which
+  sqlite-vec 0.1.9's source needs there.
+- **`mhl.model.openai` 0.2.0 and `mhl.model.google` 0.2.0: `embed`.** A workflow calls
+  `Name.embed(input, task?)` on a declaration that names the new `embedding_model` property
+  (no default) and gets the embedding of each text: one vector (`number[]`) for a string, one
+  per text in input's order for an array of strings. An empty array makes no request. OpenAI
+  uses `POST /embeddings` (requests of at most 2048 texts and 300,000 bytes), Gemini
+  `batchEmbedContents` (100 texts a request); the requests are made one after the other.
+  `embedding_dimensions` shortens the vectors (`dimensions` / `outputDimensionality`). `task`
+  is `"document"` or `"query"`: Gemini sends it as taskType `RETRIEVAL_DOCUMENT` /
+  `RETRIEVAL_QUERY`, OpenAI accepts it and changes nothing. The numbers are float32s, written
+  in their shortest form. A call whose vectors would pass the 8 MiB reply limit fails with no
+  request after the one that shows it, and says how many texts fit. `mhl.model.openai` also
+  reads an embedding that an OpenAI-compatible server sends as base64 float32s.
+
+### Changed
+
+- **`mhl.model.openai` and `mhl.model.google`: `model` is required only to generate.** A
+  declaration that only embeds names an `embedding_model` and no `model`; an agent whose
+  engine is such a declaration fails as before, with `model is required`.
+- **`mhl.model.anthropic` README: why there is no `embed`.** The Claude API has no embeddings
+  endpoint; its README points to `mhl.model.openai`/`mhl.model.google`'s `embed`, Ollama and
+  a `tool`.
+
 ## 1.4.0 — 2026-12-08
 
 ### Added

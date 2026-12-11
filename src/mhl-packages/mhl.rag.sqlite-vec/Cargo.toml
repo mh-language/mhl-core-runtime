@@ -1,0 +1,25 @@
+[package]
+name = "mhl-rag-sqlite-vec"
+# Keep in sync with extension.mh `version` (CI rejects disagreement).
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# `bundled` compiles SQLite's amalgamation into the binary: no system
+# libsqlite3, so the release binaries are self-contained on every platform.
+rusqlite = { version = "0.40", features = ["bundled"] }
+# The sqlite-vec C source, compiled with `cc` (SQLITE_CORE) and linked
+# statically; registered with sqlite3_auto_extension. Pinned to the latest
+# stable release: 0.1.10 is still alpha.
+sqlite-vec = "=0.1.9"
+# preserve_order: a `filterable` object keeps its declared column order.
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
