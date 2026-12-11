@@ -4,7 +4,7 @@
 # run/start SlowBuild -> poll -> failed em Ship, erro menciona timeout,
 # reached tem Compile e Package -> run/resume -> Ship re-executa e falha de novo.
 #
-# Modo handshake, --state-dir. Copia tests/cloud/mhl se preciso.
+# Modo handshake, --state-dir. Copia tests_e2e/cloud/mhl se preciso.
 
 set -u
 

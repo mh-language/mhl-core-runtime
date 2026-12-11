@@ -6,7 +6,7 @@
 # -> run/list mostra so as runs do caller ; outra sessao -> unknown runId
 # -> run/cancel numa run SlowBuild working -> canceled
 #
-# Modo handshake (initialize -> Mcp-Session-Id). Copia tests/cloud/mhl se preciso.
+# Modo handshake (initialize -> Mcp-Session-Id). Copia tests_e2e/cloud/mhl se preciso.
 
 set -u
 

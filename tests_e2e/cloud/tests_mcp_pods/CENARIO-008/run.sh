@@ -6,7 +6,7 @@
 # run/cancel numa run queued -> canceled sem executar
 # run #1 termina -> run #2 passa de queued a working
 #
-# Modo handshake. Copia tests/cloud/mhl se preciso.
+# Modo handshake. Copia tests_e2e/cloud/mhl se preciso.
 
 set -u
 

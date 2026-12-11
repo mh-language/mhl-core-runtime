@@ -402,10 +402,7 @@ func TestToolJSONParseLinesSkipsBlankAndInvalidLines(t *testing.T) {
 // without recompiling anything. Mirrors a real handoff pipeline's
 // CodexAgentAdapter.extractResult(...) tool method.
 func TestToolJSONParseLinesExtractsFinalCodexAgentMessage(t *testing.T) {
-	fixture, err := filepath.Abs("testdata/codex_json_stream_response.ndjson")
-	if err != nil {
-		t.Fatalf("abs: %v", err)
-	}
+	fixture := testdataPath("codex_json_stream_response.ndjson")
 	out, err := run(t, `
 tool CodexAgentAdapter {
     extractResult(raw) -> {

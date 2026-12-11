@@ -1,19 +1,19 @@
 # syntax=docker/dockerfile:1
 #
 # Container image for `mhl serve mcp --http`, sized for the single-pod
-# Kubernetes smoke test in tests/cloud/k8s/ (see tests/cloud/mhl-eks-design.html
+# Kubernetes smoke test in tests_e2e/cloud/k8s/ (see tests_e2e/cloud/mhl-eks-design.html
 # for the target architecture).
 #
 # Build from the REPO ROOT so the build stage can see src/mhl-runtime/:
 #
-#   docker build -f tests/cloud/Dockerfile -t mhl-serve:local .
+#   docker build -f tests_e2e/cloud/Dockerfile -t mhl-serve:local .
 #
 # Multi-stage: the builder cross-compiles for the requested TARGETARCH, so the
 # same Dockerfile produces a linux/arm64 image on Apple Silicon and linux/amd64
 # elsewhere — no host toolchain or Makefile target needed.
 
 # ---- build ----------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:1.25-bookworm AS build
+FROM --platform=$BUILDPLATFORM golang:1.26-bookworm AS build
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -46,7 +46,7 @@ RUN apk add --no-cache ca-certificates \
  && chown nonroot:nonroot /state
 
 COPY --from=build /out/mhl /usr/local/bin/mhl
-COPY tests/cloud/docs-workflow.mh tests/cloud/slow-build.mh /workflows/
+COPY tests_e2e/cloud/docs-workflow.mh tests_e2e/cloud/slow-build.mh /workflows/
 
 USER 65532:65532
 EXPOSE 8711

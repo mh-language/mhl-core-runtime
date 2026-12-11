@@ -5,7 +5,7 @@
 # negociacao do initialize, DELETE de sessao, sessao desconhecida,
 # notificacao sem id, ping (legado vs stateless).
 #
-# Copia tests/cloud/mhl se preciso.
+# Copia tests_e2e/cloud/mhl se preciso.
 
 set -u
 

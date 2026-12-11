@@ -8,7 +8,7 @@ kubelet de verdade: as probes de liveness/readiness ligadas ao Service, o
 de vida em `kubectl logs`.
 
 ```gherkin
-Dado que a imagem mhl-serve:local foi construída e os manifestos de tests/cloud/k8s foram aplicados
+Dado que a imagem mhl-serve:local foi construída e os manifestos de tests_e2e/cloud/k8s foram aplicados
 Quando o Deployment (1 réplica) termina o rollout
 Então o pod fica Ready e seu IP entra nos Endpoints do Service
 E POST /mcp exige bearer (401 sem), enquanto /healthz /readyz /metrics respondem sem auth

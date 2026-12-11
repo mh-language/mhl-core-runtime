@@ -12,10 +12,10 @@ import (
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 )
 
-// Prompt variants (docs/MHL-PROMPT-VARIANTS.md). A prompt call still
-// evaluates to a plain string — its default text — so it flows through
-// vars, tool parameters typed `string`, returns, object fields, `==` and
-// every string operation exactly as before. What lets an agent later pick a
+// Prompt variants (docs/site/Docs-Reference.dc.html#variants-per-harness-model).
+// A prompt call still evaluates to a plain string — its default text — so it
+// flows through vars, tool parameters typed `string`, returns, object fields,
+// `==` and every string operation exactly as before. What lets an agent later pick a
 // `for` arm (`prompt.target(t)`) is a per-run side table: each rendering of
 // a prompt that has variants (or whose arguments do) is recorded under its
 // default text, with the declaration and arguments that produced it.

@@ -520,10 +520,7 @@ pipeline P {
 func TestRunCLIAgentReturnsRawStreamVerbatimRegardlessOfEngine(t *testing.T) {
 	dir := t.TempDir()
 	main := filepath.Join(dir, "main.mh")
-	fixture, err := filepath.Abs("testdata/codex_json_stream_response.ndjson")
-	if err != nil {
-		t.Fatalf("abs: %v", err)
-	}
+	fixture := testdataPath("codex_json_stream_response.ndjson")
 	src := `
 agent CodexCLI {
     engine: "cli/codex"

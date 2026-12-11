@@ -12,7 +12,7 @@
 
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)"
-# ROOT = tests/cloud — nearest ancestor holding docs-workflow.mh (works whether
+# ROOT = tests_e2e/cloud — nearest ancestor holding docs-workflow.mh (works whether
 # the scenario lives in ITEM-XX/ or _delegated/ITEM-XX/).
 ROOT="$HERE"
 while [[ "$ROOT" != "/" && ! -f "$ROOT/docs-workflow.mh" ]]; do ROOT="$(dirname "$ROOT")"; done

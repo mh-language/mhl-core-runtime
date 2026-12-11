@@ -5,7 +5,7 @@
 # (additionalProperties:false). Registra se o servidor rejeita nos parametros
 # ou se a run avanca mesmo assim (lacuna).
 #
-# Modo stateless (params._meta). Copia tests/cloud/mhl se preciso.
+# Modo stateless (params._meta). Copia tests_e2e/cloud/mhl se preciso.
 
 set -u
 

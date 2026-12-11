@@ -6,7 +6,7 @@
 # --token falha.
 #
 # Requests em modo stateless (params._meta) + header X-Mhl-Principal.
-# O script copia tests/cloud/mhl para esta pasta se necessário.
+# O script copia tests_e2e/cloud/mhl para esta pasta se necessário.
 
 set -u
 

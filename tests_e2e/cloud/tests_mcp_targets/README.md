@@ -57,5 +57,5 @@ ONLY="01 02" ./run-all.sh
 bash _delegated/ITEM-10/run.sh      # um delegado, à parte
 ```
 
-Pré-requisitos: `tests/cloud/mhl`. Portas 8761–8770. Sem Docker. Os cenários
+Pré-requisitos: `tests_e2e/cloud/mhl`. Portas 8761–8770. Sem Docker. Os cenários
 multi-réplica (01, 02) usam um `--state-dir` compartilhado como análogo de EFS.

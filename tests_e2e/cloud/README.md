@@ -75,7 +75,7 @@ STATE=$(mktemp -d)
   --state-dir "$STATE" \
   --drain-timeout 30s \
   --max-concurrent-runs 4 \
-  tests/cloud &
+  tests_e2e/cloud &
 SERVER=$!
 ```
 
@@ -224,7 +224,7 @@ arrives and the process exits within ~5s. Set the pod's
 
 ```bash
 STATE=$(mktemp -d)
-"$MHL" serve mcp --http --addr 127.0.0.1:8711 --token "$MHL_TEST_TOKEN" --state-dir "$STATE" tests/cloud &
+"$MHL" serve mcp --http --addr 127.0.0.1:8711 --token "$MHL_TEST_TOKEN" --state-dir "$STATE" tests_e2e/cloud &
 
 # start DocPipeline with approved=no so it parks at the Review gate
 rid=$(curl -s -X POST $BASE/mcp -H "$JSON" -H "$AUTH" -d '{
@@ -235,7 +235,7 @@ rid=$(curl -s -X POST $BASE/mcp -H "$JSON" -H "$AUTH" -d '{
   | python3 -c 'import sys,json; print(json.load(sys.stdin)["result"]["runId"])')
 
 kill %1; wait 2>/dev/null                    # kill the server
-"$MHL" serve mcp --http --addr 127.0.0.1:8711 --token "$MHL_TEST_TOKEN" --state-dir "$STATE" tests/cloud &
+"$MHL" serve mcp --http --addr 127.0.0.1:8711 --token "$MHL_TEST_TOKEN" --state-dir "$STATE" tests_e2e/cloud &
 sleep 1
 
 # a brand-new process reclaims the runId from disk (first caller to name it)

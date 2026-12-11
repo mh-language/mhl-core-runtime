@@ -700,7 +700,7 @@
   <section>
     <h2>Status &mdash; verificado por testes</h2>
     <div class="prose">
-      <p>Suíte de cenários <b>single-pod</b> em <code>tests/cloud/tests_mcp_pods/</code>.
+      <p>Suíte de cenários <b>single-pod</b> em <code>tests_e2e/cloud/tests_mcp_pods/</code>.
       Regressivo de <b>2026-08-31</b> (<code>mhl v1.1.0-alpha-7-g418d7dc</code>):
       <a href="tests_mcp_pods/REGRESSION.md">18/18 <span class="pill done">PASS</span></a>
       (CENARIO-K8S-001 sob Docker Desktop). Escopo: <b>um pod</b> atrás do API Gateway.
@@ -721,7 +721,7 @@
       Um defeito de LSP foi achado e corrigido (falso positivo <code>memory "S" not found</code>
       para <code>S.get()</code> numa <code>extension store</code>).</p>
 
-      <p>Uma terceira suíte, <code>tests/cloud/tests_mcp_targets/</code>
+      <p>Uma terceira suíte, <code>tests_e2e/cloud/tests_mcp_targets/</code>
       (<a href="tests_mcp_targets/REGRESSION.md">3 MET · 0 <span class="pill open">PENDING</span></a>),
       é o outro sentido: cada cenário afirma o <b>comportamento-alvo</b> de um item ainda em
       aberto/parcial e hoje <b>falha</b> &mdash; cada asserção não satisfeita vira um
@@ -1196,14 +1196,14 @@
   <code>internal/extension/</code>. Diagrams show the mechanism, not a deployment manifest.
   <br>Status (chips ✓ / ◐ / ○, seção &ldquo;Status&rdquo; e legendas dos diagramas) verificado
   contra três regressivos em 2026-08-31, <code>mhl v1.1.0-alpha-7-g418d7dc</code>:
-  <a href="tests_mcp_pods/REGRESSION.md"><code>tests/cloud/tests_mcp_pods/</code></a> (18/18,
+  <a href="tests_mcp_pods/REGRESSION.md"><code>tests_e2e/cloud/tests_mcp_pods/</code></a> (18/18,
   server single-pod; CENARIO-K8S-001 sob Docker Desktop),
-  <a href="tests_mcp_targets/REGRESSION.md"><code>tests/cloud/tests_mcp_targets/</code></a>
+  <a href="tests_mcp_targets/REGRESSION.md"><code>tests_e2e/cloud/tests_mcp_targets/</code></a>
   (3 MET / 0 PENDING &mdash; 01, 02 e 11 <span class="pill done">MET</span>; lista de distribuição fechada; 04/10/12 em <code>_delegated/</code>) e
   a suíte de integração de <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages"><code>mhl-packages</code></a>
   (21/21, <code>extension store</code>/<code>sql</code>/<code>cache</code> pela linguagem e pelo
-  <code>mhl serve</code>). Empacotamento em <code>tests/cloud/Dockerfile</code> +
-  <code>tests/cloud/k8s/</code>; extensões oficiais em
+  <code>mhl serve</code>). Empacotamento em <code>tests_e2e/cloud/Dockerfile</code> +
+  <code>tests_e2e/cloud/k8s/</code>; extensões oficiais em
   <code>src/mhl-packages</code>.</p>
 
 </div>

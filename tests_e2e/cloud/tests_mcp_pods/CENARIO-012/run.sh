@@ -4,7 +4,7 @@
 # gera: 1 run completed, 1 run canceled, 1 tools/call ok, 1 tools/call erro
 # depois GET /metrics (sem bearer) e confere as series.
 #
-# Modo handshake. Copia tests/cloud/mhl se preciso.
+# Modo handshake. Copia tests_e2e/cloud/mhl se preciso.
 
 set -u
 

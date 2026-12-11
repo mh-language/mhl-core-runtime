@@ -5,7 +5,7 @@
 # -> state canceled imediato ; a run nunca entra em Package
 # (nem run/logs nem o stderr mostram "step: Package" nos segundos seguintes).
 #
-# Modo handshake. Copia tests/cloud/mhl se preciso.
+# Modo handshake. Copia tests_e2e/cloud/mhl se preciso.
 
 set -u
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run-all.sh — regressivo de todos os cenários de tests/cloud/tests_mcp_pods.
+# run-all.sh — regressivo de todos os cenários de tests_e2e/cloud/tests_mcp_pods.
 #
 # Cada CENARIO-*/run.sh (e as variantes run-stateless.sh / run-wrong-tool.sh)
 # sobe seu próprio `mhl serve mcp --http` numa porta dedicada, roda os passos,
@@ -22,7 +22,7 @@
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REF_MHL="$HERE/../mhl"                 # tests/cloud/mhl — binário de referência
+REF_MHL="$HERE/../mhl"                 # tests_e2e/cloud/mhl — binário de referência
 RUN_K8S="${RUN_K8S:-0}"
 VERBOSE="${VERBOSE:-0}"
 TIMEOUT="${TIMEOUT:-300}"
@@ -45,7 +45,7 @@ log()  { echo "$*" | tee -a "$RUN_LOG"; }
 # ── binário de referência ────────────────────────────────────────────────
 if [[ ! -x "$REF_MHL" ]]; then
   log "${c_red}FALHA${c_rst}: binário de referência não encontrado em $REF_MHL"
-  log "        rode: make -C src/mhl-runtime build && cp src/mhl-runtime/dist/mhl tests/cloud/mhl"
+  log "        rode: make -C src/mhl-runtime build && cp src/mhl-runtime/dist/mhl tests_e2e/cloud/mhl"
   exit 2
 fi
 resign() { [[ "$RESIGN" == "1" ]] && command -v codesign >/dev/null && codesign --force --sign - "$1" >/dev/null 2>&1 || true; }

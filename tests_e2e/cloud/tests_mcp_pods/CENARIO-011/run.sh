@@ -6,7 +6,7 @@
 # -> run/resume(approved=yes) -> completed.
 # Controle: mesmo fluxo SEM --state-dir -> unknown runId apos restart.
 #
-# Modo handshake. Copia tests/cloud/mhl se preciso.
+# Modo handshake. Copia tests_e2e/cloud/mhl se preciso.
 
 set -u
 

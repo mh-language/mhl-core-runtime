@@ -6,7 +6,7 @@
 # - POST /mcp com Origin cross-site nao-loopback -> 403 "forbidden origin"
 # - subir em 0.0.0.0 sem --token -> aviso "endpoint is unauthenticated" no stderr
 #
-# O script copia tests/cloud/mhl para esta pasta se necessário e usa-o.
+# O script copia tests_e2e/cloud/mhl para esta pasta se necessário e usa-o.
 
 set -u
 

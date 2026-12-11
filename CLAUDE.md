@@ -29,8 +29,7 @@ prompts, and the pipelines that wire them together. It has seven tracked parts:
 - **`src/mhl-packages/`** — the official external extension packages (`mhl.a2a`, `mhl.mcp`, `mhl.state.*`,
   `mhl.data.*`), one Go module or Cargo crate each, consumed by the runtime only
   through `mhl extension install` (or `mhl extension bundle`) of a `<name>.tar.gz`. `mhl.a2a`
-  and `mhl.mcp` are the only MCP/A2A clients — the runtime's built-ins were removed (Fase 4 of
-  `docs/MHL-EXTENSIONS-MCP-A2A.md`). Every package installs by id (`mhl extension install mhl.mcp`) from
+  and `mhl.mcp` are the only MCP/A2A clients — the runtime's built-ins were removed. Every package installs by id (`mhl extension install mhl.mcp`) from
   the runtime's official list; `make test`/`functional-test` in `src/mhl-runtime` run the
   runtime's MCP/A2A tests and samples against the listed release of them. The root `Makefile` (`EXTENSIONS` is the
   distribution list) and `scripts/package_release.py` build the six-platform archives,
@@ -535,7 +534,7 @@ spread operand, `checkArgsElements` a literal non-string `args` element, and
 `ast.Expr.Spread` (a flag on Expr, not a wrapper type, for the digest), rejected outside an
 array item by `parser/spread.go`'s reflection walk; `evalSpread` refuses `null`; `args`
 spreads go through `resolveArgsSpread`.
-Prompt variants (`docs/MHL-PROMPT-VARIANTS.md`): a prompt body may be `default`/`for "pattern"`
+Prompt variants (`docs/site/Docs-Reference.dc.html#variants-per-harness-model`): a prompt body may be `default`/`for "pattern"`
 arms (`ast.PromptVariant`; `parser/promptvariants.go` moves the default into `Body`/`Source`, so
 `Prompt.Variants` holds only `for` arms and a variant-free prompt keeps its digest). A prompt call
 still evaluates to its default **string**; `interpreter/prompt_variants.go` records each rendering

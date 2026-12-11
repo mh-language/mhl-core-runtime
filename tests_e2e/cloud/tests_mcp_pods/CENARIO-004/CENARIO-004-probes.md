@@ -38,4 +38,4 @@ transição de `/readyz` para `503` durante o drain é coberta pelo CENÁRIO-009
 ./run.sh
 ```
 
-Artefatos em `./logs/`. O script copia `tests/cloud/mhl` para esta pasta se não existir.
+Artefatos em `./logs/`. O script copia `tests_e2e/cloud/mhl` para esta pasta se não existir.

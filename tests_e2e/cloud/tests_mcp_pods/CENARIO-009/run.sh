@@ -7,7 +7,7 @@
 # restart no mesmo --state-dir -> run/status do runId como resumable
 # --drain-timeout 0: SIGTERM cancela na hora (stderr cancelImmediately:true)
 #
-# Copia tests/cloud/mhl se preciso.
+# Copia tests_e2e/cloud/mhl se preciso.
 
 set -u
 

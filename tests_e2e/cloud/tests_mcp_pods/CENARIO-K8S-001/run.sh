@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CENARIO-K8S-001 — Ciclo de vida do pod (probes, SIGTERM/drain, logs)
 #
-# Constroi a imagem mhl-serve:local, aplica tests/cloud/k8s/, e verifica:
+# Constroi a imagem mhl-serve:local, aplica tests_e2e/cloud/k8s/, e verifica:
 #  - rollout / pod Ready / IP nos Endpoints do Service
 #  - POST /mcp exige bearer ; /healthz /readyz /metrics livres
 #  - initialize + tools/list via port-forward
@@ -17,7 +17,7 @@ set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../../../.." && pwd)"     # .../mhl.lang.nosync
-K8S_DIR="$REPO_ROOT/tests/cloud/k8s"
+K8S_DIR="$REPO_ROOT/tests_e2e/cloud/k8s"
 NS="mhl-serve"
 IMG="mhl-serve:local"
 LPORT="8791"
@@ -59,8 +59,8 @@ print("" if d == {} else d)' "$1" "$2"; }
 if [[ "${SKIP_BUILD:-0}" == "1" ]]; then
   log "SKIP_BUILD=1 — usando a imagem $IMG existente"
 else
-  log "docker build -f tests/cloud/Dockerfile -t $IMG . (a partir de $REPO_ROOT)"
-  ( cd "$REPO_ROOT" && docker build -f tests/cloud/Dockerfile -t "$IMG" . ) >"$L/docker-build.log" 2>&1 \
+  log "docker build -f tests_e2e/cloud/Dockerfile -t $IMG . (a partir de $REPO_ROOT)"
+  ( cd "$REPO_ROOT" && docker build -f tests_e2e/cloud/Dockerfile -t "$IMG" . ) >"$L/docker-build.log" 2>&1 \
     || { tail -30 "$L/docker-build.log" | tee -a "$CLIENT_LOG"; fail "docker build falhou (ver logs/docker-build.log)"; }
   log "imagem construída"
 fi

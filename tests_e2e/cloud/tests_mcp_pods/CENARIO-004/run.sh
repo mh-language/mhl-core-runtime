@@ -6,16 +6,16 @@
 # Então /healthz -> 200 "ok", /readyz -> 200 "ready", /metrics -> 200
 # E POST /mcp sem bearer -> 401
 #
-# O script copia tests/cloud/mhl para esta pasta se necessário e usa-o.
+# O script copia tests_e2e/cloud/mhl para esta pasta se necessário e usa-o.
 
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MHL="$HERE/mhl"
 [[ -x "$MHL" ]] || { cp "$HERE/../../mhl" "$MHL" 2>/dev/null && chmod +x "$MHL"; }
-[[ -x "$MHL" ]] || { echo "FALHA: binário mhl não encontrado ($HERE/mhl nem tests/cloud/mhl)"; exit 1; }
+[[ -x "$MHL" ]] || { echo "FALHA: binário mhl não encontrado ($HERE/mhl nem tests_e2e/cloud/mhl)"; exit 1; }
 
-WORKFLOWS="$HERE/../.."          # tests/cloud (docs-workflow.mh / slow-build.mh)
+WORKFLOWS="$HERE/../.."          # tests_e2e/cloud (docs-workflow.mh / slow-build.mh)
 ADDR="127.0.0.1:8721"
 BASE="http://$ADDR"
 TOKEN="cenario-004-$(date +%s)"

@@ -1,10 +1,10 @@
 # BuildKit reads "<dockerfile>.dockerignore" next to the Dockerfile, so this
-# only scopes `docker build -f tests/cloud/Dockerfile .` — nothing else.
+# only scopes `docker build -f tests_e2e/cloud/Dockerfile .` — nothing else.
 # Keep the build context to just the Go module and the two workflows.
 *
 !src/mhl-runtime/**
-!tests/cloud/docs-workflow.mh
-!tests/cloud/slow-build.mh
+!tests_e2e/cloud/docs-workflow.mh
+!tests_e2e/cloud/slow-build.mh
 
 # never ship these even from the allowed paths
 **/.git

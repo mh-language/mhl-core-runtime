@@ -6,7 +6,7 @@
 # -> run/logs por outra sessao -> unknown runId
 # -> stderr do servidor tem linhas JSON "run started"/"run completed" com runId+owner
 #
-# Modo handshake. Copia tests/cloud/mhl se preciso.
+# Modo handshake. Copia tests_e2e/cloud/mhl se preciso.
 
 set -u
 

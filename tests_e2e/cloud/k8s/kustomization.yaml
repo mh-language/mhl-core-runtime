@@ -1,5 +1,5 @@
 # Base overlay: namespace + secret + service + the emptyDir Deployment.
-#   kubectl apply -k tests/cloud/k8s
+#   kubectl apply -k tests_e2e/cloud/k8s
 #
 # For the durable variant, comment out deployment.yaml below and add
 # pvc.yaml + deployment-durable.yaml.

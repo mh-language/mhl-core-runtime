@@ -34,7 +34,7 @@ Então o passo Ship é re-executado e volta a falhar por timeout (orçamento ren
 - Referência de design: item da tabela "Per-step wall-clock cap".
 - `--state-dir` é usado para o checkpoint entre a falha e o `run/resume`.
 - Para deixar a run **completar**, bastaria subir o `timeout` de `Ship` para `10s` no
-  `tests/cloud/slow-build.mh` — o que este cenário **não** faz (não altera fonte).
+  `tests_e2e/cloud/slow-build.mh` — o que este cenário **não** faz (não altera fonte).
 - Teste sensível a tempo (~7 s por tentativa).
 
 **Executado em:** [Data e hora do teste]

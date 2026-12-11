@@ -6,11 +6,12 @@ import (
 )
 
 // checkPromptVariants checks every arm of a prompt that declares `for`
-// variants (docs/MHL-PROMPT-VARIANTS.md): its body must be text, and every
-// ${placeholder} in it must name one of the prompt's parameters — which all
-// arms share. Call sites only ever render the default statically
-// (renderPromptCall), and an agent picks an arm at run time, so without this
-// a typo in a variant would first surface on the one harness that selects it.
+// variants (docs/site/Docs-Reference.dc.html#variants-per-harness-model): its
+// body must be text, and every ${placeholder} in it must name one of the
+// prompt's parameters — which all arms share. Call sites only ever render the
+// default statically (renderPromptCall), and an agent picks an arm at run
+// time, so without this a typo in a variant would first surface on the one
+// harness that selects it.
 //
 // It runs on the merged program, after imports loaded the arms' files; a
 // prompt without variants is left to the call-site checks exactly as before.

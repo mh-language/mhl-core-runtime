@@ -11,7 +11,7 @@ set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MHL="$HERE/mhl"
-WORKFLOWS="$HERE/../.."          # tests/cloud (contém docs-workflow.mh / slow-build.mh)
+WORKFLOWS="$HERE/../.."          # tests_e2e/cloud (contém docs-workflow.mh / slow-build.mh)
 ADDR="127.0.0.1:8711"
 BASE="http://$ADDR"
 TOKEN="cenario-001-$(date +%s)"

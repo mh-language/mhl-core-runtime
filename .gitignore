@@ -32,6 +32,9 @@ sample/mhl
 /docs/site/assets/playground/
 *.nosync/
 
+# compiled Go test binaries (go test -c)
+*.test
+
 # tests_e2e/*/mhl and per-scenario copies are built locally/by CI from
 # src/mhl-runtime (see each run-all.sh's pre-flight hint) — never commit a
 # binary here, it goes stale against the actual runtime immediately.

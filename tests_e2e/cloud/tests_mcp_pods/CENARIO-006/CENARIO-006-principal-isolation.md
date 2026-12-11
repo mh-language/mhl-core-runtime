@@ -39,7 +39,7 @@ E iniciar o servidor com --principal-header mas sem --token falha na largada
 - O workflow `DocPipeline` roda com `approved: "no"` para parar no gate e deixar a run
   "resumable" enquanto os checks acontecem.
 - `context.principal` chegando ao workflow exige um bloco `context:` no `.mh` — não há
-  nos workflows de `tests/cloud`, então não é verificado aqui.
+  nos workflows de `tests_e2e/cloud`, então não é verificado aqui.
 
 **Executado em:** [Data e hora do teste]
 

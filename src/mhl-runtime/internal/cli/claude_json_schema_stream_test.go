@@ -18,7 +18,7 @@ import (
 // schema-validated value. If a future `claude` release changes this shape,
 // this test breaks first, not the (not yet written) MHL-side extraction.
 func TestClaudeJSONSchemaStreamResponseShape(t *testing.T) {
-	raw, err := os.ReadFile("testdata/claude_json_schema_stream_response.ndjson")
+	raw, err := os.ReadFile(testdataPath("claude_json_schema_stream_response.ndjson"))
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
 	}

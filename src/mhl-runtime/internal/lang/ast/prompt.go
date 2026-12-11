@@ -39,7 +39,7 @@ import (
 // program reads it back.
 //
 // A prompt may also declare variants of its body, one per harness/model
-// target (docs/MHL-PROMPT-VARIANTS.md):
+// target (docs/site/Docs-Reference.dc.html#variants-per-harness-model):
 //
 //	prompt Review(file: string) {
 //	    default            from "review.md"

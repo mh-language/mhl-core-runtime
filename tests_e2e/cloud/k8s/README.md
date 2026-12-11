@@ -32,7 +32,7 @@ be present.
 From the **repo root** (the build stage needs `src/mhl-runtime/`):
 
 ```sh
-docker build -f tests/cloud/Dockerfile -t mhl-serve:local .
+docker build -f tests_e2e/cloud/Dockerfile -t mhl-serve:local .
 ```
 
 The multi-stage build cross-compiles for the daemon's architecture, so this is
@@ -53,14 +53,14 @@ src/mhl-runtime linux-arm64` is available if you want a raw binary to
 ## 2. Set the token, then apply
 
 ```sh
-kubectl apply -f tests/cloud/k8s/namespace.yaml
+kubectl apply -f tests_e2e/cloud/k8s/namespace.yaml
 kubectl -n mhl-serve create secret generic mhl-serve-token \
   --from-literal=token="$(openssl rand -hex 24)" \
   --dry-run=client -o yaml | kubectl apply -f -
 
-kubectl apply -k tests/cloud/k8s          # service + deployment (skips secret.yaml if you kustomize-exclude it)
+kubectl apply -k tests_e2e/cloud/k8s          # service + deployment (skips secret.yaml if you kustomize-exclude it)
 # or, plainly:
-kubectl apply -f tests/cloud/k8s/service.yaml -f tests/cloud/k8s/deployment.yaml
+kubectl apply -f tests_e2e/cloud/k8s/service.yaml -f tests_e2e/cloud/k8s/deployment.yaml
 
 kubectl -n mhl-serve rollout status deploy/mhl-serve --timeout=120s
 ```
@@ -105,7 +105,7 @@ kubectl -n mhl-serve logs "$POD" | grep '"msg":"run '        # the run finishes 
 
 ```sh
 kubectl delete -n mhl-serve deploy/mhl-serve
-kubectl apply -f tests/cloud/k8s/pvc.yaml -f tests/cloud/k8s/deployment-durable.yaml
+kubectl apply -f tests_e2e/cloud/k8s/pvc.yaml -f tests_e2e/cloud/k8s/deployment-durable.yaml
 kubectl -n mhl-serve rollout status deploy/mhl-serve --timeout=120s
 # now a runId parked at a gate survives `kubectl delete pod` and can be run/resume'd
 ```
