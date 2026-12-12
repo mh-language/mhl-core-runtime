@@ -7,7 +7,7 @@ atomic INSERT ... ON CONFLICT DO UPDATE.
 extensible state {
     manifest: {
         id: "mhl.state.postgres",
-        version: "1.0.1",
+        version: "1.0.2",
         api_version: "1",
         executable: "bin/mhl-store-postgres",
         permissions: {

@@ -46,6 +46,22 @@ release in `release.json`. A version's section here becomes its GitHub Release n
   endpoint; its README points to `mhl.model.openai`/`mhl.model.google`'s `embed`, Ollama and
   a `tool`.
 
+### Security
+
+- **Every Go package is built with Go 1.26.12** (the `go` line of `mhl.model.openai`, which
+  `packages.yml` builds them all with), which fixes GO-2026-7049, GO-2026-7051 and
+  GO-2026-7052 in `net/http`.
+- **Dependencies with known vulnerabilities, upgraded.** `govulncheck` now reports none,
+  reachable or not, in these packages:
+  - `mhl.model.google` 0.2.0: `golang.org/x/net` v0.64.0, `google.golang.org/grpc` v1.83.2,
+    `golang.org/x/text` v0.44.0 and OpenTelemetry v1.47.0 (through the Google auth libraries).
+  - `mhl.otel` 0.1.1: `golang.org/x/net` v0.64.0, OpenTelemetry v1.47.0 and
+    `google.golang.org/grpc` v1.83.2.
+  - `mhl.data.postgres` 1.0.2 and `mhl.state.postgres` 1.0.2: `golang.org/x/text` v0.41.0.
+
+  `mhl.model.google` and `mhl.otel` now need Go 1.26 to build from source (the new
+  `golang.org/x/net` requires it).
+
 ## 1.4.0 — 2026-12-08
 
 ### Added

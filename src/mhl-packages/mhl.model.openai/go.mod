@@ -1,6 +1,6 @@
 module github.com/mh-language/mhl-model-openai
 
-go 1.26.11
+go 1.26.12
 
 require github.com/openai/openai-go/v4 v4.3.0
 

@@ -8,7 +8,7 @@ the `store` KV backend — see mhl-store-postgres.
 extensible data {
     manifest: {
         id: "mhl.data.postgres",
-        version: "1.0.1",
+        version: "1.0.2",
         api_version: "1",
         executable: "bin/mhl-sql-postgres",
         permissions: {

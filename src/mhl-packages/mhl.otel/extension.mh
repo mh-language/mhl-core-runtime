@@ -10,7 +10,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT, and nothing in the .mh files changes.
 extensible telemetry {
     manifest: {
         id: "mhl.otel",
-        version: "0.1.0",
+        version: "0.1.1",
         api_version: "1",
         executable: "bin/mhl-otel",
         permissions: {
