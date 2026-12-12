@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.7.2 — 2026-12-12
+
 ### Fixed
 
 - **`run/start` with durable intake always replies `pending`.** With an `extension state`
