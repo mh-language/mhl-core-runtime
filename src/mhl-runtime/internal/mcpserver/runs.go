@@ -512,8 +512,11 @@ func (h *httpServer) runStart(reqCtx context.Context, sess *session, msg rpcMsg)
 		rn.mu.Unlock()
 		_ = h.cps.WriteOwner(rn.id, rn.owner)
 		h.publishRunStatus(rn)
+		// The reply is the run as accepted, taken before the nudge: the claim
+		// loop may take a short run to completion before replyResult runs.
+		view := h.runView(rn)
 		h.nudgeClaim()
-		return h.srv.replyResult(sess, msg.ID, h.runView(rn))
+		return h.srv.replyResult(sess, msg.ID, view)
 	}
 
 	// Persist the owner only for a verified principal: a session-hash owner

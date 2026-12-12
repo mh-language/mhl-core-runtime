@@ -10,6 +10,15 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Fixed
+
+- **`run/start` with durable intake always replies `pending`.** With an `extension state`
+  that has the `cas` capability, `run/start` records the run and leaves it to the claim loop.
+  It woke the loop before building its reply, so a short run could already be `working` or
+  `completed` in it. The reply is now the run as accepted, and `run/status` shows its
+  progress. This also ends an intermittent `Test (race)` failure on CI
+  (`TestDurableIntakeClaimLoopRunsPendingRun`).
+
 ## 3.7.1 — 2026-12-11
 
 ### Security
