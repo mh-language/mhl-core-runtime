@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.7.1 — 2026-12-11
+
 ### Security
 
 - Built with **Go 1.26.12** and `golang.org/x/net` **v0.64.0**, which fix GO-2026-7049,
