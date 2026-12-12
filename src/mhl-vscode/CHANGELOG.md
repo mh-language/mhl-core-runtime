@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Bundles the mhl runtime v3.7.1.
+- Bundles the mhl runtime v3.7.2.
 
 ## 0.24.0
 
