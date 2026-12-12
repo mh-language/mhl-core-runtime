@@ -10,6 +10,12 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Security
+
+- Built with **Go 1.26.12** and `golang.org/x/net` **v0.64.0**, which fix GO-2026-7049,
+  GO-2026-7051 and GO-2026-7052 in `net/http` (the last two in `golang.org/x/net` too).
+  `govulncheck` found all three reachable from the 3.7.0 runtime; it finds none now.
+
 ## 3.7.0 — 2026-12-10
 
 ### Added
