@@ -7,6 +7,8 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.5.0 — 2026-12-12
+
 ### Added
 
 - **`mhl.rag.sqlite-vec` 0.1.0: a vector store for retrieval-augmented generation.** A new
