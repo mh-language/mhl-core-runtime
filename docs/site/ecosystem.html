@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ecosystem — MHL tools, packages and deployment</title>
-  <meta name="description" content="Install MHL, then meet the tools around the language: the mhl CLI, mhl studio, the VS Code extension, the browser playground, skills for coding agents, twelve official packages and a hardened container recipe.">
+  <meta name="description" content="Install MHL, then meet the tools around the language: the mhl CLI, mhl studio, the VS Code extension, the browser playground, skills for coding agents, thirteen official packages and a hardened container recipe.">
   <link rel="canonical" href="https://mh-language.github.io/mhl-core-runtime/ecosystem.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MHL — Meta-Harness Language">
   <meta property="og:title" content="Ecosystem — MHL tools, packages and deployment">
-  <meta property="og:description" content="Install MHL, then meet the tools around the language: the mhl CLI, mhl studio, the VS Code extension, the browser playground, skills for coding agents, twelve official packages and a hardened container recipe.">
+  <meta property="og:description" content="Install MHL, then meet the tools around the language: the mhl CLI, mhl studio, the VS Code extension, the browser playground, skills for coding agents, thirteen official packages and a hardened container recipe.">
   <meta property="og:url" content="https://mh-language.github.io/mhl-core-runtime/ecosystem.html">
   <meta property="og:image" content="https://mh-language.github.io/mhl-core-runtime/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -53,7 +53,7 @@
   <div class="wrap">
     <span class="eyebrow">Ecosystem</span>
     <h1>Everything around the language</h1>
-    <p class="lead">One CLI runs, tests, measures and serves your workflows. A desktop studio draws them, an editor extension checks them as you type, a browser playground teaches them, and twelve official packages connect them to models, protocols, databases and tracing.</p>
+    <p class="lead">One CLI runs, tests, measures and serves your workflows. A desktop studio draws them, an editor extension checks them as you type, a browser playground teaches them, and thirteen official packages connect them to models, protocols, databases, vector search and tracing.</p>
     <div class="pills"><span class="pill accent">mhl 3.5</span><span class="pill">studio 0.11</span><span class="pill">VS Code extension 0.23</span><span class="pill">packages 1.4</span></div>
   </div>
 </section>
@@ -217,21 +217,22 @@ cp -R skills/mhl-* /path/to/project/.claude/skills/</code></pre></figure>
 <!-- ================= PACKAGES ================= -->
 <section id="packages">
   <h2>Official packages</h2>
-  <p>The runtime has no built-in clients for protocols, models or databases: each is a small, separately versioned extension process. <code>mhl extension install &lt;id&gt;</code> installs the version this runtime lists, verifies its hash, and pins it in <code>.mhl/extensions.lock</code>. Ids starting with <code>mhl.</code> are reserved for these packages.</p>
+  <p>The runtime has no built-in clients for protocols, models or databases: each is a small, separately versioned extension process. <code>mhl extension install &lt;id&gt;</code> installs the version this runtime lists, verifies its hash, and pins it in <code>.mhl/extensions.lock</code>. Ids starting with <code>mhl.</code> are reserved for these packages. The versions below are those of <code>packages-v1.5.0</code>: runtimes up to v3.7.2 list <code>packages-v1.4.0</code>, so they install neither <code>mhl.rag.sqlite-vec</code> nor the 0.2.0 model packages with <code>embed</code>; the next runtime release lists them.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Package</th><th>What it does, and how it is declared</th></tr></thead>
     <tbody>
       <tr><td class="nowrap"><code>mhl.mcp</code><br><span class="small muted">mcp · 1.0.0</span></td><td>Model Context Protocol client, stdio and HTTP.<br><code>extension mcp Issues { transport: "stdio" command: "npx" args: […] }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.a2a</code><br><span class="small muted">a2a · 1.2.0</span></td><td>Agent2Agent client: send, poll, cancel tasks.<br><code>extension a2a Translator { url: "https://…/a2a" }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.model.anthropic</code><br><span class="small muted">model · 0.1.0</span></td><td>Claude through the Claude API as an agent engine; runs the tool loop over <code>tools:</code>.<br><code>extension model Claude from "mhl.model.anthropic" { api_key: env("ANTHROPIC_API_KEY") }</code></td></tr>
-      <tr><td class="nowrap"><code>mhl.model.openai</code><br><span class="small muted">model · 0.1.0</span></td><td>OpenAI models through the Responses API. No default model.<br><code>extension model GPT from "mhl.model.openai" { api_key: env("OPENAI_API_KEY") model: "…" }</code></td></tr>
-      <tr><td class="nowrap"><code>mhl.model.google</code><br><span class="small muted">model · 0.1.0</span></td><td>Gemini through the Gemini API. No default model.<br><code>extension model Gemini from "mhl.model.google" { api_key: env("GEMINI_API_KEY") model: "…" }</code></td></tr>
-      <tr><td class="nowrap"><code>mhl.otel</code><br><span class="small muted">telemetry · 0.1.0</span></td><td>Exports run, step, agent and tool spans over OTLP. Never prompt or response text.<br>No declaration: <code>MHL_TELEMETRY=mhl.otel</code> + <code>OTEL_*</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.model.openai</code><br><span class="small muted">model · 0.2.0</span></td><td>OpenAI models through the Responses API. No default model. <code>GPT.embed(texts)</code> returns their embeddings, with <code>embedding_model</code>; <code>base_url</code> also reaches a local Ollama.<br><code>extension model GPT from "mhl.model.openai" { api_key: env("OPENAI_API_KEY") model: "…" }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.model.google</code><br><span class="small muted">model · 0.2.0</span></td><td>Gemini through the Gemini API. No default model. <code>Gemini.embed(texts, task: "document")</code> returns their embeddings, with <code>embedding_model</code>.<br><code>extension model Gemini from "mhl.model.google" { api_key: env("GEMINI_API_KEY") model: "…" }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.otel</code><br><span class="small muted">telemetry · 0.1.1</span></td><td>Exports run, step, agent and tool spans over OTLP. Never prompt or response text.<br>No declaration: <code>MHL_TELEMETRY=mhl.otel</code> + <code>OTEL_*</code></td></tr>
       <tr><td class="nowrap"><code>mhl.data.sqlite</code><br><span class="small muted">data · 1.0.1</span></td><td>SQLite queries, read-only by default.<br><code>extension data Db from "mhl.data.sqlite" { path: "app.sqlite" }</code></td></tr>
-      <tr><td class="nowrap"><code>mhl.data.postgres</code><br><span class="small muted">data · 1.0.1</span></td><td>PostgreSQL queries, read-only by default.<br><code>extension data Pg from "mhl.data.postgres" { dsn: env("DATABASE_URL") }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.data.postgres</code><br><span class="small muted">data · 1.0.2</span></td><td>PostgreSQL queries, read-only by default.<br><code>extension data Pg from "mhl.data.postgres" { dsn: env("DATABASE_URL") }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.data.redis</code><br><span class="small muted">data · 1.0.1</span></td><td>Redis cache with TTLs and counters.<br><code>extension data Cache from "mhl.data.redis" { url: env("REDIS_URL") }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.rag.sqlite-vec</code><br><span class="small muted">rag · 0.1.0</span></td><td>A vector store for retrieval in a local SQLite file (sqlite-vec): keeps text chunks with their embeddings and metadata, returns the k nearest to a query, filtered by metadata. It computes no embeddings: <code>embed</code> or any model does.<br><code>extension rag Docs from "mhl.rag.sqlite-vec" { path: "docs.db" dimensions: 768 }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.state.sqlite</code><br><span class="small muted">state · 1.0.1</span></td><td>Durable sessions and run checkpoints for <code>mhl serve</code>, local file.<br><code>extension state Store from "mhl.state.sqlite" { path: "state.sqlite" }</code></td></tr>
-      <tr><td class="nowrap"><code>mhl.state.postgres</code><br><span class="small muted">state · 1.0.1</span></td><td>Durable state in PostgreSQL, shared by replicas.<br><code>extension state Store from "mhl.state.postgres" { dsn: env("DATABASE_URL") }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.state.postgres</code><br><span class="small muted">state · 1.0.2</span></td><td>Durable state in PostgreSQL, shared by replicas.<br><code>extension state Store from "mhl.state.postgres" { dsn: env("DATABASE_URL") }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.state.redis</code><br><span class="small muted">state · 1.0.1</span></td><td>Durable state in Redis, shared by replicas.<br><code>extension state Store from "mhl.state.redis" { url: env("REDIS_URL") }</code></td></tr>
     </tbody>
   </table></div>
@@ -285,10 +286,10 @@ executed 1 step(s)</code></pre></figure>
   <div class="table-wrap"><table>
     <thead><tr><th>Product</th><th>Tag</th><th>Latest</th><th>Ships</th></tr></thead>
     <tbody>
-      <tr><td>Language and CLI</td><td class="nowrap"><code>vX.Y.Z</code></td><td>v3.7.0</td><td><code>mhl</code> archives for five platforms, a universal <code>.vsix</code>, <code>checksums.txt</code></td></tr>
-      <tr><td>VS Code extension</td><td class="nowrap"><code>extensions-vX.Y.Z</code></td><td>0.23.0</td><td>Per-platform VSIX with the bundled runtime, Marketplace and Open VSX</td></tr>
-      <tr><td>mhl studio</td><td class="nowrap"><code>studio-vX.Y.Z</code></td><td>0.11.0</td><td>Desktop installers with the runtime as a sidecar</td></tr>
-      <tr><td>Official packages</td><td class="nowrap"><code>packages-vX.Y.Z</code></td><td>1.4.0</td><td>Six-platform archives of every package; each package keeps its own version</td></tr>
+      <tr><td>Language and CLI</td><td class="nowrap"><code>vX.Y.Z</code></td><td>v3.7.2</td><td><code>mhl</code> archives for five platforms, a universal <code>.vsix</code>, <code>checksums.txt</code></td></tr>
+      <tr><td>VS Code extension</td><td class="nowrap"><code>extensions-vX.Y.Z</code></td><td>0.25.0</td><td>Per-platform VSIX with the bundled runtime, Marketplace and Open VSX</td></tr>
+      <tr><td>mhl studio</td><td class="nowrap"><code>studio-vX.Y.Z</code></td><td>0.12.0</td><td>Desktop installers with the runtime as a sidecar</td></tr>
+      <tr><td>Official packages</td><td class="nowrap"><code>packages-vX.Y.Z</code></td><td>1.5.0</td><td>Six-platform archives of every package; each package keeps its own version</td></tr>
     </tbody>
   </table></div>
   <p>Each runtime release pins the package release it installs from, so <code>mhl extension install mhl.mcp</code> is reproducible. Changes are recorded in the <a class="link" href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">changelog ↗</a>.</p>

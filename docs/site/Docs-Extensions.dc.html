@@ -217,7 +217,7 @@ workflow Calculate {
             </details>
           </section>
 
-          <section class="doc-section" id="model" data-title="external process host first use lifecycle start request id shutdown cli runtime">
+          <section class="doc-section" id="model" data-title="external process host first use lifecycle start request id shutdown cli runtime model telemetry rag embed embedding vector search">
             <h2>How the runtime calls extensions</h2>
             <p class="feature-lede">An external extension is an executable with a manifest. MHL evaluates a workflow's properties and arguments, then sends those values to the executable over stdin and stdout.</p>
             <p>The host starts a process per extension on first use and reuses it for the run. Requests can overlap and responses can arrive out of order. Match each response to its unsigned request <code>id</code>.</p>
@@ -373,6 +373,36 @@ workflow Calculate {
 {"id":1,"result":"package main\n..."}
 {"id":2,"method":"tool.call","params":{"call":7,"name":"Repo-read_file","arguments":{"path":7}}}
 {"id":2,"error":{"code":"tool_error","message":"tool \"Repo\": read_file: ..."}}</code></pre>
+            <p>A model extension may serve other methods, which a workflow calls on the declaration like any extension's. <code>mhl.model.openai</code> and <code>mhl.model.google</code>, from 0.2.0, have <code>embed(input, task?)</code>: for a string, its embedding (<code>number[]</code>); for an array of strings, one embedding per text, in order. The declaration names the model with <code>embedding_model</code> (no default) and may shorten the vectors with <code>embedding_dimensions</code>; one that only embeds needs no <code>model</code>. <code>task</code> is <code>"document"</code> or <code>"query"</code>: Gemini embeds a text to be found and the question that finds it differently, OpenAI's models the same way. The package splits a long array into the API's batches; one reply carries at most 8 MiB of vectors, about 400 of 1536 numbers. The Claude API has no embeddings endpoint, so <code>mhl.model.anthropic</code> has no <code>embed</code>.</p>
+            <pre><code class="language-mhl">extension model Embedder from "mhl.model.google" {
+    api_key: env("GEMINI_API_KEY")
+    embedding_model: "gemini-embedding-001"
+    embedding_dimensions: 768
+}
+
+workflow Embed {
+    step S {
+        const chunks = Embedder.embed(["first chunk", "second chunk"], task: "document")
+        const question = Embedder.embed("How many vacation days do I have?", task: "query")
+        log("${chunks.size()} vectors of ${question.size()} numbers")
+    }
+}</code></pre>
+
+            <h3 id="rag-kind">Kind <code>rag</code>: store and search embeddings</h3>
+            <p>The runtime calls no method of a <code>rag</code> extension: a workflow does, to keep text chunks with their embeddings and find the nearest to a question. The official <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages/mhl.rag.sqlite-vec"><code>mhl.rag.sqlite-vec</code></a> keeps a collection in a local SQLite file, searched with <a href="https://github.com/asg017/sqlite-vec">sqlite-vec</a>: no server, no network. It computes no embeddings; the workflow passes them, from <code>embed</code> or any model, the same model for the chunks and the questions. <code>upsert(id, embedding, text?, metadata?)</code> and <code>upsertMany(items)</code> (one transaction) keep chunks; <code>search(embedding, k?, filter?, max_distance?)</code> returns the <code>k</code> nearest, nearest first, as <code>{id, distance, text, metadata}</code>; <code>get</code>, <code>delete</code>, <code>deleteWhere</code>, <code>count</code> and <code>info</code> complete it. A filter (<code>eq</code>, <code>ne</code>, <code>gt</code>, <code>gte</code>, <code>lt</code>, <code>lte</code>, <code>in</code>) applies to the metadata keys the declaration lists in <code>filterable</code>, before the nearest are picked. The metric is <code>cosine</code> (default), <code>l2</code> or <code>l1</code>. The file records each collection's shape, so a declaration that only searches needs just its <code>path</code>, and one that contradicts the file fails.</p>
+            <pre><code class="language-mhl">extension rag Docs from "mhl.rag.sqlite-vec" {
+    path: "data/docs.db"
+    dimensions: 768                   // the embedding model's
+    filterable: { source: "text" }
+}
+
+workflow Ask {
+    input question: string
+    step Search {
+        const hits = Docs.search(Embedder.embed(question, task: "query"), k: 4, filter: { source: "handbook.md" })
+        log(hits.map((h) -> h.text).join("\n---\n"))
+    }
+}</code></pre>
           </section>
 
           <section class="doc-section" id="manifest" data-title="manifest manifesto extension.mh extensible api_version executable declaration signature">

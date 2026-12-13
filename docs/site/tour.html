@@ -1941,7 +1941,8 @@ workflow Sync {
       <tr><td><code>a2a</code></td><td><code>mhl.a2a</code></td><td><code>send(message)</code> (with <code>skill:</code>, <code>input:</code>, <code>wait:</code>), <code>agent_card()</code>, <code>get_task(id)</code>, <code>cancel(id)</code>; <code>on_error: "result"</code> returns failures as data</td></tr>
       <tr><td><code>data</code></td><td><code>mhl.data.sqlite</code>, <code>mhl.data.postgres</code>, <code>mhl.data.redis</code></td><td>e.g. SQLite <code>query</code>, <code>queryRow</code>, <code>queryValue</code>, <code>exec</code>, <code>execScript</code>, with bound parameters</td></tr>
       <tr><td><code>state</code></td><td><code>mhl.state.sqlite</code>, <code>mhl.state.postgres</code>, <code>mhl.state.redis</code></td><td>Used by <code>mhl serve</code> for durable run state</td></tr>
-      <tr><td><code>model</code></td><td><code>mhl.model.anthropic</code>, <code>mhl.model.openai</code>, <code>mhl.model.google</code></td><td>An agent's <code>engine</code> (chapter <a href="#model-agents">08</a>)</td></tr>
+      <tr><td><code>model</code></td><td><code>mhl.model.anthropic</code>, <code>mhl.model.openai</code>, <code>mhl.model.google</code></td><td>An agent's <code>engine</code> (chapter <a href="#model-agents">08</a>); <code>embed(texts)</code> on the OpenAI and Gemini ones</td></tr>
+      <tr><td><code>rag</code></td><td><code>mhl.rag.sqlite-vec</code></td><td><code>upsert</code>, <code>upsertMany</code>, <code>search(embedding, k:, filter:)</code>, <code>get</code>, <code>delete</code>, <code>count</code></td></tr>
       <tr><td><code>telemetry</code></td><td><code>mhl.otel</code></td><td>No declaration: bound by <code>MHL_TELEMETRY</code> (chapter <a href="#observability">23</a>)</td></tr>
     </tbody>
   </table></div>
