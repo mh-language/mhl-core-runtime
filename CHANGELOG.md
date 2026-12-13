@@ -10,6 +10,12 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Changed
+
+- `mhl extension install` installs the official packages of `packages-v1.5.0`: `mhl.data.postgres`
+  1.0.2, `mhl.model.google` 0.2.0, `mhl.model.openai` 0.2.0, `mhl.otel` 0.1.1,
+  `mhl.rag.sqlite-vec` 0.1.0, `mhl.state.postgres` 1.0.2.
+
 ## 3.7.2 — 2026-12-12
 
 ### Fixed
