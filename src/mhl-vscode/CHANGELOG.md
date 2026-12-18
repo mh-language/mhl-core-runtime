@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.26.0
+
+### Changed
+
+- Bundles the mhl runtime v3.8.0.
 
 ### Security
 
