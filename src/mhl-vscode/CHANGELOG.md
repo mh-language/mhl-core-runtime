@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Security
+
+- Bundles **semver 7.8.6**, pulled in by `vscode-languageclient`. It fixes GHSA-rfgr-cjwv-66j6,
+  a regular-expression denial of service when parsing a version range. The extension only
+  parses VS Code's own version against a fixed range, never text from documents.
+
 ## 0.25.0
 
 ### Changed
