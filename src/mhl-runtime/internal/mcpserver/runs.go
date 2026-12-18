@@ -779,6 +779,7 @@ func (h *httpServer) execRun(ctx context.Context, rn *asyncRun, resume bool) {
 		From:       from,
 		Principal:  rn.principal,
 		StateStore: stateStore,
+		Digests:    w.Digests,
 		// A loop's iteration checkpoint (and the `mem` it carries) too.
 		LoopStateStore: loopStore,
 		// Tee step/log() output to this run's own bounded buffer (for

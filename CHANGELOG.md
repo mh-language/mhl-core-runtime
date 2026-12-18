@@ -16,6 +16,21 @@ Per-tag release notes are also generated automatically on the
   1.0.2, `mhl.model.google` 0.2.0, `mhl.model.openai` 0.2.0, `mhl.otel` 0.1.1,
   `mhl.rag.sqlite-vec` 0.1.0, `mhl.state.postgres` 1.0.2.
 
+### Fixed
+
+- **Concurrent runs of one workflow no longer fail on Windows** with `runtime: committing
+  latest pointer: rename ...`. 3.7.0 gave each writer of `<workflow>.latest` its own temp
+  file, which was enough on macOS and Linux, but on Windows a rename onto a pointer that
+  another writer is replacing at that moment is refused ("Access is denied"). Writers in one
+  process now take turns on the pointer, and on Windows a rename refused for a moment
+  (`ERROR_ACCESS_DENIED`, or `ERROR_SHARING_VIOLATION` when another process such as a
+  scanner holds the file) is tried again for up to about a second.
+- **`mhl serve mcp` and `mhl serve a2a` no longer hash the whole program on every run.** The
+  definition digest each run stamps into its checkpoints is now computed once per loaded
+  workflow. For a large program this was most of a short run's time (a read-only run went
+  from about 400 ms to about 40 ms). The digest itself is unchanged, so existing checkpoints
+  still resume.
+
 ## 3.7.2 — 2026-12-12
 
 ### Fixed

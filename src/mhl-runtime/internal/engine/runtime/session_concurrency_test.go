@@ -42,3 +42,42 @@ func TestConcurrentSaveAcrossSessionsOfTheSamePipelineNeverErrors(t *testing.T) 
 		}
 	}
 }
+
+// TestRepeatedConcurrentSaveOfTheSamePipelineNeverErrors: the same race,
+// kept up long enough to hit Windows, where os.Rename (MoveFileEx with
+// MOVEFILE_REPLACE_EXISTING) onto a target that another writer is replacing
+// at that moment — or that an antivirus scan holds open — fails with "Access
+// is denied". Seen for real: an app firing four reads of the same workflow
+// at once lost about one read in forty.
+func TestRepeatedConcurrentSaveOfTheSamePipelineNeverErrors(t *testing.T) {
+	base := runtime.NewStore(t.TempDir())
+
+	const writers, saves = 8, 60
+	errs := make(chan error, writers*saves)
+	var wg sync.WaitGroup
+	for i := 0; i < writers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < saves; j++ {
+				sess := base.Session(runtime.NewSessionID())
+				errs <- sess.Save(&runtime.Checkpoint{Pipeline: "WorkItem", LastStep: "Dispatch", NextStep: "Done"})
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+
+	failed := 0
+	for err := range errs {
+		if err != nil {
+			if failed == 0 {
+				t.Errorf("concurrent Save on the same pipeline name failed: %v", err)
+			}
+			failed++
+		}
+	}
+	if failed > 0 {
+		t.Errorf("%d of %d saves failed", failed, writers*saves)
+	}
+}

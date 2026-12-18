@@ -118,6 +118,11 @@ type Request struct {
 	StateStore     runtime.StateStore
 	LoopStateStore runtime.LoopStateStore
 
+	// Digests, when non-nil, is the loaded Workflow's DigestCache: the
+	// definition digest is computed once per program instead of on every
+	// run. Must belong to Program.
+	Digests *DigestCache
+
 	// Out receives progress output (`session:`/`step:` lines and anything a
 	// step's log()/trace writes). nil discards it.
 	Out io.Writer
@@ -750,7 +755,7 @@ func run(req Request) (*Result, error) {
 	// reference), so a later --resume refuses a checkpoint written for a
 	// definition that has since changed shape (P1-9). --force downgrades that
 	// to a warning.
-	defDigest := runtime.DefinitionDigest(prog, pipeline.Name)
+	defDigest := req.Digests.digest(prog, pipeline.Name)
 
 	// session_start fires exactly once, covering both the loop and non-loop
 	// paths below, only after every pre-session admission check has already

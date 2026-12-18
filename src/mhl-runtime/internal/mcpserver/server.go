@@ -525,6 +525,7 @@ func (s *server) callTool(ctx context.Context, sess *session, id json.RawMessage
 		Inputs:    p.Arguments,
 		BaseDir:   base,
 		Principal: sess.getPrincipal(),
+		Digests:   w.Digests,
 		// A running tool's log()/step output goes to the diagnostics sink
 		// (stderr), never to the protocol stream. The deprecated Logging
 		// feature's own migration guidance for stdio is "log to stderr".

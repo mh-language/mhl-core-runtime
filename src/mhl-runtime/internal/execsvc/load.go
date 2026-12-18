@@ -30,6 +30,10 @@ type Workflow struct {
 	IsWorkflow bool
 	// Loop reports the `loop` prefix.
 	Loop bool
+	// Digests memoizes the definition digest each run stamps into its
+	// checkpoints; pass it as Request.Digests. nil (a Workflow built
+	// elsewhere) computes the digest on every run.
+	Digests *DigestCache
 }
 
 // File is one .mh file under a workflow directory, parsed but not yet
@@ -208,7 +212,7 @@ func loadFiles(dir string, files []File, imports *interpreter.ImportCache) (map[
 				if err != nil {
 					return nil, fmt.Errorf("%s: %w", f, err)
 				}
-				out[a.Name] = Workflow{Name: a.Name, File: f, Program: prog, Pipeline: p, IsWorkflow: a.Kind == "workflow", Loop: p.Loop}
+				out[a.Name] = Workflow{Name: a.Name, File: f, Program: prog, Pipeline: p, IsWorkflow: a.Kind == "workflow", Loop: p.Loop, Digests: &DigestCache{}}
 				continue
 			}
 			if d.Pipeline == nil || !own[d.Pipeline.Name] {
@@ -240,6 +244,7 @@ func loadFiles(dir string, files []File, imports *interpreter.ImportCache) (map[
 				Pipeline:   p,
 				IsWorkflow: d.Pipeline.IsWorkflow(),
 				Loop:       d.Pipeline.Loop,
+				Digests:    &DigestCache{},
 			}
 		}
 	}

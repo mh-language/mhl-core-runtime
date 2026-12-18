@@ -5,9 +5,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -38,6 +40,20 @@ func latestPath(baseDir, pipeline string) string {
 	return filepath.Join(baseDir, pipeline+".latest")
 }
 
+// latestLocks: a fixed set of mutexes, one picked per .latest pointer path
+// by hash, so the sessions of one pipeline inside this process replace the
+// pointer one at a time. Fixed, not one per path: the synchronous MCP
+// tools/call and A2A give each run its own state dir, and a map keyed by
+// path would grow by one entry per run forever. Two pipelines sharing a
+// mutex only take turns on a write of a few dozen bytes.
+var latestLocks [64]sync.Mutex
+
+func latestLock(path string) *sync.Mutex {
+	h := fnv.New32a()
+	h.Write([]byte(path))
+	return &latestLocks[h.Sum32()%uint32(len(latestLocks))]
+}
+
 // writeLatest atomically records id as pipeline's most recent session.
 //
 // The temp file is suffixed with id, not shared across calls: two sessions
@@ -52,15 +68,27 @@ func latestPath(baseDir, pipeline string) string {
 // writer is "last" among concurrent sessions is unspecified — exactly the
 // same guarantee a single unconditional writer would give, just without
 // two writers corrupting each other's intermediate file first.
+//
+// On Windows that was not enough: os.Rename (MoveFileEx with
+// MOVEFILE_REPLACE_EXISTING) onto a target another writer is replacing at
+// that very moment, or that another process holds open, fails — a third of
+// the saves of eight concurrent writers, and about one read in forty of an
+// app firing four reads of one workflow at once. The sessions of this
+// process take turns on the pointer (latestLock), and on Windows a refused
+// rename is tried again for a moment (renameLatest, rename_windows.go).
 func writeLatest(baseDir, pipeline, id string) error {
 	if err := os.MkdirAll(baseDir, 0o755); err != nil {
 		return fmt.Errorf("runtime: creating state dir: %w", err)
 	}
-	tmp := latestPath(baseDir, pipeline) + "." + id + ".tmp"
+	path := latestPath(baseDir, pipeline)
+	lock := latestLock(path)
+	lock.Lock()
+	defer lock.Unlock()
+	tmp := path + "." + id + ".tmp"
 	if err := os.WriteFile(tmp, []byte(id+"\n"), 0o644); err != nil {
 		return fmt.Errorf("runtime: writing latest pointer: %w", err)
 	}
-	if err := os.Rename(tmp, latestPath(baseDir, pipeline)); err != nil {
+	if err := renameLatest(tmp, path); err != nil {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("runtime: committing latest pointer: %w", err)
 	}

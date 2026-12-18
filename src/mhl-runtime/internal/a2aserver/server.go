@@ -343,6 +343,7 @@ func (s *server) runTask(ctx context.Context, t *task, wf execsvc.Workflow, inpu
 		BaseDir:   base,
 		Principal: principal,
 		Out:       out,
+		Digests:   wf.Digests,
 	})
 	out.Flush()
 	if runErr != nil {
