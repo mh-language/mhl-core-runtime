@@ -217,7 +217,7 @@ cp -R skills/mhl-* /path/to/project/.claude/skills/</code></pre></figure>
 <!-- ================= PACKAGES ================= -->
 <section id="packages">
   <h2>Official packages</h2>
-  <p>The runtime has no built-in clients for protocols, models or databases: each is a small, separately versioned extension process. <code>mhl extension install &lt;id&gt;</code> installs the version this runtime lists, verifies its hash, and pins it in <code>.mhl/extensions.lock</code>. Ids starting with <code>mhl.</code> are reserved for these packages. The versions below are those of <code>packages-v1.5.0</code>: runtimes up to v3.7.2 list <code>packages-v1.4.0</code>, so they install neither <code>mhl.rag.sqlite-vec</code> nor the 0.2.0 model packages with <code>embed</code>; the next runtime release lists them.</p>
+  <p>The runtime has no built-in clients for protocols, models or databases: each is a small, separately versioned extension process. <code>mhl extension install &lt;id&gt;</code> installs the version this runtime lists, verifies its hash, and pins it in <code>.mhl/extensions.lock</code>. Ids starting with <code>mhl.</code> are reserved for these packages. The versions below are those of <code>packages-v1.5.0</code>, which the runtime lists from v3.8.0. Runtimes up to v3.7.2 list <code>packages-v1.4.0</code>, so they install neither <code>mhl.rag.sqlite-vec</code> nor the 0.2.0 model packages with <code>embed</code>.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Package</th><th>What it does, and how it is declared</th></tr></thead>
     <tbody>
@@ -287,7 +287,7 @@ executed 1 step(s)</code></pre></figure>
     <thead><tr><th>Product</th><th>Tag</th><th>Latest</th><th>Ships</th></tr></thead>
     <tbody>
       <tr><td>Language and CLI</td><td class="nowrap"><code>vX.Y.Z</code></td><td>v3.8.0</td><td><code>mhl</code> archives for five platforms, a universal <code>.vsix</code>, <code>checksums.txt</code></td></tr>
-      <tr><td>VS Code extension</td><td class="nowrap"><code>extensions-vX.Y.Z</code></td><td>0.25.0</td><td>Per-platform VSIX with the bundled runtime, Marketplace and Open VSX</td></tr>
+      <tr><td>VS Code extension</td><td class="nowrap"><code>extensions-vX.Y.Z</code></td><td>0.26.0</td><td>Per-platform VSIX with the bundled runtime, Marketplace and Open VSX</td></tr>
       <tr><td>mhl studio</td><td class="nowrap"><code>studio-vX.Y.Z</code></td><td>0.12.0</td><td>Desktop installers with the runtime as a sidecar</td></tr>
       <tr><td>Official packages</td><td class="nowrap"><code>packages-vX.Y.Z</code></td><td>1.5.0</td><td>Six-platform archives of every package; each package keeps its own version</td></tr>
     </tbody>
