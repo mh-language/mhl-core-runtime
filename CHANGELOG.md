@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.8.0 — 2026-12-18
+
 ### Changed
 
 - `mhl extension install` installs the official packages of `packages-v1.5.0`: `mhl.data.postgres`
