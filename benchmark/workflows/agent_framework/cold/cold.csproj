@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>bench-agent-framework</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Classify.cs;../Chain.cs" />
+    <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.29.0" />
+  </ItemGroup>
+</Project>

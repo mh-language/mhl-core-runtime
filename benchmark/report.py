@@ -24,25 +24,27 @@ import re
 import sys
 import textwrap
 
+from engines import DEFAULT_ENGINES, ENGINES, REFERENCE, VARIANTS
 import stats
 
 ROOT = Path(__file__).resolve().parent
 LANGS = ("pt", "en")
 HTML_LANG = {"pt": "pt-BR", "en": "en"}
-ORDER = ("mhl", "mhl-cache", "langgraph", "langgraph-cache", "mhl-serve", "langgraph-serve")
-COLOR = {"mhl": "var(--series-1)", "langgraph": "var(--series-2)", "mhl-cache": "var(--series-3)",
-         "langgraph-cache": "var(--series-4, #8a63d2)",  # the site's CSS has no --series-4
-         "mhl-serve": "var(--series-1)", "langgraph-serve": "var(--series-2)"}
+# Everything about an engine (its variants, labels, colors, sources) comes from the registry.
+COLD = tuple(engine.cold.key for engine in ENGINES.values())
+SERVERS = tuple(engine.served.key for engine in ENGINES.values())
+ORDER = (*(v.key for engine in ENGINES.values() for v in (engine.cold, engine.cached) if v), *SERVERS)
+CACHE_COLOR = {"mhl-cache": "var(--series-3)",
+               "langgraph-cache": "var(--series-4, #8a63d2)"}  # the site's CSS has no --series-4
+COLOR = {v.key: CACHE_COLOR.get(v.key, engine.color) for engine in ENGINES.values() for v in engine.variants}
 # The concurrency suite colors a variant by its engine and draws it by mode: a server is a solid
 # line with filled markers, cold processes a dashed line with hollow ones.
-SERVERS = ("mhl-serve", "langgraph-serve")
 FAULTS = ("intent", "kill", "done")
 TASKS = ("scenario", "intent")
-DEFAULT_LABELS = {"mhl": "MHL", "mhl-cache": "MHL + cache de agente", "langgraph": "LangGraph",
-                  "langgraph-cache": "LangGraph + cache de nó", "mhl-serve": "MHL servidor MCP",
-                  "langgraph-serve": "LangGraph servidor MCP"}
+DEFAULT_LABELS = {v.key: v.label for engine in ENGINES.values() for v in engine.variants}
 EN_LABELS = {"MHL + cache de agente": "MHL + agent cache", "LangGraph + cache de nó": "LangGraph + node cache",
-             "MHL servidor MCP": "MHL MCP server", "LangGraph servidor MCP": "LangGraph MCP server"}
+             **{e.label: e.label_en for e in ENGINES.values() if e.label_en},
+             **{e.served.label: f"{e.label_en or e.label} MCP server" for e in ENGINES.values()}}
 SOURCE_URL = "https://github.com/mh-language/mhl-core-runtime/tree/main/benchmark"
 MASSIVE_URL = "https://github.com/alexa/massive"
 ABS_PATH = re.compile(r"(?<![\w.~-])/(?:Users|home|root|tmp|private|var|opt|mnt|srv|Volumes)/[^\s'\"<>,;)\]]*")
@@ -116,18 +118,18 @@ MSG = {
     "count_word": (("um", "dois", "três", "quatro"), ("one", "two", "three", "four")),
     # findings
     "f.startup.title": ("Custo fixo de partida", "Fixed startup cost"),
-    "f.startup": ("Do início do processo até a primeira chamada ao modelo: MHL {m}, LangGraph {g} (medianas); "
+    "f.startup": ("Do início do processo até a primeira chamada ao modelo: MHL {m}, {b} {g} (medianas); "
                   "{faster}. É o preço pago a cada execução em processo novo: carregar o runtime, ler o workflow e "
                   "abrir o caminho até o modelo.",
-                  "From process start to the first model call: MHL {m}, LangGraph {g} (medians); {faster}. Every "
+                  "From process start to the first model call: MHL {m}, {b} {g} (medians); {faster}. Every "
                   "run in a fresh process pays this cost to load the runtime, read the workflow and reach the "
                   "model."),
     "f.same": ("sem diferença detectável entre os dois", "no detectable difference between the two"),
     "f.faster": ("o {label} é {ratio} mais rápido", "{label} is {ratio} faster"),
     "f.orch.title": ("Orquestração por execução", "Orchestration per run"),
-    "f.orch": ("Descontada a espera pelo modelo, uma classificação custa {om} no MHL e {og} no LangGraph; CPU de "
+    "f.orch": ("Descontada a espera pelo modelo, uma classificação custa {om} no MHL e {og} no {b}; CPU de "
                "{cm} contra {cg}{mem}.",
-               "Excluding model wait time, a classification costs {om} in MHL and {og} in LangGraph; CPU time is "
+               "Excluding model wait time, a classification costs {om} in MHL and {og} in {b}; CPU time is "
                "{cm} versus {cg}{mem}."),
     "f.orch.mem.rusage": (" e pico de memória do maior processo de {mm} contra {mg} (medida que favorece o MHL, cujo "
                           "modelo roda num processo de extensão à parte)",
@@ -141,25 +143,55 @@ MSG = {
     "f.par.serial": ("em série", "serially"),
     "f.par.partial": ("com paralelismo parcial", "with partial overlap"),
     "f.par.same": ("Os dois executam as chamadas de Domain e Intent {v}: a sobreposição mediana é de {pm} no MHL e "
-                   "{pg} no LangGraph.",
+                   "{pg} no {b}.",
                    "Both run the Domain and Intent calls {v}: the median overlap is {pm} in MHL and {pg} in "
-                   "LangGraph."),
-    "f.par.differ": ("O MHL executa as chamadas de Domain e Intent {vm} (sobreposição de {pm}); o LangGraph, {vg} "
+                   "{b}."),
+    "f.par.differ": ("O MHL executa as chamadas de Domain e Intent {vm} (sobreposição de {pm}); o {b}, {vg} "
                      "({pg}).",
-                     "MHL runs the Domain and Intent calls {vm} (overlap {pm}); LangGraph runs them {vg} ({pg})."),
+                     "MHL runs the Domain and Intent calls {vm} (overlap {pm}); {b} runs them {vg} ({pg})."),
     "f.step.title": ("Custo marginal por passo ({noun})", "Marginal cost per step ({noun})"),
-    "f.step": ("Cada passo {noun} acrescenta {sm} no MHL{cim} e {sg} no LangGraph{cig}.",
-               "Each step {noun} adds {sm} in MHL{cim} and {sg} in LangGraph{cig}."),
+    "f.step": ("Cada passo {noun} acrescenta {sm} no MHL{cim} e {sg} no {b}{cig}.",
+               "Each step {noun} adds {sm} in MHL{cim} and {sg} in {b}{cig}."),
     "f.step.noise": (" A diferença por passo está dentro do ruído; o que separa os dois é o custo fixo da execução: "
-                     "{im} no MHL e {ig} no LangGraph.",
+                     "{im} no MHL e {ig} no {b}.",
                      " The per-step difference is within the noise; what separates the two is the fixed cost of "
-                     "a run: {im} in MHL and {ig} in LangGraph."),
+                     "a run: {im} in MHL and {ig} in {b}."),
     "f.step.cross": (" As retas se cruzam perto de {n} passos: acima disso o {who} fica mais barato por execução.",
                      " The lines cross near {n} steps: beyond that, {who} is cheaper per run."),
     "f.step.noci": (" Com uma execução por tamanho de cadeia, não há intervalo de confiança: a comparação das "
                     "inclinações fica em aberto.",
                     " With one run per chain length there is no confidence interval, so the slopes cannot be "
                     "compared."),
+    # the same findings with several rivals: one per metric, every engine in it
+    "x.part": ("{label} {value}{rel}", "{label} {value}{rel}"),
+    "x.more": (" ({ratio} o MHL)", " ({ratio} MHL's)"),
+    "x.less": (" (o MHL leva {ratio} esse tempo)", " (MHL takes {ratio} as long)"),
+    "x.same": (" (sem diferença detectável)", " (no detectable difference)"),
+    "f.startup.many": ("Do início do processo até a primeira chamada ao modelo (medianas): {parts}. É o preço pago a "
+                       "cada execução em processo novo.",
+                       "From process start to the first model call (medians): {parts}. Every run in a fresh process "
+                       "pays this cost."),
+    "f.orch.many": ("Descontada a espera pelo modelo, uma classificação custa (medianas): {parts}. CPU: {cpu}.{mem}",
+                    "Excluding model wait time, a classification costs (medians): {parts}. CPU time: {cpu}.{mem}"),
+    "f.orch.many.mem.rusage": (" Memória do maior processo, medida que favorece o MHL, cujo modelo roda numa extensão "
+                               "à parte: {parts}.",
+                               " Memory of the largest process, a measure that favors MHL, whose model runs in a "
+                               "separate extension: {parts}."),
+    "f.orch.many.mem.cgroup": (" Memória da árvore de processos: {parts}.", " Memory of the process tree: {parts}."),
+    "f.par.many": ("Todos executam as chamadas de Domain e Intent {v} (sobreposição mediana: {p}).",
+                   "All run the Domain and Intent calls {v} (median overlap: {p})."),
+    "f.par.many.range": ("{low} a {high}", "{low} to {high}"),
+    "f.par.many.differ": ("Domain e Intent: {parts}.", "Domain and Intent: {parts}."),
+    "f.par.many.part": ("{label} {v} ({p})", "{label} {v} ({p})"),
+    "f.step.many": ("Cada passo {noun} acrescenta: {parts}.", "Each step {noun} adds: {parts}."),
+    "f.cc.many": ("Com {n} clientes simultâneos, a vazão em req/s (e o p95 da latência): {rps}. Orquestração por "
+                  "requisição: {orch}. Pico de memória: {mem}. CPU por requisição: {cpu}.",
+                  "With {n} concurrent clients, throughput in req/s (and p95 latency): {rps}. Orchestration per "
+                  "request: {orch}. Peak memory: {mem}. CPU per request: {cpu}."),
+    "f.superstep": (" O Agent Framework só grava um checkpoint ao fim do superstep, com todos os ramos prontos: o ramo "
+                    "que já tinha terminado se perde, e a retomada paga a chamada dele de novo.",
+                    " Agent Framework only writes a checkpoint at the end of a superstep, once every branch is done: "
+                    "the branch that had finished is lost, and the resume pays for its call again."),
     "f.resume.title": ("Trabalho perdido na retomada", "Repeated work on resume"),
     "f.resume.intent": ("Quando o ramo de intenção falha depois que o de domínio já respondeu: {parts}.",
                         "When the intent branch fails after the domain branch has answered: {parts}."),
@@ -473,6 +505,14 @@ MSG = {
     "e.summary": ("{n} execução(ões) com erro", "{n} failed run(s)"),
     # code
     "code.title": ("Código do workflow", "Workflow code"),
+    "code.lede.many_h": ("O mesmo workflow de classificação em cada motor, em linhas de código (sem linhas vazias e "
+                         "comentários): {parts}. O MHL declara o acesso ao modelo (<code>extension model</code>) e o "
+                         "pacote <code>mhl.model.google</code> faz a chamada; os outros escrevem a chamada HTTP à "
+                         "mão, com o cliente da própria plataforma.",
+                         "The same classification workflow in each engine, in lines of code (excluding blank lines and "
+                         "comments): {parts}. MHL declares the model access (<code>extension model</code>) and the "
+                         "<code>mhl.model.google</code> package makes the call; the others write the HTTP call by "
+                         "hand, with their platform's own client."),
     "code.lede_h": ("O mesmo workflow de classificação nos dois orquestradores: {mh} linhas de código em MHL e {py} "
                     "em Python com LangGraph (sem linhas vazias e comentários). O MHL declara o acesso ao modelo "
                     "(<code>extension model</code>) e o pacote <code>mhl.model.google</code> faz a chamada; o lado "
@@ -548,16 +588,16 @@ MSG = {
     "m.measured": ("Como cada execução é medida", "How each run is measured"),
     "m.fresh_h": ("Cada execução roda em um processo novo e em um diretório temporário novo{fs}; nada é "
                   "reaproveitado entre execuções, salvo o cache do sistema operacional (o aquecimento o deixa "
-                  "quente para os dois).",
+                  "quente para todos).",
                   "Each run starts in a fresh process and a fresh temporary directory{fs}; nothing is reused "
-                  "between runs except the operating system's cache (the warm-up leaves it warm for both)."),
+                  "between runs except the operating system's cache (the warm-up leaves it warm for all)."),
     "m.fresh.fs_h": (" (sistema de arquivos <code>{fs}</code>)", " (filesystem: <code>{fs}</code>)"),
-    "m.gateway_h": ("Os dois workflows chamam um gateway local no lugar da API do modelo. Ele registra quando cada "
+    "m.gateway_h": ("Os workflows chamam um gateway local no lugar da API do modelo. Ele registra quando cada "
                     "requisição chega e quando a resposta sai, no mesmo relógio do processo que lança o workflow. "
                     "Daí vêm a <em>partida</em> (início do processo → 1ª requisição), a <em>espera pelo modelo</em> "
                     "(tempo com ao menos uma chamada em aberto), o <em>encerramento</em> (última resposta → fim do "
                     "processo) e a <em>orquestração</em> (parede − espera pelo modelo).",
-                    "Both workflows call a local gateway instead of the model's API. It records when each request "
+                    "The workflows call a local gateway instead of the model's API. It records when each request "
                     "arrives and when its response leaves, on the same clock as the process that launches the "
                     "workflow. That gives <em>startup</em> (process start → first request), <em>model wait</em> "
                     "(time with at least one call in flight), <em>shutdown</em> (last response → process exit) and "
@@ -644,6 +684,47 @@ MSG = {
         "renames it, without fsync; LangGraph uses SQLite with <code>durability=\"sync\"</code> and the default "
         "<code>synchronous</code> (FULL), which fsyncs each commit and also survives a crash of the operating "
         "system."),
+    "m.checkpoints.many_h": (
+        "Checkpoints ligados em todos os motores. O MHL grava um por passo num arquivo e o renomeia, sem fsync. O "
+        "LangGraph e o Python puro usam SQLite em WAL com <code>synchronous={sync}</code>; no LangGraph, com "
+        "<code>durability=\"sync\"</code>. O Agent Framework grava um JSON por superstep "
+        "(<code>FileSystemJsonCheckpointStore</code>), também sem fsync.",
+        "Checkpoints on in every engine. MHL writes one per step to a file and renames it, without fsync. LangGraph "
+        "and plain Python use SQLite in WAL mode with <code>synchronous={sync}</code>; LangGraph with "
+        "<code>durability=\"sync\"</code>. Agent Framework writes one JSON per superstep "
+        "(<code>FileSystemJsonCheckpointStore</code>), without fsync either."),
+    "m.engine.python_h": (
+        "<strong>Python puro</strong> não é um concorrente, é o piso do lado Python: o mesmo workflow feito à mão, com "
+        "threads e SQLite, o mesmo interpretador e a mesma chamada HTTP do LangGraph. A distância entre os dois é o "
+        "custo do framework; o que sobra é o do CPython. O servidor MCP dele é o do LangGraph, sem o grafo.",
+        "<strong>Plain Python</strong> is not a competitor but the floor on the Python side: the same workflow by "
+        "hand, with threads and SQLite, the same interpreter and the same HTTP call as LangGraph. The distance "
+        "between the two is the framework's cost; the rest is CPython's. Its MCP server is LangGraph's, without the "
+        "graph."),
+    "m.engine.agent-framework_h": (
+        "<strong>Agent Framework</strong> é o Microsoft Agent Framework para .NET, publicado self-contained com "
+        "ReadyToRun. O <code>WorkflowBuilder</code> exige um executor inicial, que aqui só repassa a entrada: um "
+        "superstep a mais. A junção usa arestas diretas, e não <code>AddFanInBarrierEdge</code>: na versão 1.29.0, o "
+        "checkpoint gravado logo depois da barreira não retoma. O servidor usa o SDK oficial do MCP para C# no "
+        "Kestrel, num processo só, e responde por SSE. O JIT ainda otimiza o código quente durante a medida: com "
+        "poucas requisições, a CPU por requisição do servidor inclui esse trabalho.",
+        "<strong>Agent Framework</strong> is Microsoft Agent Framework for .NET, published self-contained with "
+        "ReadyToRun. <code>WorkflowBuilder</code> requires one start executor, which here only passes the input on: "
+        "one more superstep. The join uses direct edges rather than <code>AddFanInBarrierEdge</code>: in version "
+        "1.29.0, a checkpoint written right after the barrier does not resume. The server uses the official MCP SDK "
+        "for C# on Kestrel, in a single process, and answers over SSE. The JIT still optimizes hot code during the "
+        "measurement: with few requests, the server's CPU per request includes that work."),
+    "m.engine.agent-framework-aot_h": (
+        "<strong>Agent Framework AOT</strong> é o mesmo código compilado para nativo (NativeAOT), sem JIT. É uma opção "
+        "de publicação, não o padrão do .NET: exige que todas as dependências sejam compatíveis e, na versão 1.29.0, "
+        "só funciona com checkpoint se o grafo não usar a barreira de junção.",
+        "<strong>Agent Framework AOT</strong> is the same code compiled to native (NativeAOT), without a JIT. It is a "
+        "publishing option, not .NET's default: every dependency must be compatible and, in version 1.29.0, it only "
+        "works with checkpoints when the graph avoids the fan-in barrier."),
+    "m.limit.author.many_h": ("O benchmark foi escrito e rodado pelo autor do MHL, inclusive os outros motores. Correções "
+                              "são bem-vindas por issue.",
+                              "The benchmark was written and run by the author of MHL, the other engines included. "
+                              "Corrections are welcome as issues."),
     "m.limit.fsync_h": (
         "Nesta rodada o LangGraph faz fsync a cada checkpoint e o MHL não: o custo por passo do LangGraph inclui "
         "essa sincronização, que num disco de rede (EBS) domina a medida. No macOS o fsync não força a gravação "
@@ -777,6 +858,19 @@ MSG = {
                   "the LangGraph script, each in a fresh process, as in the other suites. N = {levels}; {window} "
                   "measured per level after {warmup} of warm-up; {reps} repetition(s) per level; simulated model "
                   "with {latency} per call."),
+    "cc.lede.many_h": ("Cada motor recebe N clientes ao mesmo tempo, de dois jeitos. Como servidor MCP (linha cheia), "
+                       "cada cliente chama a ferramenta <code>Classify</code> de novo assim que a chamada anterior "
+                       "responde (laço fechado). Como processos frios (linha tracejada), são N execuções simultâneas, "
+                       "cada uma num processo novo, como nas outras suítes. N = {levels}; {window} medidos por nível, "
+                       "depois de {warmup} de aquecimento; {reps} repetição(ões) por nível; modelo simulado com "
+                       "{latency} por chamada.",
+                       "Each engine takes N clients at once, in two ways. As an MCP server (solid line), each client "
+                       "calls the <code>Classify</code> tool again as soon as the previous call answers (a closed "
+                       "loop). As cold processes (dashed line), there are N concurrent executions, each in a fresh "
+                       "process, as in the other suites. N = {levels}; {window} measured per level after {warmup} of "
+                       "warm-up; {reps} repetition(s) per level; simulated model with {latency} per call."),
+    "cc.group.serve": ("Servidores MCP", "MCP servers"),
+    "cc.group.cold": ("Processos frios", "Cold processes"),
     "cc.cold": ("{label} (processos frios)", "{label} (cold processes)"),
     "cc.throughput": ("Vazão (requisições por segundo)", "Throughput (requests per second)"),
     "cc.latency": ("Latência p95", "p95 latency"),
@@ -792,6 +886,13 @@ MSG = {
                 "Independent vertical scales per panel; the levels sit at equal distances on the horizontal axis. "
                 "Throughput, memory and CPU are the median of the level's repetitions; latency pools the requests "
                 "of all of them. The table also has p50 and p99."),
+    "cc.note.many": ("Escalas verticais independentes por painel; os níveis ficam a distâncias iguais no eixo "
+                     "horizontal. Vazão, memória e CPU são a mediana das repetições do nível; a orquestração, a "
+                     "mediana das requisições de todas elas. A tabela traz também a latência (p50, p95 e p99).",
+                     "Independent vertical scales per panel; the levels sit at equal distances on the horizontal "
+                     "axis. Throughput, memory and CPU are the median of the level's repetitions; orchestration is "
+                     "the median of the requests of all of them. The table also has the latency (p50, p95 and p99)."),
+    "cc.stat.requests": ("mediana das requisições", "median of the requests"),
     "cc.table": ("Medições por nível de concorrência", "Measurements by concurrency level"),
     "cc.level": ("{n} clientes simultâneos", "{n} concurrent clients"),
     "cc.level1": ("1 cliente", "1 client"),
@@ -818,12 +919,14 @@ MSG = {
                            "the window, without that cache."),
     "cc.memory.ps_h": ("Memória: a maior soma de RSS amostrada com <code>ps</code> a cada 0,2 s (sem cgroup). Ela "
                        "conta mais de uma vez as páginas que os processos compartilham, o que pesa contra quem roda "
-                       "vários processos (os processos frios e o servidor do LangGraph); serve para ver a "
+                       "vários processos (os processos frios e {servers}); serve para ver a "
                        "tendência, não o valor exato.",
                        "Memory: the largest RSS sum sampled with <code>ps</code> every 0.2 s (no cgroup). It counts "
                        "pages the processes share more than once, which weighs against whatever runs several "
-                       "processes (the cold processes and LangGraph's server); read it for the trend, not the exact "
+                       "processes (the cold processes and {servers}); read it for the trend, not the exact "
                        "value."),
+    "cc.servers.langgraph": ("o servidor do LangGraph", "LangGraph's server"),
+    "cc.servers.python": ("os servidores em Python", "the Python servers"),
     "cc.harness_h": ("O harness (clientes e gateway) usou até {pct} de uma CPU em N = {n}. Perto de 100%, parte da "
                      "latência desse nível vem do próprio cliente, não do orquestrador.",
                      "The harness (clients and gateway) used up to {pct} of one CPU at N = {n}. Near 100%, part of "
@@ -845,6 +948,8 @@ MSG = {
                      " The harness used {pct} of one CPU at that level: part of the latency may come from the "
                      "client."),
     "tile.cc": ("Orquestração por requisição, {n} clientes", "Orchestration per request, {n} clients"),
+    "tile.cc.serve": ("Orquestração por requisição, servidor MCP, {n} clientes",
+                      "Orchestration per request, MCP server, {n} clients"),
     "tile.cc.note": ("mediana sob carga, sem a espera pelo modelo", "median under load, model wait excluded"),
     "m.concurrency": ("Concorrência", "Concurrency"),
     "m.concurrency.value": ("N = {levels}; {window} medidos por nível após {warmup} de aquecimento; {reps} "
@@ -911,7 +1016,7 @@ MSG = {
     "d.part": ("{label} {rho} (n = {n})", "{label} {rho} (n = {n})"),
     "d.flag": (", possível deriva", ", possible drift"),
     # page
-    "p.title": ("MHL × LangGraph — relatório do benchmark", "MHL × LangGraph — benchmark report"),
+    "p.title": ("{names} — relatório do benchmark", "{names} — benchmark report"),
     "p.other": ("English", "Português"),
     "nav.resumo": ("Conclusões", "Findings"),
     "nav.overhead": ("Overhead", "Overhead"),
@@ -1133,6 +1238,8 @@ class Analysis:
         procs = [p for row in self.rows for p in row.get("processes", [])]
         self.cpu_tree = any(p.get("cpu_tree_ms") is not None for p in procs)
         self.margin_pp = self.config.get("equivalence_margin_pp")
+        # Runs before --engines existed always compared the two default engines.
+        self.engines = [k for k in self.config.get("engines") or DEFAULT_ENGINES if k in ENGINES]
         self.overhead = self._overhead()
         self.scaling = self._scaling()
         self.resume = self._resume()
@@ -1340,17 +1447,17 @@ class Analysis:
             result["paired"] = {"a": a, "b": b, "n": len(pairs), "only_a": only_a, "only_b": only_b,
                                 "agree": sum(x["output"] == y["output"] for x, y in pairs),
                                 "p": stats.mcnemar_exact(only_a, only_b)}
-        result["compare"] = self._compare(by_case)
+        result["comparisons"] = [found for key in keys if key != REFERENCE
+                                 and (found := self._compare(by_case, REFERENCE, key))]
         result["misses"] = [
             {"case": self.cases.get(case_id, {"id": case_id}), "outputs": {k: r["output"] for k, r in runs.items()},
              "wrong": {k for k, r in runs.items() if not all(r["correct"].values())}}
             for case_id, runs in by_case.items() if any(not all(r["correct"].values()) for r in runs.values())]
         return result
 
-    def _compare(self, by_case):
-        """MHL − LangGraph per task over the cases both answered: paired difference (90% CI), McNemar,
+    def _compare(self, by_case, a, b):
+        """a − b per task over the cases both answered: paired difference (90% CI), McNemar,
         equivalence verdict against the manifest's margin, label agreement and Cohen's κ."""
-        a, b = "mhl", "langgraph"
         pairs = [(case[a], case[b]) for case in by_case.values() if a in case and b in case]
         if not pairs:
             return None
@@ -1438,62 +1545,137 @@ def reran_domain(v) -> bool:
     return bool(v and v["ok"] and any(step.lower() == "domain" for step in v["executed"]))
 
 
+def overlap_verdict(c: Ctx, value) -> str:
+    return c.t("f.par.parallel" if value >= 0.8 else "f.par.serial" if value <= 0.2 else "f.par.partial")
+
+
+def overhead_pair(c: Ctx, rival: str) -> list[tuple[str, str]]:
+    """The overhead findings of MHL against a single other engine."""
+    a, o, b, out = c.a, c.a.overhead, c.label(rival), []
+    m, g = o[REFERENCE]["summary"], o[rival]["summary"]
+    if m["startup"] and g["startup"]:
+        out.append((c.t("f.startup.title"),
+                    c.t("f.startup", b=b, m=c.ms(m["startup"]["median"]), g=c.ms(g["startup"]["median"]),
+                        faster=faster(c, REFERENCE, o[REFERENCE]["values"]["startup"],
+                                      rival, o[rival]["values"]["startup"]))))
+    if m["orchestration"] and g["orchestration"]:
+        if a.mem_field and m["rss"] and g["rss"]:
+            mem = c.t(f"f.orch.mem.{a.memory_method}", mm=c.mb(m["rss"]["median"]), mg=c.mb(g["rss"]["median"]))
+        else:
+            mem = c.t("f.orch.mem.none")
+        out.append((c.t("f.orch.title"),
+                    c.t("f.orch", b=b, om=c.ms(m["orchestration"]["median"]), og=c.ms(g["orchestration"]["median"]),
+                        cm=c.ms(m["cpu"]["median"]) if m["cpu"] else "—",
+                        cg=c.ms(g["cpu"]["median"]) if g["cpu"] else "—", mem=mem)))
+    if a.config.get("sim_latency_ms", 0) >= 50 and m["overlap"] and g["overlap"]:
+        vm, vg = m["overlap"]["median"], g["overlap"]["median"]
+        if overlap_verdict(c, vm) == overlap_verdict(c, vg):
+            text = c.t("f.par.same", b=b, v=overlap_verdict(c, vm), pm=c.pct(vm), pg=c.pct(vg))
+        else:
+            text = c.t("f.par.differ", b=b, vm=overlap_verdict(c, vm), pm=c.pct(vm), vg=overlap_verdict(c, vg),
+                       pg=c.pct(vg))
+        out.append((c.t("f.par.title"), text))
+    return out
+
+
+def against_reference(c: Ctx, values, reference) -> str:
+    """How a rival's median compares with MHL's, in either direction: (8,8× o MHL), (o MHL gasta 2,9× mais) or
+    no detectable difference when the bootstrap CI of the ratio includes 1."""
+    found = stats.median_ratio(values, reference)
+    if not found:
+        return ""
+    ratio, low, high = found
+    if low is not None and high is not None and low <= 1 <= high:
+        return c.t("x.same")
+    return c.t("x.more", ratio=c.ratio(ratio)) if ratio >= 1 else c.t("x.less", ratio=c.ratio(1 / ratio))
+
+
+def overhead_many(c: Ctx, rivals: list[str]) -> list[tuple[str, str]]:
+    """The overhead findings with several rivals: one per metric, listing every engine."""
+    a, o, out = c.a, c.a.overhead, []
+    keys = [REFERENCE, *rivals]
+
+    def parts(metric, fmt, relate=True):
+        listed = []
+        for key in keys:
+            summary = o[key]["summary"][metric]
+            if summary:
+                rel = (against_reference(c, o[key]["values"][metric], o[REFERENCE]["values"][metric])
+                       if relate and key != REFERENCE else "")
+                listed.append(c.t("x.part", label=c.label(key), value=fmt(summary["median"]), rel=rel))
+        return "; ".join(listed)
+
+    out.append((c.t("f.startup.title"), c.t("f.startup.many", parts=parts("startup", c.ms))))
+    mem = (c.t(f"f.orch.many.mem.{a.memory_method}", parts=parts("rss", c.mb, False)) if a.mem_field else "")
+    out.append((c.t("f.orch.title"), c.t("f.orch.many", parts=parts("orchestration", c.ms),
+                                         cpu=parts("cpu", c.ms, False), mem=mem)))
+    overlaps = {key: o[key]["summary"]["overlap"]["median"] for key in keys if o[key]["summary"]["overlap"]}
+    if a.config.get("sim_latency_ms", 0) >= 50 and overlaps:
+        verdicts = {key: overlap_verdict(c, value) for key, value in overlaps.items()}
+        if len(set(verdicts.values())) == 1:
+            low, high = c.pct(min(overlaps.values())), c.pct(max(overlaps.values()))
+            text = c.t("f.par.many", v=verdicts[next(iter(verdicts))],
+                       p=low if low == high else c.t("f.par.many.range", low=low, high=high))
+        else:
+            text = c.t("f.par.many.differ", parts="; ".join(
+                c.t("f.par.many.part", label=c.label(key), v=verdicts[key], p=c.pct(overlaps[key])) for key in overlaps))
+        out.append((c.t("f.par.title"), text))
+    return out
+
+
+def slope_ci(c: Ctx, fit) -> str:
+    found = ci_text(c, fit["slope_low"], fit["slope_high"]) if fit["ci"] else ""
+    return f" ({found})" if found else ""
+
+
+def step_pair(c: Ctx, kind: str, fits: dict, rival: str) -> str:
+    fm, fg, b = fits[REFERENCE], fits[rival], c.label(rival)
+    text = c.t("f.step", b=b, noun=c.t(f"noun.{kind}"), sm=c.ms(fm["slope"]), sg=c.ms(fg["slope"]),
+               cim=slope_ci(c, fm), cig=slope_ci(c, fg))
+    separated = fm["slope_high"] < fg["slope_low"] or fg["slope_high"] < fm["slope_low"]
+    if not (fm["ci"] and fg["ci"]):
+        return text + c.t("f.step.noci")
+    if not separated:
+        return text + c.t("f.step.noise", b=b, im=c.ms(fm["intercept"]), ig=c.ms(fg["intercept"]))
+    cross = (fg["intercept"] - fm["intercept"]) / (fm["slope"] - fg["slope"])
+    if 1 < cross < 10_000:
+        text += c.t("f.step.cross", n=c.num(cross), who=b if fm["slope"] > fg["slope"] else c.label(REFERENCE))
+    return text
+
+
+def step_many(c: Ctx, kind: str, fits: dict) -> str:
+    text = c.t("f.step.many", noun=c.t(f"noun.{kind}"), parts="; ".join(
+        c.t("x.part", label=c.label(key), value=c.ms(fit["slope"]), rel=slope_ci(c, fit)) for key, fit in fits.items()))
+    return text if all(fit["ci"] for fit in fits.values()) else text + c.t("f.step.noci")
+
+
+def superstep_note(c: Ctx, variants: dict) -> str:
+    lost = any(reran_domain(variants.get(key)) and variants[key]["repeated"] > 0
+               for key in ("agent-framework", "agent-framework-aot"))
+    return c.t("f.superstep") if lost else ""
+
+
 def findings(c: Ctx) -> list[tuple[str, str]]:
     a, out = c.a, []
     o = a.overhead
-    if o and "mhl" in o and "langgraph" in o:
-        m, g = o["mhl"]["summary"], o["langgraph"]["summary"]
-        if m["startup"] and g["startup"]:
-            out.append((c.t("f.startup.title"),
-                        c.t("f.startup", m=c.ms(m["startup"]["median"]), g=c.ms(g["startup"]["median"]),
-                            faster=faster(c, "mhl", o["mhl"]["values"]["startup"],
-                                          "langgraph", o["langgraph"]["values"]["startup"]))))
-        if m["orchestration"] and g["orchestration"]:
-            if a.mem_field and m["rss"] and g["rss"]:
-                mem = c.t(f"f.orch.mem.{a.memory_method}", mm=c.mb(m["rss"]["median"]), mg=c.mb(g["rss"]["median"]))
-            else:
-                mem = c.t("f.orch.mem.none")
-            out.append((c.t("f.orch.title"),
-                        c.t("f.orch", om=c.ms(m["orchestration"]["median"]), og=c.ms(g["orchestration"]["median"]),
-                            cm=c.ms(m["cpu"]["median"]) if m["cpu"] else "—",
-                            cg=c.ms(g["cpu"]["median"]) if g["cpu"] else "—", mem=mem)))
-        if a.config.get("sim_latency_ms", 0) >= 50 and m["overlap"] and g["overlap"]:
-            def verdict(value):
-                return c.t("f.par.parallel" if value >= 0.8 else "f.par.serial" if value <= 0.2 else "f.par.partial")
-            vm, vg = m["overlap"]["median"], g["overlap"]["median"]
-            if verdict(vm) == verdict(vg):
-                text = c.t("f.par.same", v=verdict(vm), pm=c.pct(vm), pg=c.pct(vg))
-            else:
-                text = c.t("f.par.differ", vm=verdict(vm), pm=c.pct(vm), vg=verdict(vg), pg=c.pct(vg))
-            out.append((c.t("f.par.title"), text))
-    s = a.scaling
-    if s:
-        for kind in ("agent", "plain"):
-            noun = c.t(f"noun.{kind}")
-            fits = {k: v["fit"] for k, v in s.get(kind, {}).items() if v["fit"]}
-            if "mhl" in fits and "langgraph" in fits:
-                fm, fg = fits["mhl"], fits["langgraph"]
-                ci_m = ci_text(c, fm["slope_low"], fm["slope_high"]) if fm["ci"] else ""
-                ci_g = ci_text(c, fg["slope_low"], fg["slope_high"]) if fg["ci"] else ""
-                text = c.t("f.step", noun=noun, sm=c.ms(fm["slope"]), sg=c.ms(fg["slope"]),
-                           cim=f" ({ci_m})" if ci_m else "", cig=f" ({ci_g})" if ci_g else "")
-                separated = fm["slope_high"] < fg["slope_low"] or fg["slope_high"] < fm["slope_low"]
-                if not (fm["ci"] and fg["ci"]):
-                    text += c.t("f.step.noci")
-                elif not separated:
-                    text += c.t("f.step.noise", im=c.ms(fm["intercept"]), ig=c.ms(fg["intercept"]))
-                else:
-                    cross = (fg["intercept"] - fm["intercept"]) / (fm["slope"] - fg["slope"])
-                    if 1 < cross < 10_000:
-                        cheaper_after = "LangGraph" if fm["slope"] > fg["slope"] else "MHL"
-                        text += c.t("f.step.cross", n=c.num(cross), who=cheaper_after)
-                out.append((c.t("f.step.title", noun=noun), text))
+    others = [key for key in o or {} if key != REFERENCE]
+    if o and REFERENCE in o and len(others) == 1:
+        out += overhead_pair(c, others[0])
+    elif o and REFERENCE in o and others:
+        out += overhead_many(c, others)
+    for kind in ("agent", "plain"):
+        fits = {k: v["fit"] for k, v in ((a.scaling or {}).get(kind) or {}).items() if v["fit"]}
+        others = [key for key in fits if key != REFERENCE]
+        if REFERENCE in fits and others:
+            text = step_pair(c, kind, fits, others[0]) if len(others) == 1 else step_many(c, kind, fits)
+            out.append((c.t("f.step.title", noun=c.t(f"noun.{kind}")), text))
     out += concurrency_findings(c)
     r = a.resume
     if r and "intent" in r:
         text = c.t("f.resume.intent", parts="; ".join(resume_parts(c, r["intent"])))
         if reran_domain(r["intent"].get("mhl")):
             text += c.t("f.resume.domain")
+        text += superstep_note(c, r["intent"])
         out.append((c.t("f.resume.title"), text))
     if r and "kill" in r:
         variants = r["kill"]
@@ -1505,6 +1687,7 @@ def findings(c: Ctx) -> list[tuple[str, str]]:
                 text += c.t("f.kill.cache")
         if lg and lg["ok"] and lg["repeated"] == 0 and not reran_domain(lg):
             text += c.t("f.kill.langgraph")
+        text += superstep_note(c, variants)
         out.append((c.t("f.kill.title"), text))
     if r and "done" in r:
         repeats = {key: v["repeated"] for key, v in r["done"].items() if v["ok"]}
@@ -1535,9 +1718,7 @@ def findings(c: Ctx) -> list[tuple[str, str]]:
             if all(a.cause(row) == "provider" for row in failed):
                 text += c.t("f.quality.provider")
         out.append((c.t("f.quality.title"), text))
-        comparison = q.get("compare")
-        if comparison:
-            out.append(equivalence_finding(c, comparison))
+        out += [equivalence_finding(c, comparison) for comparison in q["comparisons"]]
         shares = {key: v["model_share"] for key, v in q["variants"].items() if v["model_share"] is not None}
         if shares:
             out.append((c.t("f.share.title"), c.t("f.share", parts=c.t("and").join(
@@ -1575,14 +1756,39 @@ def concurrency_pair(c: Ctx, a: str, b: str, title: str):
     return [c.t(title), text]
 
 
+def concurrency_group(c: Ctx, keys, title: str):
+    """The finding of one mode: MHL against its single rival, or every engine listed at the highest
+    level they all completed."""
+    present = [key for key in keys if concurrency_levels(c.a.concurrency, key)]
+    if present[:1] != [keys[0]] or len(present) < 2:
+        return None
+    if len(present) == 2:
+        return concurrency_pair(c, *present, title)
+    levels = {key: concurrency_levels(c.a.concurrency, key) for key in present}
+    common = sorted(set.intersection(*(set(found) for found in levels.values())))
+    if not common:
+        return None
+    n = common[-1]
+
+    def parts(value):
+        return "; ".join(f"{c.label(VARIANTS[key].engine)} {value(levels[key][n])}" for key in present)
+
+    def median(metric, fmt):
+        return parts(lambda lv: fmt(lv[metric]["median"]) if lv[metric] else "—")
+
+    served = parts(lambda lv: f"{c.num(lv['throughput']['median'], 1)} ({c.ms(lv['latency']['p95'])})")
+    return [c.t(title), c.t("f.cc.many", n=n, rps=served, orch=median("orchestration", c.ms),
+                            mem=median("memory", c.mb), cpu=median("cpu", c.ms))]
+
+
 def concurrency_findings(c: Ctx) -> list[tuple[str, str]]:
     """Servers against servers and cold processes against cold processes; a run with MHL alone
     compares its two modes."""
     cc = c.a.concurrency
     if not cc:
         return []
-    out = [f for f in (concurrency_pair(c, "mhl-serve", "langgraph-serve", "f.cc.servers.title"),
-                       concurrency_pair(c, "mhl", "langgraph", "f.cc.cold.title")) if f]
+    out = [f for f in (concurrency_group(c, SERVERS, "f.cc.servers.title"),
+                       concurrency_group(c, COLD, "f.cc.cold.title")) if f]
     if not out:
         out = [f for f in (concurrency_pair(c, "mhl-serve", "mhl", "f.cc.modes.title"),) if f]
     if not out:
@@ -1979,7 +2185,11 @@ def kpi_tiles(c: Ctx) -> str:
             n = common[-1]
             entries = [(k, c.ms(levels[n]["orchestration"]["median"])) for k, levels in done.items()
                        if levels[n]["orchestration"]]
-            tile(c.t("tile.cc", n=c.num(n)), entries, c.t("tile.cc.note"), lines=True)
+            if len(a.engines) > 2:  # ten rows do not fit a tile: the servers, by engine
+                tile(c.t("tile.cc.serve", n=c.num(n)), [(VARIANTS[k].engine, v) for k, v in entries if k in SERVERS],
+                     c.t("tile.cc.note"))
+            else:
+                tile(c.t("tile.cc", n=c.num(n)), entries, c.t("tile.cc.note"), lines=True)
     if a.quality and a.quality["variants"]:
         tile(c.t("tile.accuracy"),
              [(k, c.pct(v["both"][0])) for k, v in a.quality["variants"].items() if v["both"]],
@@ -1996,7 +2206,7 @@ def section_summary(c: Ctx) -> str:
 
 
 def concurrency_keys(cc: dict) -> list[str]:
-    known = (*SERVERS, "mhl", "langgraph")
+    known = (*SERVERS, *COLD)
     return [k for k in known if k in cc] + [k for k in cc if k not in known]
 
 
@@ -2006,14 +2216,26 @@ def section_concurrency(c: Ctx) -> str:
         return ""
     cfg, keys = a.config, concurrency_keys(cc)
 
-    def pick(metric, stat="median"):
-        return {k: {n: lv[metric][stat] if lv[metric] else None for n, lv in cc[k].items()} for k in keys}
+    many = len(a.engines) > 2
 
-    panels = [level_panel(c, c.t("cc.throughput"), pick("throughput"), "rps", c.t("cc.throughput")),
-              level_panel(c, c.t("cc.latency"), pick("latency", "p95"), "ms", c.t("cc.latency"), stat="p95"),
-              level_panel(c, c.t("cc.memory"), pick("memory"), "mb", c.t("cc.memory")),
-              level_panel(c, c.t("cc.cpu"), pick("cpu"), "ms", c.t("cc.cpu"))]
-    panels_html = "".join(f'<div class="panel">{panel}</div>' for panel in panels)
+    def panels_of(shown):
+        def pick(metric, stat="median"):
+            return {k: {n: lv[metric][stat] if lv[metric] else None for n, lv in cc[k].items()} for k in shown}
+
+        # The servers' latencies are all the model's, give or take a few ms: with many lines, show those ms.
+        second = (level_panel(c, c.t("cc.h.orch"), pick("orchestration"), "ms", c.t("cc.h.orch"), stat="requests") if many
+                  else level_panel(c, c.t("cc.latency"), pick("latency", "p95"), "ms", c.t("cc.latency"), stat="p95"))
+        panels = [level_panel(c, c.t("cc.throughput"), pick("throughput"), "rps", c.t("cc.throughput")), second,
+                  level_panel(c, c.t("cc.memory"), pick("memory"), "mb", c.t("cc.memory")),
+                  level_panel(c, c.t("cc.cpu"), pick("cpu"), "ms", c.t("cc.cpu"))]
+        return (f'{line_legend(c, shown)}<div class="panels">'
+                + "".join(f'<div class="panel">{panel}</div>' for panel in panels) + "</div>")
+
+    if many:  # ten lines in one panel say nothing: one group of panels per mode
+        modes = [(name, [k for k in keys if (k in SERVERS) == served]) for name, served in (("serve", True), ("cold", False))]
+        panels_html = "".join(f'<h3>{esc(c.t(f"cc.group.{name}"))}</h3>{panels_of(shown)}' for name, shown in modes if shown)
+    else:
+        panels_html = panels_of(keys)
 
     def value(text_, sub=""):
         return (f'<td class="num"><strong>{esc(text_)}</strong>'
@@ -2048,20 +2270,21 @@ def section_concurrency(c: Ctx) -> str:
                      + "</tr>")
     head = "".join(f"<th>{esc(h)}</th>" for h in heads)
     table = table_box(f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>", c.t("cc.table"))
+    python_servers = c.t("cc.servers.python" if "python" in a.engines else "cc.servers.langgraph")
     methods = sorted({m for k in keys for lv in cc[k].values() for m in lv["mem_methods"]})
-    notes = "".join(f'<p class="note">{c.h(f"cc.memory.{m}_h")}</p>' for m in methods if f"cc.memory.{m}_h" in c.messages)
+    notes = "".join(f'<p class="note">{c.h(f"cc.memory.{m}_h", servers=python_servers)}</p>' for m in methods if f"cc.memory.{m}_h" in c.messages)
     busiest = max(((lv["harness"] or 0, n) for k in keys for n, lv in cc[k].items()), default=(0, None))
     if busiest[0] >= 0.5:
         notes += f'<p class="note">{c.h("cc.harness_h", pct=c.pct(busiest[0]), n=c.num(busiest[1]))}</p>'
     levels = ", ".join(c.num(n) for n in cfg.get("concurrency", []))
     seconds = lambda v: f"{c.num(v, 0 if float(v).is_integer() else 1)} s"  # noqa: E731
-    lede = c.h("cc.lede_h", levels=levels, window=seconds(cfg.get("concurrency_window_s", 0)),
+    lede = c.h("cc.lede.many_h" if many else "cc.lede_h", levels=levels, window=seconds(cfg.get("concurrency_window_s", 0)),
                warmup=seconds(cfg.get("concurrency_warmup_s", 0)), reps=cfg.get("concurrency_reps"),
                latency=c.ms(cfg.get("sim_latency_ms")))
     return f"""<section id="concurrency"><h2>{esc(c.t("cc.title"))}</h2>
 <p class="lede">{lede}</p>
-{line_legend(c, keys)}<div class="panels">{panels_html}</div>
-<p class="note">{esc(c.t("cc.note"))}</p>
+{panels_html}
+<p class="note">{esc(c.t("cc.note.many" if many else "cc.note"))}</p>
 {table}
 {notes}{errors_block(c, "concurrency")}</section>"""
 
@@ -2217,8 +2440,6 @@ def section_resume(c: Ctx) -> str:
 
 
 def comparison_block(c: Ctx, comparison) -> str:
-    if not comparison:
-        return ""
     margin = comparison["margin_pp"]
     names = {"a": c.label(comparison["a"]), "b": c.label(comparison["b"])}
     verdict_head = (f'<th>{esc(c.t("q.cmp.verdict"))}<span class="sub">'
@@ -2318,7 +2539,7 @@ def section_quality(c: Ctx) -> str:
         f'<th>{esc(c.t("q.tokens"))}<span class="sub">{esc(c.t("q.tokens.hint"))}</span></th>\n'
         f'<th>{esc(c.t("q.api"))}<span class="sub">{esc(c.t("q.api.hint"))}</span></th><th>{esc(c.t("q.wall"))}</th>'
         f'\n<th>{esc(c.t("q.share"))}</th></tr></thead><tbody>{body}</tbody></table>', c.t("q.table"))
-    tail = comparison_block(c, q.get("compare")) + misses + drift_note(c, "quality") + errors_block(c, "quality")
+    tail = "".join(comparison_block(c, found) for found in q["comparisons"]) + misses + drift_note(c, "quality") + errors_block(c, "quality")
     return f"""<section id="quality"><h2>{esc(c.t("q.title"))}</h2>
 <p class="lede">{c.h("q.lede_h", model=model_text, locale=locale)}</p>
 <figure>{chart}<figcaption>{esc(c.t("q.chart.caption"))}</figcaption></figure>
@@ -2351,13 +2572,24 @@ def loc(source: str) -> int:
 
 
 def section_code(c: Ctx) -> str:
-    mh, py = source_of(c.a, "classify.mh"), source_of(c.a, "classify_langgraph.py")
-    if not mh or not py:
+    sources = {}  # one per program: two build modes of the same code count once
+    for key in c.a.engines:
+        engine = ENGINES[key]
+        text = source_of(c.a, engine.source)
+        if text and engine.source not in sources:
+            sources[engine.source] = (c.label(engine.cold.key), text)
+    if len(sources) < 2:
         return ""
+    if tuple(c.a.engines) == DEFAULT_ENGINES:
+        mh, py = (loc(text) for _, text in sources.values())
+        lede = c.h("code.lede_h", mh=mh, py=py)
+    else:
+        lede = c.h("code.lede.many_h", parts="; ".join(f"{label} {loc(text)}" for label, text in sources.values()))
+    blocks = "\n".join(f"<details><summary>workflows/{name}</summary><pre><code>{esc(scrub(text))}</code></pre></details>"
+                       for name, (_, text) in sources.items())
     return f"""<section id="codigo"><h2>{esc(c.t("code.title"))}</h2>
-<p class="lede">{c.h("code.lede_h", mh=loc(mh), py=loc(py))}</p>
-<div class="code-pair"><details><summary>workflows/classify.mh</summary><pre><code>{esc(scrub(mh))}</code></pre></details>
-<details><summary>workflows/classify_langgraph.py</summary><pre><code>{esc(scrub(py))}</code></pre></details></div>
+<p class="lede">{lede}</p>
+<div class="code-pair">{blocks}</div>
 </section>"""
 
 
@@ -2456,8 +2688,13 @@ def method_rows(c: Ctx):
     env_rows.append((c.t("m.extension"), extension))
     if env.get("official_list_sha256"):
         env_rows.append((c.t("m.official"), f"sha256 {env['official_list_sha256']}"))
-    env_rows.append(("LangGraph", f"{env.get('langgraph')} · langgraph-checkpoint-sqlite "
-                                  f"{env.get('langgraph_checkpoint_sqlite')}"))
+    for key in a.engines:
+        if key == "langgraph":
+            env_rows.append(("LangGraph", f"{env.get('langgraph')} · langgraph-checkpoint-sqlite "
+                                          f"{env.get('langgraph_checkpoint_sqlite')}"))
+        elif key != REFERENCE:
+            found = (env.get("engines") or {}).get(key) or {}
+            env_rows.append((c.label(key), " · ".join(f"{name} {v}" for name, v in found.items() if v) or "—"))
     python = env.get("python")
     build = env.get("python_build")
     env_rows.append(("Python", build or python))
@@ -2516,7 +2753,11 @@ def method_items(c: Ctx) -> list[str]:
     if "quality" in suites:
         items.append(c.h("m.retries_h"))
     sync = (c.a.config.get("langgraph_sqlite_synchronous") or "FULL").upper()  # runs before the flag: FULL
-    items.append(c.h("m.checkpoints.normal_h" if sync == "NORMAL" else "m.checkpoints.full_h"))
+    if tuple(a.engines) == DEFAULT_ENGINES:
+        items.append(c.h("m.checkpoints.normal_h" if sync == "NORMAL" else "m.checkpoints.full_h"))
+    else:
+        items.append(c.h("m.checkpoints.many_h", sync=sync))
+        items += [c.h(f"m.engine.{key}_h") for key in a.engines if f"m.engine.{key}_h" in c.messages]
     faults = present_faults(a)
     if "resume" in suites and faults:
         listed = "".join(f"<li>{c.h(f'fault_method.{fault}_h')}</li>" for fault in faults
@@ -2546,7 +2787,8 @@ def limit_items(c: Ctx) -> list[str]:
         mhl, cached, lg = kill.get("mhl"), kill.get("mhl-cache"), kill.get("langgraph")
         as_documented = (reran_domain(mhl) and mhl["repeated"] > 0
                          and (not cached or cached["ok"] and cached["repeated"] == 0)
-                         and (not lg or lg["ok"] and lg["repeated"] == 0))
+                         and (not lg or lg["ok"] and lg["repeated"] == 0)
+                         and all(k.startswith(("mhl", "langgraph")) for k in kill))
         if as_documented:
             items.append(c.h("m.limit.kill_h"))
         else:
@@ -2565,7 +2807,7 @@ def limit_items(c: Ctx) -> list[str]:
         items.append(c.h("m.limit.fsync_h"))
     if serving:
         items.append(c.h("m.limit.concurrency_h", workers=cfg.get("langgraph_workers", "—")))
-    items.append(c.h("m.limit.author_h"))
+    items.append(c.h("m.limit.author_h" if tuple(a.engines) == DEFAULT_ENGINES else "m.limit.author.many_h"))
     return items
 
 
@@ -2610,10 +2852,10 @@ def section_method(c: Ctx) -> str:
 CSS = """
 :root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink-2:#666;--grid:#e7e7e7;--axis:#c2c2c2;
 --border:rgba(11,11,11,.10);--series-1:#257de0;--series-2:#f47230;--series-3:#00b894;--series-4:#8a63d2;
---track:#efefef;--call:#8a8a8a;--critical:#dc3c3d;--good:#0aac23;--wash:rgba(37,125,224,.07);--code:#f3f3f3}
+--series-5:#4e5d04;--series-6:#a13b85;--series-7:#ef93bc;--track:#efefef;--call:#8a8a8a;--critical:#dc3c3d;--good:#0aac23;--wash:rgba(37,125,224,.07);--code:#f3f3f3}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink-2:#9c9c9c;
 --grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);--series-1:#338ced;--series-2:#e76624;--series-3:#00a888;
---series-4:#a387e6;--track:#2a2a2a;--call:#8c8c8c;--wash:rgba(51,140,237,.12);--code:#222}}
+--series-4:#a387e6;--series-5:#895709;--series-6:#93398e;--series-7:#d95c9a;--track:#2a2a2a;--call:#8c8c8c;--wash:rgba(51,140,237,.12);--code:#222}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1000px;margin:0 auto;padding:32px 24px 64px}
@@ -2633,7 +2875,7 @@ h2{font-size:20px;margin:0 0 10px}h3{font-size:15px;margin:22px 0 6px}
 .tile-note{font-size:12px;color:var(--ink-2);margin-top:8px}
 .kv{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0}
 .kv i,.key i{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}.swatch-line{flex:none}
-.kv b{margin-left:auto;font-size:18px;font-weight:600}
+.kv b{margin-left:auto;font-size:18px;font-weight:600;white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink-2);margin:4px 0 8px}
 .key{display:inline-flex;align-items:center;gap:6px}
 figure{margin:12px 0 20px}figcaption{font-size:13px;color:var(--ink-2);margin-top:4px;max-width:80ch}
@@ -2739,11 +2981,14 @@ def build(run_dir, lang: str = "pt", site: bool = False) -> str:
     nav = "".join(f'<a href="#{key}">{esc(c.t("nav." + key))}</a>' for key in SECTION_IDS
                   if any(f'<section id="{key}"' in s for s in parts))
     other = "en" if lang == "pt" else "pt"
+    rivals = [f"LangGraph {env.get('langgraph')}" if key == "langgraph" else c.label(key)
+              for key in c.a.engines if key != REFERENCE]
+    names = " × ".join(c.label(key) for key in c.a.engines)
     subtitle = (f"{esc(m.get('started_at', '')[:16].replace('T', ' '))} · {esc(', '.join(m.get('suites', [])))} · "
-                f"{esc(env.get('mhl'))} × LangGraph {esc(env.get('langgraph'))} · {esc(env.get('cpu'))} · "
+                f"{esc(env.get('mhl'))} × {esc(' × '.join(rivals))} · {esc(env.get('cpu'))} · "
                 f'<a href="{page_name(other)}" hreflang="{HTML_LANG[other]}">{esc(c.t("p.other"))}</a>')
-    header = f"<header><h1>MHL × LangGraph</h1><p>{subtitle}</p></header>"
-    return page(c.t("p.title"), lang, header, nav, "".join(parts))
+    header = f"<header><h1>{esc(names)}</h1><p>{subtitle}</p></header>"
+    return page(c.t("p.title", names=names), lang, header, nav, "".join(parts))
 
 
 def write(run_dir, lang: str = "pt") -> Path:

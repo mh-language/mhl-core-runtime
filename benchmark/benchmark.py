@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MHL × LangGraph: what each orchestrator costs, how it recovers and what it answers.
+"""MHL against other agent orchestrators: what each one costs, how it recovers and what it answers.
 
 Suites (see README.md):
   overhead  sim     the fixed cost of a run and whether parallel branches really overlap
@@ -10,6 +10,8 @@ Suites (see README.md):
   quality   live    accuracy on MASSIVE with the real model: Claude Haiku 5.5 on Amazon Bedrock
                     (AWS credentials) or Gemini (GEMINI_API_KEY); costs tokens
 
+The engines are in engines.py; --engines picks them (MHL × LangGraph by default, MHL always runs).
+
 Every run is a fresh process in a fresh directory (the concurrency suite's server excepted),
 talking to a local gateway that stands in for the model's API and timestamps every model call.
 The run directory gets manifest.json, results.jsonl, report.html and report-en.html.
@@ -19,7 +21,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from hashlib import sha256
 import importlib.metadata
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -37,6 +38,7 @@ from urllib.request import Request, urlopen
 
 from cgroups import CgroupError, Meter, parse_cpus
 import bedrock
+from engines import DEFAULT_ENGINES, ENGINES, REFERENCE, VARIANTS, Variant, parse_engines
 from gateway import BedrockUpstream, Exchange, Gateway, GeminiUpstream
 import massive
 import report
@@ -60,32 +62,6 @@ OFFLINE = ("overhead", "scaling", "resume", "concurrency")
 FAULTS = ("intent", "done", "kill")
 PROCESS_TIMEOUT_S = 90
 INJECTED = "injected benchmark failure"
-
-MODEL_DECLARATION = """extension model Gemini from "mhl.model.google" {
-    api_key: "local-benchmark-gateway"
-    model: env("BENCH_MODEL", sensitive: false)
-    base_url: env("BENCH_GATEWAY", sensitive: false)
-    effort: "minimal"
-    max_tokens: 128
-    max_turns: 1
-}"""
-
-
-@dataclass(frozen=True)
-class Variant:
-    key: str
-    engine: str  # "mhl" | "langgraph"
-    label: str
-    agent_cache: bool = False
-
-
-MHL = Variant("mhl", "mhl", "MHL")
-MHL_CACHE = Variant("mhl-cache", "mhl", "MHL + cache de agente", agent_cache=True)
-LANGGRAPH = Variant("langgraph", "langgraph", "LangGraph")
-LANGGRAPH_CACHE = Variant("langgraph-cache", "langgraph", "LangGraph + cache de nó", agent_cache=True)
-MHL_SERVE = Variant("mhl-serve", "mhl", "MHL servidor MCP")  # the concurrency suite only
-LANGGRAPH_SERVE = Variant("langgraph-serve", "langgraph", "LangGraph servidor MCP")  # likewise
-VARIANTS = {v.key: v for v in (MHL, MHL_CACHE, LANGGRAPH, LANGGRAPH_CACHE, MHL_SERVE, LANGGRAPH_SERVE)}
 
 
 @dataclass
@@ -243,18 +219,6 @@ def process_record(phase: str, process: Process, calls: list[dict]) -> dict:
 
 # --- workloads ---------------------------------------------------------------------------
 
-def chain_source(steps: int, kind: str) -> str:
-    lines = [f"// Cadeia de {steps} passo(s) sequencial(is), gerada pelo benchmark (kind: {kind}).", ""]
-    if kind == "agent":
-        lines += [MODEL_DECLARATION, "", "agent Worker {", "    engine: Gemini", "    timeout: 60s", "}", ""]
-    lines += ["workflow Chain {", "    input topic: string", "    var trail = []"]
-    for index in range(1, steps + 1):
-        value = f'Worker.run(prompt: "passo {index}: " + topic)' if kind == "agent" else f'"{index}"'
-        lines.append(f"    step S{index} {{ trail.append({value}) }}")
-    lines += ["}", ""]
-    return "\n".join(lines)
-
-
 class Context:
     def __init__(self, args, gateway: Gateway, run_dir: Path, schemas: dict, launch: Launch):
         self.args = args
@@ -277,27 +241,8 @@ class Context:
         self.env.update({f"BENCH_{task.upper()}_SCHEMA": json.dumps(schema)
                          for task, schema in schemas.items()})
 
-    def chain_file(self, steps: int, kind: str) -> Path:
-        path = self.run_dir / "workflows" / f"chain-{kind}-{steps}.mh"
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(chain_source(steps, kind), encoding="utf-8")
-        return path
-
     def command(self, job: Job, inputs: dict) -> list[str]:
-        if job.variant.engine == "mhl":
-            source = WORKFLOWS / "classify.mh" if job.workload == "classify" else self.chain_file(job.steps, job.kind)
-            command = [str(self.mhl), "run", str(source), "--format", "json",
-                       "--state-dir", "state", "--session", "bench"]
-            if not job.variant.agent_cache:
-                command.append("--no-cache")
-            for name, value in inputs.items():
-                command += ["--input", f"{name}={value}"]
-            return command
-        if job.workload == "classify":
-            return [sys.executable, str(WORKFLOWS / "classify_langgraph.py"), json.dumps(inputs)]
-        return [sys.executable, str(WORKFLOWS / "chain_langgraph.py"), str(job.steps), job.kind,
-                json.dumps(inputs)]
+        return ENGINES[job.variant.engine].command(self, job, inputs)
 
 
 def execute(ctx: Context, job: Job) -> dict:
@@ -315,7 +260,7 @@ def execute(ctx: Context, job: Job) -> dict:
                                           accept_any=job.workload == "chain"))
     exchange.fault = job.fault
     command = ctx.command(job, inputs)
-    env = {**ctx.env, "BENCH_NODE_CACHE": "1" if job.variant == LANGGRAPH_CACHE else "0"}
+    env = {**ctx.env, "BENCH_NODE_CACHE": "1" if job.variant.agent_cache else "0"}
     row = {"suite": job.suite, "variant": job.variant.key, "engine": job.variant.engine,
            "workload": job.workload, "backend": job.backend, "latency_ms": job.latency_ms,
            "case_id": job.case["id"] if job.case else None, "fault": job.fault,
@@ -393,72 +338,48 @@ def plan(args, cases) -> list[Job]:
     """Every job, suite by suite (suites are never interleaved: the simulated suites must not
     share time with live Gemini calls)."""
     rng = random.Random(args.order_seed)
+    engines = [ENGINES[key] for key in args.engines]
+    cold = [engine.cold for engine in engines]
+    resumed = [variant for engine in engines for variant in (engine.cold, engine.cached) if variant]
     latency = args.sim_latency_ms
     suites = {}
     if "overhead" in args.suites:
         suites["overhead"] = [
             [Job("overhead", variant, "classify", latency_ms=latency, case=case, rep=index)
-             for variant in rotated([MHL, LANGGRAPH], index)]
+             for variant in rotated(cold, index)]
             for index, case in enumerate(cases[:args.runs])]
     if "scaling" in args.suites:
         cells = [(kind, steps) for kind in ("plain", "agent") for steps in args.steps]
         suites["scaling"] = [
             [Job("scaling", variant, "chain", steps=steps, kind=kind, rep=rep)
-             for variant in rotated([MHL, LANGGRAPH], rep + index)]
+             for variant in rotated(cold, rep + index)]
             for rep in range(args.scaling_reps) for index, (kind, steps) in enumerate(cells)]
     if "resume" in args.suites:
         suites["resume"] = [
             [Job("resume", variant, "classify", latency_ms=latency, case=cases[rep % len(cases)],
                  fault=fault, rep=rep)
-             for variant in rotated([MHL, MHL_CACHE, LANGGRAPH, LANGGRAPH_CACHE], rep)]
+             for variant in rotated(resumed, rep)]
             for rep in range(args.resume_reps) for fault in FAULTS]
     if "concurrency" in args.suites:
         suites["concurrency"] = [
             [Job("concurrency", variant, "classify", latency_ms=latency, concurrency=clients, rep=rep)
-             for variant in rotated([MHL_SERVE, LANGGRAPH_SERVE, MHL, LANGGRAPH], rep + index)]
+             for variant in rotated([engine.served for engine in engines] + cold, rep + index)]
             for rep in range(args.concurrency_reps) for index, clients in enumerate(args.concurrency)]
     if "quality" in args.suites:
         suites["quality"] = [
             [Job("quality", variant, "classify", backend=MODELS[args.model][0], case=case, rep=index)
-             for variant in rotated([MHL, LANGGRAPH], index)]
+             for variant in rotated(cold, index)]
             for index, case in enumerate(cases[:args.quality_cases])]
     return [job for suite in SUITES if suite in suites for job in arrange(suites[suite], args.order, rng)]
 
 
 # --- setup -------------------------------------------------------------------------------
 
-def mhl_version(mhl: Path) -> str | None:
-    """`mhl version` prints "mhl v3.5.1": the version without its "v"."""
-    output = command_output([str(mhl), "version"])
-    return output.split()[-1].lstrip("v") if output else None
-
-
 def check_setup(args) -> None:
-    if not (args.mhl.is_file() and os.access(args.mhl, os.X_OK)):
-        sys.exit(f"mhl não encontrado em {args.mhl}: rode (cd src/mhl-runtime && make build) "
-                 "ou passe --mhl <caminho>")
-    version = mhl_version(args.mhl)
-    if args.expect_mhl_version and version != args.expect_mhl_version.lstrip("v"):
-        sys.exit(f"o mhl em {args.mhl} é a versão {version}, não {args.expect_mhl_version}")
-    if importlib.util.find_spec("langgraph") is None:
-        sys.exit("LangGraph não está instalado neste Python: rode com .venv/bin/python (veja README.md)")
     if args.cpus_workload and not shutil.which("taskset"):
         sys.exit("--cpus-workload precisa do taskset (util-linux)")
-    if not args.official_list.is_file():
-        sys.exit(f"lista oficial de extensões não encontrada: {args.official_list}")
-    if args.extensions_dir is None:
-        # One bundle per binary and platform: a bundle built for another one is never reused.
-        target = f"{version}-{platform.system().lower()}-{platform.machine().lower()}"
-        args.extensions_dir = ROOT / ".mhl" / f"extensions-{target}"
-    args.extensions_dir = args.extensions_dir.resolve()
-    # `mhl extension bundle` checks each package against the list's sha256 pin and reports
-    # "up to date" when there is nothing to do, so it always runs.
-    subprocess.run([str(args.mhl), "extension", "bundle", str(args.official_list), "--out",
-                    str(args.extensions_dir), "--only", "mhl.model.google"], check=True, stdout=sys.stderr)
-    doctor = subprocess.run([str(args.mhl), "extension", "doctor"], capture_output=True, text=True,
-                            env={**os.environ, "MHL_BUNDLED_EXTENSIONS": str(args.extensions_dir)})
-    if doctor.returncode != 0:
-        sys.exit(f"mhl extension doctor falhou:\n{doctor.stdout}{doctor.stderr}")
+    for key in args.engines:
+        ENGINES[key].prepare(args)
     massive.ensure_archive(args.archive)
 
 
@@ -637,6 +558,7 @@ def environment(args) -> dict:
              "mhl_model_google": google, "extensions_lock": lock,
              "official_list_sha256": file_sha256(args.official_list),
              "python": platform.python_version(), "python_build": sys.version,
+             "engines": {key: ENGINES[key].versions(args) for key in args.engines},
              "langgraph": version("langgraph"), "langgraph_checkpoint_sqlite": version("langgraph-checkpoint-sqlite"),
              "packages": installed, "packages_sha256": sha256("\n".join(installed).encode()).hexdigest(),
              "os": f"{platform.system()} {platform.release()}", "os_release": os_release(),
@@ -658,11 +580,12 @@ def warm_up(ctx: Context, cases, count: int) -> None:
 
     They double as a preflight: a broken setup fails here, before anything is measured.
     """
+    cold = [ENGINES[key].cold for key in ctx.args.engines]
     jobs = [Job("warmup", variant, "classify", case=cases[index % len(cases)])
-            for index in range(count) for variant in (MHL, LANGGRAPH)]
+            for index in range(count) for variant in cold]
     if "scaling" in ctx.args.suites:
         jobs += [Job("warmup", variant, "chain", steps=min(ctx.args.steps), kind=kind)
-                 for _ in range(count) for kind in ("plain", "agent") for variant in (MHL, LANGGRAPH)]
+                 for _ in range(count) for kind in ("plain", "agent") for variant in cold]
     for job in jobs:
         row = execute(ctx, job)
         if row["status"] != "ok":
@@ -675,7 +598,8 @@ EQUIVALENCE_MARGIN_PP = 3  # quality: declared before the run (README.md), never
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description="MHL × LangGraph: overhead, escala, retomada e qualidade.",
+    parser = argparse.ArgumentParser(description="MHL contra outros orquestradores: overhead, escala, retomada, "
+                                                 "concorrência e qualidade.",
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("--mhl", type=Path, default=DEFAULT_MHL, help="binário mhl")
     parser.add_argument("--expect-mhl-version", help="aborta se `mhl version` não for esta (ex.: 3.5.1)")
@@ -686,6 +610,9 @@ def parse_args(argv=None):
     parser.add_argument("--suites", default="offline",
                         help="lista separada por vírgulas de overhead,scaling,resume,concurrency,quality; "
                              "'offline' = as quatro primeiras (sem custo), 'all' = as cinco")
+    parser.add_argument("--engines", default=",".join(DEFAULT_ENGINES),
+                        help=f"motores comparados, separados por vírgulas, ou 'all': {', '.join(ENGINES)} "
+                             f"({REFERENCE} sempre roda)")
     parser.add_argument("--runs", type=int, default=20, help="overhead: execuções por orquestrador")
     parser.add_argument("--reps", type=int, default=5,
                         help="padrão de --scaling-reps e --resume-reps")
@@ -702,8 +629,8 @@ def parse_args(argv=None):
     parser.add_argument("--concurrency-warmup", type=float, default=3,
                         help="concurrency: segundos descartados no início de cada nível")
     parser.add_argument("--langgraph-workers", type=int,
-                        help="concurrency: processos do servidor MCP do LangGraph (padrão: as CPUs dos "
-                             "orquestradores, as que o mhl serve usa)")
+                        help="concurrency: processos do uvicorn nos servidores MCP em Python, o do LangGraph e o "
+                             "do Python puro (padrão: as CPUs dos orquestradores, as que o mhl serve usa)")
     parser.add_argument("--quality-cases", type=int, default=40, help="quality: frases do MASSIVE")
     parser.add_argument("--max-calls", type=int, default=0,
                         help="quality: teto de chamadas à API do modelo (0 = 4 × quality-cases)")
@@ -741,6 +668,10 @@ def parse_args(argv=None):
     if unknown:
         parser.error(f"suíte desconhecida: {', '.join(unknown)}")
     args.suites = [name for name in SUITES if name in names]
+    try:
+        args.engines = parse_engines(args.engines)
+    except ValueError as error:
+        parser.error(str(error))
     args.steps = sorted({int(value) for value in args.steps.split(",")})
     if min(args.steps) < 1 or len(args.steps) < 2:
         parser.error("--steps precisa de ao menos dois tamanhos ≥ 1")
@@ -833,16 +764,14 @@ def main(argv=None) -> int:
     started = datetime.now().astimezone()
     run_dir = (args.output_dir or ROOT / "runs" / started.strftime("%Y%m%d-%H%M%S")).resolve()
     (run_dir / "workflows").mkdir(parents=True, exist_ok=True)
-    for source in WORKFLOWS.iterdir():
-        if source.suffix in (".mh", ".py"):
-            shutil.copyfile(source, run_dir / "workflows" / source.name)
+    copy_workflows(run_dir / "workflows")
     jobs = plan(args, cases)
     if launch.meter:
         print("calibrando o lançador …", file=sys.stderr, flush=True)
     calibration = calibrate(launch, args.work_dir)
     manifest = {
         "schema": 3, "started_at": started.isoformat(timespec="seconds"), "suites": args.suites,
-        "config": {"seed": args.seed, "runs": args.runs, "reps": args.reps,
+        "config": {"engines": args.engines, "seed": args.seed, "runs": args.runs, "reps": args.reps,
                    "scaling_reps": args.scaling_reps, "resume_reps": args.resume_reps,
                    "steps": args.steps, "faults": list(FAULTS),
                    "sim_latency_ms": args.sim_latency_ms, "quality_cases": args.quality_cases,
@@ -863,7 +792,7 @@ def main(argv=None) -> int:
                     "cases": cases},
         "environment": environment(args),
         "variants": {v.key: {"engine": v.engine, "label": v.label, "agent_cache": v.agent_cache}
-                     for v in VARIANTS.values()},
+                     for v in VARIANTS.values() if v.engine in args.engines},
         "load": {},
     }
     write_json(run_dir / "manifest.json", manifest)
@@ -914,6 +843,15 @@ def main(argv=None) -> int:
     if args.open:
         subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", str(page)], check=False)
     return 130 if interrupted else 0
+
+
+def copy_workflows(target: Path) -> None:
+    """The exact sources that ran, next to the results (build output left out)."""
+    for source in sorted(WORKFLOWS.rglob("*")):
+        relative = source.relative_to(WORKFLOWS)
+        if source.suffix in (".mh", ".py", ".cs", ".csproj", ".props") and not {"bin", "obj"} & set(relative.parts):
+            (target / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target / relative)
 
 
 def progress(index: int, total: int, job: Job, row: dict) -> None:

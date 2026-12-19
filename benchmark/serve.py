@@ -10,10 +10,12 @@ One job is one concurrency level N, one variant and one repetition:
 - langgraph-serve: the same, against workflows/classify_langgraph_mcp.py, the LangGraph graph
   behind the official MCP SDK (stateless, JSON responses) under uvicorn with one worker process per
   workload CPU (--langgraph-workers). LangGraph ships no MCP server: this is the benchmark's own.
-- mhl, langgraph: N client threads each start the workflow's process over and over (`mhl run
-  classify.mh`, `python classify_langgraph.py`), each run a fresh process in a fresh directory, as
-  in the other suites. Every process of the level runs in one shared cgroup, so its memory peak is
-  what the N concurrent runs hold together.
+- the other engines' servers: the same, each as engines.py starts it (the pure-Python one like
+  LangGraph's, without the graph; Agent Framework's on the official MCP SDK for C#, in one process).
+- mhl, langgraph and the other cold variants: N client threads each start the workflow's process over
+  and over (`mhl run classify.mh`, `python classify_langgraph.py`), each run a fresh process in a
+  fresh directory, as in the other suites. Every process of the level runs in one shared cgroup, so
+  its memory peak is what the N concurrent runs hold together.
 
 A level has a warm-up of W seconds that is not measured, then a window of D seconds. Throughput
 counts the requests that finished inside the window. The latency sample is every request that
@@ -31,7 +33,6 @@ from itertools import count
 import json
 import os
 from pathlib import Path
-import shutil
 import signal
 import socket
 import subprocess
@@ -39,16 +40,13 @@ from tempfile import TemporaryDirectory
 from threading import Event, Thread, Timer
 from time import perf_counter, process_time, sleep
 
-import sys
-
 from cgroups import Meter
+from engines import ENGINES
 from gateway import Exchange
 import massive
 from stats import median, union_length
 
 WORKFLOWS = Path(__file__).resolve().parent / "workflows"
-WORKFLOW = WORKFLOWS / "classify.mh"
-LANGGRAPH_APP = "classify_langgraph_mcp:app"
 TOOL = "Classify"
 PROTOCOL = "2025-06-18"
 REQUEST_TIMEOUT_S = 90
@@ -70,9 +68,17 @@ def kill_group(pid: int) -> None:
 
 # --- the MCP client ------------------------------------------------------------------------
 
+def event_data(body: bytes) -> bytes:
+    """The data of the last event of an SSE body: the JSON-RPC response of a POST's stream."""
+    events = [event for event in body.replace(b"\r\n", b"\n").split(b"\n\n") if b"data:" in event]
+    lines = events[-1].split(b"\n") if events else []
+    return b"\n".join(line[5:].removeprefix(b" ") for line in lines if line.startswith(b"data:"))
+
+
 class McpClient:
-    """A minimal MCP client over Streamable HTTP (JSON responses): one session on one
-    keep-alive connection, reopened after a transport error."""
+    """A minimal MCP client over Streamable HTTP: one session on one keep-alive connection, reopened
+    after a transport error. A server may answer a POST with JSON or with an event stream that ends
+    after the response (the C# SDK does); the client reads both, as the protocol requires."""
 
     def __init__(self, port: int):
         self.port = port
@@ -105,14 +111,15 @@ class McpClient:
         except (OSError, http.client.HTTPException) as error:
             self.close()
             raise RequestError(f"{type(error).__name__}: {error}") from None
-        if method == "initialize":  # a stateless server (the LangGraph one) answers without a session
+        if method == "initialize":  # a stateless server (all but MHL's) answers without a session
             self.session = response.getheader("Mcp-Session-Id")
         if notify:
             return None
         if response.status != 200:
             raise RequestError(f"HTTP {response.status}: {body[:200].decode(errors='replace')}")
         try:
-            reply = json.loads(body)
+            reply = json.loads(event_data(body) if response.getheader("Content-Type", "").startswith(
+                "text/event-stream") else body)
         except ValueError:
             raise RequestError(f"not JSON: {body[:200].decode(errors='replace')}") from None
         if reply.get("error"):
@@ -144,27 +151,19 @@ def free_port() -> int:
 
 
 class Server:
-    """One MCP server (`mhl serve mcp --http`, or the LangGraph one under uvicorn), started fresh
-    for a level and stopped at its end."""
+    """One engine's MCP server, started fresh for a level and stopped at its end."""
 
     def __init__(self, ctx, base: Path, engine: str):
         self.port = free_port()
         tmp = base / "tmp"
         tmp.mkdir()
         self.cgroup = ctx.launch.meter.new() if ctx.launch.meter else None
-        if engine == "mhl":
-            workflows = base / "workflows"  # the server loads every .mh in it: only the one measured
-            workflows.mkdir()
-            shutil.copyfile(WORKFLOW, workflows / WORKFLOW.name)
-            command = [str(ctx.mhl), "serve", "mcp", "--http", "--addr", f"127.0.0.1:{self.port}", str(workflows)]
-        else:
-            command = [sys.executable, "-m", "uvicorn", LANGGRAPH_APP, "--app-dir", str(WORKFLOWS),
-                       "--host", "127.0.0.1", "--port", str(self.port), "--workers", str(ctx.args.langgraph_workers),
-                       "--no-access-log", "--log-level", "warning"]
+        command = ENGINES[engine].server(ctx, base, self.port)
         command = ctx.launch.prefix(self.cgroup) + command
         # mhl's tools/call runs each workflow in a temporary directory of its own: TMPDIR keeps it
-        # on the work dir, where the cold runs keep their state. The LangGraph server keeps its
-        # SQLite checkpoints in its working directory, on the same disk.
+        # on the work dir, where the cold runs keep their state (Agent Framework's server does the
+        # same). The Python servers keep their SQLite checkpoints in their working directory, on
+        # the same disk.
         env = {**ctx.env, "BENCH_FAULT": "none", "BENCH_NODE_CACHE": "0", "TMPDIR": str(tmp),
                "PYTHONPATH": str(WORKFLOWS)}
         self.log_path = base / "server.log"

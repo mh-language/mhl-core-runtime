@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import compare  # noqa: E402
+import engines  # noqa: E402
 import report  # noqa: E402
 
 
@@ -129,7 +130,7 @@ def call(task, phase="initial", start=30.0, end=335.0):
 
 
 def concurrency_row(variant, n, throughput, orchestration, memory, cpu):
-    return {"suite": "concurrency", "variant": variant, "engine": variant.split("-")[0],
+    return {"suite": "concurrency", "variant": variant, "engine": engines.VARIANTS[variant].engine,
             "mode": "serve" if variant.endswith("-serve") else "cold", "concurrency": n, "warmup_s": 2, "window_s": 10, "status": "ok", "requests": 20,
             "failed": 0, "correct": 20, "completed": 20, "throughput_rps": throughput,
             "latency_ms": [305.0 + orchestration + i for i in range(20)],
@@ -207,7 +208,7 @@ def synthetic_run(root: Path, memory_method: str, failure: bool = True, concurre
                         "cores": 4, "os": "Linux 6.1", "os_release": "Amazon Linux 2023", "machine": "aarch64",
                         "ec2": {"instance_type": "c7g.xlarge", "region": "us-east-1"},
                         "provenance": {"release": "v3.5.1"}, "work_dir_fs": "tmpfs", "repo_commit": "abc1234"},
-        "variants": {k: {"engine": k.split("-")[0], "label": report.DEFAULT_LABELS[k],
+        "variants": {k: {"engine": engines.VARIANTS[k].engine, "label": report.DEFAULT_LABELS[k],
                          "agent_cache": k.endswith("cache")} for k in report.ORDER},
         "load": {"overhead": {"start": [0.5, 0.2, 0.1]}, "end": [0.6, 0.2, 0.1]},
         "duration_s": 1234.5}
@@ -217,6 +218,99 @@ def synthetic_run(root: Path, memory_method: str, failure: bool = True, concurre
     (run / "results.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
                                        encoding="utf-8")
     return run
+
+
+def synthetic_field(root: Path) -> Path:
+    """A run of every engine: overhead, a plain chain, the three faults and both concurrency modes. Each engine
+    is `factor` times MHL; Agent Framework loses the finished branch when the other one fails."""
+    factors = {"mhl": 1.0, "langgraph": 8.0, "python": 2.0, "agent-framework": 1.0, "agent-framework-aot": 0.5}
+    run = synthetic_run(root, "rusage", failure=False)
+    manifest = json.loads((run / "manifest.json").read_text())
+    rows = []
+
+    def add(suite, variant, **row):
+        rows.append({"seq": len(rows) + 1, "started_s": len(rows) * 0.4, "suite": suite, "variant": variant,
+                     "engine": engines.VARIANTS[variant].engine, "workload": "classify", "backend": "sim",
+                     "latency_ms": 300, "steps": None, "kind": None, "rep": 0, "status": "ok", "case_id": "1",
+                     "fault": "none", "expected": {"scenario": "alarm", "intent": "alarm_query"},
+                     "output": {"scenario": "alarm", "intent": "alarm_query"},
+                     "correct": {"scenario": True, "intent": True}, **row})
+
+    for key, factor in factors.items():
+        for i in range(8):
+            one = process(wall=305 + 45 * factor + i, orchestration=45 * factor + i, cpu=40 * factor, rss=35 * factor,
+                          executed=["Domain", "Intent", "Done"])
+            add("overhead", key, processes=[{**one, "startup_ms": 30 * factor + i * 0.1}],
+                calls=[call("scenario"), call("intent")])
+            for steps in (1, 8):
+                add("scaling", key, workload="chain", kind="plain", steps=steps, case_id=None, expected=None,
+                    output=None, correct=None, calls=[],
+                    processes=[process(wall=40 * factor + steps * factor + i * 0.1, calls=0)])
+        for n in (1, 16):
+            add("concurrency", f"{key}-serve", **{k: v for k, v in concurrency_row(
+                f"{key}-serve", n, 3.0 * n / factor, 5.0 * factor, 60.0 * factor, 6.0 * factor).items()
+                if k not in ("suite", "variant")})
+            add("concurrency", key, **{k: v for k, v in concurrency_row(
+                key, n, 2.0 * n / factor, 50.0 * factor, 30.0 * n, 50.0 * factor).items()
+                if k not in ("suite", "variant")})
+    for variant in (v.key for e in engines.ENGINES.values() for v in (e.cold, e.cached) if v):
+        for fault in ("intent", "done", "kill"):
+            repeated = variant.startswith("agent-framework") and fault != "done" or variant == "mhl" and fault == "kill"
+            again = ([] if fault == "done" else [call("intent", "resume")]) + (
+                [call("scenario", "resume")] if repeated else [])
+            add("resume", variant, fault=fault, calls=[call("scenario"), call("intent")][:1 + (fault == "done")] + again,
+                processes=[process(exit_code=-9 if fault == "kill" else 1, wall=550.0, calls=1),
+                           process("resume", wall=380.0, calls=len(again),
+                                   executed=["Domain", "Intent", "Done"] if repeated else ["Done"])])
+    manifest["suites"] = ["overhead", "scaling", "resume", "concurrency"]
+    manifest["config"]["engines"] = list(engines.ENGINES)
+    manifest["environment"]["engines"] = {"agent-framework": {"Microsoft.Agents.AI.Workflows": "1.29.0"}}
+    (run / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+    (run / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return run
+
+
+class SeveralEngines(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.run_dir = synthetic_field(Path(self.tmp.name))
+
+    def findings(self, lang="en"):
+        return dict(report.findings(report.Ctx(report.Analysis(self.run_dir), lang)))
+
+    def test_the_page_names_every_engine_and_its_charts_are_well_formed(self):
+        for lang in report.LANGS:
+            page = report.build(self.run_dir, lang)
+            for engine in engines.ENGINES.values():
+                label = engine.label_en if lang == "en" and engine.label_en else engine.label
+                self.assertIn(label, page)
+                self.assertIn(engine.color.split("(")[1].split(",")[0].rstrip(")"), page)
+            for chart in re.findall(r"<svg[\s\S]*?</svg>", page):
+                ET.fromstring(chart)
+            self.assertIn("Microsoft.Agents.AI.Workflows 1.29.0", page)
+        self.assertIn("<h1>MHL × LangGraph × Plain Python × Agent Framework × Agent Framework AOT</h1>", page)
+        self.assertNotIn("Python puro", page.split('<section id="codigo">')[0])  # only its source, in Portuguese
+
+    def test_findings_compare_each_engine_with_mhl_in_both_directions(self):
+        startup = self.findings()["Fixed startup cost"]
+        self.assertIn("LangGraph 240 ms (7.9× MHL's)", startup)
+        self.assertIn("Agent Framework 30.4 ms (no detectable difference)", startup)
+        self.assertIn("Agent Framework AOT 15.4 ms (MHL takes 2.0× as long)", startup)
+
+    def test_concurrency_lists_every_engine_of_a_mode(self):
+        found = self.findings()
+        servers, cold = found["MCP servers under load"], found["Cold processes under load"]
+        self.assertIn("With 16 concurrent clients", servers)
+        self.assertIn("(and p95 latency): MHL 48.0 (", servers)
+        self.assertIn("Agent Framework AOT 96.0 (", servers)
+        self.assertEqual(servers.count("LangGraph"), 4)  # throughput, orchestration, memory and CPU
+        self.assertIn("Peak memory: MHL 480 MB; LangGraph 480 MB", cold)
+
+    def test_the_lost_superstep_is_explained_only_when_it_happened(self):
+        found = self.findings()
+        explained = [title for title, text in found.items() if "end of a superstep" in text]
+        self.assertEqual(len(explained), 2, found)  # the failure in one branch, and SIGKILL
 
 
 class SyntheticRun(unittest.TestCase):
@@ -270,7 +364,7 @@ class SyntheticRun(unittest.TestCase):
         self.assertIn("MHL repeats 1 model call(s) per resume", kill)
         self.assertIn("LangGraph + node cache repeats no call", kill)
         self.assertIn("does not rerun the completed branch", kill)
-        compared = c.a.quality["compare"]["tasks"]
+        compared = c.a.quality["comparisons"][0]["tasks"]
         self.assertEqual(compared["scenario"]["diff"], (0.0, 0.0, 0.0))
         self.assertEqual(compared["scenario"]["verdict"], "equivalent")
         self.assertIn("Accuracy equivalence", found)

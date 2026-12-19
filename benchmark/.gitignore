@@ -3,6 +3,9 @@
 /.venv/
 /.mhl/
 /.mhl-cache/
+/.build/
+bin/
+obj/
 __pycache__/
 /runs/
 # The superseded pilot, kept locally for reference.

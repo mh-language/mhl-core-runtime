@@ -3,6 +3,7 @@
     .venv/bin/python -m unittest discover -s tests
 """
 import contextlib
+import http.client
 import http.server
 import io
 import json
@@ -17,6 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import benchmark  # noqa: E402
 import cgroups  # noqa: E402
+import engines  # noqa: E402
+import gateway  # noqa: E402
 import serve  # noqa: E402
 import stats  # noqa: E402
 
@@ -56,7 +59,7 @@ class CohenKappa(unittest.TestCase):
 
 def blocks():
     return [[benchmark.Job("resume", variant, "classify", fault=fault, rep=rep)
-             for variant in (benchmark.MHL, benchmark.MHL_CACHE, benchmark.LANGGRAPH, benchmark.LANGGRAPH_CACHE)]
+             for variant in map(engines.VARIANTS.get, ("mhl", "mhl-cache", "langgraph", "langgraph-cache"))]
             for rep in range(3) for fault in benchmark.FAULTS]
 
 
@@ -135,6 +138,71 @@ class ConcurrencyPlan(unittest.TestCase):
             benchmark.parse_args(["--concurrency", "0,4"])
 
 
+class Engines(unittest.TestCase):
+    def test_selection_follows_the_registry_and_always_has_the_reference(self):
+        self.assertEqual(engines.parse_engines("langgraph"), ["mhl", "langgraph"])
+        self.assertEqual(engines.parse_engines(" python , mhl"), ["mhl", "python"])
+        self.assertEqual(engines.parse_engines("all"), list(engines.ENGINES))
+        self.assertEqual(benchmark.parse_args([]).engines, list(engines.DEFAULT_ENGINES))
+        with self.assertRaisesRegex(ValueError, "nope"):
+            engines.parse_engines("mhl,nope")
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            benchmark.parse_args(["--engines", "nope"])
+
+    def test_registry_is_consistent(self):
+        self.assertEqual(len(engines.VARIANTS), sum(len(e.variants) for e in engines.ENGINES.values()))
+        self.assertEqual(len({e.color for e in engines.ENGINES.values()}), len(engines.ENGINES))
+        for key, engine in engines.ENGINES.items():
+            self.assertEqual((engine.key, engine.cold.key, engine.served.key), (key, key, f"{key}-serve"))
+            self.assertTrue(all(variant.engine == key for variant in engine.variants))
+            self.assertTrue((engines.WORKFLOWS / engine.source).is_file(), engine.source)
+
+    def test_every_engine_runs_in_every_suite(self):
+        args = benchmark.parse_args(["--engines", "all", "--runs", "2", "--reps", "1", "--concurrency-reps", "1",
+                                     "--concurrency", "1,4", "--steps", "1,8"])
+        planned = {}
+        for job in benchmark.plan(args, [{"id": "1"}, {"id": "2"}]):
+            planned.setdefault(job.suite, []).append(job.variant.key)
+        cold = [engine.cold.key for engine in engines.ENGINES.values()]
+        served = [engine.served.key for engine in engines.ENGINES.values()]
+        cached = [engine.cached.key for engine in engines.ENGINES.values() if engine.cached]
+        self.assertEqual(sorted(planned["overhead"]), sorted(cold * 2))
+        self.assertEqual(sorted(planned["scaling"]), sorted(cold * 4))
+        self.assertEqual(sorted(planned["resume"]), sorted((cold + cached) * len(benchmark.FAULTS)))
+        self.assertEqual(sorted(planned["concurrency"]), sorted((cold + served) * 2))
+
+    def test_a_build_is_identified_by_its_sources(self):
+        jit, aot = engines.ENGINES["agent-framework"], engines.ENGINES["agent-framework-aot"]
+        self.assertNotEqual(jit.build_dir(), aot.build_dir())
+        names = {str(path.relative_to(jit.project)) for path in jit.sources()}
+        self.assertLessEqual({"Classify.cs", "Chain.cs", "cold/packages.lock.json", "server/packages.aot.lock.json"},
+                             names)
+        self.assertFalse([name for name in names if "/obj/" in name or "/bin/" in name])
+
+
+class GatewayReply(unittest.TestCase):
+    def test_the_connection_close_is_announced(self):
+        """.NET's HttpClient pools an HTTP/1.0 connection unless told otherwise, and then loses calls."""
+        with gateway.Gateway("sim-model") as gw:
+            gw.begin(gateway.Exchange("sim", 0, {"frase": ("scenario", "alarm")}))
+            conn = http.client.HTTPConnection("127.0.0.1", int(gw.url.rsplit(":", 1)[1]), timeout=5)
+            self.addCleanup(conn.close)
+            body = {"contents": [{"role": "user", "parts": [{"text": "frase"}]}]}
+            conn.request("POST", "/v1beta/models/sim-model:generateContent", json.dumps(body),
+                         {"Content-Type": "application/json"})
+            response = conn.getresponse()
+            self.assertEqual((response.status, response.getheader("Connection")), (200, "close"))
+            response.read()
+
+
+class EventStream(unittest.TestCase):
+    def test_the_last_event_is_the_response(self):
+        body = (b'event: message\ndata: {"method": "notifications/progress"}\n\n'
+                b'event: message\r\ndata: {"id": 1,\r\ndata: "result": {}}\r\n\r\n')
+        self.assertEqual(json.loads(serve.event_data(body)), {"id": 1, "result": {}})
+        self.assertEqual(serve.event_data(b""), b"")
+
+
 class PsTime(unittest.TestCase):
     def test_macos_and_linux_formats(self):
         self.assertAlmostEqual(serve.cputime("0:01.25"), 1.25)
@@ -147,6 +215,7 @@ class FakeMcp(http.server.BaseHTTPRequestHandler):
     """Answers like `mhl serve mcp --http`: a session on initialize, then tools/call."""
     protocol_version = "HTTP/1.1"
     seen = []
+    events = False  # answer with an event stream, like the C# SDK
 
     def log_message(self, *_):
         return
@@ -167,8 +236,11 @@ class FakeMcp(http.server.BaseHTTPRequestHandler):
         else:
             result = {"isError": False, "content": [], "structuredContent": {"scenario": "alarm"}}
         body = json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}).encode()
+        kind = "application/json"
+        if self.events:
+            kind, body = "text/event-stream", b"event: message\ndata: " + body + b"\n\n"
         self.send_response(200)
-        for key, value in {"Content-Type": "application/json", "Content-Length": str(len(body)), **headers}.items():
+        for key, value in {"Content-Type": kind, "Content-Length": str(len(body)), **headers}.items():
             self.send_header(key, value)
         self.end_headers()
         self.wfile.write(body)
@@ -176,7 +248,14 @@ class FakeMcp(http.server.BaseHTTPRequestHandler):
 
 class McpClient(unittest.TestCase):
     def test_session_tool_call_and_tool_error(self):
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeMcp)
+        for events in (False, True):
+            with self.subTest(events=events):
+                self.converse(events)
+
+    def converse(self, events):
+        FakeMcp.seen = []
+        handler = type("Handler", (FakeMcp,), {"events": events})
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:

@@ -195,6 +195,9 @@ class Gateway:
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(payload)))
+                # One connection per call. HTTP/1.0 closes it anyway, but .NET's client needs to be told:
+                # it would pool the connection and lose a later call to the close.
+                self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(payload)
 
