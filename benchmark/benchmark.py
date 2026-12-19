@@ -32,7 +32,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory, gettempdir
 from threading import Thread, Timer
-from time import perf_counter
+from time import perf_counter, sleep
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -412,8 +412,16 @@ def setup_launch(args) -> Launch:
     return launch
 
 
-def calibrate(launch: Launch, work_dir: Path | None, samples: int = 30) -> dict | None:
-    """What the cgroup launcher adds to a process start, measured on /bin/true."""
+# Above this, the launcher's own delay would show in every wall time of the run.
+MAX_LAUNCHER_MS = 3.0
+
+
+def calibrate(launch: Launch, work_dir: Path | None, samples: int = 30, gap_s: float = 0.3) -> dict | None:
+    """What the cgroup launcher adds to a process start, measured on /bin/true.
+
+    The starts are gap_s apart, like the workflows'. Moving a process to a cgroup waits for an RCU
+    grace period, tens of milliseconds on an idle machine, unless another one was moved just
+    before: starts back to back would hide the delay every workflow pays."""
     if not launch.meter:
         return None
     true = shutil.which("true") or "/bin/true"
@@ -421,11 +429,20 @@ def calibrate(launch: Launch, work_dir: Path | None, samples: int = 30) -> dict 
     with TemporaryDirectory(prefix="mhl-bench-", dir=work_dir) as cwd:
         for _ in range(samples):
             for times, how in ((plain, Launch(cpus=launch.cpus)), (wrapped, launch)):
+                sleep(gap_s)
                 process = run_process([true], cwd, {"PATH": os.environ.get("PATH", "")}, how)
                 times.append((process.t1 - process.t0) * 1000)
     median = lambda values: quantile(values, 0.5)
     return {"launcher_ms": round(median(wrapped) - median(plain), 3),
-            "plain_start_ms": round(median(plain), 3), "samples": samples}
+            "plain_start_ms": round(median(plain), 3), "samples": samples, "gap_ms": round(gap_s * 1000)}
+
+
+def check_calibration(calibration: dict | None) -> None:
+    """Stops before anything is measured when the launcher would distort the wall times."""
+    if calibration and calibration["launcher_ms"] > MAX_LAUNCHER_MS:
+        sys.exit(f"o lançador do cgroup acrescenta {calibration['launcher_ms']:.1f} ms a cada partida (máximo "
+                 f"{MAX_LAUNCHER_MS:.0f} ms), e isso entraria no tempo de todos os motores. No Linux 6.0 ou mais novo: "
+                 "mount -o remount,favordynmods /sys/fs/cgroup")
 
 
 def command_output(command: list[str]) -> str | None:
@@ -761,14 +778,15 @@ def main(argv=None) -> int:
                 args.warmup, 2)
     cases, labels, digest = massive.load(args.archive, args.locale, args.seed, count)
     schemas = {task: massive.schema(labels[task]) for task in massive.TASKS}
+    if launch.meter:
+        print("calibrando o lançador …", file=sys.stderr, flush=True)
+    calibration = calibrate(launch, args.work_dir)
+    check_calibration(calibration)
     started = datetime.now().astimezone()
     run_dir = (args.output_dir or ROOT / "runs" / started.strftime("%Y%m%d-%H%M%S")).resolve()
     (run_dir / "workflows").mkdir(parents=True, exist_ok=True)
     copy_workflows(run_dir / "workflows")
     jobs = plan(args, cases)
-    if launch.meter:
-        print("calibrando o lançador …", file=sys.stderr, flush=True)
-    calibration = calibrate(launch, args.work_dir)
     manifest = {
         "schema": 3, "started_at": started.isoformat(timespec="seconds"), "suites": args.suites,
         "config": {"engines": args.engines, "seed": args.seed, "runs": args.runs, "reps": args.reps,

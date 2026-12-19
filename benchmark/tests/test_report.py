@@ -199,7 +199,7 @@ def synthetic_run(root: Path, memory_method: str, failure: bool = True, concurre
                    "faults": ["intent", "done", "kill"], "sim_latency_ms": 300, "quality_cases": 12, "max_calls": 48,
                    "model": "gemini-3.5-flash-lite", "warmup": 1, "order": "shuffle", "order_seed": 7,
                    "memory_method": memory_method, "cpus": {"harness": "0", "workload": "1-3"},
-                   "calibration": {"launcher_ms": 0.4, "plain_start_ms": 0.6, "samples": 30}
+                   "calibration": {"launcher_ms": 0.4, "plain_start_ms": 0.6, "samples": 30, "gap_ms": 300}
                    if memory_method == "cgroup" else None, "equivalence_margin_pp": 3,
                    "concurrency": [1, 16], "concurrency_reps": 1, "concurrency_window_s": 10,
                    "concurrency_warmup_s": 2, "langgraph_workers": 3},
@@ -344,6 +344,29 @@ class SyntheticRun(unittest.TestCase):
         self.assertEqual(a.mem_field, "mem_peak_mb")
         self.assertIn("memory.peak", pages["en"])
         self.assertIn("40 MB", pages["en"])
+        self.assertIn("charges a file page to the cgroup that read it first", pages["en"])
+        self.assertIn("cobra uma página de arquivo do cgroup que a leu primeiro", pages["pt"])
+
+    def test_caveat_when_the_calibration_missed_the_launch_delay(self):
+        run, pages = self.pages("cgroup")
+        self.assertNotIn("A caveat for this run", pages["en"])
+        manifest = json.loads((run / "manifest.json").read_text())
+        del manifest["config"]["calibration"]["gap_ms"]
+        (run / "manifest.json").write_text(json.dumps(manifest))
+        self.assertIn("A caveat for this run", report.build(run, "en"))
+        self.assertIn("Ressalva desta rodada", report.build(run, "pt"))
+        _, pages = self.pages("rusage")
+        self.assertNotIn("A caveat for this run", pages["en"])
+
+    def test_launch_delay_is_the_excess_of_runs_started_after_a_pause(self):
+        run = synthetic_run(self.root, "cgroup")
+        a = report.Analysis(run)
+        row = lambda seq, start, wall: {"suite": "scaling", "status": "ok", "seq": seq, "started_s": start,  # noqa: E731
+                                        "variant": "mhl", "kind": "plain", "steps": 1, "processes": [{"wall_ms": wall}]}
+        a.rows = [row(0, 0.0, 10)] + [row(i, i * 0.5, 60) for i in range(1, 25)]
+        self.assertEqual(a.launch_delay_ms(), 50)
+        a.rows = a.rows[:10]
+        self.assertIsNone(a.launch_delay_ms())  # too few to say
 
     def test_no_memory_method_shows_no_memory_numbers(self):
         run, pages = self.pages("none")

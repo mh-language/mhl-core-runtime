@@ -98,6 +98,12 @@ class CgroupFiles(unittest.TestCase):
             (path / "cpu.stat").write_text("usage_usec 2500\n")
             self.assertEqual(cgroups.Meter.sample(path), (30.0, 12.0, 2.5))
 
+    def test_a_slow_launcher_stops_the_run_before_it_measures(self):
+        benchmark.check_calibration(None)
+        benchmark.check_calibration({"launcher_ms": 0.8})
+        with self.assertRaisesRegex(SystemExit, "favordynmods"):
+            benchmark.check_calibration({"launcher_ms": 48.0})
+
     def test_parse_cpus(self):
         self.assertEqual(cgroups.parse_cpus("0"), {0})
         self.assertEqual(cgroups.parse_cpus("1-3,6"), {1, 2, 3, 6})

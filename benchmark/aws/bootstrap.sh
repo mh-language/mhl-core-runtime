@@ -199,6 +199,14 @@ check_cgroup() {
     die "o controlador memory não está delegado a $CGROUP_ROOT"
 }
 
+# Sem favordynmods, pôr um processo num cgroup espera um período de graça do RCU:
+# de 25 a 100 ms a mais em quase toda partida, iguais para todos os motores.
+fast_cgroup_moves() {
+  mount -o remount,favordynmods /sys/fs/cgroup
+  grep -Eq '^[^ ]+ /sys/fs/cgroup cgroup2 [^ ]*favordynmods' /proc/mounts ||
+    die "o cgroup2 não aceitou a opção favordynmods (precisa do Linux 6.0 ou mais novo)"
+}
+
 load_inputs() {
   mkdir -p "$INPUTS"
   s3 cp --recursive "$BENCH_S3/inputs/" "$INPUTS/"
@@ -438,6 +446,7 @@ trap 'exit 130' INT
 log "início ($BENCH_S3)"
 detect_arch
 check_cgroup
+fast_cgroup_moves
 load_inputs
 write_status RUNNING "detail=preparando a máquina" "run_id=$BENCH_RUN_ID" "arch=$BENCH_ARCH"
 start_uploader

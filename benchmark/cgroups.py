@@ -9,7 +9,9 @@ Delegate=yes), whose memory.peak and cpu.stat cover every process in it, reaped 
 A fixed launcher puts the process in its cgroup: `sh -c 'echo $$ > procs && exec "$@"'`. The
 shell writes its own pid and then execs the workflow, so the pid os.wait4 waits for is the
 workflow's own. Its cost is measured once per run (benchmark.calibrate) and recorded in the
-manifest; it is the same for both orchestrators.
+manifest; it is the same for every orchestrator. Writing to cgroup.procs waits for an RCU grace
+period (25 to 100 ms on an idle EC2 machine) unless cgroup2 is mounted with `favordynmods`, which
+aws/bootstrap.sh sets; the harness refuses to measure when the calibration finds that delay.
 """
 import errno
 from pathlib import Path

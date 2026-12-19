@@ -265,6 +265,18 @@ MSG = {
     "c.errors.part": ("{n} por {cause}", "{n} from {cause}"),
     # tiles and summary
     "s.title": ("Conclusões", "Findings"),
+    "s.launch_delay_h": (
+        "<strong>Ressalva desta rodada.</strong> Os tempos de parede dos processos novos incluem um atraso da medição, "
+        "não dos motores{delay}: pôr cada processo no seu cgroup esperava o kernel, e a calibração da época não viu "
+        "isso. O atraso é parecido para todos. Ele infla a partida, a orquestração, a retomada e os processos frios "
+        "com poucos clientes, e deixa as razões entre os motores mais perto de 1× do que são; o custo por passo também "
+        "sobe um pouco. CPU, memória, chamadas repetidas e servidores MCP não são afetados.",
+        "<strong>A caveat for this run.</strong> The wall times of fresh processes include a delay of the measurement, "
+        "not of the engines{delay}: putting each process in its cgroup waited for the kernel, and the calibration "
+        "of the time missed it. The delay is similar for all of them. It inflates startup, orchestration, resume and "
+        "the cold processes with few clients, and brings the ratios between engines closer to 1× than they are; the "
+        "cost per step also rises a little. CPU, memory, repeated calls and the MCP servers are not affected."),
+    "s.launch_delay.value": (" (mediana de cerca de {v} por partida)", " (a median of about {v} per start)"),
     "s.empty": ("Nenhuma execução concluída nesta rodada.", "No run completed in this run."),
     "tile.startup": ("Partida até a 1ª chamada ao modelo", "Startup to the first model call"),
     "tile.startup.note": ("mediana por execução em processo novo", "median per run in a fresh process"),
@@ -605,11 +617,20 @@ MSG = {
     "m.cpu.cgroup_h": ("Cada execução roda num cgroup v2 próprio. A memória é o <code>memory.peak</code> do cgroup, "
                        "isto é, o pico da árvore de processos inteira: o orquestrador, a extensão do MHL e qualquer "
                        "outro filho. A CPU é o <code>usage_usec</code> do cgroup, que conta todo processo da árvore, "
-                       "mesmo os que ninguém esperou.",
+                       "mesmo os que ninguém esperou. {cache}",
                        "Each run gets a cgroup v2 of its own. Memory is the cgroup's <code>memory.peak</code>, the "
                        "peak of the whole process tree: the orchestrator, MHL's extension and any other child. CPU "
                        "is the cgroup's <code>usage_usec</code>, which counts every process in the tree, even those "
-                       "nobody waited for."),
+                       "nobody waited for. {cache}"),
+    "m.cpu.cgroup.cache_h": ("O kernel cobra uma página de arquivo do cgroup que a leu primeiro. O executável e as "
+                             "bibliotecas já estão em cache desde o aquecimento, então quase não entram na conta: o "
+                             "número é a memória que cada execução acrescenta à máquina, menor que o RSS do processo, "
+                             "e a diferença é maior para quem mapeia muito código compilado, como o .NET com "
+                             "ReadyToRun.",
+                             "The kernel charges a file page to the cgroup that read it first. The executable and its "
+                             "libraries have been in the cache since the warm-up, so they barely count: the number is "
+                             "the memory each run adds to the machine, less than the process's RSS, and the gap is "
+                             "wider for whatever maps a lot of compiled code, such as .NET with ReadyToRun."),
     "m.cpu.rusage_h": ("Sem cgroup, a CPU vem de <code>wait4</code>: o processo e os descendentes que ele esperou (o "
                        "processo da extensão do MHL incluído). A memória é o pico do maior processo da árvore, sem "
                        "somar os demais. Essa medida favorece o MHL, que roda o modelo num processo de extensão à "
@@ -627,11 +648,15 @@ MSG = {
                      "<code>exec</code>, and every workflow is forked from the harness, so <code>ru_maxrss</code> "
                      "would be the harness's own peak."),
     "m.calibration_h": ("Um lançador <code>sh</code> escreve o próprio pid no cgroup e faz <code>exec</code> do "
-                        "workflow. O custo dele entra no tempo de parede dos dois orquestradores igualmente: "
-                        "{launcher} por execução, medido em <code>/bin/true</code> ({n} amostras).",
+                        "workflow. O custo dele entra no tempo de parede de todos os orquestradores igualmente: "
+                        "{launcher} por execução, medido em <code>/bin/true</code> ({n} amostras).{missed}",
                         "A <code>sh</code> launcher writes its own pid into the cgroup and <code>exec</code>s the "
-                        "workflow. Its cost lands equally on both orchestrators' wall time: {launcher} per run, "
-                        "measured on <code>/bin/true</code> ({n} samples)."),
+                        "workflow. Its cost lands equally on every orchestrator's wall time: {launcher} per run, "
+                        "measured on <code>/bin/true</code> ({n} samples).{missed}"),
+    "m.calibration.missed": (" As amostras foram coladas uma na outra, e por isso não viram o atraso descrito na "
+                             "ressalva das conclusões.",
+                             " The samples ran back to back, so they missed the delay the caveat in the findings "
+                             "describes."),
     "m.calibration_missing_h": ("O custo do lançador do cgroup não foi calibrado nesta rodada.",
                                 "The cgroup launcher's cost was not calibrated in this run."),
     "m.order.shuffle_h": ("As execuções formam blocos: cada bloco é um caso (ou uma célula de <code>scaling</code>) "
@@ -911,12 +936,14 @@ MSG = {
                            "MHL, com a extensão do modelo; no LangGraph, com todos os processos do uvicorn), ou todos "
                            "os processos frios do nível juntos. Inclui o cache de página dos "
                            "arquivos que eles gravam; a linha <em>anônima</em> é a mediana da memória anônima "
-                           "durante a janela, sem esse cache.",
+                           "durante a janela, sem esse cache. O código dos executáveis e das bibliotecas, já em "
+                           "cache antes do nível, quase não entra em nenhum dos dois números.",
                            "Memory: the level cgroup's peak (<code>memory.peak</code>): the whole server (MHL's with "
                            "the model extension; LangGraph's with every uvicorn process), or every cold process of the "
                            "level together. It includes the page cache of "
                            "the files they write; the <em>anonymous</em> line is the median anonymous memory during "
-                           "the window, without that cache."),
+                           "the window, without that cache. The code of the executables and libraries, cached "
+                           "before the level starts, barely counts in either number."),
     "cc.memory.ps_h": ("Memória: a maior soma de RSS amostrada com <code>ps</code> a cada 0,2 s (sem cgroup). Ela "
                        "conta mais de uma vez as páginas que os processos compartilham, o que pesa contra quem roda "
                        "vários processos (os processos frios e {servers}); serve para ver a "
@@ -1253,6 +1280,26 @@ class Analysis:
     @property
     def run_id(self) -> str:
         return self.run_dir.name
+
+    @property
+    def launch_delay_missed(self) -> bool:
+        """Whether the run's calibration launched back to back (no gap_ms), which hides what moving
+        a process to its cgroup costs (benchmark.calibrate)."""
+        return self.memory_method == "cgroup" and "gap_ms" not in (self.config.get("calibration") or {})
+
+    def launch_delay_ms(self) -> float | None:
+        """That cost, from the scaling suite: the median excess over the fastest run of the same cell,
+        among runs started long enough after the previous one for the kernel to make them wait."""
+        rows = sorted((r for r in self.rows if r["suite"] == "scaling" and r["status"] == "ok" and "started_s" in r),
+                      key=lambda r: r["seq"])
+        cell = lambda r: (r["variant"], r["kind"], r["steps"])  # noqa: E731
+        wall = lambda r: r["processes"][0]["wall_ms"]  # noqa: E731
+        fastest = {}
+        for r in rows:
+            fastest[cell(r)] = min(wall(r), fastest.get(cell(r), wall(r)))
+        late = [wall(r) - fastest[cell(r)] for before, r in zip(rows, rows[1:])
+                if r["started_s"] - before["started_s"] > 0.2]
+        return stats.quantile(late, 0.5) if len(late) >= 20 else None
 
     def cpu_of(self, proc: dict):
         """The cgroup's whole-tree CPU when the run measured it, else wait4's."""
@@ -2201,7 +2248,12 @@ def section_summary(c: Ctx) -> str:
     items = "".join(f"<li><strong>{esc(title)}.</strong> {esc(body)}</li>" for title, body in findings(c))
     if not items:
         items = f"<li>{esc(c.t('s.empty'))}</li>"
-    return (f'<section id="resumo"><h2>{esc(c.t("s.title"))}</h2>{kpi_tiles(c)}'
+    caveat = ""
+    if c.a.launch_delay_missed:
+        delay = c.a.launch_delay_ms()
+        value = c.t("s.launch_delay.value", v=f"{round(delay)} ms") if delay else ""
+        caveat = f'<p class="note">{c.h("s.launch_delay_h", delay=value)}</p>'
+    return (f'<section id="resumo"><h2>{esc(c.t("s.title"))}</h2>{caveat}{kpi_tiles(c)}'
             f'<ul class="findings">{items}</ul></section>')
 
 
@@ -2732,10 +2784,12 @@ def method_items(c: Ctx) -> list[str]:
     cfg, env, suites = a.config, a.manifest.get("environment", {}), a.manifest.get("suites", [])
     fs = env.get("work_dir_fs")
     items = [c.h("m.fresh_h", fs=c.h("m.fresh.fs_h", fs=fs) if fs else Raw("")), c.h("m.gateway_h"),
-             c.h(f"m.cpu.{a.memory_method}_h")]
+             c.h(f"m.cpu.{a.memory_method}_h",
+                 **({"cache": c.h("m.cpu.cgroup.cache_h")} if a.memory_method == "cgroup" else {}))]
     if a.memory_method == "cgroup":
         calibration = cfg.get("calibration")
-        items.append(c.h("m.calibration_h", launcher=c.ms(calibration["launcher_ms"]), n=calibration.get("samples"))
+        items.append(c.h("m.calibration_h", launcher=c.ms(calibration["launcher_ms"]), n=calibration.get("samples"),
+                         missed=c.t("m.calibration.missed") if a.launch_delay_missed else "")
                      if calibration else c.h("m.calibration_missing_h"))
     items.append(c.h("m.order.shuffle_h", seed=cfg.get("order_seed", cfg.get("seed")))
                  if cfg.get("order") == "shuffle" else c.h("m.order.rotate_h"))
