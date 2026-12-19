@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.9.0 — 2026-12-19
+
 ### Changed
 
 - **Installed and bundled extensions cost a run less.** A run now hashes only the packages the
