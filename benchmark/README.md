@@ -17,8 +17,8 @@ As quatro primeiras suítes usam um modelo simulado com latência fixa. Elas rod
 | `mhl` | O MHL, a referência: sempre roda, e o relatório compara os outros com ele. | o binário `mhl` |
 | `langgraph` | LangGraph com checkpoints em SQLite. | o ambiente virtual abaixo |
 | `python` | O mesmo workflow à mão, só com a biblioteca padrão e SQLite. Não é um concorrente, é o piso do lado Python: a distância até o LangGraph é o custo do framework. | o mesmo ambiente virtual |
-| `agent-framework` | Microsoft Agent Framework para .NET, publicado self-contained com ReadyToRun. | o SDK do .NET 10 |
-| `agent-framework-aot` | O mesmo código compilado para nativo (NativeAOT). | o SDK do .NET 10 e um linker C (no macOS, as Command Line Tools) |
+| `agent-framework` | Microsoft Agent Framework para .NET, publicado self-contained com ReadyToRun. | o SDK do .NET 11.0.100 |
+| `agent-framework-aot` | O mesmo código compilado para nativo (NativeAOT). | o mesmo SDK e um linker C (no macOS, as Command Line Tools; no Linux, o clang) |
 
 ## Como rodar
 
@@ -45,7 +45,7 @@ Na primeira execução, o script baixa o MASSIVE 1.1 (40 MB) para `massive-1.1.t
 - `manifest.json`: configuração, amostra do dataset, versões, sha256 do `mhl` e da lista oficial, pacotes Python e máquina.
 - `workflows/`: cópia exata dos workflows que rodaram.
 
-Os programas do Agent Framework são compilados antes da primeira rodada, em `.build/<motor>-<plataforma>-<digest das fontes>/`, com as versões e os hashes de `packages.lock.json` (ou `packages.aot.lock.json`). Só uma mudança nas fontes os recompila, e nada é compilado durante as medidas.
+Os programas do Agent Framework são compilados antes da primeira rodada, em `.build/<motor>-<plataforma>-<digest das fontes>/`, com as versões e os hashes de `packages.lock.json` (ou `packages.aot.lock.json`). Os locks foram gerados pelo SDK 11.0.100, que publica os programas com o runtime .NET 10.0.15. Com outro SDK, a versão do compilador nativo muda, e o restore travado falha. Só uma mudança nas fontes os recompila, e nada é compilado durante as medidas.
 
 Para refazer a página sem rodar nada de novo, use `.venv/bin/python report.py runs/latest`. Interromper com Ctrl-C (ou SIGINT) gera o relatório com as execuções já concluídas.
 
@@ -75,7 +75,7 @@ Para rodar numa máquina limpa da AWS (x86 e Graviton), veja [`aws/README.md`](a
 | `--concurrency-warmup` | 3 | Segundos descartados no começo de cada nível, antes da janela. |
 | `--langgraph-workers` | as CPUs de `--cpus-workload` (sem elas, todas) | Processos do uvicorn no servidor MCP do LangGraph e no do Python puro. |
 | `--quality-cases` | 40 | Frases do MASSIVE na suíte `quality`. |
-| `--max-calls` | 4 × casos | Teto de chamadas à API do modelo. |
+| `--max-calls` | 2 × motores × casos | Teto de chamadas à API do modelo. |
 | `--model` | `claude-haiku-5-5` | Modelo da suíte `quality`: `claude-haiku-5-5` pelo Amazon Bedrock, ou `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` pela API do Gemini (com `GEMINI_API_KEY`). |
 | `--bedrock-region` | `AWS_REGION`, a da instância, a do AWS CLI | Região do endpoint do Bedrock. |
 | `--seed` | 42 | Semente da amostra do MASSIVE. |
@@ -153,7 +153,6 @@ O programa é medido em dois modos de publicação porque eles dão resultados m
 - O gateway padroniza a requisição. Sem ele, o `mhl.model.google` enviaria o schema como instrução de sistema, e não como `responseJsonSchema`.
 - A memória só é comparável entre rodadas que usaram o mesmo método (`config.memory_method`). A do macOS é a do maior processo.
 - Na queda por SIGKILL, o MHL refaz o grupo paralelo inteiro, a menos que o cache de agente esteja ligado: o progresso de um grupo só é gravado quando a execução para de forma ordenada. O LangGraph grava a escrita de cada nó ao terminar e não refaz o ramo concluído. O Agent Framework também perde o ramo concluído, porque só grava ao fim do superstep.
-- O Python puro e o Agent Framework ainda não foram medidos na AWS: `aws/run.sh` instala e roda só os motores padrão.
 - Os números valem para uma máquina e um momento. Na AWS, uma instância de cada tipo, com o harness e os orquestradores em CPUs separadas. Diferenças dentro dos intervalos mostrados não devem ser lidas como reais.
 - O benchmark foi escrito e rodado pelo autor do MHL, inclusive os outros motores. Correções são bem-vindas por issue.
 

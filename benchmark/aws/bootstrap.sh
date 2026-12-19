@@ -36,6 +36,9 @@ unset GEMINI_API_KEY GOOGLE_API_KEY
 
 readonly UV_VERSION=0.9.8
 readonly PYTHON_VERSION=3.13.9
+# O SDK que gerou workflows/agent_framework/*/packages*.lock.json: outro escolheria outra versão do
+# runtime e do compilador nativo, e o restore travado falharia.
+readonly DOTNET_SDK_VERSION=11.0.100
 readonly BASE=/var/lib/mhl-bench
 readonly INPUTS=$BASE/inputs
 readonly DL=$BASE/downloads
@@ -43,6 +46,7 @@ readonly SRC=$BASE/src
 readonly OPT=/opt/mhl-bench
 readonly LOG=/var/log/mhl-bench.log
 readonly RELEASES_URL=https://github.com/mh-language/mhl-core-runtime/releases/download
+readonly DOTNET_URL=https://builds.dotnet.microsoft.com/dotnet/Sdk
 # O harness recebe SIGINT esta margem antes do watchdog desligar a máquina: dá
 # tempo de gravar o relatório parcial (até 5 min, depois SIGKILL) e de subir tudo.
 readonly MARGIN_MINUTES=15
@@ -70,6 +74,13 @@ die() {
 }
 
 sha256_of() { sha256sum "$1" | awk '{print $1}'; }
+
+wants_dotnet() {
+  case ",${BENCH_ENGINES:-}," in
+    *,all,* | *,agent-framework,* | *,agent-framework-aot,*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
 
 check_sha() { # check_sha <arquivo> <sha256 esperado>
   local actual
@@ -151,7 +162,8 @@ stop_uploader() {
 
 detect_arch() {
   # sha256 dos tarballs do uv, iguais aos arquivos .sha256 da release oficial
-  # (github.com/astral-sh/uv/releases/tag/0.9.8).
+  # (github.com/astral-sh/uv/releases/tag/0.9.8). Os sha512 do SDK do .NET são os do
+  # releases.json oficial (builds.dotnet.microsoft.com/dotnet/release-metadata/11.0).
   case $(uname -m) in
     x86_64)
       GOARCH=amd64
@@ -160,12 +172,16 @@ detect_arch() {
       # A variante base, não a x86_64_v3/v4 que o uv escolheria pela CPU: o mesmo
       # build em qualquer x86.
       PY_KEY=cpython-$PYTHON_VERSION-linux-x86_64-gnu
+      DOTNET_RID=linux-x64
+      DOTNET_SHA512=1bec9cca2ec689b1e80245b84f2b53c9441d1aa6daccf2ceb27490768bffa95954fa585bd275def31069d874d543d9ba9e6591fe9ade2dbd9f34ec5c0fd0050c
       ;;
     aarch64)
       GOARCH=arm64
       UV_TARGET=aarch64-unknown-linux-gnu
       UV_SHA256=8dc203a27c99f721545adc531279f0486ea3deb77c951a051e6bb9ea1d588a71
       PY_KEY=cpython-$PYTHON_VERSION-linux-aarch64-gnu
+      DOTNET_RID=linux-arm64
+      DOTNET_SHA512=cfa248bb1377606e868602fb5b4d66fa16b7546156593937d1982f7f2142e6ded76d71c4a26efdab99f87c46ab40c3c672ab1b57ef7fa25449efe5b140a55af4
       ;;
     *) die "arquitetura não suportada: $(uname -m)" ;;
   esac
@@ -307,7 +323,28 @@ install_mhl() {
   log "mhl: $("$MHL_DIR/mhl" version)"
 }
 
+# Só para os motores do Agent Framework. O harness compila os programas antes de medir
+# (engines.py); o NativeAOT liga com o clang e tira os símbolos com o
+# objcopy do binutils.
+install_dotnet() {
+  local archive=dotnet-sdk-$DOTNET_SDK_VERSION-$DOTNET_RID.tar.gz actual
+  wants_dotnet || return 0
+  log "instalando o SDK do .NET $DOTNET_SDK_VERSION e o clang …"
+  dnf install -y -q clang binutils zlib-devel
+  fetch "$DOTNET_URL/$DOTNET_SDK_VERSION/$archive" "$DL/$archive"
+  actual=$(sha512sum "$DL/$archive" | awk '{print $1}')
+  [ "$actual" = "$DOTNET_SHA512" ] || die "sha512 de $archive não confere (esperado $DOTNET_SHA512, obtido $actual)"
+  mkdir -p "$OPT/dotnet"
+  tar -xzf "$DL/$archive" -C "$OPT/dotnet"
+  rm -f "$DL/$archive"
+  export PATH=$OPT/dotnet:$PATH
+  log "dotnet: $(DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 dotnet --version); $(clang --version | head -n 1)"
+}
+
 write_provenance() {
+  local dotnet=""
+  if wants_dotnet; then dotnet=",
+  \"dotnet_sdk\": \"$DOTNET_SDK_VERSION\""; fi
   # Vai para environment.provenance no manifest. Todos os valores são hex ou nomes já
   # validados: JSON à mão, sem jq. Nada de instance-id, conta, IP ou hostname.
   cat >"$BASE/provenance.json" <<EOF
@@ -317,7 +354,7 @@ write_provenance() {
   "asset_sha256": "$ARCHIVE_SHA256",
   "checksums_sha256": "$CHECKSUMS_SHA256",
   "uv": "$UV_VERSION",
-  "python": "$PYTHON_VERSION"
+  "python": "$PYTHON_VERSION"$dotnet
 }
 EOF
 }
@@ -337,6 +374,7 @@ run_harness() (
   local seconds=$1
   local args=(
     --suites "$BENCH_SUITES"
+    --engines "${BENCH_ENGINES:-mhl,langgraph}"
     --mhl "$MHL_DIR/mhl"
     --expect-mhl-version "${BENCH_RELEASE#v}"
     --official-list "$INPUTS/extensions.json"
@@ -408,6 +446,7 @@ install_packages
 install_uv
 install_python
 install_mhl
+install_dotnet
 write_provenance
 mkdir -p "$BASE/ext" "$BASE/work" "$OUT"
 

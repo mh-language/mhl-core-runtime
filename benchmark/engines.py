@@ -254,7 +254,8 @@ class AgentFramework(Engine):
         if not shutil.which("dotnet"):
             sys.exit("Agent Framework: o SDK do .NET (10 ou mais novo) não está instalado: https://dot.net/download")
         print(f"compilando o {self.label} ({self.mode}, {self.rid()}) …", file=sys.stderr, flush=True)
-        env = {**os.environ, "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1"}
+        env = {**os.environ, "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1",
+               "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT": "1"}  # the SDK runs without ICU (a bare Linux has none)
         for program in self.programs:
             # Locked mode: exactly the versions and hashes of packages.lock.json. No build server
             # stays behind to share the machine with the measurements.

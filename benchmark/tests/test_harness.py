@@ -171,6 +171,15 @@ class Engines(unittest.TestCase):
         self.assertEqual(sorted(planned["resume"]), sorted((cold + cached) * len(benchmark.FAULTS)))
         self.assertEqual(sorted(planned["concurrency"]), sorted((cold + served) * 2))
 
+    def test_the_call_budget_follows_the_engines(self):
+        self.assertEqual(benchmark.parse_args(["--quality-cases", "10"]).max_calls, 40)
+        self.assertEqual(benchmark.parse_args(["--quality-cases", "10", "--engines", "all"]).max_calls, 100)
+
+    def test_the_aws_scripts_know_every_engine(self):
+        run = (benchmark.ROOT / "aws" / "run.sh").read_text(encoding="utf-8")
+        self.assertIn(f'echo "{" ".join(engines.ENGINES)}"', run)
+        self.assertIn(" | ".join(key for key in engines.ENGINES if key != engines.REFERENCE), run)
+
     def test_a_build_is_identified_by_its_sources(self):
         jit, aot = engines.ENGINES["agent-framework"], engines.ENGINES["agent-framework-aot"]
         self.assertNotEqual(jit.build_dir(), aot.build_dir())

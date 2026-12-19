@@ -690,7 +690,7 @@ def parse_args(argv=None):
     if min(args.runs, args.scaling_reps, args.resume_reps, args.quality_cases) < 1:
         parser.error("--runs, --reps, --scaling-reps, --resume-reps e --quality-cases precisam ser ≥ 1")
     args.order_seed = args.seed if args.order_seed is None else args.order_seed
-    args.max_calls = args.max_calls or 4 * args.quality_cases
+    args.max_calls = args.max_calls or 2 * len(args.engines) * args.quality_cases  # two calls per run
     args.mhl = args.mhl.resolve()
     args.official_list = args.official_list.resolve()
     if args.work_dir:

@@ -48,7 +48,7 @@ O smoke roda as quatro suítes simuladas (`offline`) com poucas repetições (`-
 - a memória vem do cgroup (o harness aborta se o cgroup falhar);
 - nenhuma execução tem erro de orquestrador, e K = 128 roda;
 - a falha `kill` volta com exit -9 e a retomada funciona;
-- os dois servidores MCP (MHL e LangGraph) sobem nos dois níveis da `concurrency`, sem requisições com falha;
+- os servidores MCP de todos os motores sobem nos dois níveis da `concurrency`, sem requisições com falha;
 - a instância termina sozinha (o `run.sh` espera por isso).
 
 ## Rodada completa
@@ -72,16 +72,27 @@ A qualidade roda só na x86, porque a acurácia não depende da máquina. A conc
 | `--arch` | — | `x86_64`, `arm64` ou `both`. |
 | `--smoke` | — | A rodada curta descrita acima. |
 | `--suites` | `all` na x86, `offline` na arm64 | Troca as suítes nas duas máquinas. |
+| `--engines` | `mhl,langgraph` | Motores a comparar, ou `all`. Com o Agent Framework, a máquina instala também o SDK do .NET e o clang, e compila os programas antes de medir. |
 | `--instance-type` | `c7i.2xlarge` / `c7g.2xlarge` | Também aceita `.4xlarge`. Só vale com uma arquitetura. |
 | `--max-minutes` | 180 | O watchdog: a máquina se desliga esse tempo depois do boot. O teto é 360. |
 | `--release` | `v3.5.1` | A release do `mhl` a medir. |
 | `--checksums-sha256` | fixado para a v3.5.1 | O sha256 esperado do `checksums.txt`. Sem ele, o `run.sh` fixa o que baixar agora e avisa. |
 | `--quality-cases` | 400 (10 no smoke) | Frases do MASSIVE na suíte `quality`. |
 | `--model` | `claude-haiku-5-5` | Modelo real da suíte `quality`: o Claude Haiku 5.5 no Bedrock, ou `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` com a chave do SSM. |
-| `--max-calls` | 4 × `--quality-cases` | Teto de chamadas ao modelo. |
+| `--max-calls` | 2 × motores × `--quality-cases` | Teto de chamadas ao modelo. |
 | `--order-seed` | sorteada | Semente da ordem embaralhada. Ela fica gravada no manifest. |
 | `--publish` | — | Rodada para publicação. Ver acima. |
 | `-- <flags>` | — | Flags extras para o `benchmark.py`, depois das do `bootstrap.sh`. |
+
+### Com todos os motores
+
+```sh
+benchmark/aws/run.sh --arch both --engines all --suites offline --release v3.8.0 \
+  --checksums-sha256 7de9fa7e71733025dbfbcd4bc69e6090494d51b4d7252ba8795b15fcdbdf3ce4 \
+  --max-minutes 240 -- --concurrency-warmup 10
+```
+
+Com os cinco motores, a concorrência passa a 120 níveis, cerca de 85 min, e a rodada inteira leva perto de 2 h por máquina. O aquecimento de 10 s dá tempo ao JIT do .NET. Faça antes o smoke com o mesmo `--engines` e a mesma release.
 
 ## Acompanhar
 
@@ -122,12 +133,13 @@ No S3, cada máquina usa `s3://mhl-bench-<conta>-<região>/mhl-bench/<rodada>/<a
 1. O `run.sh` lança a instância com a AMI do Amazon Linux 2023 (`resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-<arch>`). O user-data só agenda `shutdown -h +<max-minutes>`. Com `instance-initiated-shutdown-behavior=terminate`, o desligamento encerra a instância e apaga o volume, mesmo se o SSM nunca conectar.
 2. Quando o agente SSM fica Online, um `AWS-RunShellScript` baixa o `bootstrap.sh`, confere o sha256 dele e o inicia com `systemd-run --unit=mhl-bench -p Delegate=yes -p MemoryAccounting=yes`. O comando volta na hora. A unit delegada dá ao harness um cgroup v2 próprio, onde ele mede a memória e a CPU de toda a árvore de cada execução.
 3. O `bootstrap.sh` confere o sha256 de cada entrada contra o `config.env`. Depois, silencia o `dnf-makecache.timer` e instala o uv 0.9.8, conferindo o sha256 fixado no script e o `.sha256` da release do uv. Em seguida, instala o CPython 3.13.9 do uv (a variante base, a mesma em qualquer x86) e as dependências do `requirements.lock` com `--require-hashes --only-binary :all: --compile-bytecode`.
-4. Ele baixa `mhl-<versão>-linux-<amd64|arm64>.tar.gz` e o `checksums.txt`. Primeiro confere o sha256 do `checksums.txt` contra o valor fixado, depois o do arquivo contra o `checksums.txt`, como o `install.sh` faz.
-5. Por fim, roda o harness sob `timeout --signal=INT`:
+4. Se algum motor é o Agent Framework, instala o clang e o SDK do .NET 11.0.100, conferindo o sha512 fixado no script. Os pacotes do NuGet vêm com os hashes dos `packages*.lock.json`. É o harness que compila os programas, com todas as CPUs e antes de qualquer medida.
+5. Ele baixa `mhl-<versão>-linux-<amd64|arm64>.tar.gz` e o `checksums.txt`. Primeiro confere o sha256 do `checksums.txt` contra o valor fixado, depois o do arquivo contra o `checksums.txt`, como o `install.sh` faz.
+6. Por fim, roda o harness sob `timeout --signal=INT`:
 
    ```sh
    .venv/bin/python benchmark.py \
-     --suites <suítes> --mhl /opt/mhl/<versão>/mhl --expect-mhl-version <versão> \
+     --suites <suítes> --engines <motores> --mhl /opt/mhl/<versão>/mhl --expect-mhl-version <versão> \
      --official-list /var/lib/mhl-bench/inputs/extensions.json --extensions-dir /var/lib/mhl-bench/ext \
      --provenance /var/lib/mhl-bench/provenance.json --source-commit <commit> \
      --work-dir /var/lib/mhl-bench/work --output-dir /var/lib/mhl-bench/runs/aws-<arch>-<rodada> \
@@ -139,7 +151,7 @@ No S3, cada máquina usa `s3://mhl-bench-<conta>-<região>/mhl-bench/<rodada>/<a
    ```
 
    Nas `.4xlarge`, `--cpus-workload` vai do CPU 1 ao último. O trabalho fica no volume EBS, não em tmpfs. O `provenance.json` vai para o manifest com a release, o nome e o sha256 do arquivo, o sha256 do `checksums.txt` e as versões do uv e do Python.
-6. Termine como terminar, o `bootstrap.sh` sobe os resultados e os logs, grava o `status` por último e desliga a máquina 1 minuto depois.
+7. Termine como terminar, o `bootstrap.sh` sobe os resultados e os logs, grava o `status` por último e desliga a máquina 1 minuto depois.
 
 ## Custos e limites
 

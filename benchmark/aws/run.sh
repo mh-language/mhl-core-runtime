@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Roda o benchmark MHL × LangGraph em instâncias EC2 limpas (x86 e/ou Graviton),
+# Roda o benchmark do MHL contra outros orquestradores em instâncias EC2 limpas (x86 e/ou Graviton),
 # operadas pelo SSM, com os resultados no S3 trazidos para benchmark/runs/.
 # Veja benchmark/aws/README.md.
 #
@@ -19,6 +19,8 @@ Opções:
   --smoke                rodada curta: overhead, scaling, resume e concurrency com poucas repetições
   --suites S             all, offline ou lista de overhead,scaling,resume,concurrency,quality
                          (padrão: all na x86_64, offline na arm64; offline no --smoke)
+  --engines E            all ou lista de mhl,langgraph,python,agent-framework,agent-framework-aot
+                         (padrão mhl,langgraph)
   --instance-type T      c7i.2xlarge|c7i.4xlarge (x86_64), c7g.2xlarge|c7g.4xlarge (arm64)
   --max-minutes N        watchdog: a instância se desliga N min depois do boot (padrão 180, teto 360)
   --release vX.Y.Z       release do mhl a medir (padrão v3.5.1)
@@ -26,7 +28,7 @@ Opções:
   --quality-cases N      frases do MASSIVE na suíte quality (padrão 400; 10 no --smoke)
   --model M              modelo real da suíte quality: claude-haiku-5-5 (Amazon Bedrock, padrão),
                          gemini-3.5-flash-lite ou gemini-3.1-flash-lite (chave do Gemini no SSM)
-  --max-calls N          teto de chamadas ao modelo (padrão 4 × quality-cases)
+  --max-calls N          teto de chamadas ao modelo (padrão 2 × motores × quality-cases)
   --order-seed N         semente da ordem embaralhada (padrão: sorteada e gravada no config)
   --region R             região (padrão: AWS_REGION, AWS_DEFAULT_REGION, aws configure, sa-east-1)
   --publish              rodada para publicação: exige HEAD em origin/main e sha256 fixado
@@ -82,7 +84,7 @@ probe() {
 
 # --- opções ------------------------------------------------------------------------------
 
-ARCH="" SMOKE=0 SUITES_OPT="" TYPE_OPT="" MAX_MINUTES=180 RELEASE=$DEFAULT_RELEASE
+ARCH="" SMOKE=0 SUITES_OPT="" ENGINES=mhl,langgraph TYPE_OPT="" MAX_MINUTES=180 RELEASE=$DEFAULT_RELEASE
 CHECKSUMS_SHA256="" QUALITY_CASES_OPT="" MAX_CALLS_OPT="" ORDER_SEED="" REGION_OPT=""
 MODEL=claude-haiku-5-5
 PUBLISH=0 ATTACH=""
@@ -92,6 +94,7 @@ while [ $# -gt 0 ]; do
     --arch) need_value "$@"; ARCH=$2; shift 2 ;;
     --smoke) SMOKE=1; shift ;;
     --suites) need_value "$@"; SUITES_OPT=$2; shift 2 ;;
+    --engines) need_value "$@"; ENGINES=$2; shift 2 ;;
     --instance-type) need_value "$@"; TYPE_OPT=$2; shift 2 ;;
     --max-minutes) need_value "$@"; MAX_MINUTES=$2; shift 2 ;;
     --release) need_value "$@"; RELEASE=$2; shift 2 ;;
@@ -156,6 +159,20 @@ valid_suites() {
   done
 }
 
+# Os motores de engines.py; o mhl sempre roda.
+engine_list() {
+  local IFS=, e list=mhl
+  if [ "$ENGINES" = all ]; then echo "mhl langgraph python agent-framework agent-framework-aot"; return 0; fi
+  for e in $ENGINES; do
+    case $e in
+      mhl) ;;
+      langgraph | python | agent-framework | agent-framework-aot) list="$list $e" ;;
+      *) return 1 ;;
+    esac
+  done
+  echo "$list"
+}
+
 suites_for() {
   if [ -n "$SUITES_OPT" ]; then echo "$SUITES_OPT"
   elif [ "$SMOKE" = 1 ]; then echo offline
@@ -195,6 +212,7 @@ write_config() { # write_config <índice> <arquivo>
     kv BENCH_OFFICIAL_LIST_SHA256 "$LIST_SHA256"
     kv BENCH_CPUS_WORKLOAD "$(cpus_workload_of "$type")"
     kv BENCH_SUITES "$suites"
+    kv BENCH_ENGINES "$ENGINES"
     kv BENCH_RUNS "$runs"
     kv BENCH_SCALING_REPS "$scaling"
     kv BENCH_RESUME_REPS "$resume"
@@ -206,7 +224,7 @@ write_config() { # write_config <índice> <arquivo>
     kv BENCH_CONCURRENCY_WARMUP "$cwarmup"
     kv BENCH_QUALITY_CASES "$cases"
     kv BENCH_QUALITY_MODEL "$MODEL"
-    kv BENCH_MAX_CALLS "${MAX_CALLS_OPT:-$((4 * cases))}"
+    kv BENCH_MAX_CALLS "${MAX_CALLS_OPT:-$((2 * $(engine_list | wc -w) * cases))}"
     kv BENCH_ORDER shuffle
     kv BENCH_ORDER_SEED "$ORDER_SEED"
     kv BENCH_SEED 42
@@ -240,6 +258,7 @@ validate_launch_options() {
   [ "$MAX_MINUTES" -le "$MAX_MINUTES_CAP" ] || die "--max-minutes passa do teto de $MAX_MINUTES_CAP"
   [ "$MAX_MINUTES" -ge "$MIN_MINUTES" ] || die "--max-minutes precisa ser ao menos $MIN_MINUTES (o preparo e a margem do watchdog levam ~25 min)"
   [ -z "$SUITES_OPT" ] || valid_suites "$SUITES_OPT" || die "--suites inválido: $SUITES_OPT"
+  engine_list >/dev/null || die "--engines inválido: $ENGINES"
   case $MODEL in
     claude-haiku-5-5 | gemini-3.5-flash-lite | gemini-3.1-flash-lite) ;;
     *) die "--model inválido: $MODEL" ;;
