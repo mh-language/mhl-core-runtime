@@ -199,6 +199,8 @@ func loadFiles(dir string, files []File, imports *interpreter.ImportCache) (map[
 		if err := interpreter.ResolveImportsCached(f, prog, imports); err != nil {
 			return nil, fmt.Errorf("%s: %w", f, err)
 		}
+		// Here, so a server reports a refused extension as it starts.
+		interpreter.CheckSessionExtensions(prog)
 		for _, d := range prog.Decls {
 			// An `internal` declaration is not an entry point: not published.
 			if (d.Alias != nil && d.Alias.Internal) || (d.Pipeline != nil && d.Pipeline.Internal) {

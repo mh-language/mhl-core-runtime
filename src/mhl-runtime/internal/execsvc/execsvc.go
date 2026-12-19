@@ -454,6 +454,8 @@ func run(req Request) (*Result, error) {
 		}
 	}
 
+	interpreter.CheckSessionExtensions(prog)
+
 	baseStore := runtime.NewStore(base)
 	sessionID := runtime.ResolveSession(baseStore, pipeline.Name, req.Session, req.Resume)
 	telemetry.Annotate(runCtx, "mhl.run "+pipeline.Name,

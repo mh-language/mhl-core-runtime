@@ -113,11 +113,15 @@ func TestDiscoverRejectsAHashMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	problems := set.Load(extension.Use{Kind: "fake"})
 	if len(set.exts) != 0 {
 		t.Fatal("a changed binary must not load")
 	}
-	if len(set.Problems()) != 1 || !strings.Contains(set.Problems()[0].Message, "sha256") {
-		t.Fatalf("expected a sha256 problem, got %+v", set.Problems())
+	if len(problems) != 1 || !strings.Contains(problems[0].Message, "sha256") {
+		t.Fatalf("expected a sha256 problem, got %+v", problems)
+	}
+	if again := set.Load(extension.Use{Kind: "fake"}); len(again) != 0 {
+		t.Fatalf("the problem was reported twice: %+v", again)
 	}
 }
 
@@ -152,8 +156,9 @@ func TestDiscoverRejectsAPackageHashMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.exts) != 0 || len(set.Problems()) != 1 || !strings.Contains(set.Problems()[0].Message, "package sha256") {
-		t.Fatalf("expected a package hash problem, got exts=%d problems=%+v", len(set.exts), set.Problems())
+	problems := set.Load(extension.Use{Kind: "tampered"})
+	if len(set.exts) != 0 || len(problems) != 1 || !strings.Contains(problems[0].Message, "package sha256") {
+		t.Fatalf("expected a package hash problem, got exts=%d problems=%+v", len(set.exts), problems)
 	}
 }
 

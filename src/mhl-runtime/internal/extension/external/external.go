@@ -45,6 +45,12 @@ type External struct {
 	warnedPerms bool     // OS-perms-not-enforced notice emitted once
 	caps        []string // optional capabilities from the last handshake
 	capsKnown   bool
+
+	// check compares the extension's files with the hashes its lock entry
+	// pins (verifyLocked); nil for one built from a manifest alone.
+	check     func() error
+	checkOnce sync.Once
+	checkErr  error
 }
 
 // New builds an External from a loaded manifest. Its origin is
@@ -53,6 +59,33 @@ func New(m *Manifest) *External { return newWithOrigin(m, extension.OriginProjec
 
 func newWithOrigin(m *Manifest, origin extension.Origin) *External {
 	return &External{manifest: m, origin: origin}
+}
+
+// newLocked builds an External whose files must match entry before its
+// process may start.
+func newLocked(m *Manifest, origin extension.Origin, entry LockEntry) *External {
+	e := newWithOrigin(m, origin)
+	e.check = func() error { return verifyLocked(m, entry, origin, false) }
+	return e
+}
+
+// verify runs check the first time and returns its answer from then on.
+func (e *External) verify() error {
+	e.checkOnce.Do(func() {
+		if e.check != nil {
+			e.checkErr = e.check()
+		}
+	})
+	return e.checkErr
+}
+
+// serves reports whether a declaration u stands for can resolve to e: the
+// provider it names, or else any provider of its kind.
+func (e *External) serves(u extension.Use) bool {
+	if u.Provider != "" {
+		return u.Provider == e.manifest.ID
+	}
+	return slices.ContainsFunc(e.manifest.Declares, func(d extension.DeclarationSpec) bool { return d.Kind == u.Kind })
 }
 
 // Origin is where the extension was discovered (extension.Origined): the
@@ -141,6 +174,10 @@ func (e *External) process(ctx context.Context) (*process, error) {
 
 	if _, rerr := e.manifest.HostExecutableRel(); rerr != nil {
 		return nil, fmt.Errorf("starting extension %q: %w", e.manifest.ID, rerr)
+	}
+	// Normally long done (Set.Load), but nothing starts without it.
+	if err := e.verify(); err != nil {
+		return nil, fmt.Errorf("starting extension %q: %w", e.manifest.ID, err)
 	}
 	e.warnUnenforcedPerms()
 	p, err := startProcess(e.manifest.ExecutablePath(), e.manifest.Args, e.childEnv(), &hostBridge{

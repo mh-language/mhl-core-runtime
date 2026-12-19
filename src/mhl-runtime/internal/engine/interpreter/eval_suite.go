@@ -149,6 +149,7 @@ func RunEvals(goctx context.Context, prog *ast.Program, file string, opts EvalOp
 	if !opts.Cache {
 		goctx = WithoutAgentCache(goctx)
 	}
+	CheckSessionExtensions(prog)
 	store, jsonStore := memory.NewKVStore(), memory.NewJSONStore()
 	var results []*EvalResult
 	for _, d := range prog.Decls {

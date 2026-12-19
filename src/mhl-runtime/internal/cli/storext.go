@@ -51,9 +51,11 @@ func discoverStoreExtension(dir string, files []execsvc.File, logw io.Writer) (m
 	if err != nil {
 		return nil, func() {}, fmt.Errorf("resolving extensions for the %q store: %w", decl.Name, err)
 	}
-	for _, p := range set.Problems() {
-		fmt.Fprintf(logw, "warning: extension %q not loaded: %s\n", p.ID, p.Message)
-	}
+	warnNotLoaded(logw, set.Problems())
+	warnNotLoaded(logw, set.Load(
+		extension.Use{Kind: stateKind, Provider: decl.Provider},
+		extension.Use{Kind: legacyStoreKind, Provider: decl.Provider},
+	))
 
 	host := serveHost{client: http.DefaultClient, log: func(s string) { fmt.Fprintln(logw, s) }}
 	reg := extension.NewRegistry(host)

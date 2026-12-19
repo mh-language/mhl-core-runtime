@@ -646,7 +646,8 @@ mhl extension install "${url}#sha256=${SHA256}"</code></pre>
     }
   }
 }</code></pre>
-            <p>Run <code>mhl extension list</code> to see the origin of each pin and <code>mhl extension doctor</code> to check the manifest, API and executable hash.</p>
+            <p>Before its first step, a run checks the files of each extension the program declares against the lock. A changed package is reported and not loaded. An installed extension the program does not declare is not hashed.</p>
+            <p>Run <code>mhl extension list</code> to see the origin of each pin and <code>mhl extension doctor</code> to check the manifest, API and hashes of every one, declared or not.</p>
 
             <h3 id="platforms">Package for multiple platforms</h3>
             <p>Keep <code>executable: "bin/crm"</code> in the manifest. Supply the plain file for a local build or add platform suffixes in a distribution archive. The installer prefers the plain file and otherwise selects and pins only the binary for the host.</p>

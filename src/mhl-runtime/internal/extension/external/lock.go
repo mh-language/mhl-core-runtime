@@ -103,13 +103,8 @@ func HashFile(path string) (string, error) { return fileSHA256(path) }
 
 // fileSHA256 returns the lowercase hex sha256 of the file at path.
 func fileSHA256(path string) (string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
+	if err := copyFile(h, path); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
@@ -119,7 +114,10 @@ func fileSHA256(path string) (string, error) {
 // canonical input is each regular file's slash-separated relative path,
 // permission bits, and bytes in lexical path order. Links and special files
 // are rejected so a package's digest cannot depend on content outside its root.
-func HashPackage(root string) (string, error) { return hashPackage(root, true) }
+func HashPackage(root string) (string, error) {
+	sum, _, err := hashPackage(root, true)
+	return sum, err
+}
 
 // HashPackageContent is HashPackage without the permission bits: the package
 // hash of a bundle lock. A bundle is written on one machine (a release build)
@@ -127,10 +125,15 @@ func HashPackage(root string) (string, error) { return hashPackage(root, true) }
 // reports every file as 0666 or 0444, a VSIX or an extraction under another
 // umask may change them. Whether the executable can run is checked apart
 // (executableMode).
-func HashPackageContent(root string) (string, error) { return hashPackage(root, false) }
+func HashPackageContent(root string) (string, error) {
+	sum, _, err := hashPackage(root, false)
+	return sum, err
+}
 
-func hashPackage(root string, perms bool) (string, error) {
-	var paths []string
+// hashPackage also returns the files the digest covers, slash-separated and
+// relative to root. They are streamed: an extension's binary is tens of
+// megabytes, and a run would otherwise hold it in memory.
+func hashPackage(root string, perms bool) (sum string, files []string, err error) {
 	if err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -151,39 +154,46 @@ func hashPackage(root string, perms bool) (string, error) {
 		if err != nil {
 			return err
 		}
-		paths = append(paths, filepath.ToSlash(rel))
+		files = append(files, filepath.ToSlash(rel))
 		return nil
 	}); err != nil {
-		return "", err
+		return "", nil, err
 	}
 
-	sort.Strings(paths)
+	sort.Strings(files)
 	h := sha256.New()
-	for _, rel := range paths {
+	for _, rel := range files {
 		path := filepath.Join(root, filepath.FromSlash(rel))
 		info, err := os.Stat(path)
 		if err != nil {
-			return "", err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		header := rel + "\x00"
 		if perms {
 			header += strconv.FormatUint(uint64(info.Mode().Perm()), 8) + "\x00"
 		}
 		if _, err := io.WriteString(h, header+strconv.FormatInt(info.Size(), 10)+"\x00"); err != nil {
-			return "", err
+			return "", nil, err
 		}
-		if _, err := h.Write(data); err != nil {
-			return "", err
+		if err := copyFile(h, path); err != nil {
+			return "", nil, err
 		}
 		if _, err := io.WriteString(h, "\x00"); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return hex.EncodeToString(h.Sum(nil)), files, nil
+}
+
+// copyFile writes the file at path to w.
+func copyFile(w io.Writer, path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = io.Copy(w, f)
+	return err
 }
 
 // IsV2 reports whether lock entries must include complete package hashes.

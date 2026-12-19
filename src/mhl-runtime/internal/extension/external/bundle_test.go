@@ -117,11 +117,12 @@ func TestDiscoverProjectLockWinsOverBundledID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	problems := set.Load(extension.Use{Kind: "fake"})
 	if got := originsByID(set); len(got) != 1 || got["com.test.other"] != extension.OriginBundled {
 		t.Fatalf("origins = %v, want only com.test.other", got)
 	}
-	if len(set.Problems()) != 1 || set.Problems()[0].ID != "com.test.fake" {
-		t.Fatalf("problems = %+v, want the broken project entry", set.Problems())
+	if len(problems) != 1 || problems[0].ID != "com.test.fake" {
+		t.Fatalf("problems = %+v, want the broken project entry", problems)
 	}
 }
 
@@ -131,10 +132,11 @@ func TestDiscoverBundledHashMismatchIsAProblem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	p := set.Load(extension.Use{Kind: "fake"})
 	if len(set.exts) != 0 {
 		t.Fatalf("a bundled extension with a bad hash was loaded")
 	}
-	if p := set.Problems(); len(p) != 1 || !strings.HasPrefix(p[0].Message, "bundled: executable sha256 does not match") {
+	if len(p) != 1 || !strings.HasPrefix(p[0].Message, "bundled: executable sha256 does not match") {
 		t.Fatalf("problems = %+v", p)
 	}
 }
@@ -309,8 +311,8 @@ func TestDiscoverBundledPackageHashIgnoresPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.exts) != 1 || len(set.Problems()) != 0 {
-		t.Fatalf("a bundle whose permissions changed was not loaded: problems = %+v", set.Problems())
+	if p := set.Load(extension.Use{Kind: "fake"}); len(set.exts) != 1 || len(p) != 0 {
+		t.Fatalf("a bundle whose permissions changed was not loaded: problems = %+v", p)
 	}
 
 	b, err := os.ReadFile(manifest)
@@ -324,7 +326,7 @@ func TestDiscoverBundledPackageHashIgnoresPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := set.Problems(); len(set.exts) != 0 || len(p) != 1 || !strings.Contains(p[0].Message, "package sha256 does not match") {
+	if p := set.Load(extension.Use{Kind: "fake"}); len(set.exts) != 0 || len(p) != 1 || !strings.Contains(p[0].Message, "package sha256 does not match") {
 		t.Fatalf("a bundle whose bytes changed: exts = %d, problems = %+v", len(set.exts), p)
 	}
 }

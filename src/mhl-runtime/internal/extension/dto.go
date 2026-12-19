@@ -24,6 +24,13 @@ type Property struct {
 	Pos   Position `json:"pos,omitempty"`
 }
 
+// Use is what a declaration needs an extension for: its kind, and the id its
+// `from` clause names ("" = whichever serves the kind).
+type Use struct {
+	Kind     string
+	Provider string
+}
+
 // Declaration is a parsed `extension <kind> <Name> [from "<id>"] { ... }`
 // construct with its properties resolved to values. It is the only view of
 // the program an extension receives. Provider is the optional `from` id that

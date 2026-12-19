@@ -41,3 +41,6 @@ func SetCron(b cron.Backend, now func() time.Time) func() {
 	}
 	return func() { cronBackend, cronNow, cronSpawn = prevBackend, prevNow, prevSpawn }
 }
+
+// StartTelemetry is startTelemetry, for the tests in cli_test.
+var StartTelemetry = startTelemetry

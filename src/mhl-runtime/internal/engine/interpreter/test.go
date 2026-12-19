@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/mh-language/mhl-core-runtime/internal/features/memory"
@@ -109,6 +110,9 @@ func (r *TestResult) Failed() bool {
 // in the result, exactly like a passed one.
 func RunTests(prog *ast.Program, file string, out io.Writer, store *memory.KVStore, jsonStore *memory.JSONStore) ([]*TestResult, error) {
 	var results []*TestResult
+	if slices.ContainsFunc(prog.Decls, func(d *ast.Declaration) bool { return d.Test != nil }) {
+		CheckSessionExtensions(prog)
+	}
 	for _, decl := range prog.Decls {
 		if decl.Test == nil {
 			continue

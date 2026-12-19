@@ -561,19 +561,29 @@ func reportSharedKinds(out io.Writer, statuses []external.Status) {
 // loadSessionExtensions discovers the project's external extensions, installs
 // them as the interpreter's session provider, and returns a cleanup that
 // clears the provider and shuts every extension process down. Discovery
-// problems are reported to out but never abort the run.
+// problems are reported to out but never abort the run. The files of an
+// extension are checked against the lock only when a program that declares it
+// is about to run (interpreter.CheckSessionExtensions).
 func loadSessionExtensions(out io.Writer) func() {
 	set, err := external.Discover(".")
 	if err != nil {
 		fmt.Fprintf(out, "warning: reading %s: %v\n", external.LockPath, err)
 		return func() {}
 	}
-	for _, p := range set.Problems() {
-		fmt.Fprintf(out, "warning: extension %q not loaded: %s\n", p.ID, p.Message)
-	}
-	interpreter.SetSessionExtensions(set.Extensions)
+	warnNotLoaded(out, set.Problems())
+	interpreter.SetSessionExtensions(func(uses []extension.Use) []extension.Extension {
+		warnNotLoaded(out, set.Load(uses...))
+		return set.Extensions()
+	})
 	return func() {
 		interpreter.SetSessionExtensions(nil)
 		set.CloseAll()
+	}
+}
+
+// warnNotLoaded reports each extension left out of the session to out.
+func warnNotLoaded(out io.Writer, problems []external.Problem) {
+	for _, p := range problems {
+		fmt.Fprintf(out, "warning: extension %q not loaded: %s\n", p.ID, p.Message)
 	}
 }

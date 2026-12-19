@@ -44,6 +44,12 @@ func startTelemetry(errw io.Writer) (flush func()) {
 		fmt.Fprintf(errw, "mhl: tracing off: reading %s: %v\n", external.LockPath, err)
 		return func() {}
 	}
+	for _, p := range append(set.Problems(), set.Load(extension.Use{Kind: telemetryKind, Provider: id})...) {
+		if p.ID == id {
+			fmt.Fprintf(errw, "mhl: tracing off: %s=%s: %s\n", telemetryEnv, id, p.Message)
+			return func() {}
+		}
+	}
 	reg := extension.NewBuiltinRegistry(serveHost{client: http.DefaultClient, log: func(s string) { fmt.Fprintln(errw, s) }})
 	for _, ext := range set.Extensions() {
 		if err := reg.TryRegister(ext); err != nil {

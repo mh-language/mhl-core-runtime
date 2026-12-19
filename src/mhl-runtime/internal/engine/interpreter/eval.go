@@ -160,10 +160,10 @@ type evalCtx struct {
 // contexts), so the lazy write needs no lock.
 func extRegistryOf(ctx *evalCtx) *extension.Registry {
 	if ctx == nil {
-		return newExtensionRegistry(nil)
+		return newExtensionRegistry(nil, nil)
 	}
 	if ctx.registry == nil {
-		ctx.registry = newExtensionRegistry(ctx.out)
+		ctx.registry = newExtensionRegistry(ctx.out, ctx.prog)
 	}
 	return ctx.registry
 }

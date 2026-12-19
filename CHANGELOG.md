@@ -10,6 +10,17 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Changed
+
+- **Installed and bundled extensions cost a run less.** A run now hashes only the packages the
+  program declares (imports included), still before its first step, instead of every locked or
+  bundled one; hashes each once, since the package hash already covers an executable inside the
+  package; and streams the files rather than holding them in memory. A changed package is refused
+  as before, and no extension process starts unchecked. A changed package that no program declares
+  is no longer reported by every run: `mhl extension doctor` and `mhl extension list` check them
+  all. `MHL_TELEMETRY` naming a package that does not match its lock now says so, instead of
+  reporting it as not installed.
+
 ## 3.8.0 — 2026-12-18
 
 ### Changed

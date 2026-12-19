@@ -430,7 +430,10 @@ Key packages:
   default (`ast.CredentialReferences`) and masks it (`auth.Resolve`), unless the call passes the
   literal `sensitive: false` (`auth.ResolvePlain`: required, masked only by the name rule).
   `external/` runs out-of-process extensions:
-  `Discover` reads the project lock **and** the bundle next to the binary (`BundledDir`:
+  `Discover` resolves the lock entries without hashing; `Set.Load(uses)` hashes what a program declares
+  (`interpreter.CheckSessionExtensions`, called by `execsvc.Run`/`Inspect`/`loadFiles`, `RunTests`,
+  `RunEvals`; `storext.go` and `telemetry.go` pass their own `extension.Use`) and `External.process`
+  starts nothing unverified. `Discover` reads the project lock **and** the bundle next to the binary (`BundledDir`:
   `<exe>/extensions` or `<exe>/../lib/mhl/extensions`, each `<id>/` + `extensions.lock`;
   `MHL_BUNDLED_EXTENSIONS` overrides, empty = off), built by `mhl extension bundle` from
   a pin file (a packaging tool: nothing in this repo ships a bundle). The runtime's official list,

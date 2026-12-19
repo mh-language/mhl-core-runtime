@@ -124,6 +124,8 @@ func Inspect(req Request) (*Inspection, error) {
 		return nil, err
 	}
 
+	interpreter.CheckSessionExtensions(prog)
+
 	ins := &Inspection{
 		Pipeline:            pipeline.Name,
 		File:                file,
