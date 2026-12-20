@@ -33,8 +33,8 @@ and footer as the main pages.
 
 | File | What it is |
 | --- | --- |
-| `benchmark.html`, `benchmark-en.html` | Portuguese and English MHL × LangGraph comparison of four AWS runs on x86 and Graviton on 2026-12-08, with charts, architecture diagrams, methodology, cost estimates, and raw results. Both pages share `benchmark.css`, `benchmark.js` (chart tooltips; `#lang-toggle`, the link to the other edition, keeps the section being read) and the data files. |
-| `benchmark-concurrency.html`, `benchmark-concurrency-en.html` | Portuguese and English concurrency report of 2026-12-09: both orchestrators as MCP servers and as cold processes under 1 to 64 concurrent clients, on x86 and Graviton, with throughput, latency, orchestration, memory and CPU charts, the suite's architecture, and raw results. Same `benchmark.css`/`benchmark.js` as the per-run report. |
+| `benchmark.html`, `benchmark-en.html` | Portuguese and English comparison of MHL, LangGraph, Microsoft Agent Framework and plain Python, one run at a time, from the AWS runs on x86 and Graviton of 2026-12-19 (accuracy and tokens: MHL × LangGraph, 2026-12-08), with charts, architecture diagrams, methodology, cost estimates, and raw results. Both pages share `benchmark.css`, `benchmark.js` (chart tooltips; `#lang-toggle`, the link to the other edition, keeps the section being read) and the data files. |
+| `benchmark-concurrency.html`, `benchmark-concurrency-en.html` | Portuguese and English concurrency report of the same 2026-12-19 runs: the five engines as MCP servers and as cold processes under 1 to 64 concurrent clients, on x86 and Graviton, with throughput, latency, orchestration, memory and CPU charts, the suite's architecture, and raw results. Same `benchmark.css`/`benchmark.js` as the per-run report. |
 | `playground.html`, `playground-en.html` | Portuguese and English playgrounds: 18 lessons in four sections, editable MHL, per-lesson drafts, explicit completion, challenges, source links, downloads, and CLI commands. |
 | `playground-lessons.js` | Complete `.mh` programs and teaching notes, from values to loops, deadlines, concurrency, recovery, routing, and MCP/A2A. |
 | `playground-lessons.en.js` | English lesson text, comments, and program messages; preserves the original lesson IDs, filenames, and execution contracts. |
@@ -145,16 +145,20 @@ A language release changes two hand-written version mentions: the hero eyebrow o
 (`v3.5`) and the *Latest* column of `ecosystem.html#releases`. The download page reads the
 releases API and needs no edit.
 
-`benchmark.html` integrates the full comparative report from
-`benchmark/runs/aws-relatorio-20261208/relatorio.html`. `benchmark-en.html`
-translates the same snapshot and uses the same section anchors. The four
-`benchmarks/aws-*-20261208-*/` directories hold its manifests and raw results. The
-previous Mac run's data and the shared MASSIVE license are in
-`benchmarks/20261208-135435/`. See the [benchmark README](../../benchmark/README.md)
-for running the harness again.
+`benchmark.html` and `benchmark-en.html` are generated, `<main>` and head metadata only, by
+`benchmark/site_benchmark.py` from the two runs in
+`benchmarks/aws-{x86_64,arm64}-20261219-200816/`. Edit the generator, not the pages, except for
+three parts it keeps from the page: the header, the footer, and the accuracy and token sections
+(`#qualidade`, `#tokens`), which come from the x86 run of 2026-12-08. The earlier runs stay
+published because the pages link to them: `benchmarks/aws-*-20261208-*/`,
+`benchmarks/aws-*-20261209-*/` and the Mac run in `benchmarks/20261208-135435/`, which also holds
+the MASSIVE license. See the [benchmark README](../../benchmark/README.md) for running the harness
+again and for publishing a run.
 
-`benchmark-concurrency.html` and `benchmark-concurrency-en.html` are generated, `<main>` and
-head metadata only, by `benchmark/site_concurrency.py` from the two runs in
-`benchmarks/aws-{x86_64,arm64}-20261209-110306/`; the header and footer come from
-`benchmark.html`/`benchmark-en.html`. After changing those runs or the generator, rebuild with
-`cd benchmark && .venv/bin/python site_concurrency.py` and run `node --test home.test.cjs`.
+`benchmark-concurrency.html` and `benchmark-concurrency-en.html` are generated the same way by
+`benchmark/site_concurrency.py` from the same two runs; their header and footer come from
+`benchmark.html`/`benchmark-en.html`. After changing the runs or a generator, rebuild with
+`cd benchmark && .venv/bin/python site_benchmark.py && .venv/bin/python site_concurrency.py`, in
+that order, and run `node --test home.test.cjs`. A generator stops when the data no longer
+supports one of its sentences. `index.html` and `why-mhl.html` quote figures from these runs by
+hand: update them too.

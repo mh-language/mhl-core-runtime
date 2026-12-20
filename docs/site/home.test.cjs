@@ -106,14 +106,14 @@ test('both benchmark languages share section links and published run data', () =
   assert.match(portuguese, /<a id="lang-toggle" [^>]*href="benchmark-en\.html" hreflang="en"/);
   // Every published run (one per machine, plus superseded ones), linked from both languages.
   const runs = publishedRuns(english, portuguese);
-  assert.equal(runs.filter(run => run.startsWith('benchmarks/aws-')).length, 4);
+  assert.equal(runs.filter(run => run.startsWith('benchmarks/aws-')).length, 6);
   assert.ok(runs.includes('benchmarks/20261208-135435'));
   for (const page of [english, portuguese]) {
     assert.ok(page.includes('href="benchmarks/20261208-135435/MASSIVE-LICENSE.txt"'));
   }
 });
 
-test('the concurrency report: both languages, its two runs, and the pages that lead to it', () => {
+test('the concurrency report: both languages, its runs, and the pages that lead to it', () => {
   for (const source of ['index.html', 'why-mhl.html', 'benchmark-en.html']) {
     assert.match(read(source), /href="benchmark-concurrency-en\.html"/, source);
   }
@@ -122,18 +122,20 @@ test('the concurrency report: both languages, its two runs, and the pages that l
   assert.match(english, /<a id="lang-toggle" [^>]*href="benchmark-concurrency\.html" hreflang="pt-BR"/);
   assert.match(portuguese, /<a id="lang-toggle" [^>]*href="benchmark-concurrency-en\.html" hreflang="en"/);
   const runs = publishedRuns(english, portuguese);
-  assert.deepEqual(runs, ['benchmarks/aws-arm64-20261209-110306', 'benchmarks/aws-x86_64-20261209-110306']);
-  for (const run of runs) assert.deepEqual(JSON.parse(read(run + '/manifest.json')).suites, ['concurrency'], run);
+  // The two runs the page shows, with every engine, and the two it superseded.
+  assert.deepEqual(runs, ['benchmarks/aws-arm64-20261209-110306', 'benchmarks/aws-arm64-20261219-200816',
+    'benchmarks/aws-x86_64-20261209-110306', 'benchmarks/aws-x86_64-20261219-200816']);
+  for (const run of runs) assert.ok(JSON.parse(read(run + '/manifest.json')).suites.includes('concurrency'), run);
   const sections = ['resumo', 'rodadas', 'metodologia', 'vazao', 'latencia', 'orquestracao', 'memoria', 'cpu',
     'tabelas', 'limites', 'fontes'];
   for (const file of concurrencyPages) {
     const html = read(file);
     assert.deepEqual([...html.matchAll(/<section id="([^"]+)"/g)].map(([, id]) => id), sections, file);
     assert.equal([...html.matchAll(/<table\b/g)].length, 5, file);
-    assert.equal([...html.matchAll(/<svg class="chart"/g)].length, 12, file);
+    assert.equal([...html.matchAll(/<svg class="chart"/g)].length, 20, file);
     assert.equal([...html.matchAll(/<svg class="diagram"/g)].length, 1, file);
-    // 4 variants × 4 levels on each of the 12 panels.
-    assert.equal([...html.matchAll(/\bdata-tip="/g)].length, 192, file);
+    // 5 engines × 4 levels on each of the 20 panels.
+    assert.equal([...html.matchAll(/\bdata-tip="/g)].length, 400, file);
   }
 });
 
@@ -143,10 +145,10 @@ test('both AWS benchmark pages include all sections, tables, charts, and archite
   for (const file of benchmarkPages) {
     const html = read(file);
     assert.deepEqual([...html.matchAll(/<section id="([^"]+)"/g)].map(([, id]) => id), sections, file);
-    assert.equal([...html.matchAll(/<table\b/g)].length, 11, file);
-    assert.equal([...html.matchAll(/<svg class="chart"/g)].length, 13, file);
+    assert.equal([...html.matchAll(/<table\b/g)].length, 12, file);
+    assert.equal([...html.matchAll(/<svg class="chart"/g)].length, 14, file);
     assert.equal([...html.matchAll(/<svg class="diagram"/g)].length, 3, file);
-    assert.equal([...html.matchAll(/\bdata-tip="/g)].length, 249, file);
+    assert.equal([...html.matchAll(/\bdata-tip="/g)].length, 371, file);
   }
 });
 

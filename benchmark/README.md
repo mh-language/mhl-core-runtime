@@ -169,6 +169,7 @@ O programa é medido em dois modos de publicação porque eles dão resultados m
 | `serve.py` | A suíte `concurrency`: os servidores MCP, o cliente MCP, os N clientes em laço fechado e a medida de cada nível. |
 | `cgroups.py` | Um cgroup v2 por execução: pico de memória e CPU da árvore de processos. |
 | `report.py` | Análise e página HTML autocontida, com SVG inline e sem dependências externas. |
+| `site_benchmark.py` | O relatório por execução do site (`docs/site/benchmark.html` e `-en.html`), feito só com as rodadas publicadas em `docs/site/benchmarks/`. As seções de qualidade e tokens ficam como estão na página, porque vêm de uma rodada anterior. Rode antes do `site_concurrency.py`. |
 | `site_concurrency.py` | O relatório de concorrência do site (`docs/site/benchmark-concurrency.html` e `-en.html`), feito só com as rodadas publicadas em `docs/site/benchmarks/`; o cabeçalho e o rodapé vêm de `benchmark.html`. |
 | `workflows/` | Os workflows comparados. O Agent Framework fica em `workflows/agent_framework/`, com um projeto para o processo frio e outro para o servidor. |
 | `dependencies.txt`, `requirements.lock` | As versões fixadas e o lock com os hashes, gerado por `uv pip compile dependencies.txt --universal --generate-hashes --python-version 3.13 --only-binary :all: --no-header -o requirements.lock`. |

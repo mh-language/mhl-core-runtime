@@ -1,11 +1,14 @@
-/* Benchmark report (benchmark.html, benchmark-en.html): builds on site.css. The <section>s come from
-   benchmark/report.py --site; a few of their class names (.note, .legend) mean something else in
-   site.css, so they are reset here. */
+/* Benchmark reports (benchmark*.html): builds on site.css. The <main>s come from
+   benchmark/site_benchmark.py and benchmark/site_concurrency.py; a few of their class names (.note,
+   .legend) mean something else in site.css, so they are reset here. */
 .benchmark-report {
-  --series-1: #2468b0;
-  --series-2: #b95026;
-  --series-3: #007961;
-  --series-4: #704aaf;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #8a63d2;
+  --series-5: #4e5d04;
+  --series-6: #a13b85;
+  --series-7: #ef93bc;
   --call: #6f756f;
   --critical: #af3936;
   --good: #23773a;
@@ -21,10 +24,13 @@
 }
 
 .dark .benchmark-report {
-  --series-1: #66acf6;
-  --series-2: #ff9c6f;
-  --series-3: #56cfac;
-  --series-4: #b79aef;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #a387e6;
+  --series-5: #895709;
+  --series-6: #93398e;
+  --series-7: #d95c9a;
   --call: #9da69d;
   --critical: #ff8d84;
   --good: #82d493;
@@ -60,6 +66,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 212px), 1fr));
   gap: 12px;
+  margin-bottom: 18px;
 }
 
 .benchmark-report .tile { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }

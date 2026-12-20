@@ -61,9 +61,9 @@ class PublishedPages(unittest.TestCase):
         for html in (pt, en):
             for chart in re.findall(r'<svg class="(?:chart|diagram)".*?</svg>', html, re.S):
                 ET.fromstring(chart)  # every chart and the diagram are well-formed XML
-            self.assertEqual(html.count('data-tip="'), 192)
-        self.assertIn("210,7 req/s", pt)
-        self.assertIn("210.7 req/s", en)
+            self.assertEqual(html.count('data-tip="'), 400)
+        self.assertIn("212,4 req/s", pt)
+        self.assertIn("212.4 req/s", en)
 
 
 if __name__ == "__main__":
