@@ -188,7 +188,7 @@
 
     <section id="evidence">
       <h2><span class="num">07</span>Performance evidence</h2>
-      <p>The orchestration layer should cost little next to the model. To check, the same workflow (two classifications in parallel, then a join) was implemented in MHL 3.9.0, LangGraph 1.2.25, Microsoft Agent Framework 1.29.0 (in its common build and compiled to native code, AOT) and plain Python, with no framework. All five ran on the same fresh AWS instances in São Paulo on December 19, 2026, against a local gateway that simulates a model with a fixed 300 ms delay.</p>
+      <p>The orchestration layer should cost little next to the model. To check, the same workflow (two classifications in parallel, then a join) was implemented in MHL 3.9.0, LangGraph 1.2.25, Microsoft Agent Framework 1.29.0 (in two builds: published with ReadyToRun, and compiled to native code with AOT) and plain Python, with no framework. All five ran on the same fresh AWS instances in São Paulo on December 19, 2026, against a local gateway that simulates a model with a fixed 300 ms delay.</p>
       <div class="stats" style="margin-bottom:20px">
         <div class="stat"><b>19×</b><span>orchestration time, LangGraph ÷ MHL, x86 median (21× on Graviton)</span></div>
         <div class="stat"><b>16×</b><span>CPU time per run, LangGraph ÷ MHL, on x86 (18× on Graviton)</span></div>

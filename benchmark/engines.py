@@ -218,7 +218,7 @@ class PurePython(PythonEngine):
 
 class AgentFramework(Engine):
     """Two .NET programs, published once per source digest into .build/ before anything is measured.
-    This is the usual publish mode, the JIT with ReadyToRun code for the startup."""
+    This one uses ReadyToRun, an opt-in: the JIT stays, with precompiled code for the startup."""
     key, label, color = "agent-framework", "Agent Framework", "var(--series-6, #a13b85)"
     source = "agent_framework/Classify.cs"
     cold = Variant("agent-framework", "agent-framework", "Agent Framework")
