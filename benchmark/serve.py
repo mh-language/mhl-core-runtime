@@ -164,7 +164,7 @@ class Server:
         # on the work dir, where the cold runs keep their state (Agent Framework's server does the
         # same). The Python servers keep their SQLite checkpoints in their working directory, on
         # the same disk.
-        env = {**ctx.env, "BENCH_FAULT": "none", "BENCH_NODE_CACHE": "0", "TMPDIR": str(tmp),
+        env = {**ctx.env, **ENGINES[engine].environment(), "BENCH_FAULT": "none", "BENCH_NODE_CACHE": "0", "TMPDIR": str(tmp),
                "PYTHONPATH": str(WORKFLOWS)}
         self.log_path = base / "server.log"
         self.log = self.log_path.open("wb")
@@ -314,13 +314,14 @@ class Sampler(Thread):
 
 # --- one request ---------------------------------------------------------------------------
 
-def cold_request(ctx, command: list[str], cgroup: Path | None, work_dir) -> tuple[dict, float]:
+def cold_request(ctx, engine: str, command: list[str], cgroup: Path | None, work_dir) -> tuple[dict, float]:
     """One `mhl run` in a fresh directory: (the workflow's variables, its CPU time by wait4)."""
     with TemporaryDirectory(prefix="mhl-bench-", dir=work_dir) as cwd:
         log = Path(cwd) / "stderr.log"
         with log.open("wb") as stderr:
             proc = subprocess.Popen(ctx.launch.prefix(cgroup) + command, cwd=cwd,
-                                    env={**ctx.env, "BENCH_FAULT": "none", "BENCH_NODE_CACHE": "0"},
+                                    env={**ctx.env, **ENGINES[engine].environment(), "BENCH_FAULT": "none",
+                                         "BENCH_NODE_CACHE": "0"},
                                     stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=stderr, start_new_session=True)
             timer = Timer(REQUEST_TIMEOUT_S, kill_group, (proc.pid,))
@@ -416,7 +417,8 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
                         if client:
                             values = client.classify(arguments)
                         else:
-                            values, cpu = cold_request(ctx, ctx.command(job, arguments), cgroup, args.work_dir)
+                            values, cpu = cold_request(ctx, job.variant.engine, ctx.command(job, arguments),
+                                                       cgroup, args.work_dir)
                     except RequestError as failure:
                         error = str(failure)
                     end = perf_counter()

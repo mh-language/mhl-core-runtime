@@ -1,0 +1,3 @@
+# O motor crewai, no ambiente .venv-crewai: o CrewAI exige mcp<2, e os outros servidores Python usam o mcp 2.
+crewai==1.15.54
+uvicorn==0.56.0

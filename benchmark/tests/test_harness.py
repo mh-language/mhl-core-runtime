@@ -179,12 +179,23 @@ class Engines(unittest.TestCase):
 
     def test_the_call_budget_follows_the_engines(self):
         self.assertEqual(benchmark.parse_args(["--quality-cases", "10"]).max_calls, 40)
-        self.assertEqual(benchmark.parse_args(["--quality-cases", "10", "--engines", "all"]).max_calls, 100)
+        self.assertEqual(benchmark.parse_args(["--quality-cases", "10", "--engines", "all"]).max_calls, 120)
 
     def test_the_aws_scripts_know_every_engine(self):
         run = (benchmark.ROOT / "aws" / "run.sh").read_text(encoding="utf-8")
         self.assertIn(f'echo "{" ".join(engines.ENGINES)}"', run)
         self.assertIn(" | ".join(key for key in engines.ENGINES if key != engines.REFERENCE), run)
+
+    def test_crewai_has_its_own_python_and_home_and_sends_nothing(self):
+        crewai, others = engines.ENGINES["crewai"], [e for e in engines.ENGINES.values() if e.key != "crewai"]
+        self.assertTrue(all(engine.environment() == {} for engine in others))
+        env = crewai.environment()
+        self.assertEqual((env["CREWAI_DISABLE_TELEMETRY"], env["OTEL_SDK_DISABLED"], env["CREWAI_TRACING_ENABLED"]),
+                         ("true", "true", "false"))
+        self.assertTrue(Path(env["HOME"]).is_relative_to(engines.BUILD))
+        self.assertIn(".venv-crewai", crewai.server(benchmark.argparse.Namespace(
+            args=benchmark.parse_args([])), Path("."), 1)[0])
+        self.assertEqual(engines.ENGINES["langgraph"].python, sys.executable)
 
     def test_a_build_is_identified_by_its_sources(self):
         jit, aot = engines.ENGINES["agent-framework"], engines.ENGINES["agent-framework-aot"]

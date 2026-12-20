@@ -16,6 +16,7 @@ As quatro primeiras suítes usam um modelo simulado com latência fixa. Elas rod
 | --- | --- | --- |
 | `mhl` | O MHL, a referência: sempre roda, e o relatório compara os outros com ele. | o binário `mhl` |
 | `langgraph` | LangGraph com checkpoints em SQLite. | o ambiente virtual abaixo |
+| `crewai` | CrewAI Flows, a API de orquestração do CrewAI, com os checkpoints dele em JSON. | um ambiente virtual próprio, `.venv-crewai` |
 | `python` | O mesmo workflow à mão, só com a biblioteca padrão e SQLite. Não é um concorrente, é o piso do lado Python: a distância até o LangGraph é o custo do framework. | o mesmo ambiente virtual |
 | `agent-framework` | Microsoft Agent Framework para .NET, publicado self-contained com ReadyToRun. | o SDK do .NET 11.0.100 |
 | `agent-framework-aot` | O mesmo código compilado para nativo (NativeAOT). | o mesmo SDK e um linker C (no macOS, as Command Line Tools; no Linux, o clang) |
@@ -31,10 +32,17 @@ uv venv --python 3.13.9 --managed-python .venv
 uv pip sync --python .venv/bin/python --require-hashes --only-binary :all: --compile-bytecode requirements.lock
 ```
 
+O motor `crewai` precisa de um segundo ambiente, com o mesmo Python, porque o CrewAI exige `mcp<2` e o resto do harness usa o `mcp` 2:
+
+```sh
+uv venv --python 3.13.9 --managed-python .venv-crewai
+uv pip sync --python .venv-crewai/bin/python --require-hashes --only-binary :all: --compile-bytecode requirements-crewai.lock
+```
+
 ```sh
 .venv/bin/python benchmark.py                  # overhead, scaling, resume e concurrency: ~5 min, sem chave
 .venv/bin/python benchmark.py --suites all     # inclui quality: precisa de credenciais da AWS com acesso ao Bedrock
-.venv/bin/python benchmark.py --engines all    # os cinco motores, nas suítes simuladas: ~20 min
+.venv/bin/python benchmark.py --engines all    # os seis motores, nas suítes simuladas: ~20 min
 .venv/bin/python benchmark.py --open           # abre o relatório no navegador ao final
 ```
 
@@ -73,7 +81,7 @@ Para rodar numa máquina limpa da AWS (x86 e Graviton), veja [`aws/README.md`](a
 | `--concurrency-reps` | 2 | Repetições de cada nível, cada uma com um servidor novo. |
 | `--concurrency-window` | 10 | Segundos medidos em cada nível. |
 | `--concurrency-warmup` | 3 | Segundos descartados no começo de cada nível, antes da janela. |
-| `--langgraph-workers` | as CPUs de `--cpus-workload` (sem elas, todas) | Processos do uvicorn no servidor MCP do LangGraph e no do Python puro. |
+| `--langgraph-workers` | as CPUs de `--cpus-workload` (sem elas, todas) | Processos do uvicorn nos servidores MCP em Python: o do LangGraph, o do CrewAI e o do Python puro. |
 | `--quality-cases` | 40 | Frases do MASSIVE na suíte `quality`. |
 | `--max-calls` | 2 × motores × casos | Teto de chamadas à API do modelo. |
 | `--model` | `claude-haiku-5-5` | Modelo da suíte `quality`: `claude-haiku-5-5` pelo Amazon Bedrock, ou `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` pela API do Gemini (com `GEMINI_API_KEY`). |
@@ -109,19 +117,20 @@ A **orquestração** é o tempo de parede menos a espera pelo modelo.
 
 **Ordem.** Cada execução roda em um processo novo e em um diretório temporário novo. As execuções formam blocos: cada bloco é um caso (ou uma célula de `scaling`) e uma repetição, com uma execução de cada variante. A ordem das variantes dentro de cada bloco e a ordem dos blocos são sorteadas com `--order-seed`, por suíte, e as suítes rodam uma depois da outra. Assim, nem a posição dentro do bloco nem uma deriva da máquina ao longo do tempo se alinham com um orquestrador. Cada linha de `results.jsonl` traz `seq` e `started_s`, para verificar deriva, e o manifest traz a carga da máquina no começo de cada suíte. As execuções de aquecimento, que cobrem a classificação e as cadeias, são descartadas.
 
-Todos os orquestradores gravam checkpoints, com a mesma garantia: sobrevivem à queda do processo, não à do sistema operacional. O MHL grava um por passo num arquivo e o renomeia, sem fsync, que é o padrão dele. O LangGraph grava em SQLite em WAL com `durability="sync"` e `synchronous=NORMAL` (`workflows/checkpoint_db.py`), que também não faz fsync a cada commit. O padrão do SQLite (`FULL`) faz fsync a cada commit: num disco de rede, como o EBS, isso custa cerca de 5 ms por passo e dominaria a medida. `--langgraph-sync full` mede essa variante. As rodadas anteriores a essa opção usaram o padrão `FULL`. O Python puro usa o mesmo SQLite, com uma escrita por passo. O Agent Framework grava um JSON por superstep (`FileSystemJsonCheckpointStore`), também sem fsync.
+Todos os orquestradores gravam checkpoints, com a mesma garantia: sobrevivem à queda do processo, não à do sistema operacional. O MHL grava um por passo num arquivo e o renomeia, sem fsync, que é o padrão dele. O LangGraph grava em SQLite em WAL com `durability="sync"` e `synchronous=NORMAL` (`workflows/checkpoint_db.py`), que também não faz fsync a cada commit. O padrão do SQLite (`FULL`) faz fsync a cada commit: num disco de rede, como o EBS, isso custa cerca de 5 ms por passo e dominaria a medida. `--langgraph-sync full` mede essa variante. As rodadas anteriores a essa opção usaram o padrão `FULL`. O Python puro usa o mesmo SQLite, com uma escrita por passo. O Agent Framework grava um JSON por superstep (`FileSystemJsonCheckpointStore`), também sem fsync. O CrewAI grava um JSON por método concluído (`CheckpointConfig`), num arquivo temporário que ele renomeia, sem fsync.
 
 **Concorrência (`serve.py`).** A suíte `concurrency` mede cada orquestrador em dois modos de implantação, com os mesmos workflows das outras suítes. Cada nível N roda uma vez por variante e repetição, todas na mesma ordem embaralhada dos outros blocos:
 
 - **MHL servidor MCP**: um `mhl serve mcp --http` novo por nível, sem `--state-dir` (sessões em memória), num cgroup próprio e nas CPUs dos orquestradores. N clientes, cada um com uma conexão HTTP persistente e uma sessão MCP (`initialize`), chamam a ferramenta `Classify` com `tools/call` síncrono, cada um assim que a chamada anterior responde (laço fechado). O servidor inicia o processo da extensão uma vez e todas as execuções o compartilham. Ele roda cada execução num diretório temporário; `TMPDIR` põe esse diretório no `--work-dir`, onde as outras suítes guardam o estado.
 - **LangGraph servidor MCP**: o LangGraph não traz um servidor MCP, então o benchmark tem o seu, `workflows/classify_langgraph_mcp.py`. Ele põe o mesmo grafo e o mesmo checkpointer SQLite de `classify_langgraph.py` atrás do SDK oficial do MCP para Python (`mcp`), sem sessão (`stateless_http`) e com respostas JSON, e roda sob o uvicorn com `--langgraph-workers` processos, um por CPU dos orquestradores: um processo Python executa código Python numa CPU por vez (GIL), e o `mhl serve` usa todas essas CPUs. Cada processo grava num arquivo SQLite próprio e roda cada execução numa thread, até 256 (o padrão do SDK é 40, pouco para N = 64). Sobe no mesmo tipo de cgroup e nas mesmas CPUs que o do MHL.
 - **Python puro servidor MCP**: `workflows/classify_python_mcp.py`, igual ao do LangGraph, sem o grafo.
+- **CrewAI servidor MCP**: `workflows/classify_crewai_mcp.py`, igual ao do LangGraph, com um Flow novo por requisição no lugar do grafo e a versão 1 do SDK do MCP. Cada requisição tem um diretório de checkpoints próprio, como no MHL.
 - **Agent Framework servidor MCP**: `workflows/agent_framework/server`, com o SDK oficial do MCP para C# (`ModelContextProtocol.AspNetCore`) no Kestrel. É um processo só, que usa todas as CPUs, e responde por SSE, o padrão desse SDK. Cada requisição tem um diretório de checkpoints próprio, porque o `FileSystemJsonCheckpointStore` trava o índice do diretório.
 - **Processos frios**: N clientes, cada um rodando o comando do motor (`mhl run --no-cache`, `python classify_langgraph.py`…) de novo assim que o anterior termina, cada execução num processo e num diretório novos, como nas outras suítes. Todos os processos do nível rodam num mesmo cgroup, então o pico de memória é o que as N execuções ocupam juntas.
 
 Cada nível começa com `--concurrency-warmup` segundos descartados e mede `--concurrency-window` segundos. A **vazão** conta as requisições concluídas dentro da janela, e a **latência** usa as que começaram dentro dela, todas esperadas até o fim. Cada requisição manda prompts próprios, marcados com o número dela, para o gateway saber a que requisição cada chamada ao modelo pertence. A **orquestração** de uma requisição é a latência dela menos a união das suas chamadas ao modelo. A **memória** é o `memory.peak` do cgroup do nível, com o cache de página dos arquivos gravados, e a mediana da memória anônima na janela, sem esse cache. Sem cgroup (macOS), é a maior soma de RSS amostrada com `ps` a cada 0,2 s, que conta mais de uma vez as páginas compartilhadas. A **CPU por requisição** é a CPU do cgroup durante a janela dividida pelas requisições concluídas. Clientes e gateway rodam no harness, na CPU dele, e cada linha registra a fração dessa CPU que usaram (`harness_cpu`): perto de 100%, parte da latência vem do próprio cliente.
 
-**Workloads.** `workflows/classify.mh` e `workflows/classify_langgraph.py` classificam o domínio e a intenção de uma frase com dois agentes em paralelo e depois executam um passo final. A suíte `scaling` gera cadeias de K passos sequenciais. No MHL, elas ficam em `runs/<rodada>/workflows/chain-*.mh`. Nos outros motores, o programa monta a cadeia (`workflows/chain_langgraph.py`, `chain_python.py`, `agent_framework/Chain.cs`). Há dois tipos de passo: um só atualiza o estado, o outro faz uma chamada ao modelo.
+**Workloads.** `workflows/classify.mh` e `workflows/classify_langgraph.py` classificam o domínio e a intenção de uma frase com dois agentes em paralelo e depois executam um passo final. A suíte `scaling` gera cadeias de K passos sequenciais. No MHL, elas ficam em `runs/<rodada>/workflows/chain-*.mh`. Nos outros motores, o programa monta a cadeia (`workflows/chain_langgraph.py`, `chain_crewai.py`, `chain_python.py`, `agent_framework/Chain.cs`). Há dois tipos de passo: um só atualiza o estado, o outro faz uma chamada ao modelo.
 
 **Falhas injetadas.** A suíte `resume` injeta a falha em três pontos:
 
@@ -130,6 +139,13 @@ Cada nível começa com `--concurrency-warmup` segundos descartados e mede `--co
 - `done`: o passo final falha depois das duas classificações.
 
 A retomada roda em um processo novo, a partir do estado salvo. Uma chamada é contada como repetida quando a retomada refaz uma chamada que o processo anterior já tinha respondido. Além de cada motor, a suíte roda duas variantes com cache. Com os motores padrão são quatro: MHL com `--no-cache`, MHL com o cache de agente em disco, LangGraph, e LangGraph com o cache de nó (`CachePolicy` com `SqliteCache`, chaveado pelo modelo e pelo prompt, como o cache de agente do MHL).
+
+**CrewAI.** O programa usa um Flow, a API de orquestração do CrewAI, e não um Crew, em que agentes decidem os passos: é o equivalente direto dos outros motores. As escolhas, na versão 1.15.54:
+
+- O checkpoint é o `CheckpointConfig`, com os padrões. Ele grava o estado, os métodos concluídos e o registro de eventos da execução, e por isso cada arquivo cresce com o número de passos. O `@persist` guarda só o estado: ao retomar, o Flow começa do início.
+- A telemetria e o tracing são desligados (`CREWAI_DISABLE_TELEMETRY`, `OTEL_SDK_DISABLED`, `CREWAI_TRACING_ENABLED`), para nada sair da máquina. Os painéis de progresso no terminal, ligados por padrão nos Flows, também: eles custariam tempo. É a comparação favorável ao CrewAI.
+- A memória que todo Flow cria sozinho fica ligada, o padrão documentado. Este workflow não a usa, mas carregar o banco vetorial dela (LanceDB) entra na partida. Não há opção pública para desligá-la. O atributo interno `_skip_auto_memory` baixou a orquestração de 1.061 para 642 ms e a memória de 243 para 166 MB (medianas de 20 execuções alternadas, num Mac com M4).
+- Ele cria uma chave e pastas na pasta pessoal do usuário. O harness dá a ele uma só dele, `.build/crewai-home`, mantida entre as execuções, como a de um usuário real.
 
 **Agent Framework.** Três escolhas do programa vêm do framework, na versão 1.29.0:
 
@@ -149,7 +165,7 @@ O programa é medido em dois modos de publicação porque eles dão resultados m
 
 - As suítes `overhead`, `scaling`, `resume` e `quality` usam processos frios, como em `mhl run` ou em um job agendado. Um servidor de longa duração paga a partida uma vez só, como `mhl serve` ou o LangGraph dentro de uma API. Nesse cenário, desconte a linha **Partida**.
 - O servidor MCP do LangGraph da suíte `concurrency` foi escrito para o benchmark: é uma implantação possível, não a do produto. A LangGraph Platform e o `langgraph dev` não foram medidos. Compare servidor com servidor e processo frio com processo frio. A suíte é um laço fechado: a vazão é a que N clientes alcançam esperando cada resposta, não a vazão máxima sob chegada aberta.
-- O lado LangGraph chama o modelo com `urllib`, sem o ChatModel do LangChain, que acrescentaria importações e camadas. É a comparação conservadora: o LangGraph idiomático custaria mais. Pelo mesmo critério, o Python puro usa `urllib`, e o Agent Framework, `HttpClient`, sem um `AIAgent`. O MHL usa o pacote oficial `mhl.model.google`, que roda o SDK genai em um processo de extensão.
+- O lado LangGraph chama o modelo com `urllib`, sem o ChatModel do LangChain, que acrescentaria importações e camadas. É a comparação conservadora: o LangGraph idiomático custaria mais. Pelo mesmo critério, o CrewAI e o Python puro usam `urllib`, sem o `LLM` do CrewAI, e o Agent Framework, `HttpClient`, sem um `AIAgent`. O MHL usa o pacote oficial `mhl.model.google`, que roda o SDK genai em um processo de extensão.
 - O gateway padroniza a requisição. Sem ele, o `mhl.model.google` enviaria o schema como instrução de sistema, e não como `responseJsonSchema`.
 - A memória só é comparável entre rodadas que usaram o mesmo método (`config.memory_method`). A do macOS é a do maior processo.
 - Na queda por SIGKILL, o MHL refaz o grupo paralelo inteiro, a menos que o cache de agente esteja ligado: o progresso de um grupo só é gravado quando a execução para de forma ordenada. O LangGraph grava a escrita de cada nó ao terminar e não refaz o ramo concluído. O Agent Framework também perde o ramo concluído, porque só grava ao fim do superstep.
@@ -173,6 +189,7 @@ O programa é medido em dois modos de publicação porque eles dão resultados m
 | `site_concurrency.py` | O relatório de concorrência do site (`docs/site/benchmark-concurrency.html` e `-en.html`), feito só com as rodadas publicadas em `docs/site/benchmarks/`; o cabeçalho e o rodapé vêm de `benchmark.html`. |
 | `workflows/` | Os workflows comparados. O Agent Framework fica em `workflows/agent_framework/`, com um projeto para o processo frio e outro para o servidor. |
 | `dependencies.txt`, `requirements.lock` | As versões fixadas e o lock com os hashes, gerado por `uv pip compile dependencies.txt --universal --generate-hashes --python-version 3.13 --only-binary :all: --no-header -o requirements.lock`. |
+| `dependencies-crewai.txt`, `requirements-crewai.lock` | O mesmo para o ambiente do CrewAI. |
 | `tests/` | Testes de unidade do harness: `.venv/bin/python -m unittest discover -s tests`. |
 | `aws/` | Scripts para rodar numa instância EC2 descartável. |
 

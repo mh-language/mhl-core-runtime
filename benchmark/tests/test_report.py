@@ -289,7 +289,7 @@ class SeveralEngines(unittest.TestCase):
             for chart in re.findall(r"<svg[\s\S]*?</svg>", page):
                 ET.fromstring(chart)
             self.assertIn("Microsoft.Agents.AI.Workflows 1.29.0", page)
-        self.assertIn("<h1>MHL × LangGraph × Plain Python × Agent Framework × Agent Framework AOT</h1>", page)
+        self.assertIn("<h1>MHL × LangGraph × CrewAI × Plain Python × Agent Framework × Agent Framework AOT</h1>", page)
         self.assertNotIn("Python puro", page.split('<section id="codigo">')[0])  # only its source, in Portuguese
 
     def test_findings_compare_each_engine_with_mhl_in_both_directions(self):

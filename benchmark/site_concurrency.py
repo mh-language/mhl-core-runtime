@@ -30,7 +30,10 @@ CHROME = {"pt": "benchmark.html", "en": "benchmark-en.html"}
 HTML_LANG = {"pt": "pt-BR", "en": "en"}
 SITE_URL = "https://mh-language.github.io/mhl-core-runtime/"
 REPO = "https://github.com/mh-language/mhl-core-runtime"
-COLD, SERVERS = report.COLD, report.SERVERS  # one variant per engine, a new process per request or a server
+# The engines the page's prose is about, like site_benchmark.ENGINES: one variant each for a new process per
+# request and for a server. An engine added to the registry enters here together with its text.
+COLD = ("mhl", "langgraph", "python", "agent-framework", "agent-framework-aot")
+SERVERS = tuple(f"{key}-serve" for key in COLD)
 KEYS = (*SERVERS, *COLD)
 ENGINE = dict(zip(KEYS, (*COLD, *COLD)))  # a variant's engine, which is also its cold variant's key
 COLOR = report.COLOR

@@ -1,6 +1,7 @@
 # Local only: the downloaded dataset, environments, caches and run outputs.
 /massive-*.tar.gz*
 /.venv/
+/.venv-crewai/
 /.mhl/
 /.mhl-cache/
 /.build/

@@ -19,7 +19,7 @@ Opções:
   --smoke                rodada curta: overhead, scaling, resume e concurrency com poucas repetições
   --suites S             all, offline ou lista de overhead,scaling,resume,concurrency,quality
                          (padrão: all na x86_64, offline na arm64; offline no --smoke)
-  --engines E            all ou lista de mhl,langgraph,python,agent-framework,agent-framework-aot
+  --engines E            all ou lista de mhl,langgraph,crewai,python,agent-framework,agent-framework-aot
                          (padrão mhl,langgraph)
   --instance-type T      c7i.2xlarge|c7i.4xlarge (x86_64), c7g.2xlarge|c7g.4xlarge (arm64)
   --max-minutes N        watchdog: a instância se desliga N min depois do boot (padrão 180, teto 360)
@@ -162,11 +162,11 @@ valid_suites() {
 # Os motores de engines.py; o mhl sempre roda.
 engine_list() {
   local IFS=, e list=mhl
-  if [ "$ENGINES" = all ]; then echo "mhl langgraph python agent-framework agent-framework-aot"; return 0; fi
+  if [ "$ENGINES" = all ]; then echo "mhl langgraph crewai python agent-framework agent-framework-aot"; return 0; fi
   for e in $ENGINES; do
     case $e in
       mhl) ;;
-      langgraph | python | agent-framework | agent-framework-aot) list="$list $e" ;;
+      langgraph | crewai | python | agent-framework | agent-framework-aot) list="$list $e" ;;
       *) return 1 ;;
     esac
   done

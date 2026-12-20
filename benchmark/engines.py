@@ -70,6 +70,10 @@ class Engine:
         """The MCP server on 127.0.0.1:port, started in base: POST /mcp, the Classify tool, GET /readyz."""
         raise NotImplementedError
 
+    def environment(self) -> dict[str, str]:
+        """Variables only this engine's processes get, on top of the harness's own."""
+        return {}
+
     def versions(self, args) -> dict[str, str | None]:
         """What the manifest records under environment.engines."""
         return {}
@@ -166,10 +170,12 @@ class Mhl(Engine):
         return {"mhl": mhl_version(args.mhl)}
 
 
-# --- Python: LangGraph and no framework at all ------------------------------------------------
+# --- Python: LangGraph, CrewAI and no framework at all ------------------------------------------------
 
 class PythonEngine(Engine):
-    """Scripts run by the harness's own interpreter, served over MCP by the official SDK under uvicorn."""
+    """Scripts run by the harness's own interpreter (unless python names another), served over MCP by the
+    official SDK under uvicorn."""
+    python = sys.executable
     suffix = ""  # workflows/classify_<suffix>.py, chain_<suffix>.py and classify_<suffix>_mcp.py
     requires: tuple[str, ...] = ()
 
@@ -181,12 +187,12 @@ class PythonEngine(Engine):
 
     def command(self, ctx, job, inputs):
         if job.workload == "classify":
-            return [sys.executable, str(WORKFLOWS / f"classify_{self.suffix}.py"), json.dumps(inputs)]
-        return [sys.executable, str(WORKFLOWS / f"chain_{self.suffix}.py"), str(job.steps), job.kind,
+            return [self.python, str(WORKFLOWS / f"classify_{self.suffix}.py"), json.dumps(inputs)]
+        return [self.python, str(WORKFLOWS / f"chain_{self.suffix}.py"), str(job.steps), job.kind,
                 json.dumps(inputs)]
 
     def server(self, ctx, base, port):
-        return [sys.executable, "-m", "uvicorn", f"classify_{self.suffix}_mcp:app", "--app-dir", str(WORKFLOWS),
+        return [self.python, "-m", "uvicorn", f"classify_{self.suffix}_mcp:app", "--app-dir", str(WORKFLOWS),
                 "--host", "127.0.0.1", "--port", str(port), "--workers", str(ctx.args.langgraph_workers),
                 "--no-access-log", "--log-level", "warning"]
 
@@ -212,6 +218,39 @@ class PurePython(PythonEngine):
 
     def versions(self, args):
         return {"python": platform.python_version(), **{name: package_version(name) for name in ("mcp", "uvicorn")}}
+
+
+class CrewAI(PythonEngine):
+    """CrewAI Flows, its workflow API (a Flow, not a Crew of agents). It has an environment of its own,
+    .venv-crewai: it requires mcp<2, and the other Python servers use 2."""
+    key, label, color, source = "crewai", "CrewAI", "var(--series-8, #00a3a3)", "classify_crewai.py"
+    suffix, requires = "crewai", ("crewai", "mcp", "uvicorn")
+    cold = Variant("crewai", "crewai", "CrewAI")
+    served = Variant("crewai-serve", "crewai", "CrewAI servidor MCP")
+    python = str(ROOT / ".venv-crewai" / "bin" / "python")
+    home = BUILD / "crewai-home"
+
+    def prepare(self, args) -> None:
+        if not all(self.versions(args).values()):
+            sys.exit(f"{self.label}: o ambiente .venv-crewai não existe ou está incompleto (veja README.md)")
+        # The same CPython as the other Python engines, or the comparison would include the interpreter.
+        version = output_of([self.python, "-c", "import sys; print(sys.version)"])
+        if version != sys.version:
+            sys.exit(f"{self.label}: .venv-crewai usa outro Python ({version}); o harness roda em {sys.version}")
+        self.home.mkdir(parents=True, exist_ok=True)
+
+    def environment(self):
+        # Nothing leaves the machine: CrewAI sends telemetry by default. It also writes a key and folders
+        # named after the working directory under the user's home: it gets a home of its own, kept between
+        # runs like a real user's, and one storage folder, since every run has a fresh working directory.
+        return {"CREWAI_DISABLE_TELEMETRY": "true", "OTEL_SDK_DISABLED": "true", "CREWAI_TRACING_ENABLED": "false",
+                "CREWAI_DISABLE_VERSION_CHECK": "true", "CREWAI_STORAGE_DIR": str(self.home / "storage"), "HOME": str(self.home)}
+
+    def versions(self, args):
+        code = ("import importlib.metadata as m, json\n"
+                "have = {d.metadata['Name']: d.version for d in m.distributions()}\n"
+                f"print(json.dumps({{name: have.get(name) for name in {self.requires!r}}}))")
+        return json.loads(output_of([self.python, "-c", code]) or "null") or dict.fromkeys(self.requires)
 
 
 # --- Microsoft Agent Framework (.NET) -----------------------------------------------------------
@@ -308,8 +347,8 @@ class AgentFrameworkAot(AgentFramework):
 # --- the registry -------------------------------------------------------------------------------
 
 REFERENCE = "mhl"
-ENGINES: dict[str, Engine] = {engine.key: engine for engine in (Mhl(), LangGraph(), PurePython(), AgentFramework(),
-                                                          AgentFrameworkAot())}
+ENGINES: dict[str, Engine] = {engine.key: engine for engine in (Mhl(), LangGraph(), CrewAI(), PurePython(),
+                                                          AgentFramework(), AgentFrameworkAot())}
 DEFAULT_ENGINES = ("mhl", "langgraph")
 VARIANTS = {variant.key: variant for engine in ENGINES.values() for variant in engine.variants}
 

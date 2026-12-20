@@ -260,7 +260,8 @@ def execute(ctx: Context, job: Job) -> dict:
                                           accept_any=job.workload == "chain"))
     exchange.fault = job.fault
     command = ctx.command(job, inputs)
-    env = {**ctx.env, "BENCH_NODE_CACHE": "1" if job.variant.agent_cache else "0"}
+    env = {**ctx.env, **ENGINES[job.variant.engine].environment(),
+           "BENCH_NODE_CACHE": "1" if job.variant.agent_cache else "0"}
     row = {"suite": job.suite, "variant": job.variant.key, "engine": job.variant.engine,
            "workload": job.workload, "backend": job.backend, "latency_ms": job.latency_ms,
            "case_id": job.case["id"] if job.case else None, "fault": job.fault,
@@ -646,8 +647,8 @@ def parse_args(argv=None):
     parser.add_argument("--concurrency-warmup", type=float, default=3,
                         help="concurrency: segundos descartados no início de cada nível")
     parser.add_argument("--langgraph-workers", type=int,
-                        help="concurrency: processos do uvicorn nos servidores MCP em Python, o do LangGraph e o "
-                             "do Python puro (padrão: as CPUs dos orquestradores, as que o mhl serve usa)")
+                        help="concurrency: processos do uvicorn nos servidores MCP em Python, os do LangGraph, do "
+                             "CrewAI e do Python puro (padrão: as CPUs dos orquestradores, as que o mhl serve usa)")
     parser.add_argument("--quality-cases", type=int, default=40, help="quality: frases do MASSIVE")
     parser.add_argument("--max-calls", type=int, default=0,
                         help="quality: teto de chamadas à API do modelo (0 = 4 × quality-cases)")

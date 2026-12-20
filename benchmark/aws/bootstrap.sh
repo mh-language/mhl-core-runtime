@@ -82,6 +82,13 @@ wants_dotnet() {
   esac
 }
 
+wants_crewai() {
+  case ",${BENCH_ENGINES:-}," in
+    *,all,* | *,crewai,*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 check_sha() { # check_sha <arquivo> <sha256 esperado>
   local actual
   actual=$(sha256_of "$1")
@@ -293,6 +300,12 @@ install_python() {
     */"$PY_KEY") ;;
     *) die "o venv usa $base, não $PY_KEY" ;;
   esac
+  # O CrewAI exige mcp<2, e o resto do harness usa o mcp 2: um ambiente só para ele.
+  if wants_crewai; then
+    "$UV" venv --python "$PY_KEY" .venv-crewai
+    "$UV" pip sync --python .venv-crewai/bin/python --require-hashes --only-binary :all: \
+      --compile-bytecode requirements-crewai.lock
+  fi
   log "python: $(.venv/bin/python -VV)"
 }
 

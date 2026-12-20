@@ -718,6 +718,28 @@ MSG = {
         "and plain Python use SQLite in WAL mode with <code>synchronous={sync}</code>; LangGraph with "
         "<code>durability=\"sync\"</code>. Agent Framework writes one JSON per superstep "
         "(<code>FileSystemJsonCheckpointStore</code>), without fsync either."),
+    "m.engine.crewai_h": (
+        "<strong>CrewAI</strong> roda o workflow como um Flow, a API de orquestração dele, e não como um Crew de "
+        "agentes: dois métodos <code>@start</code> em paralelo e um <code>@listen(and_(…))</code>. O checkpoint é o "
+        "nativo (<code>CheckpointConfig</code>, com os padrões): um JSON por método concluído, gravado num arquivo "
+        "temporário e renomeado, sem fsync. O <code>@persist</code>, que guarda só o estado, não retomaria de onde "
+        "parou. A telemetria, o tracing e os painéis no terminal, ligados por padrão, foram desligados. A memória "
+        "que todo Flow cria sozinho ficou: este workflow não a usa, mas carregar o banco vetorial dela (LanceDB) "
+        "entra na partida, e a versão 1.15.54 não tem opção pública para desligá-la. Num teste à parte, num Mac com "
+        "M4, um atributo interno que a desliga baixou a orquestração de 1.061 para 642 ms. Ele usa o "
+        "mesmo interpretador dos outros motores em Python, num ambiente próprio, porque exige <code>mcp&lt;2</code>: "
+        "o servidor MCP é o do LangGraph com o Flow no lugar do grafo e a versão 1 do SDK.",
+        "<strong>CrewAI</strong> runs the workflow as a Flow, its orchestration API, not as a Crew of agents: two "
+        "<code>@start</code> methods in parallel and one <code>@listen(and_(…))</code>. Checkpoints are its own "
+        "(<code>CheckpointConfig</code> with its defaults): one JSON per finished method, written to a temporary "
+        "file and renamed, without fsync. <code>@persist</code>, which keeps only the state, would not resume where "
+        "the run stopped. Telemetry, tracing and the console panels, on by default, were turned off. The memory "
+        "every Flow creates on its own stayed: this workflow does not use it, but loading its vector database "
+        "(LanceDB) is part of the startup, and version 1.15.54 has no public option to turn it off. In a separate "
+        "test, on an M4 Mac, an internal attribute that turns it off took orchestration from 1,061 to 642 ms. It uses the "
+        "same interpreter as the other Python engines, in an environment of its own because it requires "
+        "<code>mcp&lt;2</code>: its MCP server is LangGraph's with the Flow in place of the graph and version 1 of "
+        "the SDK."),
     "m.engine.python_h": (
         "<strong>Python puro</strong> não é um concorrente, é o piso do lado Python: o mesmo workflow feito à mão, com "
         "threads e SQLite, o mesmo interpretador e a mesma chamada HTTP do LangGraph. A distância entre os dois é o "
@@ -2906,10 +2928,10 @@ def section_method(c: Ctx) -> str:
 CSS = """
 :root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink-2:#666;--grid:#e7e7e7;--axis:#c2c2c2;
 --border:rgba(11,11,11,.10);--series-1:#257de0;--series-2:#f47230;--series-3:#00b894;--series-4:#8a63d2;
---series-5:#4e5d04;--series-6:#a13b85;--series-7:#ef93bc;--track:#efefef;--call:#8a8a8a;--critical:#dc3c3d;--good:#0aac23;--wash:rgba(37,125,224,.07);--code:#f3f3f3}
+--series-5:#4e5d04;--series-6:#a13b85;--series-7:#ef93bc;--series-8:#00a3a3;--track:#efefef;--call:#8a8a8a;--critical:#dc3c3d;--good:#0aac23;--wash:rgba(37,125,224,.07);--code:#f3f3f3}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink-2:#9c9c9c;
 --grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);--series-1:#338ced;--series-2:#e76624;--series-3:#00a888;
---series-4:#a387e6;--series-5:#895709;--series-6:#93398e;--series-7:#d95c9a;--track:#2a2a2a;--call:#8c8c8c;--wash:rgba(51,140,237,.12);--code:#222}}
+--series-4:#a387e6;--series-5:#895709;--series-6:#93398e;--series-7:#d95c9a;--series-8:#14a3a3;--track:#2a2a2a;--call:#8c8c8c;--wash:rgba(51,140,237,.12);--code:#222}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1000px;margin:0 auto;padding:32px 24px 64px}

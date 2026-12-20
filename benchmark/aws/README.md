@@ -92,7 +92,7 @@ benchmark/aws/run.sh --arch both --engines all --suites offline --release v3.8.0
   --max-minutes 240 -- --concurrency-warmup 10
 ```
 
-Com os cinco motores, a concorrência passa a 120 níveis, cerca de 85 min, e a rodada inteira leva perto de 2 h por máquina. O aquecimento de 10 s dá tempo ao JIT do .NET. Faça antes o smoke com o mesmo `--engines` e a mesma release.
+Com cinco motores, a concorrência passou a 120 níveis, cerca de 85 min, e a rodada inteira levou perto de 2 h por máquina. Com os seis, são 144 níveis: conte cerca de 20% a mais. O aquecimento de 10 s dá tempo ao JIT do .NET. Faça antes o smoke com o mesmo `--engines` e a mesma release.
 
 ## Acompanhar
 
