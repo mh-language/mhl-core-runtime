@@ -1031,6 +1031,15 @@ MSG = {
         "latency minus the union of its calls. Throughput counts the requests that finished inside the window; "
         "latency, those that started inside it. CPU per request is the level's CPU during the window divided by "
         "the requests that finished."),
+    "m.concurrency.stretched_h": (
+        "A janela de um nível abre depois que cada cliente termina a primeira requisição e dura {asked} ou 3 vezes a "
+        "latência mediana delas, o que for maior, com a mesma regra para todos os motores. Os clientes começam "
+        "juntos, e uma CPU saturada conclui as execuções em levas: uma janela menor que uma leva não mediria a "
+        "vazão. A janela mais longa desta rodada teve {longest}.",
+        "A level's window opens once every client has finished its first request and lasts {asked} or 3 times their "
+        "median latency, whichever is longer, by the same rule for every engine. The clients start together, and a "
+        "saturated CPU finishes the runs in waves: a window shorter than a wave would not measure throughput. The "
+        "longest window of this run was {longest}."),
     "m.limit.cold.serve_h": ("As suítes <code>overhead</code>, <code>scaling</code>, <code>resume</code> e "
                              "<code>quality</code> usam processos frios, como em <code>mhl run</code> ou em um job "
                              "agendado. A suíte <code>concurrency</code> mede também o outro cenário, um servidor "
@@ -2826,6 +2835,10 @@ def method_items(c: Ctx) -> list[str]:
         items.append(c.h("m.drift_h"))
     if "concurrency" in suites:
         items.append(c.h("m.concurrency_h", workers=cfg.get("langgraph_workers", "—")))
+        asked = cfg.get("concurrency_window_s") or 0
+        longest = max((row.get("window_s") or 0 for row in a.suite("concurrency")), default=0)
+        if longest > asked:
+            items.append(c.h("m.concurrency.stretched_h", asked=f"{c.num(asked, 1)} s", longest=f"{c.num(longest, 1)} s"))
     if "quality" in suites:
         items.append(c.h("m.retries_h"))
     sync = (c.a.config.get("langgraph_sqlite_synchronous") or "FULL").upper()  # runs before the flag: FULL

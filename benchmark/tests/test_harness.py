@@ -144,6 +144,13 @@ class ConcurrencyPlan(unittest.TestCase):
             benchmark.parse_args(["--concurrency", "0,4"])
 
 
+class ConcurrencyWindow(unittest.TestCase):
+    def test_it_stretches_only_when_the_first_requests_are_slow(self):
+        self.assertEqual(serve.window_for(30, [0.3, 0.4, 0.5]), 30)
+        self.assertEqual(serve.window_for(30, [44, 45, 46]), 135)
+        self.assertEqual(serve.window_for(30, []), 30)
+
+
 class Engines(unittest.TestCase):
     def test_selection_follows_the_registry_and_always_has_the_reference(self):
         self.assertEqual(engines.parse_engines("langgraph"), ["mhl", "langgraph"])

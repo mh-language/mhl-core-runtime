@@ -17,7 +17,11 @@ One job is one concurrency level N, one variant and one repetition:
   fresh directory, as in the other suites. Every process of the level runs in one shared cgroup, so
   its memory peak is what the N concurrent runs hold together.
 
-A level has a warm-up of W seconds that is not measured, then a window of D seconds. Throughput
+A level has a warm-up of W seconds that is not measured, then a window of D seconds. Where the runs
+are slow both stretch, by one rule for every variant: the window opens once every client has finished
+its first request, and lasts at least WAVES times the median latency of those. The clients start
+together, so a saturated CPU finishes their runs in waves, and a window shorter than a wave would
+count none of it or all of it. Each row records the warm-up and the window it had. Throughput
 counts the requests that finished inside the window. The latency sample is every request that
 started inside it, each one waited for. Every request sends prompts of its own, tagged with its
 number, so the gateway knows which request each model call belongs to: a request's orchestration
@@ -37,7 +41,7 @@ import signal
 import socket
 import subprocess
 from tempfile import TemporaryDirectory
-from threading import Event, Thread, Timer
+from threading import Event, Semaphore, Thread, Timer
 from time import perf_counter, process_time, sleep
 
 from cgroups import Meter
@@ -49,10 +53,11 @@ from stats import median, union_length
 WORKFLOWS = Path(__file__).resolve().parent / "workflows"
 TOOL = "Classify"
 PROTOCOL = "2025-06-18"
-REQUEST_TIMEOUT_S = 90
+REQUEST_TIMEOUT_S = 180  # 64 cold runs of a slow engine on 3 CPUs take about a minute each
 READY_TIMEOUT_S = 30
 STOP_TIMEOUT_S = 10
 SAMPLE_EVERY_S = 0.2
+WAVES = 3
 
 
 class RequestError(Exception):
@@ -359,6 +364,11 @@ def wait_until(moment: float) -> None:
         sleep(min(left, 0.1))  # short steps: Ctrl-C stays responsive
 
 
+def window_for(window: float, first_latencies: list[float]) -> float:
+    """The level's window: the one asked for, or WAVES times the first requests' median latency."""
+    return max(window, WAVES * median(first_latencies)) if first_latencies else window
+
+
 # --- one level -----------------------------------------------------------------------------
 
 def run_level(ctx, job, cases: list[dict]) -> dict:
@@ -372,6 +382,7 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
     exchange = ctx.gateway.begin(Exchange(job.backend, job.latency_ms / 1000, {}))
     tag = f"{job.variant.key}-{n}-{job.rep}"
     records, numbers, stop = [], count(), Event()
+    firsts, settled = [], Semaphore(0)  # each client's first latency, and a release when it has finished
     server = cgroup = sampler = None
     with TemporaryDirectory(prefix="mhl-bench-conc-", dir=args.work_dir) as base:
         base = Path(base)
@@ -392,16 +403,17 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
                 usage = CgroupUsage(cgroup) if cgroup else PsUsage(os.getpid(), False)
 
             started = perf_counter()
-            t0 = started + args.concurrency_warmup
-            t1 = t0 + args.concurrency_window
+            t1 = float("inf")  # until the window's end is known
 
             def worker() -> None:
+                first = True
                 client = McpClient(server.port) if serving else None
                 if client:
                     try:
                         client.initialize()
                     except RequestError as error:
                         records.append(Record(-1, perf_counter(), perf_counter(), str(error), False))
+                        settled.release()
                         return
                 while not stop.is_set() and perf_counter() < t1:
                     number = next(numbers)
@@ -426,6 +438,10 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
                         exchange.answers.pop(text, None)
                     correct = error is None and all(values.get(t) == case[t] for t in massive.TASKS)
                     records.append(Record(number, start, end, error, correct, cpu))
+                    if first:
+                        first = False
+                        firsts.append(end - start)
+                        settled.release()
                 if client:
                     client.close()
 
@@ -434,7 +450,13 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
             threads = [Thread(target=worker, daemon=True) for _ in range(n)]
             for thread in threads:
                 thread.start()
-            wait_until(t0)
+            for _ in threads:
+                settled.acquire(timeout=REQUEST_TIMEOUT_S + 30)
+            wait_until(started + args.concurrency_warmup)
+            t0 = perf_counter()
+            window = window_for(args.concurrency_window, firsts)
+            t1 = t0 + window
+            row.update(warmup_s=round(t0 - started, 2), window_s=round(window, 2))
             cpu0, harness0 = usage.cpu_ms(), process_time()
             wait_until(t1)
             cpu1, harness1 = usage.cpu_ms(), process_time()
@@ -457,7 +479,6 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
             if cgroup:
                 Meter.remove(cgroup)
 
-    window = args.concurrency_window
     measured = [r for r in records if t0 <= r.start < t1]
     ok = [r for r in measured if r.error is None]
     completed = [r for r in records if r.error is None and t0 <= r.end <= t1]
