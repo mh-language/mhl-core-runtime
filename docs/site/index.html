@@ -731,24 +731,24 @@ eval RoutingQuality {
     <div class="section-head">
       <span class="eyebrow">Measured, with the caveats published</span>
       <h2>A thin runtime around the model</h2>
-      <p class="lead">The same two-agent workflow (parallel classification, then a join) was implemented in MHL 3.9.0, LangGraph 1.2.25, Microsoft Agent Framework 1.29.0 and plain Python, and measured on fresh AWS machines on December 19, 2026, with a simulated 300 ms model: one run at a time, and as MCP servers under up to 64 concurrent clients.</p>
+      <p class="lead">The same two-agent workflow (parallel classification, then a join) was implemented in MHL 3.9.0, LangGraph 1.2.25, CrewAI 1.15.54, Microsoft Agent Framework 1.29.0 and plain Python, and measured on fresh AWS machines on December 20, 2026, with a simulated 300 ms model: one run at a time, and as MCP servers under up to 64 concurrent clients.</p>
     </div>
     <h3>One run at a time, against LangGraph</h3>
     <div class="stats">
-      <div class="stat"><b>19×</b><span>less orchestration time per run on x86 (31.6 ms vs 598 ms, median; 21× on Graviton)</span></div>
-      <div class="stat"><b>16×</b><span>less CPU time per run on x86 (36.9 ms vs 592 ms; 18× on Graviton)</span></div>
-      <div class="stat"><b>5.2×</b><span>less peak memory (11.6 MB vs 59.8 MB on x86, model extension included)</span></div>
-      <div class="stat"><b>420 / 420</b><span>recoveries after injected faults completed correctly, all engines, on two machines</span></div>
+      <div class="stat"><b>19×</b><span>less orchestration time per run on x86 (30.7 ms vs 580 ms, median; 21× on Graviton)</span></div>
+      <div class="stat"><b>16×</b><span>less CPU time per run on x86 (36.4 ms vs 574 ms; 18× on Graviton)</span></div>
+      <div class="stat"><b>5.2×</b><span>less peak memory (11.5 MB vs 59.8 MB on x86, model extension included)</span></div>
+      <div class="stat"><b>480 / 480</b><span>recoveries after injected faults completed correctly, all engines, on two machines</span></div>
     </div>
-    <p style="margin-top:18px">Against the others, on x86: plain Python took 71.4 ms per run and Agent Framework 231 ms. Agent Framework compiled to native code (AOT) was faster than MHL, at 12.0 ms, and used less CPU and memory.</p>
+    <p style="margin-top:18px">Against the others, on x86: plain Python took 69.5 ms per run, Agent Framework 218 ms and CrewAI 1.83 s, 60 times MHL. Agent Framework compiled to native code (AOT) was faster than MHL, at 12.0 ms, and used less CPU and memory.</p>
     <h3 style="margin-top:28px">As MCP servers, 64 concurrent clients</h3>
     <div class="stats">
-      <div class="stat"><b>212 req/s</b><span>served by MHL's MCP server on x86, over 99% of the closed-loop ceiling. The five nearly tie: 210 to 211 for the others, 202 for LangGraph</span></div>
-      <div class="stat"><b>1.5 ms</b><span>of orchestration per request on x86, median, the lowest of the five (2.1 to 2.7 ms for the others, 12.0 ms for LangGraph)</span></div>
-      <div class="stat"><b>147 MB</b><span>peak server memory on x86 (LangGraph 445 MB, plain Python 229 MB; Agent Framework uses less: 126 MB, or 95 MB as AOT)</span></div>
-      <div class="stat"><b>79 req/s</b><span>with a new process per request on x86 (LangGraph 4.3, Agent Framework 12.6, plain Python 46.1; Agent Framework AOT 198)</span></div>
+      <div class="stat"><b>212 req/s</b><span>served by MHL's MCP server on x86, over 99% of the closed-loop ceiling. Plain Python and both Agent Frameworks nearly tie with it, at 210 to 211; LangGraph serves 186 and CrewAI 185</span></div>
+      <div class="stat"><b>1.5 ms</b><span>of orchestration per request on x86, median, the lowest of the six (2.3 to 2.4 ms for plain Python and both Agent Frameworks, 23.0 ms for LangGraph, 26.4 ms for CrewAI)</span></div>
+      <div class="stat"><b>147 MB</b><span>peak server memory on x86 (LangGraph 438 MB, CrewAI 710 MB, plain Python 231 MB; Agent Framework uses less: 125 MB, or 94 MB as AOT)</span></div>
+      <div class="stat"><b>82.5 req/s</b><span>with a new process per request on x86 (LangGraph 3.9, CrewAI 1.3, Agent Framework 12.9, plain Python 49.9; Agent Framework AOT 200.6)</span></div>
     </div>
-    <p class="small muted" style="margin-top:18px">Caveats: the benchmark, including the other engines' code, was written and run by MHL's author, and each machine type was measured once. Answer accuracy was last compared on December 8, with MHL 3.5.1 and LangGraph only; it stopped at 114 pairs and was inconclusive. LangGraph ships no MCP server, so the concurrency suite serves the graph with the official MCP SDK under uvicorn with 3 workers, one deployment among several. <a class="link" href="benchmark-en.html">Per-run report and raw data →</a> · <a class="link" href="benchmark-concurrency-en.html">Concurrency report and raw data →</a></p>
+    <p class="small muted" style="margin-top:18px">Caveats: the benchmark, including the other engines' code, was written and run by MHL's author, and each machine type was measured once. Answer accuracy was last compared on December 8, with MHL 3.5.1 and LangGraph only; it stopped at 114 pairs and was inconclusive. Only MHL ships an MCP server: the concurrency suite serves the others with the official MCP SDKs, under uvicorn with 3 workers for the Python ones, one deployment among several. CrewAI runs as a Flow, its API for orchestrating steps, not as a Crew of agents. <a class="link" href="benchmark-en.html">Per-run report and raw data →</a> · <a class="link" href="benchmark-concurrency-en.html">Concurrency report and raw data →</a></p>
   </div>
 </section>
 

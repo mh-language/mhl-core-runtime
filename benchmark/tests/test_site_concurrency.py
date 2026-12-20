@@ -37,8 +37,12 @@ class DirectLabels(unittest.TestCase):
         self.assertTrue(all(b - a >= 14 for a, b in zip(ys, ys[1:])))
         self.assertTrue(all(34 <= y <= 234 for y in ys))
 
+    def test_a_pile_at_the_bottom_leaves_the_labels_above_it_in_place(self):
+        placed = sc.place_labels([(100, "a"), (150, "b"), (230, "c"), (232, "d"), (234, "e")], top=34, bottom=234)
+        self.assertEqual([y for y, _ in placed], [100, 150, 206, 220, 234])
 
-@unittest.skipUnless(all((sc.SITE / "benchmarks" / r / "manifest.json").exists() for r in sc.RUN_IDS),
+
+@unittest.skipUnless(all((sc.SITE / "benchmarks" / r / "manifest.json").exists() for r in (*sc.RUN_IDS, *sc.PREVIOUS_RUN_IDS)),
                      "the published runs are not in this checkout")
 class PublishedPages(unittest.TestCase):
     def test_both_editions_render_from_the_published_runs(self):
@@ -61,9 +65,9 @@ class PublishedPages(unittest.TestCase):
         for html in (pt, en):
             for chart in re.findall(r'<svg class="(?:chart|diagram)".*?</svg>', html, re.S):
                 ET.fromstring(chart)  # every chart and the diagram are well-formed XML
-            self.assertEqual(html.count('data-tip="'), 400)
-        self.assertIn("212,4 req/s", pt)
-        self.assertIn("212.4 req/s", en)
+            self.assertEqual(html.count('data-tip="'), 480)
+        self.assertIn("211,8 req/s", pt)
+        self.assertIn("211.8 req/s", en)
 
 
 if __name__ == "__main__":

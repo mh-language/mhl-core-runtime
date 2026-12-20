@@ -2941,10 +2941,10 @@ def section_method(c: Ctx) -> str:
 CSS = """
 :root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink-2:#666;--grid:#e7e7e7;--axis:#c2c2c2;
 --border:rgba(11,11,11,.10);--series-1:#257de0;--series-2:#f47230;--series-3:#00b894;--series-4:#8a63d2;
---series-5:#4e5d04;--series-6:#a13b85;--series-7:#ef93bc;--series-8:#00a3a3;--track:#efefef;--call:#8a8a8a;--critical:#dc3c3d;--good:#0aac23;--wash:rgba(37,125,224,.07);--code:#f3f3f3}
+--series-5:#4e5d04;--series-6:#a13b85;--series-7:#ef93bc;--series-8:#3d9d80;--track:#efefef;--call:#8a8a8a;--critical:#dc3c3d;--good:#0aac23;--wash:rgba(37,125,224,.07);--code:#f3f3f3}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink-2:#9c9c9c;
 --grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);--series-1:#338ced;--series-2:#e76624;--series-3:#00a888;
---series-4:#a387e6;--series-5:#895709;--series-6:#93398e;--series-7:#d95c9a;--series-8:#14a3a3;--track:#2a2a2a;--call:#8c8c8c;--wash:rgba(51,140,237,.12);--code:#222}}
+--series-4:#a387e6;--series-5:#895709;--series-6:#93398e;--series-7:#d95c9a;--series-8:#04785d;--track:#2a2a2a;--call:#8c8c8c;--wash:rgba(51,140,237,.12);--code:#222}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1000px;margin:0 auto;padding:32px 24px 64px}

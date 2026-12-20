@@ -223,7 +223,7 @@ class PurePython(PythonEngine):
 class CrewAI(PythonEngine):
     """CrewAI Flows, its workflow API (a Flow, not a Crew of agents). It has an environment of its own,
     .venv-crewai: it requires mcp<2, and the other Python servers use 2."""
-    key, label, color, source = "crewai", "CrewAI", "var(--series-8, #00a3a3)", "classify_crewai.py"
+    key, label, color, source = "crewai", "CrewAI", "var(--series-8, #3d9d80)", "classify_crewai.py"
     suffix, requires = "crewai", ("crewai", "mcp", "uvicorn")
     cold = Variant("crewai", "crewai", "CrewAI")
     served = Variant("crewai-serve", "crewai", "CrewAI servidor MCP")
