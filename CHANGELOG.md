@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.10.0 — 2026-12-21
+
 ### Changed
 
 - **A run no longer hashes an unchanged extension package.** Each run used to read the whole
