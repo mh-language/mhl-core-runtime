@@ -647,6 +647,7 @@ mhl extension install "${url}#sha256=${SHA256}"</code></pre>
   }
 }</code></pre>
             <p>Before its first step, a run checks the files of each extension the program declares against the lock. A changed package is reported and not loaded. An installed extension the program does not declare is not hashed.</p>
+            <p>A run records each package it verified, with the size, inode and change time of every file, in the user cache directory (<code>mhl/extension-checks</code>). The next run skips the hash while every file is the one recorded. A write, a <code>chmod</code> or a replaced file moves its change time, so the next run hashes the package again. A package changed less than 2 seconds before it was verified is not recorded. Set <code>MHL_EXTENSION_VERIFY_CACHE</code> to another directory, or to <code>off</code> to hash on every run. On Windows, every run hashes. <code>mhl extension doctor</code> and <code>mhl extension list</code> never read the record.</p>
             <p>Run <code>mhl extension list</code> to see the origin of each pin and <code>mhl extension doctor</code> to check the manifest, API and hashes of every one, declared or not.</p>
 
             <h3 id="platforms">Package for multiple platforms</h3>

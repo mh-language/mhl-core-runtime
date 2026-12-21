@@ -62,10 +62,11 @@ func newWithOrigin(m *Manifest, origin extension.Origin) *External {
 }
 
 // newLocked builds an External whose files must match entry before its
-// process may start.
+// process may start. A run may skip the hashes for files a run of this user
+// already verified unchanged (verifyLockedCached).
 func newLocked(m *Manifest, origin extension.Origin, entry LockEntry) *External {
 	e := newWithOrigin(m, origin)
-	e.check = func() error { return verifyLocked(m, entry, origin, false) }
+	e.check = func() error { return verifyLockedCached(m, entry, origin) }
 	return e
 }
 

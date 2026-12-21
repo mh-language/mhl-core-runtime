@@ -430,7 +430,7 @@ Key packages:
   default (`ast.CredentialReferences`) and masks it (`auth.Resolve`), unless the call passes the
   literal `sensitive: false` (`auth.ResolvePlain`: required, masked only by the name rule).
   `external/` runs out-of-process extensions:
-  `Discover` resolves the lock entries without hashing; `Set.Load(uses)` hashes what a program declares
+  `Discover` resolves the lock entries without hashing; `Set.Load(uses)` hashes what a program declares (once per process, `sync.Once`; across processes `verifycache.go` skips the hash while a record of this user's (`MHL_EXTENSION_VERIFY_CACHE`, default `<UserCacheDir>/mhl/extension-checks`, `off`) stamps every file unchanged — size, inode, ctime, settled 2 s; Windows always hashes; doctor/list never read it)
   (`interpreter.CheckSessionExtensions`, called by `execsvc.Run`/`Inspect`/`loadFiles`, `RunTests`,
   `RunEvals`; `storext.go` and `telemetry.go` pass their own `extension.Use`) and `External.process`
   starts nothing unverified. `Discover` reads the project lock **and** the bundle next to the binary (`BundledDir`:

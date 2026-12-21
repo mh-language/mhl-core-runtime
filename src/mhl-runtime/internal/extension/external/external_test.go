@@ -35,6 +35,9 @@ func TestMain(m *testing.M) {
 	// add entries to every Discover/Inspect here; a test that wants one
 	// builds its own (writeBundle) and sets the variable itself.
 	os.Setenv(BundledDirEnv, "")
+	// Every test here hashes for itself; the record's own tests set a
+	// directory of their own.
+	os.Setenv(VerifyCacheEnv, "off")
 	os.Exit(m.Run())
 }
 

@@ -10,6 +10,19 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Changed
+
+- **A run no longer hashes an unchanged extension package.** Each run used to read the whole
+  package of every extension the program declares to check it against the lock: about 6 ms per
+  run for `mhl.model.google`, whose package is 14 MB. A run now records what it verified, with
+  each file's size, inode and change time, in the user cache directory
+  (`mhl/extension-checks`), and the next run skips the hash while every file is the one
+  recorded. A write, a `chmod` or a replaced file moves its change time, so a changed package is
+  still refused. Restoring the modification time does not hide a change. A package changed less
+  than 2 seconds before it was verified is not recorded. `MHL_EXTENSION_VERIFY_CACHE` names
+  another directory, or `off` to hash on every run. Windows hashes on every run, and `mhl
+  extension doctor` and `list` always hash.
+
 ## 3.9.0 — 2026-12-19
 
 ### Changed
