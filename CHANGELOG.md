@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.11.0 — 2026-12-22
+
 ### Changed
 
 - **A run starts faster.** Most of a run's start was spent on the language's own parser.
