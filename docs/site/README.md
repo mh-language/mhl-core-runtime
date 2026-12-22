@@ -33,8 +33,8 @@ and footer as the main pages.
 
 | File | What it is |
 | --- | --- |
-| `benchmark.html`, `benchmark-en.html` | Portuguese and English comparison of MHL, LangGraph, CrewAI, Microsoft Agent Framework and plain Python, one run at a time, from the AWS runs on x86 and Graviton of 2026-12-20 (accuracy and tokens: MHL × LangGraph, 2026-12-08), with charts, architecture diagrams, methodology, cost estimates, and raw results. Both pages share `benchmark.css`, `benchmark.js` (chart tooltips; `#lang-toggle`, the link to the other edition, keeps the section being read) and the data files. |
-| `benchmark-concurrency.html`, `benchmark-concurrency-en.html` | Portuguese and English concurrency report of the same 2026-12-20 runs: the six engines as MCP servers and as cold processes under 1 to 64 concurrent clients, on x86 and Graviton, with throughput, latency, orchestration, memory and CPU charts, the suite's architecture, and raw results. Same `benchmark.css`/`benchmark.js` as the per-run report. |
+| `benchmark.html`, `benchmark-en.html` | Portuguese and English comparison of MHL, LangGraph, CrewAI, Microsoft Agent Framework and plain Python, one run at a time, from the AWS runs on x86 and Graviton of 2026-12-22 (accuracy and tokens: MHL × LangGraph, 2026-12-08), with charts, architecture diagrams, methodology, cost estimates, and raw results. Both pages share `benchmark.css`, `benchmark.js` (chart tooltips; `#lang-toggle`, the link to the other edition, keeps the section being read) and the data files. |
+| `benchmark-concurrency.html`, `benchmark-concurrency-en.html` | Portuguese and English concurrency report of the same 2026-12-22 runs: the six engines as MCP servers and as cold processes under 1 to 64 concurrent clients, on x86 and Graviton, with throughput, latency, orchestration, memory and CPU charts, the suite's architecture, and raw results. Same `benchmark.css`/`benchmark.js` as the per-run report. |
 | `playground.html`, `playground-en.html` | Portuguese and English playgrounds: 18 lessons in four sections, editable MHL, per-lesson drafts, explicit completion, challenges, source links, downloads, and CLI commands. |
 | `playground-lessons.js` | Complete `.mh` programs and teaching notes, from values to loops, deadlines, concurrency, recovery, routing, and MCP/A2A. |
 | `playground-lessons.en.js` | English lesson text, comments, and program messages; preserves the original lesson IDs, filenames, and execution contracts. |
@@ -147,12 +147,12 @@ releases API and needs no edit.
 
 `benchmark.html` and `benchmark-en.html` are generated, `<main>` and head metadata only, by
 `benchmark/site_benchmark.py` from the two runs in
-`benchmarks/aws-{x86_64,arm64}-20261220-122129/`, and from the previous two,
-`benchmarks/aws-*-20261219-200816/`, only to say what changed since. Edit the generator, not the pages, except for
+`benchmarks/aws-{x86_64,arm64}-20261222-173955/`, and from the previous two,
+`benchmarks/aws-*-20261220-122129/`, only to say what changed since. Edit the generator, not the pages, except for
 three parts it keeps from the page: the header, the footer, and the accuracy and token sections
 (`#qualidade`, `#tokens`), which come from the x86 run of 2026-12-08. The earlier runs stay
 published because the pages link to them: `benchmarks/aws-*-20261208-*/`,
-`benchmarks/aws-*-20261209-*/`, `benchmarks/aws-*-20261219-*/` and the Mac run in `benchmarks/20261208-135435/`, which also holds
+`benchmarks/aws-*-20261209-*/`, `benchmarks/aws-*-20261219-*/`, `benchmarks/aws-*-20261220-*/` and the Mac run in `benchmarks/20261208-135435/`, which also holds
 the MASSIVE license. See the [benchmark README](../../benchmark/README.md) for running the harness
 again and for publishing a run.
 

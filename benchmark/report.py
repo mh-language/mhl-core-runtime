@@ -598,11 +598,16 @@ MSG = {
     "m.workfs.value": ("sistema de arquivos {fs}", "{fs} filesystem"),
     "m.commit": ("Commit do repositório", "Repository commit"),
     "m.measured": ("Como cada execução é medida", "How each run is measured"),
-    "m.fresh_h": ("Cada execução roda em um processo novo e em um diretório temporário novo{fs}; nada é "
-                  "reaproveitado entre execuções, salvo o cache do sistema operacional (o aquecimento o deixa "
-                  "quente para todos).",
-                  "Each run starts in a fresh process and a fresh temporary directory{fs}; nothing is reused "
-                  "between runs except the operating system's cache (the warm-up leaves it warm for all)."),
+    "m.fresh_h": ("Cada execução roda em um processo novo e em um diretório temporário novo{fs}. Entre execuções "
+                  "ficam o cache do sistema operacional (o aquecimento o deixa quente para todos) e o que cada motor "
+                  "guarda fora desse diretório, como numa instalação de verdade: o bytecode compilado do Python, a "
+                  "pasta pessoal do CrewAI e, a partir do MHL 3.10, o cache do usuário do MHL (as extensões já "
+                  "verificadas; desde a 3.11, também os programas já lidos).",
+                  "Each run starts in a fresh process and a fresh temporary directory{fs}. Between runs, the operating "
+                  "system's cache remains (the warm-up leaves it warm for all), and so does what each engine keeps "
+                  "outside that directory, as in a real installation: Python's compiled bytecode, CrewAI's home "
+                  "folder and, from MHL 3.10 on, MHL's user cache (the extensions already verified; since 3.11, the "
+                  "programs already read too)."),
     "m.fresh.fs_h": (" (sistema de arquivos <code>{fs}</code>)", " (filesystem: <code>{fs}</code>)"),
     "m.gateway_h": ("Os workflows chamam um gateway local no lugar da API do modelo. Ele registra quando cada "
                     "requisição chega e quando a resposta sai, no mesmo relógio do processo que lança o workflow. "

@@ -19,7 +19,7 @@ import site_concurrency as sc  # noqa: E402
 
 
 @unittest.skipUnless(all((sc.SITE / "benchmarks" / r / "manifest.json").exists()
-                         for r in (*sb.RUN_IDS, *sb.PREVIOUS, *sb.OLD_TIMING)),
+                         for r in (*sb.RUN_IDS, *sb.PREVIOUS, *sb.FIVE, *sb.OLD_TIMING)),
                      "the published runs are not in this checkout")
 class PublishedPages(unittest.TestCase):
     def test_both_editions_render_from_the_published_runs(self):
@@ -42,8 +42,8 @@ class PublishedPages(unittest.TestCase):
             for chart in re.findall(r'<svg class="(?:chart|diagram)".*?</svg>', html, re.S):
                 ET.fromstring(chart)  # every chart and diagram is well-formed XML
             self.assertEqual(html.count('data-tip="'), 444)
-        self.assertIn("30,7 ms", pt)
-        self.assertIn("30.7 ms", en)
+        self.assertIn("12,9 ms", pt)
+        self.assertIn("12.9 ms", en)
 
 
 if __name__ == "__main__":

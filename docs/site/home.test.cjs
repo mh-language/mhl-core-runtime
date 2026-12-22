@@ -106,7 +106,7 @@ test('both benchmark languages share section links and published run data', () =
   assert.match(portuguese, /<a id="lang-toggle" [^>]*href="benchmark-en\.html" hreflang="en"/);
   // Every published run (one per machine, plus superseded ones), linked from both languages.
   const runs = publishedRuns(english, portuguese);
-  assert.equal(runs.filter(run => run.startsWith('benchmarks/aws-')).length, 8);
+  assert.equal(runs.filter(run => run.startsWith('benchmarks/aws-')).length, 10);
   assert.ok(runs.includes('benchmarks/20261208-135435'));
   for (const page of [english, portuguese]) {
     assert.ok(page.includes('href="benchmarks/20261208-135435/MASSIVE-LICENSE.txt"'));
@@ -122,10 +122,10 @@ test('the concurrency report: both languages, its runs, and the pages that lead 
   assert.match(english, /<a id="lang-toggle" [^>]*href="benchmark-concurrency\.html" hreflang="pt-BR"/);
   assert.match(portuguese, /<a id="lang-toggle" [^>]*href="benchmark-concurrency-en\.html" hreflang="en"/);
   const runs = publishedRuns(english, portuguese);
-  // The two runs the page shows, with every engine, and the four it superseded.
+  // The two runs the page shows, with every engine, and the six it superseded.
   assert.deepEqual(runs, ['benchmarks/aws-arm64-20261209-110306', 'benchmarks/aws-arm64-20261219-200816',
-    'benchmarks/aws-arm64-20261220-122129', 'benchmarks/aws-x86_64-20261209-110306',
-    'benchmarks/aws-x86_64-20261219-200816', 'benchmarks/aws-x86_64-20261220-122129']);
+    'benchmarks/aws-arm64-20261220-122129', 'benchmarks/aws-arm64-20261222-173955', 'benchmarks/aws-x86_64-20261209-110306',
+    'benchmarks/aws-x86_64-20261219-200816', 'benchmarks/aws-x86_64-20261220-122129', 'benchmarks/aws-x86_64-20261222-173955']);
   for (const run of runs) assert.ok(JSON.parse(read(run + '/manifest.json')).suites.includes('concurrency'), run);
   const sections = ['resumo', 'rodadas', 'metodologia', 'vazao', 'latencia', 'orquestracao', 'memoria', 'cpu',
     'tabelas', 'limites', 'fontes'];

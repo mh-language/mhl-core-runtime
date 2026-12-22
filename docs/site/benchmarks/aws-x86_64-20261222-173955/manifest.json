@@ -1,0 +1,535 @@
+{
+  "schema": 3,
+  "started_at": "2026-12-22T17:43:15+00:00",
+  "suites": [
+    "overhead",
+    "scaling",
+    "resume",
+    "concurrency"
+  ],
+  "config": {
+    "engines": [
+      "mhl",
+      "langgraph",
+      "crewai",
+      "python",
+      "agent-framework",
+      "agent-framework-aot"
+    ],
+    "seed": 42,
+    "runs": 30,
+    "reps": 5,
+    "scaling_reps": 20,
+    "resume_reps": 10,
+    "steps": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32,
+      64,
+      128
+    ],
+    "faults": [
+      "intent",
+      "done",
+      "kill"
+    ],
+    "sim_latency_ms": 300,
+    "quality_cases": 40,
+    "concurrency": [
+      1,
+      4,
+      16,
+      64
+    ],
+    "concurrency_reps": 3,
+    "concurrency_window_s": 30.0,
+    "concurrency_warmup_s": 5.0,
+    "langgraph_workers": 3,
+    "max_calls": 480,
+    "model": "claude-haiku-5-5",
+    "model_provider": "bedrock",
+    "model_id": "global.anthropic.claude-haiku-5-5",
+    "warmup": 5,
+    "order": "shuffle",
+    "order_seed": 719956546,
+    "langgraph_sqlite_synchronous": "NORMAL",
+    "memory_method": "cgroup",
+    "cpus": {
+      "harness": "0",
+      "workload": "1-3"
+    },
+    "calibration": {
+      "launcher_ms": 0.933,
+      "plain_start_ms": 1.13,
+      "samples": 30,
+      "gap_ms": 300
+    },
+    "equivalence_margin_pp": 3,
+    "process_timeout_s": 90,
+    "planned_executions": 2484
+  },
+  "dataset": {
+    "name": "MASSIVE 1.1",
+    "locale": "pt-PT",
+    "partition": "test",
+    "archive_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+    "locale_sha256": "af89ce740b98e8fe73a0fb3ba69a296837910f037e954b87409ef41d467d3da0",
+    "labels": {
+      "scenario": 18,
+      "intent": 60
+    },
+    "cases": [
+      {
+        "id": "5985",
+        "utt": "mostre-me as últimas notícias da união européia",
+        "scenario": "news",
+        "intent": "news_query"
+      },
+      {
+        "id": "1646",
+        "utt": "há algum alarme a desligar hoje",
+        "scenario": "alarm",
+        "intent": "alarm_query"
+      },
+      {
+        "id": "11764",
+        "utt": "sistema cisco",
+        "scenario": "recommendation",
+        "intent": "recommendation_movies"
+      },
+      {
+        "id": "389",
+        "utt": "ligar a tomada inteligente",
+        "scenario": "iot",
+        "intent": "iot_wemo_on"
+      },
+      {
+        "id": "4982",
+        "utt": "qual a mais engraçada piada de sempre",
+        "scenario": "general",
+        "intent": "general_joke"
+      },
+      {
+        "id": "14126",
+        "utt": "mostra a biografia da amália",
+        "scenario": "qa",
+        "intent": "qa_factoid"
+      },
+      {
+        "id": "8494",
+        "utt": "que tal está a minha agenda hoje",
+        "scenario": "calendar",
+        "intent": "calendar_query"
+      },
+      {
+        "id": "3008",
+        "utt": "aumentar as luzes para mim",
+        "scenario": "iot",
+        "intent": "iot_hue_lightup"
+      },
+      {
+        "id": "7289",
+        "utt": "elimina todos os eventos com o jeff",
+        "scenario": "calendar",
+        "intent": "calendar_remove"
+      },
+      {
+        "id": "9689",
+        "utt": "pausa o livro",
+        "scenario": "play",
+        "intent": "play_audiobook"
+      },
+      {
+        "id": "4442",
+        "utt": "fazer café às três",
+        "scenario": "iot",
+        "intent": "iot_coffee"
+      },
+      {
+        "id": "46",
+        "utt": "o que se passa siri",
+        "scenario": "general",
+        "intent": "general_greet"
+      },
+      {
+        "id": "11563",
+        "utt": "o que há para fazer em braga",
+        "scenario": "recommendation",
+        "intent": "recommendation_events"
+      },
+      {
+        "id": "12254",
+        "utt": "diz-me como está o tráfego na cidade",
+        "scenario": "transport",
+        "intent": "transport_traffic"
+      },
+      {
+        "id": "2551",
+        "utt": "mudar as luzes da minha casa para verde",
+        "scenario": "iot",
+        "intent": "iot_hue_lightchange"
+      },
+      {
+        "id": "13796",
+        "utt": "qual a taxa de câmbio entre os estados unidos e o méxico",
+        "scenario": "qa",
+        "intent": "qa_currency"
+      },
+      {
+        "id": "12469",
+        "utt": "compre um bilhete para lisboa de comboio",
+        "scenario": "transport",
+        "intent": "transport_ticket"
+      },
+      {
+        "id": "15225",
+        "utt": "mostra-me as notificações mais recentes",
+        "scenario": "social",
+        "intent": "social_query"
+      },
+      {
+        "id": "9394",
+        "utt": "ei olly toca rádio",
+        "scenario": "play",
+        "intent": "play_radio"
+      },
+      {
+        "id": "5152",
+        "utt": "por favor salta duas músicas",
+        "scenario": "music",
+        "intent": "music_settings"
+      },
+      {
+        "id": "11947",
+        "utt": "que restaurantes há perto de mim",
+        "scenario": "recommendation",
+        "intent": "recommendation_locations"
+      },
+      {
+        "id": "3116",
+        "utt": "toca a minha canção favorita do ano passado",
+        "scenario": "play",
+        "intent": "play_music"
+      },
+      {
+        "id": "1872",
+        "utt": "excelente música para o caminho",
+        "scenario": "music",
+        "intent": "music_likeness"
+      },
+      {
+        "id": "3829",
+        "utt": "remover alarme que está definido para os dias úteis às nove horas",
+        "scenario": "alarm",
+        "intent": "alarm_remove"
+      },
+      {
+        "id": "660",
+        "utt": "hora atual no japão",
+        "scenario": "datetime",
+        "intent": "datetime_query"
+      },
+      {
+        "id": "15187",
+        "utt": "partilha na publicação do amigo",
+        "scenario": "social",
+        "intent": "social_post"
+      },
+      {
+        "id": "2451",
+        "utt": "sete horas",
+        "scenario": "datetime",
+        "intent": "datetime_convert"
+      },
+      {
+        "id": "16777",
+        "utt": "mostra a informação de contacto do joão",
+        "scenario": "email",
+        "intent": "email_querycontact"
+      },
+      {
+        "id": "13040",
+        "utt": "qual é a raiz quadrada de nove",
+        "scenario": "qa",
+        "intent": "qa_maths"
+      },
+      {
+        "id": "1630",
+        "utt": "aumenta o volume da música atual",
+        "scenario": "audio",
+        "intent": "audio_volume_up"
+      }
+    ]
+  },
+  "environment": {
+    "mhl": "mhl 3.11.0",
+    "mhl_sha256": "dc9ba2dd7aa07d5275fff7f4a535de1a6fc3178835a16d990139c7de9753ac02",
+    "mhl_model_google": "0.2.0",
+    "extensions_lock": {
+      "lockfile_version": 2,
+      "extensions": {
+        "mhl.model.google": {
+          "version": "0.2.0",
+          "sha256": "c5eb2e42ee05fc8b77d4f79899f80e538c6b0f0c9bb1d5ec288cac72fd381f0e",
+          "package_sha256": "adce9dc3e27f2309088b31f2d91fd69d354af72bf538026abbcf7e85b9ef9b57",
+          "source": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.5.0/mhl-model-google.tar.gz#sha256=d18113becc1b492a4660731ec3a4a52d2cc7a0a22ca69a13498846b142dc9e2b"
+        }
+      }
+    },
+    "official_list_sha256": "e6877c9317c2bef33a230ea667a83b3ed68eacbe6b97b95c87517cb9fd836734",
+    "python": "3.13.9",
+    "python_build": "3.13.9 (main, Oct 28 2025, 12:10:42) [Clang 20.1.4 ]",
+    "engines": {
+      "mhl": {
+        "mhl": "3.11.0"
+      },
+      "langgraph": {
+        "langgraph": "1.2.25",
+        "langgraph-checkpoint-sqlite": "3.1.3",
+        "mcp": "2.3.0",
+        "uvicorn": "0.56.0"
+      },
+      "crewai": {
+        "crewai": "1.15.54",
+        "mcp": "1.30.0",
+        "uvicorn": "0.56.0"
+      },
+      "python": {
+        "python": "3.13.9",
+        "mcp": "2.3.0",
+        "uvicorn": "0.56.0"
+      },
+      "agent-framework": {
+        "Microsoft.Agents.AI.Workflows": "1.29.0",
+        "ModelContextProtocol.AspNetCore": "2.5.0",
+        ".NET": "10.0.15",
+        "build": "ReadyToRun linux-x64"
+      },
+      "agent-framework-aot": {
+        "Microsoft.Agents.AI.Workflows": "1.29.0",
+        "ModelContextProtocol.AspNetCore": "2.5.0",
+        ".NET": "10.0.15",
+        "build": "NativeAOT linux-x64"
+      }
+    },
+    "langgraph": "1.2.25",
+    "langgraph_checkpoint_sqlite": "3.1.3",
+    "packages": [
+      "aiosqlite==0.22.1",
+      "annotated-types==0.8.0",
+      "anyio==4.16.0",
+      "attrs==26.1.0",
+      "certifi==2026.11.20",
+      "cffi==2.1.1",
+      "charset-normalizer==3.5.3",
+      "click==8.5.1",
+      "cryptography==51.0.1",
+      "distro==1.9.0",
+      "h11==0.16.0",
+      "httpcore2==2.18.1",
+      "httpcore==1.0.9",
+      "httpx2==2.18.1",
+      "httpx==0.29.0",
+      "idna==3.21",
+      "jsonpatch==1.48",
+      "jsonpointer==3.12",
+      "jsonschema-specifications==2025.9.1",
+      "jsonschema==4.26.0",
+      "langchain-core==1.9.2",
+      "langchain-protocol==0.0.22",
+      "langgraph-checkpoint-sqlite==3.1.3",
+      "langgraph-checkpoint==4.3.2",
+      "langgraph-prebuilt==1.1.3",
+      "langgraph-sdk==0.4.14",
+      "langgraph==1.2.25",
+      "langsmith==0.16.10",
+      "mcp-types==2.3.0",
+      "mcp==2.3.0",
+      "opentelemetry-api==1.46.1",
+      "orjson==3.13.0",
+      "ormsgpack==1.13.1",
+      "packaging==26.4",
+      "pycparser==3.12",
+      "pydantic==2.14.4",
+      "pydantic_core==2.50.5",
+      "pyjwt==2.15.1",
+      "python-multipart==0.0.34",
+      "pyyaml==6.0.4",
+      "referencing==0.37.0",
+      "requests-toolbelt==1.0.0",
+      "requests==2.34.2",
+      "rpds-py==2026.9.1",
+      "sniffio==1.3.1",
+      "sqlite-vec==0.1.9",
+      "sse-starlette==3.7.1",
+      "starlette==1.10.0",
+      "tenacity==9.2.1",
+      "truststore==0.10.5",
+      "typing-inspection==0.4.5",
+      "typing_extensions==4.16.0",
+      "urllib3==2.8.0",
+      "uuid_utils==0.20.0",
+      "uvicorn==0.56.0",
+      "websockets==17.4",
+      "xxhash==4.1.0",
+      "zstandard==0.26.0"
+    ],
+    "packages_sha256": "8cd922be9b2eb65aacbae52954793a94a0564ba908ce55330f524b1b54562061",
+    "os": "Linux 6.18.65-135.196.amzn2023.x86_64",
+    "os_release": "Amazon Linux 2023.12.20261219",
+    "machine": "x86_64",
+    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
+    "cpu_details": {
+      "Vendor ID": "GenuineIntel",
+      "Model name": "Intel(R) Xeon(R) Platinum 8488C",
+      "BIOS Model name": "Intel(R) Xeon(R) Platinum 8488C",
+      "Thread(s) per core": "1",
+      "Core(s) per socket": "4",
+      "Socket(s)": "1",
+      "L2 cache": "8 MiB (4 instances)",
+      "L3 cache": "105 MiB (1 instance)"
+    },
+    "cores": 4,
+    "memory": {
+      "MemTotal": "16082260 kB",
+      "SwapTotal": "0 kB"
+    },
+    "affinity": {
+      "harness": "0",
+      "workload": "1-3"
+    },
+    "clocksource": "tsc",
+    "transparent_hugepage": "always [madvise] never",
+    "work_dir_fs": "xfs",
+    "ec2": {
+      "instance_type": "c7i.2xlarge",
+      "ami_id": "ami-083bbc29d3272d6b6",
+      "region": "sa-east-1",
+      "availability_zone": "sa-east-1a"
+    },
+    "repo_commit": "432ed355d50be585dfbb3d5eb71a9ca157d8ae74",
+    "provenance": {
+      "release": "v3.11.0",
+      "asset": "mhl-3.11.0-linux-amd64.tar.gz",
+      "asset_sha256": "512654153f219e1d7cfa0b82e3b97c4c99be472cab031a6134d70ecc2e05a738",
+      "checksums_sha256": "5bf46bad13c9b4a8f84c06d172ec8a090cf95cffbf08f672ad439690e22290bc",
+      "uv": "0.9.8",
+      "python": "3.13.9",
+      "dotnet_sdk": "11.0.100"
+    }
+  },
+  "variants": {
+    "mhl": {
+      "engine": "mhl",
+      "label": "MHL",
+      "agent_cache": false
+    },
+    "mhl-cache": {
+      "engine": "mhl",
+      "label": "MHL + cache de agente",
+      "agent_cache": true
+    },
+    "mhl-serve": {
+      "engine": "mhl",
+      "label": "MHL servidor MCP",
+      "agent_cache": false
+    },
+    "langgraph": {
+      "engine": "langgraph",
+      "label": "LangGraph",
+      "agent_cache": false
+    },
+    "langgraph-cache": {
+      "engine": "langgraph",
+      "label": "LangGraph + cache de nó",
+      "agent_cache": true
+    },
+    "langgraph-serve": {
+      "engine": "langgraph",
+      "label": "LangGraph servidor MCP",
+      "agent_cache": false
+    },
+    "crewai": {
+      "engine": "crewai",
+      "label": "CrewAI",
+      "agent_cache": false
+    },
+    "crewai-serve": {
+      "engine": "crewai",
+      "label": "CrewAI servidor MCP",
+      "agent_cache": false
+    },
+    "python": {
+      "engine": "python",
+      "label": "Python puro",
+      "agent_cache": false
+    },
+    "python-serve": {
+      "engine": "python",
+      "label": "Python puro servidor MCP",
+      "agent_cache": false
+    },
+    "agent-framework": {
+      "engine": "agent-framework",
+      "label": "Agent Framework",
+      "agent_cache": false
+    },
+    "agent-framework-serve": {
+      "engine": "agent-framework",
+      "label": "Agent Framework servidor MCP",
+      "agent_cache": false
+    },
+    "agent-framework-aot": {
+      "engine": "agent-framework-aot",
+      "label": "Agent Framework AOT",
+      "agent_cache": false
+    },
+    "agent-framework-aot-serve": {
+      "engine": "agent-framework-aot",
+      "label": "Agent Framework AOT servidor MCP",
+      "agent_cache": false
+    }
+  },
+  "load": {
+    "overhead": {
+      "start": [
+        1.23,
+        0.85,
+        0.36
+      ]
+    },
+    "scaling": {
+      "start": [
+        0.65,
+        0.75,
+        0.39
+      ]
+    },
+    "resume": {
+      "start": [
+        1.08,
+        1.12,
+        0.91
+      ]
+    },
+    "concurrency": {
+      "start": [
+        0.89,
+        0.87,
+        0.86
+      ]
+    },
+    "end": [
+      70.93,
+      45.81,
+      28.06
+    ]
+  },
+  "finished_at": "2026-12-22T19:48:58+00:00",
+  "duration_s": 7543.4,
+  "interrupted": false,
+  "model_api_calls": 0
+}

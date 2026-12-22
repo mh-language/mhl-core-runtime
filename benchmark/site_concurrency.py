@@ -23,8 +23,9 @@ import stats  # noqa: E402
 from report import chart_box, esc, nice_ticks, svg, table_box, text  # noqa: E402
 
 SITE = HERE.parent / "docs" / "site"
-RUN_IDS = ("aws-x86_64-20261220-122129", "aws-arm64-20261220-122129")
-PREVIOUS_RUN_IDS = ("aws-x86_64-20261219-200816", "aws-arm64-20261219-200816")  # what this page showed before, without CrewAI
+RUN_IDS = ("aws-x86_64-20261222-173955", "aws-arm64-20261222-173955")
+PREVIOUS_RUN_IDS = ("aws-x86_64-20261220-122129", "aws-arm64-20261220-122129")  # what this page showed before: MHL 3.9.0, the same six engines
+FIVE_RUN_IDS = ("aws-x86_64-20261219-200816", "aws-arm64-20261219-200816")  # and before that, without CrewAI
 OLD_RUN_IDS = ("aws-x86_64-20261209-110306", "aws-arm64-20261209-110306")  # and before that, MHL and LangGraph only
 PAGE = {"pt": "benchmark-concurrency.html", "en": "benchmark-concurrency-en.html"}
 CHROME = {"pt": "benchmark.html", "en": "benchmark-en.html"}
@@ -433,22 +434,25 @@ class Page:
         others = [k for k in SERVERS if k not in below]
         need(all(near(r, k) > 0.96 for r in runs for k in others) and all(near(r, k) < 0.96 for r in runs for k in below),
              "every server but LangGraph's and CrewAI's stays above 96% of the ceiling")
-        order = ("agent-framework-aot", "mhl", "python", "agent-framework", "langgraph", "crewai")
+        order = ("mhl", "agent-framework-aot", "python", "agent-framework", "langgraph", "crewai")
         need(all(r.get(a, top, "rps_min") > r.get(b, top, "rps_max") for r in runs for a, b in zip(order, order[1:])),
-             "new processes: AOT > MHL > plain Python > Agent Framework > LangGraph > CrewAI, ranges apart")
+             "new processes: MHL > AOT > plain Python > Agent Framework > LangGraph > CrewAI, ranges apart")
+        need(all(near(r, k) > 0.9 for r in runs for k in ("mhl", "agent-framework-aot"))
+             and all(r.get("mhl", top, "rps") / r.get("agent-framework-aot", top, "rps") < 1.03 for r in runs),
+             "MHL's and AOT's new processes both stay above 90% of the ceiling, within 3% of each other")
         cold = lambda r, k: r.get("mhl", top, "rps") / r.get(k, top, "rps")  # noqa: E731
         pair = lambda k: t(f"{self.n(x86.get(k, top, 'rps'), 1)} e {self.rps(arm.get(k, top, 'rps'))}",  # noqa: E731
                            f"{self.n(x86.get(k, top, 'rps'), 1)} and {self.rps(arm.get(k, top, 'rps'))}")
         lede = t(f"Como servidor MCP, quatro dos seis motores ficam no teto: com {top} clientes, o MHL atende {self.rps(x86.get('mhl-serve', top, 'rps'))} no x86 e "
                  f"{self.rps(arm.get('mhl-serve', top, 'rps'))} no Graviton, {self.between([near(r, 'mhl-serve') for r in runs], self.pct)} do teto que um modelo de "
                  f"{self.n(x86.cfg['sim_latency_ms'])} ms permite. O LangGraph ({pair('langgraph-serve')}) e o CrewAI ({pair('crewai-serve')}) ficam abaixo. Com um processo "
-                 f"novo por requisição, a partida decide: o Agent Framework AOT atende {pair('agent-framework-aot')}; o MHL, {pair('mhl')}, "
-                 f"{self.between([cold(r, 'langgraph') for r in runs], self.x)} o LangGraph e {self.between([cold(r, 'crewai') for r in runs], self.x)} o CrewAI.",
+                 f"novo por requisição, a partida decide: o MHL atende {pair('mhl')} e o Agent Framework AOT {pair('agent-framework-aot')}, os dois perto do teto; o MHL "
+                 f"atende {self.between([cold(r, 'langgraph') for r in runs], self.x)} o LangGraph e {self.between([cold(r, 'crewai') for r in runs], self.x)} o CrewAI.",
                  f"As an MCP server, four of the six engines stay on the ceiling: with {top} clients, MHL serves {self.rps(x86.get('mhl-serve', top, 'rps'))} on x86 and "
                  f"{self.rps(arm.get('mhl-serve', top, 'rps'))} on Graviton, {self.between([near(r, 'mhl-serve') for r in runs], self.pct)} of the ceiling a "
                  f"{self.n(x86.cfg['sim_latency_ms'])} ms model allows. LangGraph ({pair('langgraph-serve')}) and CrewAI ({pair('crewai-serve')}) fall below it. With a new "
-                 f"process per request, start-up decides: Agent Framework AOT serves {pair('agent-framework-aot')}; MHL, {pair('mhl')}, "
-                 f"{self.between([cold(r, 'langgraph') for r in runs], self.x)} LangGraph's and {self.between([cold(r, 'crewai') for r in runs], self.x)} CrewAI's.")
+                 f"process per request, start-up decides: MHL serves {pair('mhl')} and Agent Framework AOT {pair('agent-framework-aot')}, both close to the ceiling; MHL "
+                 f"serves {self.between([cold(r, 'langgraph') for r in runs], self.x)} LangGraph's and {self.between([cold(r, 'crewai') for r in runs], self.x)} CrewAI's.")
         servers, clients = t("servidores", "servers"), t(f"{top} clientes (x86)", f"{top} clients (x86)")
         ceiling = self.rps(x86.ceiling(top))
         tiles = [
@@ -476,20 +480,22 @@ class Page:
         harness = max(row.get("harness_cpu") or 0 for r in runs for row in r.rows)
         workers, cpus = x86.cfg["langgraph_workers"], x86.workload_cpus()
         limit = lambda k: cpus * 1000 / x86.get(k, top, "cpu")  # noqa: E731
+        need(all(limit(k) > x86.ceiling(top) and r.cpus_used(k, top) < cpus - 0.1 for r in runs for k in ("mhl", "agent-framework-aot")),
+             "MHL's and AOT's new processes would fit more than the ceiling in the CPUs, and leave some idle")
         span = lambda r, k: f"{self.n(r.get(k, top, 'rps_min'), 1)}–{self.n(r.get(k, top, 'rps_max'), 1)}"  # noqa: E731
         latency = x86.cfg["sim_latency_ms"]
         heavy = [(r.arch, k) for r in runs for k in SERVERS if r.get(k, top, "orch") >= latency / 10]
-        need(heavy == [("arm64", "crewai-serve")], "every server orchestrates in under a tenth of the model's time, but CrewAI's on Graviton")
+        need(heavy == [("x86_64", "crewai-serve"), ("arm64", "crewai-serve")], "every server orchestrates in under a tenth of the model's time, but CrewAI's")
         need(all(r.cpus_used(k, top) < cpus - 1 and r.get(k, top, "cpu") > 2 * r.get("python-serve", top, "cpu") for r in runs for k in below),
              "LangGraph's and CrewAI's servers leave CPUs idle and spend over twice plain Python's CPU per request")
         findings = [
             (t("Num servidor, quase toda a latência é o modelo.", "In a server, nearly all of the latency is the model."),
              t(f"A mediana de orquestração por requisição com {top} clientes (x86) foi: {self.listed(x86, SERVERS, 'orch', self.ms)}. O modelo leva "
-               f"{self.n(latency)} ms; um modelo real, bem mais. A exceção é o CrewAI no Graviton: {self.ms(arm.get('crewai-serve', top, 'orch'))} com {top} clientes, "
-               f"e p95 de {self.ms(arm.get('crewai-serve', top, 'orch95'))}.",
+               f"{self.n(latency)} ms; um modelo real, bem mais. A exceção é o CrewAI: com {top} clientes, {self.ms(x86.get('crewai-serve', top, 'orch'))} no x86 e "
+               f"{self.ms(arm.get('crewai-serve', top, 'orch'))} no Graviton, com p95 de {self.ms(arm.get('crewai-serve', top, 'orch95'))} no Graviton.",
                f"Median orchestration per request with {top} clients (x86) was: {self.listed(x86, SERVERS, 'orch', self.ms)}. The model takes "
-               f"{self.n(latency)} ms; a live one, much longer. The exception is CrewAI on Graviton: {self.ms(arm.get('crewai-serve', top, 'orch'))} with {top} clients, "
-               f"and a p95 of {self.ms(arm.get('crewai-serve', top, 'orch95'))}.")),
+               f"{self.n(latency)} ms; a live one, much longer. The exception is CrewAI: with {top} clients, {self.ms(x86.get('crewai-serve', top, 'orch'))} on x86 and "
+               f"{self.ms(arm.get('crewai-serve', top, 'orch'))} on Graviton, with a p95 of {self.ms(arm.get('crewai-serve', top, 'orch95'))} on Graviton.")),
             (t("Os servidores do LangGraph e do CrewAI se afastam do teto.", "LangGraph's and CrewAI's servers leave the ceiling."),
              t(f"Com {top} clientes, o p95 vai a {self.ms(x86.get('langgraph-serve', top, 'p95'))} no LangGraph e a {self.ms(x86.get('crewai-serve', top, 'p95'))} no CrewAI (x86), "
                f"e a vazão varia entre as repetições: {span(x86, 'langgraph-serve')} req/s no x86 e {span(arm, 'langgraph-serve')} no Graviton para o LangGraph; "
@@ -505,17 +511,18 @@ class Page:
                f"uvicorn worker that accepted it, the load splits unevenly across the {workers}, and the busiest worker hits the limit of a Python interpreter, which runs one "
                f"thread at a time. Both spend over twice plain Python's CPU per request ({self.ms(x86.get('langgraph-serve', top, 'cpu'))} and "
                f"{self.ms(x86.get('crewai-serve', top, 'cpu'))}, against {self.ms(x86.get('python-serve', top, 'cpu'))}), and plain Python uses the same server and stays on the ceiling.")),
-            (t("Sem servidor, a CPU da partida é o limite.", "Without a server, start-up CPU is the limit."),
-             t(f"Um processo novo do MHL gasta {self.ms(x86.get('mhl', top, 'cpu'))} de CPU (x86); com {cpus} CPUs, o limite fica perto de {self.rps(limit('mhl'))}, e ele só o "
-               f"alcança com {top} clientes. O LangGraph gasta {self.ms(x86.get('langgraph', top, 'cpu'))} e para em torno de {self.n(x86.get('langgraph', top, 'rps'), 1)} req/s já com "
+            (t("Sem servidor, a CPU da partida decide.", "Without a server, start-up CPU decides."),
+             t(f"Um processo novo do MHL gasta {self.ms(x86.get('mhl', top, 'cpu'))} de CPU (x86) e um do AOT, {self.ms(x86.get('agent-framework-aot', top, 'cpu'))}: com {cpus} "
+               f"CPUs, caberiam perto de {self.rps(limit('mhl'))} e {self.rps(limit('agent-framework-aot'))}, acima do teto de {self.rps(x86.ceiling(top))}. Com {top} clientes, "
+               f"eles usam {self.n(x86.cpus_used('mhl', top), 1)} e {self.n(x86.cpus_used('agent-framework-aot', top), 1)} das {cpus} CPUs. O LangGraph gasta {self.ms(x86.get('langgraph', top, 'cpu'))} e para em torno de {self.n(x86.get('langgraph', top, 'rps'), 1)} req/s já com "
                f"{x86.levels[1]} clientes; o resto é fila ({self.ms(x86.get('langgraph', top, 'p95'))} de p95 com {top}). O CrewAI gasta {self.ms(x86.get('crewai', top, 'cpu'))} e "
                f"fica em {self.n(x86.get('crewai', top, 'rps'), 1)} req/s também desde {x86.levels[1]} clientes; com {top}, cada requisição leva {self.ms(x86.get('crewai', top, 'p50'))} "
-               f"(mediana). O AOT gasta {self.ms(x86.get('agent-framework-aot', top, 'cpu'))} e não chega ao limite.",
-               f"A new MHL process spends {self.ms(x86.get('mhl', top, 'cpu'))} of CPU (x86); with {cpus} CPUs the limit is near {self.rps(limit('mhl'))}, and it only gets there at "
-               f"{top} clients. LangGraph spends {self.ms(x86.get('langgraph', top, 'cpu'))} and stops around {self.n(x86.get('langgraph', top, 'rps'), 1)} req/s from {x86.levels[1]} "
+               "(mediana).",
+               f"A new MHL process spends {self.ms(x86.get('mhl', top, 'cpu'))} of CPU (x86) and an AOT one {self.ms(x86.get('agent-framework-aot', top, 'cpu'))}: with {cpus} CPUs, "
+               f"about {self.rps(limit('mhl'))} and {self.rps(limit('agent-framework-aot'))} would fit, above the {self.rps(x86.ceiling(top))} ceiling. At {top} clients they use "
+               f"{self.n(x86.cpus_used('mhl', top), 1)} and {self.n(x86.cpus_used('agent-framework-aot', top), 1)} of the {cpus} CPUs. LangGraph spends {self.ms(x86.get('langgraph', top, 'cpu'))} and stops around {self.n(x86.get('langgraph', top, 'rps'), 1)} req/s from {x86.levels[1]} "
                f"clients on; the rest is queueing ({self.ms(x86.get('langgraph', top, 'p95'))} p95 at {top}). CrewAI spends {self.ms(x86.get('crewai', top, 'cpu'))} and stays at "
-               f"{self.n(x86.get('crewai', top, 'rps'), 1)} req/s, also from {x86.levels[1]} clients on; at {top}, each request takes {self.ms(x86.get('crewai', top, 'p50'))} (median). "
-               f"AOT spends {self.ms(x86.get('agent-framework-aot', top, 'cpu'))} and never reaches the limit.")),
+               f"{self.n(x86.get('crewai', top, 'rps'), 1)} req/s, also from {x86.levels[1]} clients on; at {top}, each request takes {self.ms(x86.get('crewai', top, 'p50'))} (median).")),
             (t("Na memória do servidor, depende do que se conta.", "Server memory depends on what is counted."),
              t(f"No pico do cgroup, os dois Agent Framework usam menos que o MHL: {self.listed(x86, SERVERS, 'mem', self.mb)} (x86). Boa parte do pico do MHL é cache de página "
                f"dos checkpoints que cada execução grava. Só a memória anônima, o que os processos alocam, o MHL é o menor: {self.listed(x86, SERVERS, 'anon', self.mb)}.",
@@ -531,31 +538,48 @@ class Page:
                 f'<div class="tiles">{"".join(tiles)}</div><ul class="findings">{items}</ul><p class="note">{self.changed()}</p></section>\n')
 
     def changed(self) -> str:
-        """What moved since the version of this page built from PREVIOUS_RUN_IDS: the same five engines and
-        release, plus CrewAI, under the new window rule."""
+        """What moved since the version of this page built from PREVIOUS_RUN_IDS: the same six engines and
+        method, with another MHL release."""
         t, top = self.t, self.top
         before = {a.manifest["environment"]["machine"]: a for a in self.previous}
-        need(len(before) == 2 and all(a.config["concurrency"] == r.cfg["concurrency"] and "crewai" not in a.concurrency for a in before.values()
-                                      for r in self.runs), "the previous runs are the five-engine ones, at the same levels")
-        then = lambda r, k: before[r.env["machine"]].concurrency[k][top]["throughput"]["median"]  # noqa: E731
-        moved = lambda r, k: abs(r.get(k, top, "rps") / then(r, k) - 1)  # noqa: E731
-        kept = [k for k in KEYS if k not in ("crewai", "crewai-serve", "langgraph")]
-        largest = max(moved(r, k) for r in self.runs for k in kept)
-        need(largest < 0.1 and all(r.get("langgraph", top, "rps") < 0.92 * then(r, "langgraph") for r in self.runs),
-             "the five engines repeat the previous run within 10% at the top level, but LangGraph's new processes measure less")
-        old = self.between([then(r, "langgraph") for r in self.runs], lambda v: self.n(v, 1))
-        new = self.between([r.get("langgraph", top, "rps") for r in self.runs], lambda v: self.n(v, 1))
         version = self.x86.env["mhl"].split()[-1]
-        return t(f"<strong>Esta página foi medida de novo, agora com o CrewAI.</strong> A versão anterior, de 19 de dezembro, tinha os outros cinco motores e o mesmo MHL "
-                 f"{version}; com {top} clientes, a vazão deles mudou no máximo {self.pct(largest)}, exceto a dos processos novos do LangGraph. A janela de medição também "
-                 f"mudou: agora ela só abre quando todos os clientes terminaram a primeira requisição (veja a metodologia). Com {top} clientes, os processos novos do "
-                 f"LangGraph tinham medido {old} req/s e agora medem {new}, porque a janela antiga contava também a primeira leva de requisições, que começou antes dela. A "
-                 f"versão de 9 de dezembro comparava só MHL 3.5.1 e LangGraph, com um atraso de medição já corrigido e descrito no "
-                 f"<a href=\"benchmark.html#resumo\">relatório por execução</a>.",
-                 f"<strong>This page was measured again, now with CrewAI.</strong> The previous version, of December 19, had the other five engines and the same MHL "
-                 f"{version}; at {top} clients their throughput moved by at most {self.pct(largest)}, except for LangGraph's new processes. The measurement window changed "
-                 f"too: it now opens only once every client has finished its first request (see the methodology). At {top} clients, LangGraph's new processes had measured "
-                 f"{old} req/s and now measure {new}, because the old window also counted the first wave of requests, which began before it. The December 9 version "
+        earlier = {a.manifest["environment"]["mhl"].split()[-1] for a in before.values()}
+        need(len(before) == 2 and len(earlier) == 1 and version not in earlier
+             and all(a.config["concurrency"] == r.cfg["concurrency"] and set(a.concurrency) == set(KEYS) for a in before.values() for r in self.runs),
+             "the previous runs are the six-engine ones, at the same levels, with another MHL release")
+        (old_version,) = earlier
+        level = lambda r, k: before[r.env["machine"]].concurrency[k][top]  # noqa: E731
+        then = lambda r, k, m="throughput", f="median": level(r, k)[m][f]  # noqa: E731
+        ceiling = [k for k in SERVERS if k not in ("mhl-serve", "langgraph-serve", "crewai-serve")]
+        steady = max(abs(r.get(k, top, "rps") / then(r, k) - 1) for r in self.runs for k in ceiling)
+        need(steady < 0.02 and all(abs(r.get("mhl-serve", top, "rps") / then(r, "mhl-serve") - 1) < 0.02 for r in self.runs),
+             "the servers on the ceiling, MHL's included, repeat the previous run within 2%")
+        need(all(r.get(k, top, "rps_min") <= then(r, k) <= r.get(k, top, "rps_max") for r in self.runs for k in ("langgraph-serve", "crewai-serve")),
+             "LangGraph's and CrewAI's servers: the previous median lies within this run's repetitions")
+        others = [k for k in COLD if k != "mhl"]
+        slower = max(1 - r.get(k, top, "rps") / then(r, k) for r in self.runs for k in others)
+        need(all(-0.05 < 1 - r.get(k, top, "rps") / then(r, k) < 0.15 for r in self.runs for k in others),
+             "the other engines' new processes serve at most 15% less than in the previous run")
+        need(all(r.get("mhl", top, "rps") > 2 * then(r, "mhl") for r in self.runs), "MHL's new processes serve more than twice as much")
+        both = lambda pick, fmt: self.t(f"{fmt(pick(self.x86))} e {fmt(pick(self.arm))}", f"{fmt(pick(self.x86))} and {fmt(pick(self.arm))}")  # noqa: E731
+        rps = lambda v: self.n(v, 1)  # noqa: E731
+        was = both(lambda r: then(r, "mhl"), rps)
+        now = both(lambda r: r.get("mhl", top, "rps"), rps)
+        cpu_was = both(lambda r: then(r, "mhl", "cpu"), self.ms)
+        cpu_now = both(lambda r: r.get("mhl", top, "cpu"), self.ms)
+        p95_was = both(lambda r: then(r, "mhl", "latency", "p95"), self.ms)
+        p95_now = both(lambda r: r.get("mhl", top, "p95"), self.ms)
+        return t(f"<strong>O MHL passou da {old_version} para a {version}</strong>, nas mesmas máquinas, com o mesmo método e os mesmos seis motores. Com {top} clientes e um "
+                 f"processo novo por requisição, ele atendia {was} req/s (x86 e Graviton) e agora atende {now}: cada processo gasta {cpu_now} de CPU, em vez de {cpu_was}, e o "
+                 f"p95 caiu de {p95_was} para {p95_now}. O servidor MCP dele já estava no teto e continua lá. Os outros cinco, com o mesmo código, foram medidos de novo: os "
+                 f"servidores no teto mudaram no máximo {self.pct(steady)}; os do LangGraph e do CrewAI variam muito entre repetições, e a mediana anterior de cada um fica dentro "
+                 f"das repetições desta rodada; os processos novos atenderam até {self.pct(slower)} menos. A versão de 19 de dezembro ainda não tinha o CrewAI, e a de 9 de "
+                 f"dezembro comparava só MHL 3.5.1 e LangGraph, com um atraso de medição já corrigido e descrito no <a href=\"benchmark.html#resumo\">relatório por execução</a>.",
+                 f"<strong>MHL went from {old_version} to {version}</strong>, on the same machines, with the same method and the same six engines. At {top} clients with a new "
+                 f"process per request, it served {was} req/s (x86 and Graviton) and now serves {now}: each process spends {cpu_now} of CPU instead of {cpu_was}, and the p95 "
+                 f"fell from {p95_was} to {p95_now}. Its MCP server was already on the ceiling and stays there. The other five, with the same code, were measured again: the "
+                 f"servers on the ceiling moved by at most {self.pct(steady)}; LangGraph's and CrewAI's vary a lot across repetitions, and each one's previous median lies within "
+                 f"this run's repetitions; the new processes served up to {self.pct(slower)} less. The December 19 version did not have CrewAI yet, and the December 9 one "
                  f"compared only MHL 3.5.1 and LangGraph, with a measurement delay since fixed and described in the <a href=\"benchmark-en.html#resumo\">per-run report</a>.")
 
     def runs_section(self) -> str:
@@ -722,23 +746,25 @@ class Page:
         head = "".join(f"<th>{esc(h)}</th>" for h in heads)
         table = table_box(f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>", t("Vazão por nível, em req/s", "Throughput by level, in req/s"))
         share = lambda r, k, n: r.get(k, n, "rps") / r.ceiling(n)  # noqa: E731
-        need(all(share(r, k, n) > 0.97 for r in self.runs for k in SERVERS if k != "crewai-serve" for n in r.levels[:-1])
-             and all(0.93 < share(r, "crewai-serve", n) < 0.97 for r in self.runs for n in r.levels[:-1]),
-             "every server but CrewAI's is on the ceiling up to 16 clients; CrewAI's sits 3% to 7% below it")
+        need(all(share(r, k, n) > 0.965 for r in self.runs for k in SERVERS if k != "crewai-serve" for n in r.levels[:-1])
+             and all(0.93 < share(r, "crewai-serve", n) < 0.975 and share(r, "crewai-serve", n) < min(share(r, k, n) for k in SERVERS if k != "crewai-serve")
+                     for r in self.runs for n in r.levels[:-1]),
+             "every server but CrewAI's is on the ceiling up to 16 clients; CrewAI's sits below all of them, 3% to 7% under the ceiling")
         crew = self.between([r.get("crewai-serve", r.levels[0], "orch") for r in self.runs], self.ms)
         gap = self.between([1 - share(r, "crewai-serve", n) for r in self.runs for n in r.levels[:-1]], self.pct)
         lede = t(f"Com servidor, MHL, Python puro e os dois Agent Framework ficam no teto em todos os níveis; o LangGraph, até {x86.levels[-2]} clientes. O CrewAI fica {gap} "
                  f"abaixo do teto desde 1 cliente, o peso da orquestração dele ({crew} por requisição), e com {top} os dois se afastam mais. Com um processo novo por requisição, a partida "
                  f"consome a CPU e a vazão encosta no limite das {x86.workload_cpus()} CPUs: o LangGraph e o CrewAI já com {x86.levels[1]} clientes, o Agent Framework com "
-                 f"{x86.levels[2]}, o MHL e o Python puro só com {top}. O Agent Framework AOT é o único que ainda acompanha o teto de perto.",
+                 f"{x86.levels[2]}, o Python puro com {top}. O MHL e o Agent Framework AOT gastam pouca CPU na partida e acompanham o teto de perto até {top} clientes.",
                  f"With a server, MHL, plain Python and both Agent Frameworks stay on the ceiling at every level; LangGraph, up to {x86.levels[-2]} clients. CrewAI sits {gap} "
                  f"below it from 1 client on, the weight of its orchestration ({crew} per request), and at {top} both leave it further. With a new process per request, start-up "
                  f"eats the CPU and throughput hits the limit of the {x86.workload_cpus()} CPUs: LangGraph and CrewAI already at {x86.levels[1]} clients, Agent Framework at "
-                 f"{x86.levels[2]}, MHL and plain Python only at {top}. Agent Framework AOT is the only one still close to the ceiling.")
+                 f"{x86.levels[2]}, plain Python at {top}. MHL and Agent Framework AOT spend little CPU starting up and stay close to the ceiling up to {top} clients.")
         need(all(share(r, k, top) > 0.96 for r in self.runs for k in SERVERS if k not in ("langgraph-serve", "crewai-serve")),
              "four servers stay on the ceiling at every level")
-        need(all(r.get("agent-framework-aot", top, "rps") / r.ceiling(top) > 0.9 for r in self.runs), "AOT's new processes stay close to the ceiling")
-        need(all(r.cpus_used("agent-framework", r.levels[2]) > 2.9 and r.cpus_used("mhl", r.levels[2]) < 2 and r.cpus_used("mhl", top) > 2.9
+        need(all(r.get(k, top, "rps") / r.ceiling(top) > 0.9 for r in self.runs for k in ("mhl", "agent-framework-aot")),
+             "MHL's and AOT's new processes stay close to the ceiling")
+        need(all(r.cpus_used("agent-framework", r.levels[2]) > 2.9 and r.cpus_used("mhl", top) < 2.9
                  and r.cpus_used("python", r.levels[2]) < 2.8 and r.cpus_used("python", top) > 2.9
                  and r.cpus_used("langgraph", r.levels[1]) > 2.4 and r.cpus_used("crewai", r.levels[1]) > 2.9 for r in self.runs), "where each engine saturates the CPUs")
         return (f'<section id="vazao"><h2>{esc(what)}</h2><p class="lede">{esc(lede)}</p>{figure}'
@@ -891,8 +917,10 @@ class Page:
         data = lambda run_id: (f'<a href="benchmarks/{run_id}/manifest.json"><code>manifest.json</code></a> · '  # noqa: E731
                                f'<a href="benchmarks/{run_id}/results.jsonl"><code>results.jsonl</code></a>')
         items = [f"{esc(run.machine)} · <code>{esc(run.id)}</code> · {data(run.id)}" for run in self.runs]
+        items += [t(f"Rodada anterior (20 de dezembro, MHL 3.9.0, os mesmos seis motores): <code>{run_id}</code> · {data(run_id)}",
+                    f"Earlier run (December 20, MHL 3.9.0, the same six engines): <code>{run_id}</code> · {data(run_id)}") for run_id in PREVIOUS_RUN_IDS]
         items += [t(f"Rodada anterior (19 de dezembro, MHL 3.9.0, cinco motores, sem o CrewAI): <code>{run_id}</code> · {data(run_id)}",
-                    f"Earlier run (December 19, MHL 3.9.0, five engines, without CrewAI): <code>{run_id}</code> · {data(run_id)}") for run_id in PREVIOUS_RUN_IDS]
+                    f"Earlier run (December 19, MHL 3.9.0, five engines, without CrewAI): <code>{run_id}</code> · {data(run_id)}") for run_id in FIVE_RUN_IDS]
         items += [t(f"Rodada anterior (9 de dezembro, MHL 3.5.1, só MHL e LangGraph): <code>{run_id}</code> · {data(run_id)}",
                     f"Earlier run (December 9, MHL 3.5.1, only MHL and LangGraph): <code>{run_id}</code> · {data(run_id)}") for run_id in OLD_RUN_IDS]
         items += [

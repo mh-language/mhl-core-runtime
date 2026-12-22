@@ -28,7 +28,8 @@ RUN_IDS = sc.RUN_IDS
 PAGE = {"pt": "benchmark.html", "en": "benchmark-en.html"}
 CONCURRENCY = sc.PAGE
 QUALITY_RUN = "aws-x86_64-20261208-204730"  # the last run with the accuracy suite
-PREVIOUS = sc.PREVIOUS_RUN_IDS  # what this page showed before: the same release, five engines
+PREVIOUS = sc.PREVIOUS_RUN_IDS  # what this page showed before: MHL 3.9.0, the same six engines
+FIVE = sc.FIVE_RUN_IDS  # and before that, five engines
 OLD_TIMING = ("aws-x86_64-20261208-204730", "aws-arm64-20261208-204730")  # and before that, with a measurement delay
 OLDER_RUNS = ("aws-x86_64-20261208-201650", "aws-arm64-20261208-201650", "20261208-135435")
 KEPT = ("qualidade", "tokens")
@@ -45,7 +46,7 @@ SECTIONS = (("resumo", "Resumo", "Summary"), ("rodadas", "Rodadas", "Runs"),
 
 # When each machine was requested (the run id is run.sh's UTC clock) and when its bootstrap logged the
 # final status; it powers off a minute later. From aws/.state/, which is never published.
-FINAL_STATUS = {"aws-x86_64-20261220-122129": "14:39:08", "aws-arm64-20261220-122129": "14:44:09"}
+FINAL_STATUS = {"aws-x86_64-20261222-173955": "19:49:09", "aws-arm64-20261222-173955": "19:52:19"}
 SHUTDOWN_S = 75  # "shutdown -h +1" plus the observed stop: an estimate
 EBS_GB, HOURS_PER_MONTH = 20, 730
 # List prices looked up on 2026-12-08, before taxes and credits.
@@ -215,7 +216,7 @@ class Page(sc.Page):
         t, width, left, right, lane, gap, top = self.t, 760, 250, 110, 22, 16, 8
         name = t("Razão das medianas, cada motor ÷ MHL", "Ratio of medians, each engine ÷ MHL")
         metrics = (("orchestration", t("Orquestração", "Orchestration")), ("cpu", "CPU"), ("rss", t("Memória", "Memory")))
-        ticks, low, high = (0.25, 0.5, 1, 2, 5, 10, 20, 50), 0.25, 100
+        ticks, low, high = (0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200), 0.25, 200
         found = {(run.arch, key, metric): run.vs_mhl(key, metric) for run in self.runs for key in RIVALS for metric, _ in metrics}
         need(all(low <= v <= high for r in found.values() for v in r), "the ratio chart's axis covers every ratio")
         scale = lambda v: left + log10(v / low) / log10(high / low) * (width - left - right)  # noqa: E731
@@ -338,15 +339,16 @@ class Page(sc.Page):
             need(all(r.vs_mhl(k, "rss")[1] > 1 for k in (lg, crew, af, py)) and r.vs_mhl(aot, "rss")[2] < 1,
                  "MHL uses less memory than every engine but AOT")
         slower = lambda r: 1 / r.vs_mhl(aot, "orchestration")[0]  # noqa: E731
+        need(all(slower(r) < 1.1 for r in runs), "AOT is faster than MHL by less than 10%")
         lede = t(f"Por execução, num processo novo, o MHL gastou {self.both(lambda r: r.o('mhl', 'orchestration'), self.ms)} de "
                  f"orquestração (x86 e Graviton). O LangGraph gastou {self.ratios(lg, 'orchestration')} esse tempo, o CrewAI "
                  f"{self.ratios(crew, 'orchestration')}, o Agent Framework {self.ratios(af, 'orchestration')} e o Python puro "
-                 f"{self.ratios(py, 'orchestration')}. O Agent Framework compilado para nativo (AOT) foi mais rápido que o MHL: "
+                 f"{self.ratios(py, 'orchestration')}. O Agent Framework compilado para nativo (AOT) foi um pouco mais rápido que o MHL: "
                  f"{self.both(lambda r: r.o(aot, 'orchestration'), self.ms)}.",
                  f"Per run, in a new process, MHL spent {self.both(lambda r: r.o('mhl', 'orchestration'), self.ms)} on orchestration "
                  f"(x86 and Graviton). LangGraph took {self.ratios(lg, 'orchestration')} that time, CrewAI {self.ratios(crew, 'orchestration')}, "
                  f"Agent Framework {self.ratios(af, 'orchestration')} and plain Python {self.ratios(py, 'orchestration')}. Agent Framework compiled "
-                 f"to native code (AOT) was faster than MHL: {self.both(lambda r: r.o(aot, 'orchestration'), self.ms)}.")
+                 f"to native code (AOT) was a little faster than MHL: {self.both(lambda r: r.o(aot, 'orchestration'), self.ms)}.")
         each = lambda metric, fmt: " · ".join(f"{self.name(k)} {fmt(arm.o(k, metric))}" for k in ENGINES)  # noqa: E731
         kill = {k: max(r.repeated("kill", k) for r in runs) for k in ENGINES}
         need(all(r.repeated("kill", k) == kill[k] for r in runs for k in ENGINES), "both machines repeat the same calls after SIGKILL")
@@ -369,11 +371,11 @@ class Page(sc.Page):
         ]
         need(all(r.repeated(f, "mhl-cache") == 0 for r in runs for f in FAULTS), "MHL with the agent cache repeats no call")
         share = [r.o("mhl", "startup") / r.o("mhl", "orchestration") for r in runs]
-        need(min(share) > 0.9, "most of MHL's orchestration is start-up")
+        need(min(share) > 0.8, "most of MHL's orchestration is start-up")
         need(all(r.o("mhl", "startup") < r.o(py, "startup") for r in runs), "MHL starts before plain Python")
-        order = (py, aot, "mhl", lg, af, crew)
+        order = (py, "mhl", aot, lg, af, crew)
         need(all(r.fit("agent", a)["slope_high"] < r.fit("agent", b)["slope_low"] for r in runs for a, b in zip(order, order[1:])),
-             "agent step cost: plain Python < AOT < MHL < LangGraph < Agent Framework < CrewAI, intervals apart")
+             "agent step cost: plain Python < MHL < AOT < LangGraph < Agent Framework < CrewAI, intervals apart")
         need(all(kill[k] == v for k, v in (("mhl", 1), (lg, 0), (crew, 0), (py, 0), (af, 1), (aot, 1))), "who repeats a call after SIGKILL")
         need(all(r.repeated("intent", k) == v for r in runs for k, v in (("mhl", 0), (lg, 0), (crew, 0), (py, 0), (af, 1), (aot, 1))),
              "who repeats a call after a failed branch")
@@ -382,7 +384,7 @@ class Page(sc.Page):
         floor = lambda r: r.o(lg, "orchestration") / r.o(py, "orchestration")  # noqa: E731
         heavy = lambda r: r.o(crew, "orchestration") / r.o(lg, "orchestration")  # noqa: E731
         findings = [
-            (t("A diferença está quase toda na partida.", "Almost all of the difference is start-up."),
+            (t("A maior parte da diferença está na partida.", "Most of the difference is start-up."),
              t(f"No x86, o MHL chega à primeira chamada ao modelo em {self.ms(x86.o('mhl', 'startup'))}; o Python puro, em "
                f"{self.ms(x86.o(py, 'startup'))}; o Agent Framework, em {self.ms(x86.o(af, 'startup'))}; o LangGraph, em "
                f"{self.ms(x86.o(lg, 'startup'))}; o CrewAI, em {self.ms(x86.o(crew, 'startup'))}, a maior parte para importar os módulos. Depois da última "
@@ -400,27 +402,27 @@ class Page(sc.Page):
                f"It takes {self.between([heavy(r) for r in runs], self.x)} LangGraph's orchestration and uses {self.both(lambda r: r.o(crew, 'rss'), self.mb1)} "
                "of memory. Nearly all of it comes before the first call: importing crewai and setting up the memory every Flow creates by itself, with a vector "
                "database, even when unused (see the methodology). Per step it is the dearest too, and the cost grows with the chain.")),
-            (t("O Agent Framework AOT ganha do MHL.", "Agent Framework AOT beats MHL."),
-             t(f"O MHL leva {self.between([slower(r) for r in runs], self.x)} o tempo dele em processo novo. É um executável nativo que já "
-               "traz o workflow compilado; o MHL lê e verifica o programa e sobe a extensão do modelo, um processo à parte, a cada "
-               "execução. O AOT é uma opção de publicação do .NET, não o padrão, e exige dependências compatíveis.",
-               f"MHL takes {self.between([slower(r) for r in runs], self.x)} its time in a new process. It is a native executable with the "
-               "workflow compiled in; MHL reads and checks the program and starts the model extension, a separate process, on every "
-               "run. AOT is a .NET publishing option, not the default, and needs compatible dependencies.")),
+            (t("O Agent Framework AOT ainda ganha do MHL, por pouco.", "Agent Framework AOT still beats MHL, narrowly."),
+             t(f"Em processo novo, o MHL gasta {self.between([slower(r) - 1 for r in runs], self.pct)} a mais de orquestração. O AOT é um executável nativo que já "
+               "traz o workflow compilado; o MHL lê o programa e sobe a extensão do modelo, um processo à parte, a cada execução. O AOT é uma "
+               "opção de publicação do .NET, não o padrão, e exige dependências compatíveis.",
+               f"In a new process, MHL spends {self.between([slower(r) - 1 for r in runs], self.pct)} more on orchestration. AOT is a native executable with the "
+               "workflow compiled in; MHL reads the program and starts the model extension, a separate process, on every run. AOT is a .NET "
+               "publishing option, not the default, and needs compatible dependencies.")),
             (t("O Python puro mostra o custo do framework.", "Plain Python shows what the framework costs."),
              t(f"O mesmo workflow escrito à mão, sem framework, no mesmo interpretador, gasta {self.both(lambda r: r.o(py, 'orchestration'), self.ms)}. "
                f"O LangGraph leva {self.between([floor(r) for r in runs], self.x)} isso.",
                f"The same workflow written by hand, with no framework, on the same interpreter, spends "
                f"{self.both(lambda r: r.o(py, 'orchestration'), self.ms)}. LangGraph takes {self.between([floor(r) for r in runs], self.x)} that.")),
-            (t("Por passo, o MHL não é o mais barato.", "Per step, MHL is not the cheapest."),
-             t(f"Um passo que chama o modelo custa {self.both(lambda r: r.fit('agent', 'mhl')['slope'], self.ms)} no MHL, menos que no "
-               f"LangGraph ({self.both(lambda r: r.fit('agent', lg)['slope'], self.ms)}), no Agent Framework e no CrewAI, e mais que no AOT "
-               f"({self.both(lambda r: r.fit('agent', aot)['slope'], self.ms)}) e no Python puro "
-               f"({self.both(lambda r: r.fit('agent', py)['slope'], self.ms)}). É coisa de um milissegundo: pesa pouco ao lado de um modelo.",
-               f"A step that calls the model costs {self.both(lambda r: r.fit('agent', 'mhl')['slope'], self.ms)} in MHL: less than in "
-               f"LangGraph ({self.both(lambda r: r.fit('agent', lg)['slope'], self.ms)}), Agent Framework and CrewAI, more than in AOT "
-               f"({self.both(lambda r: r.fit('agent', aot)['slope'], self.ms)}) and plain Python "
-               f"({self.both(lambda r: r.fit('agent', py)['slope'], self.ms)}). That is about a millisecond: little next to a model.")),
+            (t("Por passo, só o Python puro custa menos que o MHL.", "Per step, only plain Python costs less than MHL."),
+             t(f"Um passo que chama o modelo custa {self.both(lambda r: r.fit('agent', 'mhl')['slope'], self.ms)} no MHL, menos que no AOT "
+               f"({self.both(lambda r: r.fit('agent', aot)['slope'], self.ms)}), no LangGraph ({self.both(lambda r: r.fit('agent', lg)['slope'], self.ms)}), "
+               f"no Agent Framework e no CrewAI. O Python puro, sem framework, custa {self.both(lambda r: r.fit('agent', py)['slope'], self.ms)}. "
+               "É coisa de um milissegundo: pesa pouco ao lado de um modelo.",
+               f"A step that calls the model costs {self.both(lambda r: r.fit('agent', 'mhl')['slope'], self.ms)} in MHL: less than in AOT "
+               f"({self.both(lambda r: r.fit('agent', aot)['slope'], self.ms)}), LangGraph ({self.both(lambda r: r.fit('agent', lg)['slope'], self.ms)}), "
+               f"Agent Framework and CrewAI. Plain Python, with no framework, costs {self.both(lambda r: r.fit('agent', py)['slope'], self.ms)}. "
+               "That is about a millisecond: little next to a model.")),
             (t("Retomada.", "Recovery."),
              t(f"As {self.c.count(sum(len(r.a.suite('resume')) for r in runs))} retomadas terminaram certas. Depois de um SIGKILL no meio do "
                "grupo paralelo, o LangGraph, o CrewAI e o Python puro não repetem chamada nenhuma; o MHL sem cache e os dois Agent Framework "
@@ -431,23 +433,36 @@ class Page(sc.Page):
         ]
         need(all(e["recovered"] == e["n"] for r in runs for f in r.a.resume.values() for e in f.values()), "every resume ended correctly")
         before = {a.manifest["environment"]["machine"]: a for a in self.previous}
-        need(len(before) == 2 and all(crew not in a.overhead for a in before.values()), "the previous runs are the five-engine ones")
-        then = lambda r, k: before[r.env["machine"]].overhead[k]["summary"]["orchestration"]["median"]  # noqa: E731
-        kept = [k for k in ENGINES if k != crew]
-        moved = max(abs(r.o(k, "orchestration") / then(r, k) - 1) for r in runs for k in kept)
-        need(moved < 0.1, "the five engines repeat the previous run's orchestration within 10%")
         version = x86.env["mhl"].split()[-1]
+        earlier = {a.manifest["environment"]["mhl"].split()[-1] for a in before.values()}
+        need(len(before) == 2 and all(set(a.engines) == set(ENGINES) for a in before.values()) and len(earlier) == 1 and version not in earlier,
+             "the previous runs are the six-engine ones, with another MHL release")
+        then = lambda r, k, m="orchestration": before[r.env["machine"]].overhead[k]["summary"][m]["median"]  # noqa: E731
+        kept = [k for k in ENGINES if k != "mhl"]
+        moved = max(abs(r.o(k, "orchestration") / then(r, k) - 1) for r in runs for k in kept)
+        need(moved < 0.1, "the other five engines repeat the previous run's orchestration within 10%")
+        drop = [1 - r.o("mhl", "orchestration") / then(r, "mhl") for r in runs]
+        need(min(drop) > 0.5, "MHL's orchestration fell by more than half")
+        was = lambda m, fmt: self.both(lambda r: then(r, "mhl", m), fmt)  # noqa: E731
+        now = lambda m, fmt: self.both(lambda r: r.o("mhl", m), fmt)  # noqa: E731
+        (old_version,) = earlier
         changed = [
-            t(f"<strong>Entrou o CrewAI</strong> ({x86.env['engines'][crew]['crewai']}, com Flows), o sexto motor, nas mesmas máquinas e na mesma rodada dos outros cinco.",
-              f"<strong>CrewAI was added</strong> ({x86.env['engines'][crew]['crewai']}, with Flows), the sixth engine, on the same machines and in the same run as the other five."),
-            t(f"<strong>Os outros cinco foram medidos de novo</strong>, com o mesmo MHL {version} da versão anterior, de 19 de dezembro. A mediana de orquestração de cada um "
-              f"mudou no máximo {self.pct(moved)}.",
-              f"<strong>The other five were measured again</strong>, with the same MHL {version} as the previous version, of December 19. Each one's median orchestration "
-              f"moved by at most {self.pct(moved)}."),
-            t('<strong>A janela da suíte de concorrência mudou</strong>, para medir processos que levam dezenas de segundos por requisição; está descrita no '
-              '<a href="benchmark-concurrency.html#metodologia">relatório de concorrência</a>.',
-              '<strong>The concurrency suite\'s window changed</strong>, to measure processes that take tens of seconds per request; it is described in the '
-              '<a href="benchmark-concurrency-en.html#metodologia">concurrency report</a>.'),
+            t(f"<strong>O MHL passou da {old_version} para a {version}</strong>, nas mesmas máquinas, com o mesmo método e os mesmos seis motores. A orquestração "
+              f"dele caiu de {was('orchestration', self.ms)} para {now('orchestration', self.ms)} (x86 e Graviton), {self.between(drop, self.pct)} a menos, e a "
+              f"memória por execução, de {was('rss', self.mb1)} para {now('rss', self.mb1)}. A 3.10 passou a guardar entre processos a verificação das extensões, "
+              "em vez de recalcular o hash a cada execução; a 3.11 lê o programa mais depressa e guarda o programa já lido num cache em disco.",
+              f"<strong>MHL went from {old_version} to {version}</strong>, on the same machines, with the same method and the same six engines. Its orchestration "
+              f"fell from {was('orchestration', self.ms)} to {now('orchestration', self.ms)} (x86 and Graviton), {self.between(drop, self.pct)} less, and its "
+              f"memory per run from {was('rss', self.mb1)} to {now('rss', self.mb1)}. Release 3.10 keeps the extensions' verification between processes instead "
+              "of hashing them on every run; 3.11 reads the program faster and keeps the program it read in a cache on disk."),
+            t("<strong>Os dois caches valem para um programa que não mudou.</strong> Aqui cada motor roda os mesmos arquivos muitas vezes, e o aquecimento já os "
+              "preenche; um arquivo novo ou alterado paga a leitura e a verificação uma vez. Os motores em Python também partem de bytecode compilado na instalação (.pyc).",
+              "<strong>Both caches apply to a program that has not changed.</strong> Here every engine runs the same files many times, and the warm-up already "
+              "fills them; a new or edited file pays for reading and verifying once. The Python engines also start from bytecode compiled at install time (.pyc)."),
+            t(f"<strong>Os outros cinco foram medidos de novo</strong>, com o mesmo código da versão anterior desta página, de 20 de dezembro. A mediana de "
+              f"orquestração de cada um mudou no máximo {self.pct(moved)}.",
+              f"<strong>The other five were measured again</strong>, with the same code as this page's previous version, of December 20. Each one's median "
+              f"orchestration moved by at most {self.pct(moved)}."),
         ]
         caveats = [
             t("<strong>A qualidade não foi medida de novo.</strong> As seções de qualidade e tokens são da rodada de 8 de dezembro, com o "
@@ -725,15 +740,17 @@ class Page(sc.Page):
         need(all(run.fit("plain", a)["slope_high"] < run.fit("plain", b)["slope_low"] for run in runs for a, b in zip(order, order[1:])),
              "state-only step cost: plain Python < MHL < AOT < LangGraph < Agent Framework < CrewAI")
         early, late = self.stretch(self.x86, "plain", "crewai")
+        longest, meet = max(self.x86.cfg["steps"]), self.crossing(self.x86, "mhl", "python")
+        need(meet > longest, "plain Python would catch up with MHL only past the longest chain")
         need(all(self.stretch(run, c, "crewai")[1] > 2 * self.stretch(run, c, "crewai")[0] for run in runs for c, _ in chains),
              "CrewAI's step cost grows with the chain")
         note = t(f"Na cadeia simples o MHL só perde, por passo, para o Python puro. O Python puro é mais barato por passo do que todos, mas parte depois do MHL: "
-                 f"na cadeia com agente, no x86, ele só alcança o MHL depois de uns {self.n(self.crossing(self.x86, 'mhl', 'python'))} passos. No CrewAI, o custo por "
+                 f"na cadeia com agente, no x86, ele só alcançaria o MHL depois de uns {self.n(meet)} passos, além da maior cadeia medida ({longest}). No CrewAI, o custo por "
                  f"passo cresce com a cadeia, porque cada checkpoint grava também o registro de eventos da execução inteira: na cadeia simples, no x86, cada passo "
                  f"custou {self.ms(early)} em média até 64 passos e {self.ms(late)} de 64 a 128. A reta ajustada é uma média. CPU por passo: inclinação da CPU da "
                  "árvore de processos, pelo mesmo método.",
                  f"In the state-only chain only plain Python beats MHL per step. Plain Python is the cheapest of all per step, but it starts after MHL: in the agent "
-                 f"chain, on x86, it catches up with MHL only after about {self.n(self.crossing(self.x86, 'mhl', 'python'))} steps. In CrewAI the cost per step grows with "
+                 f"chain, on x86, it would catch up with MHL only after about {self.n(meet)} steps, past the longest chain measured ({longest}). In CrewAI the cost per step grows with "
                  f"the chain, because each checkpoint also saves the event record of the whole run: in the state-only chain, on x86, each step cost {self.ms(early)} on "
                  f"average up to 64 steps and {self.ms(late)} from 64 to 128. The fitted line is an average. CPU per step: the slope of the process tree's CPU, by the "
                  "same method.")
@@ -908,18 +925,22 @@ class Page(sc.Page):
               'Data: <a href="https://github.com/alexa/massive">MASSIVE 1.1</a> (<a href="benchmarks/20261208-135435/MASSIVE-LICENSE.txt">CC BY 4.0</a>). MASSIVE © '
               "Amazon.com Inc. or its affiliates."),
         ]
-        older = [(PREVIOUS[0], t("x86 · 19 de dezembro, cinco motores, sem o CrewAI", "x86 · December 19, five engines, without CrewAI")),
-                 (PREVIOUS[1], t("Graviton · 19 de dezembro, cinco motores", "Graviton · December 19, five engines")),
+        older = [(PREVIOUS[0], t("x86 · 20 de dezembro, MHL 3.9.0, os mesmos seis motores", "x86 · December 20, MHL 3.9.0, the same six engines")),
+                 (PREVIOUS[1], t("Graviton · 20 de dezembro, MHL 3.9.0", "Graviton · December 20, MHL 3.9.0")),
+                 (FIVE[0], t("x86 · 19 de dezembro, cinco motores, sem o CrewAI", "x86 · December 19, five engines, without CrewAI")),
+                 (FIVE[1], t("Graviton · 19 de dezembro, cinco motores", "Graviton · December 19, five engines")),
                  (OLD_TIMING[0], t("x86 · completa, com a suíte de qualidade que esta página ainda usa", "x86 · full, with the accuracy suite this page still uses")),
                  (OLD_TIMING[1], t("Graviton · completa", "Graviton · full")), (OLDER_RUNS[0], t("x86 · smoke", "x86 · smoke")),
                  (OLDER_RUNS[1], t("Graviton · smoke", "Graviton · smoke")), (OLDER_RUNS[2], t("Mac (Apple M4)", "Mac (Apple M4)"))]
         past = "".join(f'<li>{esc(what)} · <code>{run_id}</code> · {self.link(run_id, "manifest.json")} · {self.link(run_id, "results.jsonl")}</li>' for run_id, what in older)
         delay = [run.launch_delay_ms() for run in self.old]
-        note = t("As de 19 de dezembro são da versão anterior desta página: o mesmo MHL 3.9.0 e o mesmo método, sem o CrewAI. As de 8 de dezembro de 2026 usam o MHL "
+        note = t("As de 20 de dezembro são da versão anterior desta página: os mesmos seis motores e o mesmo método, com o MHL 3.9.0. As de 19 de dezembro "
+                 "também usam o MHL 3.9.0, sem o CrewAI. As de 8 de dezembro de 2026 usam o MHL "
                  "3.5.1, e o LangGraph fazia nelas um fsync por passo. Os tempos das quatro da AWS de 8 de dezembro carregam um atraso de medição, já corrigido: pôr cada "
                  f"processo no seu cgroup esperava o kernel, cerca de {self.n(delay[0])} ms no x86 e {self.n(delay[1])} ms no Graviton por execução, em todos os motores. "
                  "Não os use para comparar motores. CPU, memória, chamadas repetidas e qualidade não foram afetadas.",
-                 "The December 19 ones are from this page's previous version: the same MHL 3.9.0 and the same method, without CrewAI. The December 8, 2026 ones use MHL "
+                 "The December 20 ones are from this page's previous version: the same six engines and the same method, with MHL 3.9.0. The December 19 ones "
+                 "also use MHL 3.9.0, without CrewAI. The December 8, 2026 ones use MHL "
                  "3.5.1, and in them LangGraph ran one fsync per step. The times in the four December 8 AWS runs carry a measurement delay, since fixed: placing each "
                  f"process in its cgroup waited on the kernel, about {self.n(delay[0])} ms on x86 and {self.n(delay[1])} ms on Graviton per run, in every engine. Do "
                  "not use them to compare engines. CPU, memory, repeated calls and accuracy were not affected.")
