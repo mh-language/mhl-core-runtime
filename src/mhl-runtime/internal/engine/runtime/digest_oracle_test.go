@@ -82,7 +82,9 @@ func TestDefinitionDigestMatchesOracle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if checked < 500 || resolved < 300 {
+	// A clean checkout (CI's) holds about 410 digests of 330 files; a working
+	// copy may hold more (ignored runs, scratch files), never fewer.
+	if checked < 300 || resolved < 200 {
 		t.Fatalf("checked only %d digests (%d resolved files): is the corpus still where this test looks?", checked, resolved)
 	}
 }
