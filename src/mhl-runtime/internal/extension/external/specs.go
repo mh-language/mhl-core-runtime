@@ -122,7 +122,7 @@ func installedManifest(dirs []string, id string) (*Manifest, bool) {
 		if !ok {
 			continue
 		}
-		m, err := LoadManifest(path)
+		m, err := loadManifestCached(path)
 		return m, err == nil
 	}
 	return nil, false

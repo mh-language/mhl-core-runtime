@@ -704,7 +704,7 @@ wait hs timeout 90s collect         // all, never raising: read .ok .result .err
       <tr><td><code>TRACEPARENT</code> · <code>TRACESTATE</code></td><td>run</td><td>W3C trace context to join; passed on to CLI agents and <code>cmd.exec</code>.</td></tr>
       <tr><td><code>MHL_SANDBOX_RUNTIME</code></td><td>sandbox</td><td>Container runtime for <code>sandbox:</code>; default Docker, then Podman.</td></tr>
       <tr><td><code>MHL_BUNDLED_EXTENSIONS</code></td><td>all</td><td>Directory of bundled extensions; empty turns bundling off.</td></tr>
-      <tr><td><code>MHL_EXTENSION_VERIFY_CACHE</code></td><td>run, test, eval, serve</td><td>Where a run records the extension packages it verified, so an unchanged one is not hashed again; default the user cache directory's <code>mhl/extension-checks</code>, <code>off</code> hashes on every run.</td></tr>
+      <tr><td><code>MHL_EXTENSION_VERIFY_CACHE</code></td><td>run, test, eval, serve, lint, lsp</td><td>Where a run records the extension packages it verified, so an unchanged one is not hashed again, and the manifests it parsed (<code>manifests/</code>), so an unchanged one is not parsed again; default the user cache directory's <code>mhl/extension-checks</code>, <code>off</code> keeps neither.</td></tr>
       <tr><td><code>MHL_SERVE_TOKEN</code></td><td>serve</td><td>Bearer token (same as <code>--token</code>).</td></tr>
       <tr><td><code>MHL_SERVE_PRINCIPAL_HEADER</code></td><td>serve</td><td>Trusted header carrying the caller principal.</td></tr>
       <tr><td><code>MHL_SERVE_STATE_DIR</code></td><td>serve mcp</td><td>Persist sessions and runs (same as <code>--state-dir</code>).</td></tr>

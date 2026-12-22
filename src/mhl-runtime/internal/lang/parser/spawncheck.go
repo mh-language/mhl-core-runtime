@@ -53,10 +53,7 @@ func walkMalformedSpawn(v reflect.Value) error {
 				}
 			}
 		}
-		for i := 0; i < v.NumField(); i++ {
-			if t.Field(i).PkgPath != "" {
-				continue
-			}
+		for _, i := range walkFields(t) {
 			if err := walkMalformedSpawn(v.Field(i)); err != nil {
 				return err
 			}

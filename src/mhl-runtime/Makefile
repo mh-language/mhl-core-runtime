@@ -58,9 +58,12 @@ playground:
 	install -m 0644 "$$(go env GOROOT)/lib/wasm/wasm_exec.js" "$(PLAYGROUND_DIR)/wasm_exec.js"
 
 # the MCP/A2A tests skip without the official packages (internal/cli
-# requireKind); here they always run with them
+# requireKind); here they always run with them. third_party/participle (the
+# patched parser library, its own module) runs its tests here too: upstream's
+# and mhl_patches_test.go
 test: official-extensions
 	MHL_BUNDLED_EXTENSIONS=$(OFFICIAL_EXTENSIONS) go test ./...
+	cd third_party/participle && go test ./...
 
 # runs the sample/ tree (docs-facing .mh examples, migrated from the old
 # test/e2e/{lang/syntax,features}) through the binary build produces above

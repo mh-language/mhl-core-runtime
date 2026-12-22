@@ -10,16 +10,15 @@ import (
 	"github.com/alecthomas/participle/v2/lexer"
 )
 
-// mhlLexer is the Definition Participle actually uses (parser.go). It wraps
-// mhlRegexLexer, delegating every token to its regex rules except the start
-// of a single-quoted string, which it locates itself with scanStringSpan
-// instead of mhlRegexLexer's own "String" rule.
+// mhlLexer is the Definition Participle actually uses (parser.go). Every
+// token comes from the rules in lexer.go except a single-quoted string,
+// which it locates itself with scanStringSpan instead of the String rule.
 //
-// Why: mhlRegexLexer's String pattern (`"(\\.|[^"\\])*"`) is a single regex
-// with no notion of "${...}" interpolation, so it ends the token at the
-// first unescaped '"' it meets — including one that's part of a perfectly
-// ordinary nested string literal inside an interpolation span, e.g. the
-// "yyyy-MM-dd" in `"${time.format(x, "yyyy-MM-dd")}"`. That silently
+// Why: the String rule (`"(\\.|[^"\\])*"`) has no notion of "${...}"
+// interpolation, so it ends the token at the first unescaped '"' it meets
+// — including one that's part of a perfectly ordinary nested string
+// literal inside an interpolation span, e.g. the "yyyy-MM-dd" in
+// `"${time.format(x, "yyyy-MM-dd")}"`. That silently
 // truncates the token there, and everything after (yyyy, -, MM, ...) lexes
 // as unrelated loose tokens — the parser then fails many tokens downstream
 // with a confusing error (e.g. `unexpected token "-"`) that points nowhere
@@ -28,17 +27,13 @@ import (
 // can contain an ordinary, unescaped string literal — matching what
 // interpreter.interpolate() already assumes at runtime when it re-parses
 // each "${...}" span as an independent expression via parser.ParseExpr.
-var mhlLexer lexer.Definition = &mhlLexerDefinition{base: mhlRegexLexer}
+var mhlLexer lexer.Definition = mhlLexerDefinition{}
 
-type mhlLexerDefinition struct {
-	base *lexer.StatefulDefinition
-}
+type mhlLexerDefinition struct{}
 
-func (d *mhlLexerDefinition) Symbols() map[string]lexer.TokenType {
-	return d.base.Symbols()
-}
+func (mhlLexerDefinition) Symbols() map[string]lexer.TokenType { return mhlSymbols }
 
-func (d *mhlLexerDefinition) Lex(filename string, r io.Reader) (lexer.Lexer, error) {
+func (d mhlLexerDefinition) Lex(filename string, r io.Reader) (lexer.Lexer, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return nil, err
@@ -46,34 +41,20 @@ func (d *mhlLexerDefinition) Lex(filename string, r io.Reader) (lexer.Lexer, err
 	return d.LexString(filename, string(data))
 }
 
-// LexString is Participle's optional fast path (lexer.StringDefinition);
-// mhlRegexLexer itself supports it, and this wrapper does too so
-// Parse/ParseExpr (parser.go) never fall back to the slower Reader path.
-func (d *mhlLexerDefinition) LexString(filename string, s string) (lexer.Lexer, error) {
-	stringType := d.base.Symbols()["String"]
+// LexString is Participle's optional fast path (lexer.StringDefinition), so
+// Parse/ParseExpr (parser.go) never fall back to the Reader path.
+func (mhlLexerDefinition) LexString(filename string, s string) (lexer.Lexer, error) {
 	return &mhlSourceLexer{
-		base:       d.base,
-		stringType: stringType,
-		data:       s,
-		pos:        lexer.Position{Filename: filename, Line: 1, Column: 1},
+		data: s,
+		pos:  lexer.Position{Filename: filename, Line: 1, Column: 1},
 	}, nil
 }
 
-// mhlSourceLexer walks data token by token, handing every position except a
-// bare string-open quote to a freshly built mhlRegexLexer sub-lexer over
-// the remaining data. Rebuilding that sub-lexer per token (rather than
-// keeping one running instance across the whole file) is what lets it hand
-// off to scanStringSpan mid-stream without the two ever losing sync — a
-// live *lexer.StatefulLexer keeps its own private cursor into a copy of
-// data, with no exported way to fast-forward it past a span this code
-// scanned by hand. LexString is O(1) (it just wraps the string, no regex
-// recompilation), so rebuilding it per token costs nothing that matters at
-// .mh source-file sizes.
+// mhlSourceLexer walks data token by token: a bare string-open quote through
+// scanString, anything else through scanRule.
 type mhlSourceLexer struct {
-	base       *lexer.StatefulDefinition
-	stringType lexer.TokenType
-	data       string
-	pos        lexer.Position
+	data string
+	pos  lexer.Position
 }
 
 func (l *mhlSourceLexer) Next() (lexer.Token, error) {
@@ -83,38 +64,27 @@ func (l *mhlSourceLexer) Next() (lexer.Token, error) {
 	if strings.HasPrefix(l.data, `"`) && !strings.HasPrefix(l.data, `"""`) {
 		return l.scanString()
 	}
-	sub, err := l.base.LexString(l.pos.Filename, l.data)
-	if err != nil {
-		return lexer.Token{}, err
+	typ, n, ok := scanRule(l.data)
+	if !ok {
+		return lexer.Token{}, invalidInput(l.pos, l.data)
 	}
-	tok, err := sub.Next()
-	if err != nil {
-		return lexer.Token{}, err
-	}
-	if tok.EOF() {
-		return tok, nil
-	}
-	// sub was just built fresh from l.data, so tok.Value is always an exact
-	// prefix of it (every rule pattern is anchored at the current position)
-	// and tok.Pos is always {Line:1,Column:1,Offset:0} relative to it — i.e.
-	// exactly l.pos, our own running absolute position.
-	tok.Pos = l.pos
-	l.data = l.data[len(tok.Value):]
+	tok := lexer.Token{Type: typ, Value: l.data[:n], Pos: l.pos}
+	l.data = l.data[n:]
 	l.pos.Advance(tok.Value)
 	return tok, nil
 }
 
 // scanString consumes one "..." String token starting at l.data[0] ('"'),
 // via scanStringSpan, and reports an unterminated string the same way a
-// non-matching mhlRegexLexer rule would (lexer.Error, so it formats and
-// surfaces through Participle identically to any other lexer failure).
+// position no rule matches is (lexer.Error, so it formats and surfaces
+// through Participle identically to any other lexer failure).
 func (l *mhlSourceLexer) scanString() (lexer.Token, error) {
 	end, ok := scanStringSpan(l.data)
 	if !ok {
 		return lexer.Token{}, &lexer.Error{Msg: "unterminated string literal", Pos: l.pos}
 	}
 	value := l.data[:end]
-	tok := lexer.Token{Type: l.stringType, Value: value, Pos: l.pos}
+	tok := lexer.Token{Type: tokString, Value: value, Pos: l.pos}
 	l.data = l.data[end:]
 	l.pos.Advance(value)
 	return tok, nil
@@ -122,11 +92,11 @@ func (l *mhlSourceLexer) scanString() (lexer.Token, error) {
 
 // scanStringSpan finds the end (exclusive, i.e. one past the closing '"')
 // of the double-quoted string starting at s[0]. Plain content and `\x`
-// escapes behave exactly like mhlRegexLexer's own "String" pattern
-// (`"(\\.|[^"\\])*"`); the one difference is a "${" span, whose "}" is
-// found by counting "{"/"}" depth and, for a "\"" met along the way,
-// recursing into this same function — so both further brace nesting
-// (`${ {a: {b: 1}} }`) and a further nested string (however deep, however
+// escapes behave exactly like the String rule (lexer.go); the one
+// difference is a "${" span, whose "}" is found by counting "{"/"}" depth
+// and, for a "\"" met along the way, recursing into this same function —
+// so both further brace nesting (`${ {a: {b: 1}} }`) and a further nested
+// string (however deep, however
 // many interpolations it itself contains) are handled correctly, the same
 // way a hand-written recursive-descent scanner would, which a single
 // non-recursive regex fundamentally cannot express. ok is false if s ends

@@ -12978,7 +12978,7 @@ why this file ships inside every release archive.
 | Component | Used for | License |
 |---|---|---|
 | Go standard library and runtime (The Go Authors) | Compiled into every Go binary | BSD-3-Clause |
-| `github.com/alecthomas/participle/v2` | The `.mh` lexer and parser | MIT |
+| `github.com/alecthomas/participle/v2` (v2.1.4, modified) | The `.mh` parser | MIT |
 | `golang.org/x/net` (`html`, `html/atom`) | The `html.*` native operations | BSD-3-Clause |
 | `golang.org/x/text` (`encoding/...`) | The `encoding` argument of `fs.*` / `cmd.exec` | BSD-3-Clause |
 
@@ -13026,6 +13026,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ### github.com/alecthomas/participle/v2
 
 Source: https://github.com/alecthomas/participle
+
+Linked from a modified copy of v2.1.4, `src/mhl-runtime/third_party/participle`. Its README.md lists the changes.
 
 ```
 Copyright (C) 2017-2022 Alec Thomas

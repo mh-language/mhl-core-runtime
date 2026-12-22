@@ -79,7 +79,7 @@ All Go commands run from `src/mhl-runtime`:
 
 ```sh
 make build            # builds dist/mhl and sample/mhl
-make test             # go test ./... with the official packages (MHL_BUNDLED_EXTENSIONS=dist/official-extensions)
+make test             # go test ./... with the official packages (MHL_BUNDLED_EXTENSIONS=dist/official-extensions), then third_party/participle's tests
 make functional-test  # runs `mhl test` against sample/syntax and sample/features, then `mhl eval` on sample/features/evals, same packages
 make official-extensions  # downloads the official list's mhl.mcp/mhl.a2a (OFFICIAL_TEST_IDS) into dist/official-extensions (once; kept while the list is unchanged)
 make official-list TAG=packages-vX.Y.Z  # repoints the official list at that release, every package of it (tools/official-list)
@@ -318,6 +318,22 @@ Key packages:
   `command:`, a pipeline's `checkpoint: { ttl: 7d }`) is read through outside the interpreter's
   full expression evaluator.
 - **`internal/lang/parser`** — lexer + compiled Participle parser (`Parse`/`ParseExpr`).
+  The lexer (`lexer.go`) is hand-written: nine rules tried in order, first match wins.
+  `lexer_oracle_test.go` keeps the regular expressions it replaced as the oracle and checks it
+  against them, token for token, on every `.mh` file of the repository plus a fuzz target
+  (`go test -fuzz FuzzLexerMatchesRegexOracle`). Change a rule in both, or the test fails. Both
+  grammars are built on goroutines started at package init (`buildAsync`), and
+  `Parse`/`ParseExpr` wait for them. The reflective post-parse passes (shorthand, destructure,
+  gate docs, spread, spawn) descend only into `walkFields(t)`, a per-type cache of the fields
+  that can hold a node. A new pass that acts on a type of its own adds it to
+  `walkfields_test.go`'s `actedOn`.
+  participle itself is a patched copy of v2.1.4 in `src/mhl-runtime/third_party/participle`
+  (its own module, wired by a `replace` in `go.mod`). It carries two `mhl patch` changes: tag
+  lexers cached per struct field, and lookahead branches reused. Its README says what was copied
+  and how to update it. Its tests (upstream's + `mhl_patches_test.go`) run in `make test` and in
+  CI's gate step of the same name. `go test`/`go vet ./...` from `src/mhl-runtime` skip that
+  directory, and upstream's tests do not pass `go vet` (bare struct tags), so vet is not run
+  there.
 - **`internal/lang/lint`** — static analysis (broken imports, undeclared agents, misconfigured
   config) shared by `mhl lint` and diagnostics published by the LSP. A `Finding` is an error
   unless `Severity: SeverityWarning`: a warning is listed by `mhl lint`/`--dry-run`, shown as
@@ -430,7 +446,7 @@ Key packages:
   default (`ast.CredentialReferences`) and masks it (`auth.Resolve`), unless the call passes the
   literal `sensitive: false` (`auth.ResolvePlain`: required, masked only by the name rule).
   `external/` runs out-of-process extensions:
-  `Discover` resolves the lock entries without hashing; `Set.Load(uses)` hashes what a program declares (once per process, `sync.Once`; across processes `verifycache.go` skips the hash while a record of this user's (`MHL_EXTENSION_VERIFY_CACHE`, default `<UserCacheDir>/mhl/extension-checks`, `off`) stamps every file unchanged — size, inode, ctime, settled 2 s; Windows always hashes; doctor/list never read it)
+  `Discover` resolves the lock entries without hashing; `Set.Load(uses)` hashes what a program declares (once per process, `sync.Once`; across processes `verifycache.go` skips the hash while a record of this user's (`MHL_EXTENSION_VERIFY_CACHE`, default `<UserCacheDir>/mhl/extension-checks`, `off`) stamps every file unchanged — size, inode, ctime, settled 2 s; Windows always hashes; doctor/list never read it; `manifestcache.go` keeps each parsed manifest the same way under `manifests/`, for `Discover` and `SpecFor`/`Providers` only)
   (`interpreter.CheckSessionExtensions`, called by `execsvc.Run`/`Inspect`/`loadFiles`, `RunTests`,
   `RunEvals`; `storext.go` and `telemetry.go` pass their own `extension.Use`) and `External.process`
   starts nothing unverified. `Discover` reads the project lock **and** the bundle next to the binary (`BundledDir`:

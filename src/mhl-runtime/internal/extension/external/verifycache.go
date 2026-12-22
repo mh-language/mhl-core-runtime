@@ -233,13 +233,30 @@ func readVerifyRecord(path string, want verifyRecord, stamps []fileStamp) bool {
 		slices.Equal(got.Files, stamps)
 }
 
-// writeVerifyRecord replaces the record at path atomically, readable and
-// writable by this user only, then drops records of packages that are gone.
+// writeVerifyRecord replaces the record at path, then drops records of
+// packages that are gone.
 func writeVerifyRecord(dir, path string, rec verifyRecord) error {
+	if err := writeRecord(dir, path, rec); err != nil {
+		return err
+	}
+	pruneRecords(dir, path, func(b []byte) bool {
+		var rec verifyRecord
+		if json.Unmarshal(b, &rec) != nil || rec.Version != verifyRecordVersion {
+			return true
+		}
+		_, err := os.Stat(rec.Root)
+		return errors.Is(err, fs.ErrNotExist)
+	})
+	return nil
+}
+
+// writeRecord replaces the record at path with v, atomically, readable and
+// writable by this user only.
+func writeRecord(dir, path string, v any) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	b, err := json.Marshal(rec)
+	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
@@ -260,18 +277,17 @@ func writeVerifyRecord(dir, path string, rec verifyRecord) error {
 		os.Remove(tmp.Name())
 		return err
 	}
-	pruneVerifyRecords(dir, path)
 	return nil
 }
 
 // verifyPruneScan caps how many records one write looks at.
 const verifyPruneScan = 256
 
-// pruneVerifyRecords removes records whose package directory no longer
-// exists, and temporary files a crashed write left behind. It runs only after
-// a record is written, which is after a full hash: never on a run the record
-// saved.
-func pruneVerifyRecords(dir, keep string) {
+// pruneRecords removes the records of dir but keep that gone says stand for
+// files no longer there (or are no record it can read), and temporary files
+// a crashed write left behind. It runs only after a record is written, which
+// is after a full hash or load: never on a run a record saved.
+func pruneRecords(dir, keep string, gone func(record []byte) bool) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
@@ -293,16 +309,7 @@ func pruneVerifyRecords(dir, keep string) {
 		if !strings.HasSuffix(e.Name(), ".json") {
 			continue
 		}
-		b, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		var rec verifyRecord
-		if json.Unmarshal(b, &rec) != nil || rec.Version != verifyRecordVersion {
-			_ = os.Remove(path)
-			continue
-		}
-		if _, err := os.Stat(rec.Root); errors.Is(err, fs.ErrNotExist) {
+		if b, err := os.ReadFile(path); err == nil && gone(b) {
 			_ = os.Remove(path)
 		}
 	}

@@ -37,39 +37,65 @@ func rejectOutOfRangeDuration(t lexer.Token) (lexer.Token, error) {
 	return t, nil
 }
 
-// mhlParser is the compiled Participle parser for the MHL grammar. It is built
-// once at package initialization; a build failure indicates a malformed
-// grammar definition and is a programmer error, so we panic via MustBuild.
-var mhlParser = participle.MustBuild[ast.Program](
-	participle.Lexer(mhlLexer),
-	participle.Elide("Comment", "Whitespace"),
-	// Unquote double-quoted String tokens into their literal value. A plain
-	// participle.Unquote("String") can't be used here — see
-	// unquoteMHLString's doc comment (string_lexer.go).
-	participle.Map(unquoteMHLString, "String"),
-	// Strip the triple-quote delimiters from multi-line strings.
-	participle.Map(trimMultiline, "MLString"),
-	// A BadNumber token can never be valid — fail with a clear message.
-	participle.Map(rejectBadNumber, "BadNumber"),
-	participle.Map(rejectOutOfRangeDuration, "Duration"),
-	// The grammar relies on multi-token lookahead to disambiguate, e.g.
-	// named vs positional call arguments and assignment vs expression
-	// statements.
-	participle.UseLookahead(participle.MaxLookahead),
-)
+// mhlParser is the compiled Participle parser for the MHL grammar. A build
+// failure indicates a malformed grammar definition and is a programmer
+// error, so it panics via MustBuild.
+//
+// Both grammars are built on their own goroutines from package
+// initialization, and Parse/ParseExpr wait for theirs: a build takes a
+// couple of milliseconds, the biggest share of a run's startup, and this way
+// it overlaps the rest of it (the other packages' initialization, the CLI,
+// extension discovery, reading the file) instead of preceding all of it. On
+// a single CPU the builds simply run when the first parse waits for them.
+var mhlParser = buildAsync(func() *participle.Parser[ast.Program] {
+	return participle.MustBuild[ast.Program](
+		participle.Lexer(mhlLexer),
+		participle.Elide("Comment", "Whitespace"),
+		// Unquote double-quoted String tokens into their literal value. A plain
+		// participle.Unquote("String") can't be used here — see
+		// unquoteMHLString's doc comment (string_lexer.go).
+		participle.Map(unquoteMHLString, "String"),
+		// Strip the triple-quote delimiters from multi-line strings.
+		participle.Map(trimMultiline, "MLString"),
+		// A BadNumber token can never be valid — fail with a clear message.
+		participle.Map(rejectBadNumber, "BadNumber"),
+		participle.Map(rejectOutOfRangeDuration, "Duration"),
+		// The grammar relies on multi-token lookahead to disambiguate, e.g.
+		// named vs positional call arguments and assignment vs expression
+		// statements.
+		participle.UseLookahead(participle.MaxLookahead),
+	)
+})
 
 // mhlExprParser is the same grammar as mhlParser, rooted at ast.Expr instead
 // of ast.Program. It exists for ${...} string interpolation, where the
 // snippet between the delimiters is itself a single expression, not a whole
 // .mh file.
-var mhlExprParser = participle.MustBuild[ast.Expr](
-	participle.Lexer(mhlLexer),
-	participle.Elide("Comment", "Whitespace"),
-	participle.Map(unquoteMHLString, "String"),
-	participle.Map(trimMultiline, "MLString"),
-	participle.Map(rejectOutOfRangeDuration, "Duration"),
-	participle.UseLookahead(participle.MaxLookahead),
-)
+var mhlExprParser = buildAsync(func() *participle.Parser[ast.Expr] {
+	return participle.MustBuild[ast.Expr](
+		participle.Lexer(mhlLexer),
+		participle.Elide("Comment", "Whitespace"),
+		participle.Map(unquoteMHLString, "String"),
+		participle.Map(trimMultiline, "MLString"),
+		participle.Map(rejectOutOfRangeDuration, "Duration"),
+		participle.UseLookahead(participle.MaxLookahead),
+	)
+})
+
+// buildAsync starts build on its own goroutine and returns a function that
+// waits for its result.
+func buildAsync[G any](build func() *participle.Parser[G]) func() *participle.Parser[G] {
+	var p *participle.Parser[G]
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		p = build()
+	}()
+	return func() *participle.Parser[G] {
+		<-done
+		return p
+	}
+}
 
 // trimMultiline removes the surrounding `"""` delimiters from a multi-line
 // string token, leaving the inner content trimmed of surrounding whitespace.
@@ -114,7 +140,7 @@ func stripLeadingDocBlock(source string) string {
 // returns a nil program and a descriptive parse error (including position),
 // never a partial or best-effort AST.
 func Parse(source string) (*ast.Program, error) {
-	prog, err := mhlParser.ParseString("", stripLeadingDocBlock(source))
+	prog, err := mhlParser().ParseString("", stripLeadingDocBlock(source))
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +182,7 @@ func Parse(source string) (*ast.Program, error) {
 // `${items.filter((x) -> { ... })}`) still gets checkAmbiguousBareReturn's
 // own "return"/"break" validation — see checkExprForAmbiguousReturn.
 func ParseExpr(source string) (*ast.Expr, error) {
-	expr, err := mhlExprParser.ParseString("", source)
+	expr, err := mhlExprParser().ParseString("", source)
 	if err != nil {
 		return nil, err
 	}

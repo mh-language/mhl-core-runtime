@@ -43,10 +43,8 @@ func attachGateDocs(prog *ast.Program, source string) {
 					call.Gate = &ast.GateDoc{Name: name, Doc: docAbove(lines, st.Pos.Line, name)}
 				}
 			}
-			for i := 0; i < v.NumField(); i++ {
-				if v.Type().Field(i).IsExported() {
-					walk(v.Field(i))
-				}
+			for _, i := range walkFields(v.Type()) {
+				walk(v.Field(i))
 			}
 		}
 	}

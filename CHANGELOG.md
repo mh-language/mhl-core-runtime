@@ -10,6 +10,37 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Changed
+
+- **A run starts faster.** Most of a run's start was spent on the language's own parser.
+  Starting the process and loading the benchmark's workflows now take 47–54% less time on Linux
+  (for example 5.0 → 2.3 ms for a one-step workflow) and 24–27% less on macOS.
+  - The lexer is hand-written instead of nine regular expressions. Those cost time in proportion
+    to the square of the file, about a fifth of a parse. A test checks the new lexer against
+    the old expressions on every `.mh` file in the repository, and a fuzz target does the same
+    on random input.
+  - The checks that run after parsing now skip the fields that can hold no node. They were a
+    third of a parse.
+  - The two grammars are built in the background, while the rest of the process starts,
+    instead of before it.
+  - The parser library, participle v2.1.4, is now a patched copy in
+    `src/mhl-runtime/third_party/participle`. Building a grammar lexed every field's tag over
+    and over, and every alternative the parser tried allocated a context. Each tag is now lexed
+    once, and contexts are reused. Building the grammars now takes a third of the time, and a
+    parse allocates half as much. Its README lists the changes, and its tests run with the
+    runtime's.
+  - A run now keeps each installed or bundled extension manifest it parsed. It keeps them in
+    the same directory as the verified packages (`mhl/extension-checks`, now also under
+    `manifests/`). The next run reuses a manifest while its file and declarations file are
+    unchanged. Extension discovery fell from about 0.86 ms to about 0.10 ms per run on Linux,
+    for one extension. `MHL_EXTENSION_VERIFY_CACHE=off` turns both records off. `mhl extension
+    doctor` and `list` still read every manifest.
+
+### Fixed
+
+- **A character the language does not allow is reported where it is.** The error named line 1,
+  column 1, whatever the actual position. It now names the line and column of that character.
+
 ## 3.10.0 — 2026-12-21
 
 ### Changed

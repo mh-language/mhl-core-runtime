@@ -40,10 +40,7 @@ func walkDestructure(v reflect.Value, n *int) {
 			walkDestructure(v.Elem(), n)
 		}
 	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			if !v.Type().Field(i).IsExported() {
-				continue
-			}
+		for _, i := range walkFields(v.Type()) {
 			f := v.Field(i)
 			if f.Type() == statementSliceType && f.CanSet() {
 				f.Set(reflect.ValueOf(expandStatements(f.Interface().([]*ast.Statement), n)))

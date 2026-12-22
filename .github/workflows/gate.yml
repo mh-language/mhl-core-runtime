@@ -58,6 +58,12 @@ jobs:
           MHL_BUNDLED_EXTENSIONS: ${{ github.workspace }}/src/mhl-runtime/dist/official-extensions
         run: go test -race -count=1 ./...
 
+      # The parser library is a patched copy, its own module (README.md
+      # there): upstream's tests and mhl_patches_test.go.
+      - name: Test (third_party/participle)
+        working-directory: src/mhl-runtime/third_party/participle
+        run: go test -race -count=1 ./...
+
       - name: govulncheck
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest

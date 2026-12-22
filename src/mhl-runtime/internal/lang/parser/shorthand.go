@@ -53,10 +53,7 @@ func walkShorthand(v reflect.Value) {
 		}
 		walkShorthand(v.Elem())
 	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			if !v.Type().Field(i).IsExported() {
-				continue
-			}
+		for _, i := range walkFields(v.Type()) {
 			walkShorthand(v.Field(i))
 		}
 	case reflect.Slice:

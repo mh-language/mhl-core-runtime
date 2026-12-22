@@ -132,7 +132,7 @@ func Discover(projectDir string) (*Set, error) {
 
 	set := &Set{}
 	for id, entry := range lock.Extensions {
-		m, prob := resolveLocked(searchDirs(projectDir), id, entry)
+		m, prob := resolveLocked(loadManifestCached, searchDirs(projectDir), id, entry)
 		if prob != "" {
 			set.problems = append(set.problems, Problem{ID: id, Message: prob})
 			continue
@@ -153,7 +153,7 @@ func Discover(projectDir string) (*Set, error) {
 		if _, locked := lock.Extensions[id]; locked {
 			continue
 		}
-		m, prob := resolveLocked([]string{dir}, id, entry)
+		m, prob := resolveLocked(loadManifestCached, []string{dir}, id, entry)
 		if prob != "" {
 			set.problems = append(set.problems, Problem{ID: id, Message: "bundled: " + prob})
 			continue
@@ -197,7 +197,7 @@ func inspectLock(lock *Lock, dirs []string, origin extension.Origin) []Status {
 
 	out := make([]Status, 0, len(ids))
 	for _, id := range ids {
-		m, prob := resolveLocked(dirs, id, lock.Extensions[id])
+		m, prob := resolveLocked(LoadManifest, dirs, id, lock.Extensions[id])
 		if prob == "" {
 			if err := verifyLocked(m, lock.Extensions[id], origin, true); err != nil {
 				prob = err.Error()
@@ -220,8 +220,9 @@ func inspectLock(lock *Lock, dirs []string, origin extension.Origin) []Status {
 // one lock entry and validates everything about it but its hashes
 // (verifyLocked). It returns the loaded manifest (nil only when no manifest
 // could be read) and an empty string on success, or a human-readable problem.
-// It never spawns the process.
-func resolveLocked(dirs []string, id string, entry LockEntry) (*Manifest, string) {
+// It never spawns the process. load reads the manifest: loadManifestCached
+// for a run, LoadManifest for `mhl extension list`/`doctor`.
+func resolveLocked(load func(string) (*Manifest, error), dirs []string, id string, entry LockEntry) (*Manifest, string) {
 	var manifestPath string
 	for _, dir := range dirs {
 		if p, ok := FindManifestFile(filepath.Join(dir, id)); ok {
@@ -233,7 +234,7 @@ func resolveLocked(dirs []string, id string, entry LockEntry) (*Manifest, string
 		return nil, "locked but not installed (no extension.json, extension.mh or extension.mhl in any search dir)"
 	}
 
-	m, err := LoadManifest(manifestPath)
+	m, err := load(manifestPath)
 	if err != nil {
 		return nil, err.Error()
 	}

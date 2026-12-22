@@ -25,6 +25,11 @@ func checkSpreadPlacement(root any) error {
 var (
 	exprType  = reflect.TypeOf(ast.Expr{})
 	arrayType = reflect.TypeOf(ast.Array{})
+	// arrayItemsField is the index of ast.Array's Items.
+	arrayItemsField = func() int {
+		f, _ := arrayType.FieldByName("Items")
+		return f.Index[0]
+	}()
 )
 
 // walkSpread visits v; allowed is true only for the direct items of an
@@ -50,11 +55,8 @@ func walkSpread(v reflect.Value, allowed bool) error {
 				return participle.Errorf(e.Pos, "spread (...) is only allowed as an element of an array literal, e.g. [\"a\", ...items]")
 			}
 		}
-		for i := 0; i < v.NumField(); i++ {
-			if t.Field(i).PkgPath != "" {
-				continue
-			}
-			itemsOfArray := t == arrayType && t.Field(i).Name == "Items"
+		for _, i := range walkFields(t) {
+			itemsOfArray := t == arrayType && i == arrayItemsField
 			if err := walkSpread(v.Field(i), itemsOfArray); err != nil {
 				return err
 			}
