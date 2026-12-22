@@ -190,7 +190,7 @@ var nativeSigs = map[string]sig{
 	"html.to_html": {
 		Label:  "html.to_html(node: object) -> string",
 		Params: []string{"node"},
-		Doc:    "Serializes node back to an HTML string — the inverse of html.parse(). A \"#fragment\" node serializes each of its children in turn. Attribute order is not preserved.",
+		Doc:    "Serializes node back to an HTML string — the inverse of html.parse(). A \"#fragment\" node serializes each of its children in turn. Attributes are written in name order (the source's order is not kept).",
 	},
 	"html.escape": {
 		Label:  "html.escape(text: string) -> string",

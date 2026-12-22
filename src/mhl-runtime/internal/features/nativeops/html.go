@@ -2,6 +2,8 @@ package nativeops
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -172,9 +174,10 @@ func collectHTMLText(node map[string]any, b *strings.Builder) {
 // ToHTML serializes node back to an HTML string — the inverse of
 // ParseHTML. A "#fragment" root serializes each of its children in order
 // (a fragment itself is never one real tag); any other node serializes as
-// itself, subtree included. Attribute order is not preserved across a
-// parse→ToHTML round trip, since ParseHTML stores attrs as a plain object
-// keyed by name rather than an ordered list.
+// itself, subtree included. An element's attributes are written in name
+// order: ParseHTML stores attrs as a plain object keyed by name rather than
+// an ordered list, so the source's order is not preserved across a
+// parse→ToHTML round trip, but the same node always gives the same string.
 func ToHTML(node map[string]any) (string, error) {
 	var b strings.Builder
 	tag, _ := node["tag"].(string)
@@ -232,8 +235,9 @@ func buildHTMLNode(node map[string]any) (*html.Node, error) {
 	}
 	n := &html.Node{Type: html.ElementNode, Data: tag, DataAtom: atom.Lookup([]byte(tag))}
 	if attrs, ok := node["attrs"].(map[string]any); ok {
-		for k, v := range attrs {
-			val, _ := v.(string)
+		// in name order: an object keeps none, and a map's own varies by run
+		for _, k := range slices.Sorted(maps.Keys(attrs)) {
+			val, _ := attrs[k].(string)
 			n.Attr = append(n.Attr, html.Attribute{Key: k, Val: val})
 		}
 	}

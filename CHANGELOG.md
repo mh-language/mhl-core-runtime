@@ -61,6 +61,9 @@ Per-tag release notes are also generated automatically on the
 
 - **A character the language does not allow is reported where it is.** The error named line 1,
   column 1, whatever the actual position. It now names the line and column of that character.
+- **`html.to_html` gives the same string for the same node.** An element with more than one
+  attribute had them written in a different order from one run to the next. They are now
+  written in name order, for example `<div class="x y" id="a">`.
 
 ## 3.10.0 — 2026-12-21
 

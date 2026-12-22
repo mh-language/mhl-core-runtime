@@ -142,6 +142,24 @@ func TestToHTMLRoundTripsAnElement(t *testing.T) {
 	}
 }
 
+// An element's attrs is an object, which keeps no order: ToHTML writes the
+// attributes in name order, the same string every time.
+func TestToHTMLWritesAttributesInNameOrder(t *testing.T) {
+	node := map[string]any{"tag": "div", "attrs": map[string]any{
+		"id": "card", "class": "x y", "b": "2", "a": "1", "data-k": "v", "title": "t",
+	}, "children": []any{}}
+	want := `<div a="1" b="2" class="x y" data-k="v" id="card" title="t"></div>`
+	for i := 0; i < 50; i++ {
+		got, err := nativeops.ToHTML(node)
+		if err != nil {
+			t.Fatalf("ToHTML: %v", err)
+		}
+		if got != want {
+			t.Fatalf("ToHTML = %q, want %q", got, want)
+		}
+	}
+}
+
 func TestToHTMLOnAFragmentRendersEveryChild(t *testing.T) {
 	doc, _ := nativeops.ParseHTML(`<p>a</p><p>b</p>`)
 	got, err := nativeops.ToHTML(doc)
