@@ -3,7 +3,9 @@ package interpreter
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
+	"testing/fstest"
 
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/parser"
@@ -145,5 +147,52 @@ func TestResolveImportsCachedUsesPreloadedModule(t *testing.T) {
 	}
 	if len(cache.parsed) != 0 {
 		t.Errorf("expected the preloaded module to be taken, %d left", len(cache.parsed))
+	}
+}
+
+// A module read from an fs.FS (an encrypted workflows pack, held only in
+// memory) is parsed without the parse cache, which would keep a plain copy
+// of it on disk; the same module on disk is recorded.
+func TestImportCacheFSWritesNoParseRecord(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("the parse cache is off on " + runtime.GOOS)
+	}
+	cache := t.TempDir()
+	t.Setenv(parser.CacheEnv, cache)
+	files := map[string]string{
+		"main.mh": `import {Hello} from "lib.mh"
+pipeline Main { step S { log(Hello()) } }
+`,
+		"lib.mh": `export prompt Hello() { "hello" }`,
+	}
+	records := func() []string {
+		m, _ := filepath.Glob(filepath.Join(cache, "*.json"))
+		return m
+	}
+	root := t.TempDir()
+	mapFS := fstest.MapFS{}
+	for name, content := range files {
+		mapFS[name] = &fstest.MapFile{Data: []byte(content)}
+	}
+	fsCache, err := NewImportCacheFS(root, mapFS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog, err := parser.Parse(files["main.mh"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ResolveImportsCached(filepath.Join(root, "main.mh"), prog, fsCache); err != nil {
+		t.Fatal(err)
+	}
+	if r := records(); len(r) != 0 {
+		t.Fatalf("a module from memory was recorded: %v", r)
+	}
+
+	disk := t.TempDir()
+	writeModules(t, disk, files)
+	resolveCached(t, filepath.Join(disk, "main.mh"), NewImportCache())
+	if r := records(); len(r) != 1 {
+		t.Fatalf("records of the module on disk: %v, want one", r)
 	}
 }

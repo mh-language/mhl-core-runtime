@@ -68,11 +68,14 @@ type ImportCache struct {
 	// and `schema ... from` file is read: os.ReadFile, or an fs.FS
 	// (NewImportCacheFS).
 	read func(name string) ([]byte, error)
+	// parse is how an imported module is parsed: parser.ParseCached for the
+	// disk, parser.Parse for an fs.FS, whose program must stay in memory.
+	parse func(path, source string) (*ast.Program, error)
 }
 
 // NewImportCache returns an empty ImportCache that reads from the disk.
 func NewImportCache() *ImportCache {
-	return &ImportCache{modules: map[string]*ast.Program{}, parsed: map[string]*ast.Program{}, read: os.ReadFile}
+	return &ImportCache{modules: map[string]*ast.Program{}, parsed: map[string]*ast.Program{}, read: os.ReadFile, parse: parser.ParseCached}
 }
 
 // NewImportCacheFS returns an empty ImportCache that reads every file from
@@ -99,8 +102,12 @@ func NewImportCacheFS(root string, fsys fs.FS) (*ImportCache, error) {
 		}
 		return fs.ReadFile(fsys, filepath.ToSlash(rel))
 	}
+	c.parse = parseOnly
 	return c, nil
 }
+
+// parseOnly is parser.Parse with parser.ParseCached's signature.
+func parseOnly(_, source string) (*ast.Program, error) { return parser.Parse(source) }
 
 // Preload hands the cache prog, the freshly parsed, not yet import-resolved
 // content of file — for a caller that has parsed a whole directory already
@@ -133,11 +140,13 @@ func ResolveImportsCached(file string, prog *ast.Program, cache *ImportCache) er
 		local:      map[string]*ast.Program{key: prog},
 		inProgress: map[string]bool{key: true},
 		read:       os.ReadFile,
+		parse:      parser.ParseCached,
 	}
 	if cache != nil {
 		set.shared = cache.modules
 		set.parsed = cache.parsed
 		set.read = cache.read
+		set.parse = cache.parse
 	}
 	if err := resolveImports(file, prog, set); err != nil {
 		return err
@@ -172,6 +181,8 @@ type moduleSet struct {
 	parsed map[string]*ast.Program
 	// read is ImportCache.read, or os.ReadFile without a cache.
 	read func(name string) ([]byte, error)
+	// parse is ImportCache.parse, or parser.ParseCached without a cache.
+	parse func(path, source string) (*ast.Program, error)
 }
 
 // load returns the module at key, parsed but not yet resolved: a preloaded
@@ -182,7 +193,7 @@ func (s *moduleSet) load(key, dir, path string) (*ast.Program, error) {
 		delete(s.parsed, key)
 		return m, nil
 	}
-	return loadModule(s.read, dir, path)
+	return loadModule(s.read, s.parse, dir, path)
 }
 
 func (s *moduleSet) get(key string) (*ast.Program, bool) {
@@ -448,15 +459,15 @@ func (idx *declIndex) hasFragment(frag *ast.Pipeline) bool {
 	return idx.frags[frag]
 }
 
-// loadModule reads (via read) and parses the .mh file at path, resolved
-// relative to dir.
-func loadModule(read func(string) ([]byte, error), dir, path string) (*ast.Program, error) {
+// loadModule reads (via read) and parses (via parse) the .mh file at path,
+// resolved relative to dir.
+func loadModule(read func(string) ([]byte, error), parse func(path, source string) (*ast.Program, error), dir, path string) (*ast.Program, error) {
 	full := filepath.Join(dir, path)
 	src, err := read(full)
 	if err != nil {
 		return nil, err
 	}
-	module, err := parser.Parse(string(src))
+	module, err := parse(full, string(src))
 	if err != nil {
 		return nil, fmt.Errorf("parsing %s: %w", full, err)
 	}

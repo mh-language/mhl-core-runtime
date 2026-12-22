@@ -491,7 +491,7 @@ func runTestFile(file string, out io.Writer) ([]*interpreter.TestResult, error) 
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", file, err)
 	}
-	prog, err := parser.Parse(string(src))
+	prog, err := parser.ParseCached(file, string(src))
 	if err != nil {
 		return nil, fmt.Errorf("parsing %s: %w", file, err)
 	}

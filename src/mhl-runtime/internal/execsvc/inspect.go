@@ -110,7 +110,7 @@ func Inspect(req Request) (*Inspection, error) {
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", req.Source, err)
 		}
-		prog, err = parser.Parse(string(src))
+		prog, err = parser.ParseCached(req.Source, string(src))
 		if err != nil {
 			return nil, fmt.Errorf("parsing %s: %w", req.Source, err)
 		}

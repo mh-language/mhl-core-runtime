@@ -12,5 +12,3 @@ import (
 func stampOf(path string, _ os.FileInfo) (fileStamp, error) {
 	return fileStamp{}, errors.New("no change time to stamp " + path + " with on this platform")
 }
-
-func ownedByUser(os.FileInfo) bool { return false }

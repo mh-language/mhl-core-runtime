@@ -260,7 +260,10 @@ as one object by `Pipeline.BindInputs`; `Out` requires an explicit `output:` (li
 `Pipeline.Enums`). The param is read-only: `interpreter.pipelineConstNames` and
 `lint.checkConstReassign` seed it as a const. Shape fields may be optional (`base?: T`,
 `types.Type.Optional`). New AST fields are tagged `digest:"omitzero"` so unused ones don't change
-`DefinitionDigest` (pinned by `TestDefinitionDigestUnchangedByOmitzeroFields`).
+`DefinitionDigest` (pinned by `TestDefinitionDigestUnchangedByOmitzeroFields`). Its encoding is
+the checkpoint contract: `digest_oracle_test.go` keeps the reflective implementation it
+replaced (a per-type field plan, `digestFieldsOf`, plus a buffered writer) and demands the same
+bytes for every pipeline/workflow/alias of the repository.
 
 VS Code extension, from `src/mhl-vscode`. Like the studio's sidecar, it vendors the runtime:
 `scripts/vendor-runtime.mjs --target <vscode-target>` builds package.json's `"mhlRuntime"` tag
@@ -321,9 +324,25 @@ Key packages:
   The lexer (`lexer.go`) is hand-written: nine rules tried in order, first match wins.
   `lexer_oracle_test.go` keeps the regular expressions it replaced as the oracle and checks it
   against them, token for token, on every `.mh` file of the repository plus a fuzz target
-  (`go test -fuzz FuzzLexerMatchesRegexOracle`). Change a rule in both, or the test fails. Both
-  grammars are built on goroutines started at package init (`buildAsync`), and
-  `Parse`/`ParseExpr` wait for them. The reflective post-parse passes (shorthand, destructure,
+  (`go test -fuzz FuzzLexerMatchesRegexOracle`). Change a rule in both, or the test fails. Each
+  grammar is built on its first use (`sync.OnceValue`). That is never, in a run whose files all
+  come from the parse cache. `ParseCached(path, src)` (`cache.go`) is `Parse` through that
+  cache. It is used by every file the run path reads from disk: `execsvc` Run/Inspect/ParseDir,
+  the interpreter's imports, and `mhl test`/`eval`/`cron`. It is never used by lint, the LSP,
+  graph or the playground. It is also never used by `ParseFS`/`NewImportCacheFS`: a pack's
+  program must stay in memory, which `TestLoadFilesFSWritesNoParseRecord` and
+  `TestImportCacheFSWritesNoParseRecord` check.
+  - Records sit under `MHL_PARSE_CACHE` (default `<UserCacheDir>/mhl/parse`, `off`; off under
+    `go test` unless set, via the `test.v` flag, and on Windows).
+  - A record is `<sha256(binary, abs path)[:16]>-<sha256(version, binary, source)[:32]>.json`.
+    Writing one removes its slot's older records and, once per process, any record older than
+    30 days.
+  - A record is the program as encoding/json writes it. Sources that are not valid UTF-8 are
+    skipped. Reading a record back calls `linkShared`, which shares `Tool.Methods` and a hook's
+    first param again, as `Parse` does.
+  - `TestCacheRecordRoundTrip` round-trips every repository source and compares what is shared:
+    a new pass that shares a node links it in `linkShared`.
+  The reflective post-parse passes (shorthand, destructure,
   gate docs, spread, spawn) descend only into `walkFields(t)`, a per-type cache of the fields
   that can hold a node. A new pass that acts on a type of its own adds it to
   `walkfields_test.go`'s `actedOn`.
@@ -446,7 +465,7 @@ Key packages:
   default (`ast.CredentialReferences`) and masks it (`auth.Resolve`), unless the call passes the
   literal `sensitive: false` (`auth.ResolvePlain`: required, masked only by the name rule).
   `external/` runs out-of-process extensions:
-  `Discover` resolves the lock entries without hashing; `Set.Load(uses)` hashes what a program declares (once per process, `sync.Once`; across processes `verifycache.go` skips the hash while a record of this user's (`MHL_EXTENSION_VERIFY_CACHE`, default `<UserCacheDir>/mhl/extension-checks`, `off`) stamps every file unchanged — size, inode, ctime, settled 2 s; Windows always hashes; doctor/list never read it; `manifestcache.go` keeps each parsed manifest the same way under `manifests/`, for `Discover` and `SpecFor`/`Providers` only)
+  `Discover` resolves the lock entries without hashing; `Set.Load(uses)` hashes what a program declares (once per process, `sync.Once`; across processes `verifycache.go` skips the hash while a record of this user's (`MHL_EXTENSION_VERIFY_CACHE`, default `<UserCacheDir>/mhl/extension-checks`, `off`) stamps every file unchanged — size, inode, ctime, settled 2 s; Windows always hashes; doctor/list never read it; `manifestcache.go` keeps each parsed manifest the same way under `manifests/`, for `Discover` and `SpecFor`/`Providers` only; both, and the parser's cache, share `internal/usercache`: `Dir` (env → dir, none where owners can't be checked), `Trusted` (regular, this user's, not group/other-writable), `Write` (temp + rename, 0600, encodes only once the temp file exists), `Prune`)
   (`interpreter.CheckSessionExtensions`, called by `execsvc.Run`/`Inspect`/`loadFiles`, `RunTests`,
   `RunEvals`; `storext.go` and `telemetry.go` pass their own `extension.Use`) and `External.process`
   starts nothing unverified. `Discover` reads the project lock **and** the bundle next to the binary (`BundledDir`:

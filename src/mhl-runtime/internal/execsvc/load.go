@@ -61,7 +61,7 @@ func ParseDir(dir string) ([]File, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parseAll(paths, os.ReadFile)
+	return parseAll(paths, os.ReadFile, parser.ParseCached)
 }
 
 // ParseFS is ParseDir over fsys, which stands in for the directory root — an
@@ -83,17 +83,22 @@ func ParseFS(root string, fsys fs.FS) ([]File, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Parsed with Parse, never ParseCached: a record would be a plain copy,
+	// on disk, of a program held only in memory.
 	return parseAll(paths, func(name string) ([]byte, error) {
 		rel, err := filepath.Rel(root, name)
 		if err != nil {
 			return nil, err
 		}
 		return fs.ReadFile(fsys, filepath.ToSlash(rel))
-	})
+	}, parseOnly)
 }
 
-// parseAll reads (via read) and parses every path, sorted.
-func parseAll(paths []string, read func(string) ([]byte, error)) ([]File, error) {
+// parseOnly is parser.Parse with ParseCached's signature.
+func parseOnly(_, source string) (*ast.Program, error) { return parser.Parse(source) }
+
+// parseAll reads (via read) and parses (via parse) every path, sorted.
+func parseAll(paths []string, read func(string) ([]byte, error), parse func(path, source string) (*ast.Program, error)) ([]File, error) {
 	sort.Strings(paths)
 
 	// Files parse independently of each other (imports are only resolved
@@ -109,7 +114,7 @@ func parseAll(paths []string, read func(string) ([]byte, error)) ([]File, error)
 		go func() {
 			defer wg.Done()
 			for i := range next {
-				files[i], errs[i] = parseFile(read, paths[i])
+				files[i], errs[i] = parseFile(read, parse, paths[i])
 			}
 		}()
 	}
@@ -126,12 +131,12 @@ func parseAll(paths []string, read func(string) ([]byte, error)) ([]File, error)
 	return files, nil
 }
 
-func parseFile(read func(string) ([]byte, error), path string) (File, error) {
+func parseFile(read func(string) ([]byte, error), parse func(path, source string) (*ast.Program, error), path string) (File, error) {
 	src, err := read(path)
 	if err != nil {
 		return File{}, fmt.Errorf("reading %s: %w", path, err)
 	}
-	prog, err := parser.Parse(string(src))
+	prog, err := parse(path, string(src))
 	if err != nil {
 		return File{}, fmt.Errorf("parsing %s: %w", path, err)
 	}

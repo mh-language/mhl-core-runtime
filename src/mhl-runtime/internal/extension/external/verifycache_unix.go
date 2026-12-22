@@ -24,9 +24,3 @@ func stampOf(path string, info os.FileInfo) (fileStamp, error) {
 		Ino:   st.Ino,
 	}, nil
 }
-
-// ownedByUser reports whether this process's user owns the file.
-func ownedByUser(info os.FileInfo) bool {
-	st, ok := info.Sys().(*syscall.Stat_t)
-	return ok && int(st.Uid) == os.Geteuid()
-}

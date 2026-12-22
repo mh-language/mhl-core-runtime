@@ -4,9 +4,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"hash"
 	"reflect"
 	"sort"
 	"strconv"
+	"sync"
 
 	"github.com/alecthomas/participle/v2/lexer"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
@@ -48,7 +50,7 @@ const StateSchemaVersion = 3
 // A workflow alias's digest covers the alias itself and the declaration it
 // targets (whose steps it runs): editing either invalidates its checkpoints.
 func DefinitionDigest(prog *ast.Program, pipeline string) string {
-	h := sha256.New()
+	w := digestWriter{h: sha256.New(), buf: make([]byte, 0, digestBuffer)}
 	runs := pipeline // the declaration whose steps run
 	for _, d := range prog.Decls {
 		if d != nil && d.Alias != nil && d.Alias.Name == pipeline {
@@ -71,56 +73,58 @@ func DefinitionDigest(prog *ast.Program, pipeline string) string {
 		if d.Alias != nil && d.Alias.Name != pipeline {
 			continue
 		}
-		hashValue(h, reflect.ValueOf(d))
+		w.value(reflect.ValueOf(d))
 	}
-	return hex.EncodeToString(h.Sum(nil))
+	w.h.Write(w.buf)
+	return hex.EncodeToString(w.h.Sum(nil))
 }
 
 var positionType = reflect.TypeOf(lexer.Position{})
 
-// hashValue writes a deterministic, position-free encoding of v into h.
-func hashValue(h interface{ Write([]byte) (int, error) }, v reflect.Value) {
+// digestBuffer is how much encoding digestWriter gathers before it hashes it.
+const digestBuffer = 16 << 10
+
+// digestWriter writes a deterministic, position-free encoding of a value into
+// h, gathered in buf so that the hash sees a few large writes rather than one
+// per token. The encoding is the digest's meaning: a checkpoint stamped by an
+// older build resumes only while it stays byte for byte the same
+// (TestDefinitionDigestMatchesOracle keeps the implementation it replaced).
+type digestWriter struct {
+	h   hash.Hash
+	buf []byte
+}
+
+func (w *digestWriter) value(v reflect.Value) {
 	if !v.IsValid() {
-		h.Write([]byte("nil;"))
+		w.buf = append(w.buf, "nil;"...)
 		return
 	}
 	switch v.Kind() {
 	case reflect.Ptr, reflect.Interface:
 		if v.IsNil() {
-			h.Write([]byte("nil;"))
+			w.buf = append(w.buf, "nil;"...)
 			return
 		}
-		hashValue(h, v.Elem())
+		w.value(v.Elem())
 	case reflect.Struct:
 		if v.Type() == positionType {
 			return // positions are not part of a program's meaning
 		}
-		t := v.Type()
-		for i := 0; i < v.NumField(); i++ {
-			if t.Field(i).PkgPath != "" {
-				continue // unexported
-			}
-			// A field added to the AST after checkpoints already exist is
-			// tagged `digest:"omitzero"`: left unset, it is hashed as if it
-			// didn't exist, so a program that doesn't use it keeps the
-			// digest an older build stamped and its checkpoints still resume.
-			if t.Field(i).Tag.Get("digest") == "omitzero" && v.Field(i).IsZero() {
+		for _, f := range digestFieldsOf(v.Type()) {
+			fv := v.Field(f.index)
+			if f.omitzero && fv.IsZero() {
 				continue
 			}
-			// `digest:"-"`: environment-dependent data loaded after parsing
-			// (ast.Schema.Path — where the checkout lives), never meaning.
-			if t.Field(i).Tag.Get("digest") == "-" {
-				continue
-			}
-			h.Write([]byte(t.Field(i).Name))
-			h.Write([]byte{':'})
-			hashValue(h, v.Field(i))
-			h.Write([]byte{';'})
+			w.buf = append(w.buf, f.label...)
+			w.value(fv)
+			w.buf = append(w.buf, ';')
 		}
 	case reflect.Slice, reflect.Array:
-		h.Write([]byte("[" + strconv.Itoa(v.Len()) + "]"))
+		w.buf = append(w.buf, '[')
+		w.buf = strconv.AppendInt(w.buf, int64(v.Len()), 10)
+		w.buf = append(w.buf, ']')
 		for i := 0; i < v.Len(); i++ {
-			hashValue(h, v.Index(i))
+			w.value(v.Index(i))
 		}
 	case reflect.Map:
 		keys := v.MapKeys()
@@ -128,25 +132,68 @@ func hashValue(h interface{ Write([]byte) (int, error) }, v reflect.Value) {
 			return fmt.Sprint(keys[a].Interface()) < fmt.Sprint(keys[b].Interface())
 		})
 		for _, k := range keys {
-			h.Write([]byte(fmt.Sprint(k.Interface())))
-			h.Write([]byte{'='})
-			hashValue(h, v.MapIndex(k))
+			w.buf = append(w.buf, fmt.Sprint(k.Interface())...)
+			w.buf = append(w.buf, '=')
+			w.value(v.MapIndex(k))
 		}
 	case reflect.String:
-		h.Write([]byte(strconv.Quote(v.String())))
+		w.buf = strconv.AppendQuote(w.buf, v.String())
 	case reflect.Bool:
 		if v.Bool() {
-			h.Write([]byte{'T'})
+			w.buf = append(w.buf, 'T')
 		} else {
-			h.Write([]byte{'F'})
+			w.buf = append(w.buf, 'F')
 		}
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		h.Write([]byte(strconv.FormatInt(v.Int(), 10)))
+		w.buf = strconv.AppendInt(w.buf, v.Int(), 10)
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		h.Write([]byte(strconv.FormatUint(v.Uint(), 10)))
+		w.buf = strconv.AppendUint(w.buf, v.Uint(), 10)
 	case reflect.Float32, reflect.Float64:
-		h.Write([]byte(strconv.FormatFloat(v.Float(), 'g', -1, 64)))
+		w.buf = strconv.AppendFloat(w.buf, v.Float(), 'g', -1, 64)
 	default:
-		h.Write([]byte(v.String()))
+		w.buf = append(w.buf, v.String()...)
 	}
+	if len(w.buf) >= digestBuffer {
+		w.h.Write(w.buf)
+		w.buf = w.buf[:0]
+	}
+}
+
+// digestField is one field of a struct the digest covers: its index, and
+// its name as the encoding writes it.
+type digestField struct {
+	index int
+	label string // "Name:"
+	// omitzero: tagged `digest:"omitzero"`, a field added to the AST after
+	// checkpoints already existed. Left unset, it is hashed as if it didn't
+	// exist, so a program that doesn't use it keeps the digest an older
+	// build stamped and its checkpoints still resume.
+	omitzero bool
+}
+
+// digestFields caches digestFieldsOf, by struct type.
+var digestFields sync.Map
+
+// digestFieldsOf lists the fields of struct type t the digest covers, in
+// order: the exported ones, but those tagged `digest:"-"` (data loaded after
+// parsing that depends on where the checkout lives, like ast.Schema.Path,
+// never meaning).
+func digestFieldsOf(t reflect.Type) []digestField {
+	if f, ok := digestFields.Load(t); ok {
+		return f.([]digestField)
+	}
+	var fields []digestField
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		if f.PkgPath != "" {
+			continue // unexported
+		}
+		tag := f.Tag.Get("digest")
+		if tag == "-" {
+			continue
+		}
+		fields = append(fields, digestField{index: i, label: f.Name + ":", omitzero: tag == "omitzero"})
+	}
+	digestFields.Store(t, fields)
+	return fields
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mh-language/mhl-core-runtime/internal/extension"
+	"github.com/mh-language/mhl-core-runtime/internal/usercache"
 )
 
 // VerifyCacheEnv names the directory where a run records the extension
@@ -106,18 +108,7 @@ func verifyLockedCached(m *Manifest, entry LockEntry, origin extension.Origin) e
 // verifyCacheDir resolves VerifyCacheEnv; false means no record is read or
 // written.
 func verifyCacheDir() (string, bool) {
-	if v, set := os.LookupEnv(VerifyCacheEnv); set {
-		if v == "" || v == "off" {
-			return "", false
-		}
-		abs, err := filepath.Abs(v)
-		return abs, err == nil
-	}
-	base, err := os.UserCacheDir()
-	if err != nil {
-		return "", false
-	}
-	return filepath.Join(base, "mhl", "extension-checks"), true
+	return usercache.Dir(VerifyCacheEnv, "extension-checks")
 }
 
 func newVerifyRecord(m *Manifest, entry LockEntry, origin extension.Origin) (verifyRecord, error) {
@@ -217,7 +208,7 @@ func settled(stamps []fileStamp, start time.Time) bool {
 // have written (not ours, or writable by others) vouches for nothing.
 func readVerifyRecord(path string, want verifyRecord, stamps []fileStamp) bool {
 	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || !ownedByUser(info) || info.Mode().Perm()&0o022 != 0 {
+	if err != nil || !usercache.Trusted(info) {
 		return false
 	}
 	b, err := os.ReadFile(path)
@@ -250,34 +241,16 @@ func writeVerifyRecord(dir, path string, rec verifyRecord) error {
 	return nil
 }
 
-// writeRecord replaces the record at path with v, atomically, readable and
-// writable by this user only.
+// writeRecord replaces the record at path with v as JSON (usercache.Write).
 func writeRecord(dir, path string, v any) error {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".record-*")
-	if err != nil {
+	return usercache.Write(dir, path, func(w io.Writer) error {
+		_, err := w.Write(b)
 		return err
-	}
-	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		os.Remove(tmp.Name())
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmp.Name())
-		return err
-	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		os.Remove(tmp.Name())
-		return err
-	}
-	return nil
+	})
 }
 
 // verifyPruneScan caps how many records one write looks at.
@@ -288,29 +261,8 @@ const verifyPruneScan = 256
 // a crashed write left behind. It runs only after a record is written, which
 // is after a full hash or load: never on a run a record saved.
 func pruneRecords(dir, keep string, gone func(record []byte) bool) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return
-	}
-	for i, e := range entries {
-		if i == verifyPruneScan {
-			return
-		}
-		path := filepath.Join(dir, e.Name())
-		if path == keep || !e.Type().IsRegular() {
-			continue
-		}
-		if strings.HasPrefix(e.Name(), ".record-") {
-			if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > time.Hour {
-				_ = os.Remove(path)
-			}
-			continue
-		}
-		if !strings.HasSuffix(e.Name(), ".json") {
-			continue
-		}
-		if b, err := os.ReadFile(path); err == nil && gone(b) {
-			_ = os.Remove(path)
-		}
-	}
+	usercache.Prune(dir, keep, verifyPruneScan, func(path string, _ fs.DirEntry) bool {
+		b, err := os.ReadFile(path)
+		return err == nil && gone(b)
+	})
 }

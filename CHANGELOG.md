@@ -21,8 +21,9 @@ Per-tag release notes are also generated automatically on the
     on random input.
   - The checks that run after parsing now skip the fields that can hold no node. They were a
     third of a parse.
-  - The two grammars are built in the background, while the rest of the process starts,
-    instead of before it.
+  - Each grammar is built only when a run first needs it: never for a file read from the parse
+    cache (below), and the expression grammar never for a program without `${...}`. A grammar
+    used to be built before anything else, whether the run needed it or not.
   - The parser library, participle v2.1.4, is now a patched copy in
     `src/mhl-runtime/third_party/participle`. Building a grammar lexed every field's tag over
     and over, and every alternative the parser tried allocated a context. Each tag is now lexed
@@ -35,6 +36,26 @@ Per-tag release notes are also generated automatically on the
     unchanged. Extension discovery fell from about 0.86 ms to about 0.10 ms per run on Linux,
     for one extension. `MHL_EXTENSION_VERIFY_CACHE=off` turns both records off. `mhl extension
     doctor` and `list` still read every manifest.
+- **A run reads a program it already parsed instead of parsing it again.**
+  `mhl run`, `test`, `eval`, `serve` and `cron` keep each `.mh` file they parse as a record in
+  the user cache directory, under `mhl/parse`. The next run of the same file reads that record.
+  - On Linux, loading the benchmark's workflows from their records takes 55–70% less time than
+    parsing them. A whole `mhl run` of a workflow with no agents takes 25–34% less than one that
+    parses it (for example 2.9 → 2.2 ms).
+  - A record is named by hashes of the `mhl` binary, the file's path and its exact content. An
+    edit, or another build of `mhl`, uses another record, so a stale one is never read.
+  - Each file keeps only its latest record, and a record is removed after 30 days.
+  - The first run after an edit writes the record. That costs up to 0.4 ms more for a small file.
+  - A record is read only if it belongs to the user and no one else can write to it.
+  - `MHL_PARSE_CACHE` names another directory, or `off` turns the cache off. It is always off on
+    Windows, where `mhl` cannot check who owns a record.
+  - A workflows pack (`serve mcp --workflows-pack`) is never recorded: its programs stay only in
+    memory.
+- **The definition digest takes a quarter of the time.** Each run computes this digest,
+  checks it on `--resume`, and stamps it into every checkpoint. For example, it now takes
+  0.28 ms instead of 1.1 ms for a 32-step agent chain. The digest itself is unchanged, so a
+  checkpoint written by an earlier version still resumes. A test checks that the new code gives
+  the old digest for every workflow in the repository.
 
 ### Fixed
 

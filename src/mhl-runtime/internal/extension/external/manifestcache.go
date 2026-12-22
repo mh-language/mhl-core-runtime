@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
+
+	"github.com/mh-language/mhl-core-runtime/internal/usercache"
 )
 
 // manifestRecordVersion changes when a manifest record's meaning does (or
@@ -120,7 +122,7 @@ func stampPaths(paths []string) ([]fileStamp, error) {
 // of abs, and every file it lists stamps now as it did when it was written.
 func readManifestRecord(path, abs string) (*Manifest, bool) {
 	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || !ownedByUser(info) || info.Mode().Perm()&0o022 != 0 {
+	if err != nil || !usercache.Trusted(info) {
 		return nil, false
 	}
 	b, err := os.ReadFile(path)

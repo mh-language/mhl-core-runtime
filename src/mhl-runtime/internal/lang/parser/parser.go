@@ -5,6 +5,7 @@ package parser
 import (
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/alecthomas/participle/v2"
 	"github.com/alecthomas/participle/v2/lexer"
@@ -41,13 +42,14 @@ func rejectOutOfRangeDuration(t lexer.Token) (lexer.Token, error) {
 // failure indicates a malformed grammar definition and is a programmer
 // error, so it panics via MustBuild.
 //
-// Both grammars are built on their own goroutines from package
-// initialization, and Parse/ParseExpr wait for theirs: a build takes a
-// couple of milliseconds, the biggest share of a run's startup, and this way
-// it overlaps the rest of it (the other packages' initialization, the CLI,
-// extension discovery, reading the file) instead of preceding all of it. On
-// a single CPU the builds simply run when the first parse waits for them.
-var mhlParser = buildAsync(func() *participle.Parser[ast.Program] {
+// Each grammar is built the first time it is needed, which is never in a
+// run whose sources ParseCached finds recorded, nor in one with no ${...}
+// for the expression grammar, nor in `mhl version`: a build costs a couple
+// of milliseconds, the largest share of a run's startup. Building both on
+// goroutines from package initialization instead overlapped little of the
+// rest of it, and cost those runs that need neither all of it (the CPU and
+// the garbage it makes).
+var mhlParser = sync.OnceValue(func() *participle.Parser[ast.Program] {
 	return participle.MustBuild[ast.Program](
 		participle.Lexer(mhlLexer),
 		participle.Elide("Comment", "Whitespace"),
@@ -71,7 +73,7 @@ var mhlParser = buildAsync(func() *participle.Parser[ast.Program] {
 // of ast.Program. It exists for ${...} string interpolation, where the
 // snippet between the delimiters is itself a single expression, not a whole
 // .mh file.
-var mhlExprParser = buildAsync(func() *participle.Parser[ast.Expr] {
+var mhlExprParser = sync.OnceValue(func() *participle.Parser[ast.Expr] {
 	return participle.MustBuild[ast.Expr](
 		participle.Lexer(mhlLexer),
 		participle.Elide("Comment", "Whitespace"),
@@ -81,21 +83,6 @@ var mhlExprParser = buildAsync(func() *participle.Parser[ast.Expr] {
 		participle.UseLookahead(participle.MaxLookahead),
 	)
 })
-
-// buildAsync starts build on its own goroutine and returns a function that
-// waits for its result.
-func buildAsync[G any](build func() *participle.Parser[G]) func() *participle.Parser[G] {
-	var p *participle.Parser[G]
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		p = build()
-	}()
-	return func() *participle.Parser[G] {
-		<-done
-		return p
-	}
-}
 
 // trimMultiline removes the surrounding `"""` delimiters from a multi-line
 // string token, leaving the inner content trimmed of surrounding whitespace.
@@ -144,16 +131,7 @@ func Parse(source string) (*ast.Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, decl := range prog.Decls {
-		if decl.Tool == nil {
-			continue
-		}
-		for _, member := range decl.Tool.Members {
-			if member.Method != nil {
-				decl.Tool.Methods = append(decl.Tool.Methods, member.Method)
-			}
-		}
-	}
+	linkToolMethods(prog)
 	if err := normalizePromptVariants(prog); err != nil {
 		return nil, err
 	}
