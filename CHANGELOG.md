@@ -10,6 +10,14 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.12.1 — 2026-12-24
+
+### Fixed
+
+- `mhl extension install` installs the official packages of `packages-v1.6.1`: `mhl.mcp` 1.1.1.
+  `list_tools()` now returns the whole catalogue of a server that splits it into pages, not just
+  the first page, and an HTTP `call` sends the `x-mcp-header` arguments of a tool on any page.
+
 ## 3.12.0 — 2026-12-24
 
 ### Changed
