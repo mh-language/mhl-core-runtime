@@ -10,6 +10,12 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Changed
+
+- `mhl extension install` installs the official packages of `packages-v1.6.0`: `mhl.mcp` 1.1.0.
+  It adds `timeout` and `env`, raises the default limit of a call from 30 s to 60 s, and fixes
+  calls broken by a notification sent before the response or cut at 5 s.
+
 ## 3.11.0 — 2026-12-22
 
 ### Changed
