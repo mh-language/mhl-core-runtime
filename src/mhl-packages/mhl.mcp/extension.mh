@@ -1,8 +1,8 @@
 /**
 A Model Context Protocol server: stateless JSON-RPC over stdio (a server process
-started for each call) or HTTP. protocol "auto" tries the stateless 2026-07-28
-form first and falls back to the initialize handshake (2025-11-25) when the
-server rejects it. Replaces the MCP client built into the mhl runtime: same id,
+started for each call) or HTTP. protocol "auto" finds out which
+form the server speaks, stateless 2026-07-28 or the initialize handshake
+(2025-11-25), before it sends the call. Replaces the MCP client built into the mhl runtime: same id,
 same declaration, same protocol revisions and the same results, so a project
 that locks this package, or a runtime that bundles it, takes precedence over
 the built-in.
@@ -10,7 +10,7 @@ the built-in.
 extensible mcp {
     manifest: {
         id: "mhl.mcp",
-        version: "1.0.0",
+        version: "1.1.0",
         api_version: "1",
         executable: "bin/mhl-mcp",
         permissions: {
@@ -23,11 +23,13 @@ extensible mcp {
 
     properties: {
         transport: string /// "stdio" or "http".
-        command: string /// stdio: the server executable, found on PATH like any command (npx, uvx, a script). It inherits mhl's environment and working directory.
+        command: string /// stdio: the server executable, found on PATH like any command (npx, uvx, a script). It inherits mhl's environment, plus env, and its working directory.
         args: string[] /// stdio: arguments for command.
+        env: object sensitive /// stdio: variables added to the environment the server inherits, for this server only; one of the same name replaces the inherited one. Values are strings, and all of them are redacted from output and checkpoints, except those under 6 characters, numbers and booleans.
         url: string /// http: the server endpoint.
         headers: object sensitive ["Authorization", "Proxy-Authorization", "Cookie"] /// http: request headers. Credential headers are redacted from output, even when written as literals; prefer env(...).
-        protocol: string in ["auto", "2026-07-28", "2025-11-25", "2025-06-18"] /// "auto" (default): stateless 2026-07-28, then the 2025-11-25 handshake. A revision pins it, with no fallback.
+        protocol: string in ["auto", "2026-07-28", "2025-11-25", "2025-06-18"] /// "auto" (default): asks the server with a harmless request, then uses stateless 2026-07-28 or the 2025-11-25 handshake. A revision pins it, with no fallback.
+        timeout: duration /// Limit of one call, list_tools or discover as a whole: starting a stdio server, finding its revision, the handshake and the answer. A literal (2m) or a string ("2m"). Default 60s.
     }
 
     call( /// Invoke a tool by name via JSON-RPC tools/call; returns the decoded result. Over http, arguments annotated x-mcp-header are mirrored into Mcp-Param-* headers. A result asking for more input (elicitation, sampling) is an error.

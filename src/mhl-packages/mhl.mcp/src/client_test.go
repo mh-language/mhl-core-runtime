@@ -26,6 +26,7 @@ import (
 //	"auto-linger"   like "auto" but sleeps after the -32602 (proves the probe
 //	                does not wait for the process to exit)
 //	"initialize-hang" read one line, never respond (initialize-timeout test)
+//	"script"        run the server in negotiate_test.go (MHL_MCP_SCRIPT)
 //	"reject-all"    answer every first line with -32602 (both attempts fail)
 func TestMain(m *testing.M) {
 	if os.Getenv("MHL_MCP_STDIO_MOCK") != "" {
@@ -48,6 +49,8 @@ func runStdioMock() {
 		_, _ = br.ReadBytes('\n')
 		time.Sleep(30 * time.Second)
 		os.Exit(0)
+	case "script":
+		runScriptedMock()
 	case "reject-all":
 		br := bufio.NewReader(os.Stdin)
 		line, _ := br.ReadBytes('\n')
@@ -919,8 +922,8 @@ func TestCallToolHTTPAutoStatelessServerSendsNoInitialize(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if count != 1 {
-		t.Errorf("requests=%d want 1", count)
+	if count != 2 {
+		t.Errorf("requests=%d want 2 (tools/list, tools/call)", count)
 	}
 }
 

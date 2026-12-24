@@ -14,7 +14,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
+	"strings"
+	"time"
 )
 
 // callParams is the `call` request's params: the evaluated declaration (every
@@ -55,6 +58,7 @@ func serverConfigFrom(p callParams) (ServerConfig, error) {
 	name := p.Declaration.Name
 	cfg := ServerConfig{Name: name, Headers: map[string]string{}}
 	for _, prop := range p.Declaration.Props {
+		var err error
 		switch prop.Name {
 		case "transport":
 			if s, ok := prop.Value.(string); ok {
@@ -81,9 +85,93 @@ func serverConfigFrom(p callParams) (ServerConfig, error) {
 					name, s, ProtocolAuto, ProtocolStateless, ProtocolHandshake2511, ProtocolHandshake2506)
 			}
 			cfg.Protocol = proto
+		case "timeout":
+			cfg.Timeout, err = durationOf("property timeout", prop.Value)
+		case "env":
+			cfg.Env, err = envOf(prop.Value)
+		}
+		if err != nil {
+			return ServerConfig{}, err
 		}
 	}
 	return cfg, nil
+}
+
+// envOf reads env:. Unlike a header, a value that is not a string is an error:
+// a server started without a variable it was given fails far from the cause.
+// The error names the variable, never its value.
+func envOf(v any) (map[string]string, error) {
+	if v == nil {
+		return nil, nil
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("property env must be an object, got %s", typeName(v))
+	}
+	out := make(map[string]string, len(m))
+	for name, val := range m {
+		if name == "" || strings.ContainsAny(name, "=\x00") {
+			return nil, fmt.Errorf("property env: %q is not a variable name", name)
+		}
+		s, ok := val.(string)
+		if !ok {
+			return nil, fmt.Errorf("property env: %s must be a string, got %s", name, typeName(val))
+		}
+		out[name] = s
+	}
+	return out, nil
+}
+
+// durationOf reads a duration: a duration literal (`timeout: 10s`), which the
+// host evaluates to a Go time.Duration and so arrives as a JSON number of
+// nanoseconds, or a string ("10s", e.g. from env(...)). 0, null and a blank
+// string mean "use the default"; a negative value, a string that is not a
+// duration and any other type are errors, since falling back to the default
+// would hide them. The same rules as mhl.a2a's.
+func durationOf(what string, v any) (time.Duration, error) {
+	switch d := v.(type) {
+	case nil:
+		return 0, nil
+	case float64:
+		switch {
+		case d < 0:
+			return 0, fmt.Errorf("%s must not be negative, got %s", what, time.Duration(d))
+		case d >= math.MaxInt64:
+			return 0, fmt.Errorf("%s is too long", what)
+		}
+		return time.Duration(d), nil
+	case string:
+		text := strings.TrimSpace(d)
+		if text == "" {
+			return 0, nil
+		}
+		parsed, err := time.ParseDuration(text)
+		if err != nil {
+			return 0, fmt.Errorf("%s: %q is not a duration (write 10s, or a string such as \"10s\")", what, d)
+		}
+		if parsed < 0 {
+			return 0, fmt.Errorf("%s must not be negative, got %q", what, d)
+		}
+		return parsed, nil
+	}
+	return 0, fmt.Errorf("%s must be a duration, got %s", what, typeName(v))
+}
+
+// typeName is what mhl calls the type of a decoded JSON value.
+func typeName(v any) string {
+	switch v.(type) {
+	case nil:
+		return "null"
+	case bool:
+		return "bool"
+	case float64:
+		return "number"
+	case string:
+		return "string"
+	case []any:
+		return "array"
+	}
+	return "object"
 }
 
 func toStringSlice(v any) []string {
@@ -157,18 +245,9 @@ func toolCall(ctx context.Context, cl *Client, cfg ServerConfig, p callParams) (
 		toolArgs = obj
 	}
 
-	// x-mcp-header (spec 2026-07-28) only applies to the http transport.
-	// Best-effort: an unresolvable schema just means the call proceeds
-	// without those headers.
-	var paramHeaders map[string]string
-	if cfg.Transport == TransportHTTP {
-		paramHeaders = xMCPHeaderParams(ctx, cl, cfg, toolName, toolArgs)
-	}
-
 	return issue(ctx, cl, cfg, ToolRequest{
-		Method:       "tools/call",
-		Params:       map[string]any{"name": toolName, "arguments": toolArgs},
-		ParamHeaders: paramHeaders,
+		Method: "tools/call",
+		Params: map[string]any{"name": toolName, "arguments": toolArgs},
 	})
 }
 
@@ -192,23 +271,19 @@ func issue(ctx context.Context, cl *Client, cfg ServerConfig, request ToolReques
 	return v, nil
 }
 
-// xMCPHeaderParams fetches toolName's inputSchema via a tools/list call,
-// extracts its top-level x-mcp-header annotations, and formats each annotated
-// argument present in toolArgs. nil on any failure to resolve the schema — a
-// server that genuinely requires the headers rejects the call with its own
-// error, a clearer failure than this client guessing.
-func xMCPHeaderParams(ctx context.Context, cl *Client, cfg ServerConfig, toolName string, toolArgs map[string]any) map[string]string {
-	listResult, err := cl.CallTool(ctx, cfg, ToolRequest{Method: "tools/list"})
-	if err != nil || len(listResult.Raw) == 0 {
-		return nil
-	}
+// paramHeaders finds a tools/call's tool in list, a tools/list result, and
+// formats each argument its inputSchema annotates with a top-level
+// x-mcp-header. nil when the schema is not there.
+func paramHeaders(list Result, call ToolRequest) map[string]string {
+	toolName, _ := call.Params["name"].(string)
+	toolArgs, _ := call.Params["arguments"].(map[string]any)
 	var decoded struct {
 		Tools []struct {
 			Name        string         `json:"name"`
 			InputSchema map[string]any `json:"inputSchema"`
 		} `json:"tools"`
 	}
-	if err := json.Unmarshal(listResult.Raw, &decoded); err != nil {
+	if err := json.Unmarshal(list.Raw, &decoded); err != nil {
 		return nil
 	}
 	var schema map[string]any

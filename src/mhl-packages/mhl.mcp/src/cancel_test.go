@@ -187,13 +187,13 @@ func TestHTTPCompletedCallDoesNotNotify(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if len(methods) != 1 || methods[0] != "tools/call" {
+	if len(methods) != 2 || methods[0] != "tools/list" || methods[1] != "tools/call" {
 		t.Fatalf("methods = %v", methods)
 	}
 }
 
 // Cancelling a stdio call stops its server process at once, instead of after
-// the call's 30s timeout.
+// the call's timeout.
 func TestStdioCancelStopsTheProcess(t *testing.T) {
 	for _, proto := range []Protocol{ProtocolStateless, ProtocolHandshake2511, ProtocolAuto} {
 		t.Run(string(proto), func(t *testing.T) {

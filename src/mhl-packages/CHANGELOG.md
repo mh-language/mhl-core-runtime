@@ -7,6 +7,36 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+### Added
+
+- **`mhl.mcp` 1.1.0: `timeout` and `env`.** `timeout: 2m` limits one operation as a whole:
+  starting a stdio server, finding its revision, the handshake and the answer. The default is
+  60 s; it was a fixed 30 s before. The error of a call that reaches it names the
+  limit. `env: { "TOKEN": "..." }` adds variables to the environment a stdio server inherits,
+  for that server only. The runtime redacts the values, literals included.
+
+### Fixed
+
+- **`mhl.mcp` 1.1.0: a notification before the response no longer breaks a call.** Over stdio
+  the call returned `null` with no error, and over HTTP it failed with `malformed JSON-RPC
+  response`. Messages that are not the response to the request (by its id) are now skipped, and
+  a response with neither a `result` nor an `error` is an error. An SSE stream that the server
+  keeps open after the response no longer holds the call.
+- **`mhl.mcp` 1.1.0: with `protocol: "auto"`, a tool may take longer than 5 s.** The first
+  attempt was the call itself, cut at 5 s. The client now finds the revision with a harmless
+  request (`server/discover` over stdio, `tools/list` over HTTP), remembers it per server, and
+  never repeats a `tools/call` that timed out. A handshake-only server that ignores the
+  stateless form, or exits on it, now gets the handshake, as the README said it did.
+
+### Changed
+
+- **`mhl.mcp` 1.1.0:** the default limit is 60 s instead of 30 s, and covers an operation
+  as a whole, where the `tools/list` before an HTTP call and the fallback each had a limit of
+  their own. A server that hangs is therefore reported later than before; `timeout` shortens
+  it. The first
+  `auto` call to a stateless stdio server starts one more process, for the probe. A pinned
+  handshake revision over HTTP no longer sends that `tools/list`, whose result it did not use.
+
 ## 1.5.0 — 2026-12-12
 
 ### Added

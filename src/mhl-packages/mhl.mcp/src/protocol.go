@@ -4,13 +4,11 @@
 //
 //	Client.CallTool(ctx, server, request) (Result, error)
 //
-// By default (Protocol "" / ProtocolAuto) a call is first attempted in the
-// stateless SpecVersion form: no initialize/initialized handshake, protocol
-// context carried in params._meta, each invocation fully independent. A server
-// that rejects that form with a protocol-incompatibility error (JSON-RPC
-// -32602/-32600, or HTTP 400) triggers an automatic fallback to the standard
-// initialize/notifications/initialized handshake used by MCP revisions
-// 2025-11-25 and 2025-06-18. See ParseProtocol for pinning either mode.
+// By default (Protocol "" / ProtocolAuto) the client first finds out which form
+// a server speaks (negotiate.go): the stateless SpecVersion, with no
+// initialize/initialized handshake and the protocol context in params._meta,
+// or the initialize/notifications/initialized handshake of MCP revisions
+// 2025-11-25 and 2025-06-18. See ParseProtocol for pinning either one.
 
 package main
 
@@ -41,9 +39,9 @@ const (
 type Protocol string
 
 const (
-	// ProtocolAuto tries SpecVersion (stateless) first and falls back to the
-	// handshake advertising HandshakeVersionLatest on a protocol-incompatibility
-	// error. It is the zero value's meaning.
+	// ProtocolAuto probes the server and uses SpecVersion (stateless) or the
+	// handshake, advertising HandshakeVersionLatest. It is the zero value's
+	// meaning.
 	ProtocolAuto Protocol = "auto"
 	// ProtocolStateless pins the stateless SpecVersion form with no fallback.
 	ProtocolStateless Protocol = "2026-07-28"
@@ -197,6 +195,10 @@ type MCPError struct {
 	Code      int    // JSON-RPC error code, or 0 for transport failures
 	Message   string
 	Err       error // underlying cause, if any
+
+	// NotStarted: the configuration names nothing that can be called (no
+	// command, a command that does not start, an unknown transport).
+	NotStarted bool
 }
 
 func (e *MCPError) Error() string {

@@ -4,8 +4,7 @@ The **official** `mcp`-kind [mhl extension](https://github.com/mh-language/mhl-c
 a client for [Model Context Protocol](https://modelcontextprotocol.io) servers, over stdio (one
 server process per call) or Streamable HTTP. It speaks the stateless revision **2026-07-28**
 and the `initialize` handshake of **2025-11-25** and **2025-06-18**. With `protocol: "auto"`
-(the default) it tries the stateless form first and falls back to the handshake when the server
-rejects it.
+(the default) it finds out which of the two the server speaks before it sends the call.
 
 It replaces the MCP client built into the mhl runtime. It has the same id (`mhl.mcp`), the same
 declaration, the same protocol revisions and the same results. The runtime ranks providers by
@@ -47,13 +46,31 @@ pipeline Explore {
 | `transport` | string | `"stdio"` or `"http"`. |
 | `command` | string | stdio: the server executable, found on `PATH` like any command (`npx`, `uvx`, a script). |
 | `args` | string[] | stdio: arguments for `command`. |
+| `env` | object | stdio: variables added to the environment the server inherits, for this server only. One of the same name replaces the inherited one. Values must be strings, and are **sensitive** (see below). |
 | `url` | string | http: the server endpoint. |
 | `headers` | object | http: sent with every request. `Authorization`, `Proxy-Authorization` and `Cookie` are **sensitive**: the runtime redacts their values from all output, even when written as literals. |
 | `protocol` | string | `"auto"` (default), `"2026-07-28"`, `"2025-11-25"` or `"2025-06-18"`. A revision pins it, with no fallback. |
+| `timeout` | duration | The limit of one operation as a whole: starting a stdio server, finding its revision, the handshake and the answer. A literal (`2m`) or a string (`"2m"`). Default 60s. |
 
 A stdio server inherits mhl's whole environment and working directory, so `command: "npx"` or
 `"uvx"` works with no other configuration: the tool finds its cache, its registry settings and
-any token the server reads from the environment.
+any token the server reads from the environment. `env` gives one server a variable the others do
+not see, or a value of its own:
+
+```mhl
+extension mcp Issues {
+    transport: "stdio"
+    command: "npx"
+    args: ["-y", "@example/issues-server"]
+    env: { "ISSUES_TOKEN": env("WORK_ISSUES_TOKEN") }
+    timeout: 2m
+}
+```
+
+The runtime redacts every `env` value from output and checkpoints, literals included, except
+values under 6 characters, numbers and booleans. An ordinary word given there
+(`"production"`) is redacted too, wherever it occurs. `command` itself is found on mhl's own
+`PATH`, not on one set in `env`.
 
 ## Methods
 
@@ -66,9 +83,21 @@ any token the server reads from the environment.
 A result that asks for more input (`resultType: "input_required"`: elicitation, sampling) is an
 error. The client does not support Multi Round-Trip Requests.
 
-A stdio call or a handshake exchange times out after 30s, and the stateless attempt of `"auto"`
-after 5s, so a handshake-only server that never answers it costs at most that before the
-fallback.
+A server may send notifications (logging, progress) before its response: they are skipped, and
+the response is the message that carries the request's id.
+
+## How `"auto"` finds the revision
+
+Before the first call to a server, the client sends a request that changes nothing, in the
+stateless form: `server/discover` over stdio, `tools/list` over HTTP (which a `call` needs anyway
+for `x-mcp-header`). An answer means the server is stateless. A rejection, or no answer within
+5s, leads to the `initialize` handshake. A stateless server that is slow to start refuses
+`initialize`, and gets the call in the stateless form after all. The package remembers the
+revision for as long as it runs, so later calls skip the probe.
+
+`tools/call` is never the probe. Only `timeout` limits it, and it is not sent again after a
+timeout, since the server may have run the tool. It is sent a second time, over the handshake,
+only when the server rejects the stateless form (`-32602`, `-32600`, HTTP 400).
 
 ## Differences from the built-in client
 
@@ -82,6 +111,7 @@ Results, and errors that carry the server's own message, read the same
   `"timed out"`), because on Streamable HTTP a dropped connection is not a cancellation. It
   goes out within 2s, and never for `initialize`. The built-in ran each call to its 30s
   timeout.
+- **Revision.** The built-in used the call itself to find out the revision, and gave it 5s.
 - **User-Agent.** HTTP requests carry `User-Agent: mhl-mcp/<version>` instead of Go's default.
   A `User-Agent` entry in `headers:` overrides it.
 - **Reply size.** The extension protocol carries at most 8 MiB per message. A larger result
@@ -107,8 +137,10 @@ per run for an extension a project installs, and not for one bundled with the ru
 |---|---|
 | `src/main.go` | JSON-RPC loop: concurrent calls, `$/cancel`, shutdown, the 8 MiB reply cap |
 | `src/ops.go` | the three operations, declaration → config, `x-mcp-header` |
+| `src/negotiate.go` | the `"auto"` probe, the call's time limit, a stdio server's environment |
+| `src/messages.go` | picking the response out of a stdio or SSE stream |
 | `src/client.go` | the stateless 2026-07-28 client (stdio and HTTP), `notifications/cancelled` |
-| `src/handshake.go` | the `initialize` handshake (2025-11-25, 2025-06-18) and the `"auto"` fallback |
+| `src/handshake.go` | the `initialize` handshake (2025-11-25, 2025-06-18) |
 | `src/protocol.go` | wire types and revisions |
 | `src/*_test.go` | unit tests against `httptest` and re-executed stdio servers, and the wire protocol through pipes |
 | `extension.mh` | manifest and declaration, in a single file |

@@ -8,7 +8,7 @@
 //	    transport: "http"
 //	    url: "https://api.githubcopilot.com/mcp/"
 //	    headers: { "Authorization": "Bearer " + env("GITHUB_TOKEN") }
-//	    protocol: "auto"    // default: stateless 2026-07-28, then the handshake
+//	    protocol: "auto"    // default: whichever the server speaks, stateless 2026-07-28 or the handshake
 //	}
 //
 //	var repos = GitHub.call("search_repositories", { query: "mhl" })
@@ -39,7 +39,7 @@ import (
 
 const (
 	extID      = "mhl.mcp"
-	extVersion = "1.0.0"
+	extVersion = "1.1.0"
 	apiVersion = "1"
 
 	// maxLine is the longest line the host reads from an extension (8 MiB,

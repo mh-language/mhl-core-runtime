@@ -10,8 +10,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -42,21 +44,20 @@ type ServerConfig struct {
 	// http transport
 	URL     string
 	Headers map[string]string
+	// Env is added to the environment a stdio server inherits.
+	Env map[string]string
+	// Timeout bounds one operation as a whole. 0 means the client's.
+	Timeout time.Duration
 }
 
 // ToolRequest is a stateless tool invocation. Method is the JSON-RPC method
 // (e.g. "tools/call"); Params carries its arguments.
 //
 // ParamHeaders is x-mcp-header support (spec 2026-07-28's Streamable HTTP
-// transport section): raw, not-yet-encoded values to mirror into
-// "Mcp-Param-{Name}" headers on the http transport — callHTTP applies the
-// same Value Encoding rules (encodeHeaderValue) it already uses for
-// Mcp-Name. The caller (ops.go) is responsible for knowing which
-// argument maps to which header name, since that requires the tool's
-// inputSchema (from a "tools/list" call) — this package only knows how to
-// carry and encode already-decided values, not how to discover them.
-// Ignored on the stdio transport, matching the spec's own scoping of
-// x-mcp-header to Streamable HTTP.
+// transport section): raw values to mirror into "Mcp-Param-{Name}" headers,
+// which callHTTP encodes like Mcp-Name (encodeHeaderValue). The client fills
+// it from the tool's inputSchema (paramHeaders in ops.go). Ignored over stdio,
+// matching the spec's own scoping of x-mcp-header to Streamable HTTP.
 type ToolRequest struct {
 	Method       string
 	Params       map[string]interface{}
@@ -91,26 +92,33 @@ func (r Result) IsInputRequired() bool {
 }
 
 // Client is an MCP client. A single Client instance may be reused across
-// servers and calls; it holds no per-server session state between calls (a
-// handshake session lives only for the duration of one CallTool).
+// servers and concurrent calls. It holds no session between calls (a handshake
+// session lives only for the duration of one CallTool), only which revision
+// each server was found to speak.
 type Client struct {
-	// HTTPClient is used for the HTTP transport. If nil, a default client
-	// with a sane timeout is used.
+	// HTTPClient is used for the HTTP transport. If nil, http.DefaultClient's
+	// settings are used. It needs no timeout: every request carries a deadline.
 	HTTPClient *http.Client
-	// Timeout bounds a single stdio call, and one handshake exchange. If zero,
-	// a default is used.
+	// Timeout bounds one CallTool for a server that sets none. If zero, a
+	// default is used.
 	Timeout time.Duration
-	// ProbeTimeout bounds the stateless first attempt in ProtocolAuto mode, so
-	// a handshake server that ignores the malformed request is detected quickly
-	// rather than after the full Timeout. If zero, a default is used.
+	// ProbeTimeout bounds ProtocolAuto's probe, so a handshake server that
+	// ignores it is detected before the call's time is spent. If zero, a
+	// default is used.
 	ProbeTimeout time.Duration
+
+	revisions sync.Map // revisionKey -> Protocol, what ProtocolAuto found
 }
+
+// defaultTimeout is the limit of one CallTool when the declaration sets no
+// timeout: (the same default as mhl.a2a's).
+const defaultTimeout = 60 * time.Second
 
 // NewClient returns a Client with default settings.
 func NewClient() *Client {
 	return &Client{
-		HTTPClient:   &http.Client{Timeout: 30 * time.Second},
-		Timeout:      30 * time.Second,
+		HTTPClient:   &http.Client{},
+		Timeout:      defaultTimeout,
 		ProbeTimeout: 5 * time.Second,
 	}
 }
@@ -119,14 +127,14 @@ func (c *Client) httpClient() *http.Client {
 	if c.HTTPClient != nil {
 		return c.HTTPClient
 	}
-	return &http.Client{Timeout: 30 * time.Second}
+	return http.DefaultClient
 }
 
 func (c *Client) timeout() time.Duration {
 	if c.Timeout > 0 {
 		return c.Timeout
 	}
-	return 30 * time.Second
+	return defaultTimeout
 }
 
 func (c *Client) probeTimeout() time.Duration {
@@ -136,92 +144,55 @@ func (c *Client) probeTimeout() time.Duration {
 	return 5 * time.Second
 }
 
-// CallTool issues one tool call to the given server, negotiating the protocol
-// per server.Protocol:
-//
-//   - ProtocolStateless: the stateless SpecVersion form only (this is the
-//     unchanged legacy behavior — a fresh process / fresh request, protocol
-//     context in params._meta, no handshake).
-//   - ProtocolHandshake2511 / ProtocolHandshake2506: the standard
-//     initialize / notifications/initialized handshake, advertising that
-//     revision.
-//   - ProtocolAuto (the zero value): the stateless form first; on a
-//     protocol-incompatibility error (shouldFallBack), a fresh handshake
-//     attempt advertising HandshakeVersionLatest. If both fail, the returned
-//     error names both attempts.
-func (c *Client) CallTool(ctx context.Context, server ServerConfig, request ToolRequest) (Result, error) {
-	switch server.Protocol {
-	case ProtocolStateless:
-		return c.callStateless(ctx, server, request, c.timeout())
-	case ProtocolHandshake2511, ProtocolHandshake2506:
-		return c.callHandshake(ctx, server, request, server.Protocol.advertisedVersion(), c.timeout())
-	default: // "", ProtocolAuto, or an unrecognized value (rejected upstream)
-		res, err := c.callStatelessProbe(ctx, server, request)
-		if err == nil {
-			return res, nil
-		}
-		if !shouldFallBack(err) {
-			return Result{}, err
-		}
-		hres, herr := c.callHandshake(ctx, server, request, HandshakeVersionLatest, c.timeout())
-		if herr == nil {
-			return hres, nil
-		}
-		return Result{}, combinedProtocolError(server, err, herr)
+// callStateless issues the request in the stateless SpecVersion form. Over stdio
+// the server sees end of input after the request, and its exit ends the call.
+func (c *Client) callStateless(ctx context.Context, server ServerConfig, request ToolRequest) (Result, error) {
+	switch server.Transport {
+	case TransportStdio:
+		return c.callStdio(ctx, server, request)
+	case TransportHTTP:
+		return c.callHTTP(ctx, server, request)
+	default:
+		return Result{}, unsupportedTransport(server)
 	}
 }
 
-// callStateless issues the request in the stateless SpecVersion form.
-func (c *Client) callStateless(ctx context.Context, server ServerConfig, request ToolRequest, timeout time.Duration) (Result, error) {
-	switch server.Transport {
-	case TransportStdio:
-		return c.callStdio(ctx, server, request, timeout)
-	case TransportHTTP:
-		return c.callHTTP(ctx, server, request, timeout)
-	default:
-		return Result{}, &MCPError{
-			Server:    server.Name,
-			Transport: string(server.Transport),
-			Message:   fmt.Sprintf("unsupported transport %q", server.Transport),
-		}
+// callStatelessOnce is ProtocolAuto's stateless request: the same bytes as
+// callStateless, but over stdio the response is read from a live stream, so
+// neither a handshake server's rejection nor a result waits for the process to
+// exit.
+func (c *Client) callStatelessOnce(ctx context.Context, server ServerConfig, request ToolRequest) (Result, error) {
+	if server.Transport == TransportStdio {
+		return c.callStdioStreaming(ctx, server, request)
 	}
+	return c.callStateless(ctx, server, request)
 }
 
-// callStatelessProbe is the ProtocolAuto first attempt: identical wire bytes to
-// callStateless, but bounded by ProbeTimeout and, on stdio, reading the
-// response from a live stream instead of waiting for the process to exit — so a
-// handshake server's -32602 (or silence) is detected in well under a second.
-func (c *Client) callStatelessProbe(ctx context.Context, server ServerConfig, request ToolRequest) (Result, error) {
-	switch server.Transport {
-	case TransportStdio:
-		return c.callStdioStreaming(ctx, server, request, c.probeTimeout())
-	case TransportHTTP:
-		return c.callHTTP(ctx, server, request, c.probeTimeout())
-	default:
-		return Result{}, &MCPError{
-			Server:    server.Name,
-			Transport: string(server.Transport),
-			Message:   fmt.Sprintf("unsupported transport %q", server.Transport),
-		}
+func unsupportedTransport(server ServerConfig) error {
+	return &MCPError{
+		Server:     server.Name,
+		Transport:  string(server.Transport),
+		Message:    fmt.Sprintf("unsupported transport %q", server.Transport),
+		NotStarted: true,
 	}
 }
 
 // callHandshake issues the request over an initialize/initialized session,
 // advertising protocolVersion `version` (the server may negotiate it down).
-func (c *Client) callHandshake(ctx context.Context, server ServerConfig, request ToolRequest, version string, timeout time.Duration) (Result, error) {
+func (c *Client) callHandshake(ctx context.Context, server ServerConfig, request ToolRequest, version string) (Result, error) {
 	switch server.Transport {
 	case TransportStdio:
-		return c.callHandshakeStdio(ctx, server, request, version, timeout)
+		return c.callHandshakeStdio(ctx, server, request, version)
 	case TransportHTTP:
-		return c.callHandshakeHTTP(ctx, server, request, version, timeout)
+		return c.callHandshakeHTTP(ctx, server, request, version)
 	default:
-		return Result{}, &MCPError{
-			Server:    server.Name,
-			Transport: string(server.Transport),
-			Message:   fmt.Sprintf("unsupported transport %q", server.Transport),
-		}
+		return Result{}, unsupportedTransport(server)
 	}
 }
+
+// requestID is the id of a stateless request: one per process or POST, so ids
+// need not be unique across calls.
+const requestID = 1
 
 // buildRequest constructs the JSON-RPC request bytes for a tool call.
 // Spec 2026-07-28 requires every request to carry its protocol version and
@@ -245,7 +216,7 @@ func buildRequest(request ToolRequest) ([]byte, error) {
 	}
 	req := Request{
 		JSONRPC: JSONRPCVersion,
-		ID:      1, // one call per process/request; ids need not be unique across calls
+		ID:      requestID,
 		Method:  request.Method,
 		Params:  p,
 	}
@@ -271,6 +242,14 @@ func decodeResponse(server ServerConfig, data []byte) (Result, error) {
 			Transport: string(server.Transport),
 			Code:      resp.Error.Code,
 			Message:   resp.Error.Message,
+		}
+	}
+
+	if resp.Result == nil {
+		return Result{}, &MCPError{
+			Server:    server.Name,
+			Transport: string(server.Transport),
+			Message:   "the response has neither a result nor an error",
 		}
 	}
 
@@ -304,19 +283,18 @@ func decodeResponse(server ServerConfig, data []byte) (Result, error) {
 // callStdio spawns the server process, writes a single JSON-RPC request to its
 // stdin, and reads the JSON-RPC response from its stdout. The process is not
 // reused, so no session state survives the call.
-func (c *Client) callStdio(ctx context.Context, server ServerConfig, request ToolRequest, timeout time.Duration) (Result, error) {
+func (c *Client) callStdio(ctx context.Context, server ServerConfig, request ToolRequest) (Result, error) {
 	if server.Command == "" {
-		return Result{}, &MCPError{Server: server.Name, Transport: "stdio", Message: "no command configured"}
+		return Result{}, &MCPError{Server: server.Name, Transport: "stdio", Message: "no command configured", NotStarted: true}
 	}
 	reqBytes, err := buildRequest(request)
 	if err != nil {
 		return Result{}, &MCPError{Server: server.Name, Transport: "stdio", Message: "encoding request", Err: err}
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
 	cmd := exec.CommandContext(ctx, server.Command, server.Args...)
+	cmd.Env = environ(os.Environ(), server.Env)
+	cmd.WaitDelay = killGrace
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return Result{}, &MCPError{Server: server.Name, Transport: "stdio", Message: "opening stdin", Err: err}
@@ -326,7 +304,7 @@ func (c *Client) callStdio(ctx context.Context, server ServerConfig, request Too
 	cmd.Stderr = &stderr
 
 	if err := cmd.Start(); err != nil {
-		return Result{}, &MCPError{Server: server.Name, Transport: "stdio", Message: "starting process", Err: err}
+		return Result{}, &MCPError{Server: server.Name, Transport: "stdio", Message: "starting process", Err: err, NotStarted: true}
 	}
 
 	// Write the request line and close stdin so the server sees EOF.
@@ -339,7 +317,7 @@ func (c *Client) callStdio(ctx context.Context, server ServerConfig, request Too
 
 	waitErr := cmd.Wait()
 
-	line, perr := firstJSONLine(stdout.Bytes())
+	line, perr := readJSONLine(bufio.NewReader(&stdout), requestID)
 	if perr != nil {
 		msg := "reading response"
 		if waitErr != nil {
@@ -354,32 +332,10 @@ func (c *Client) callStdio(ctx context.Context, server ServerConfig, request Too
 	return decodeResponse(server, line)
 }
 
-// firstJSONLine returns the first non-empty line from a buffer that parses as a
-// JSON object, so leading log/diagnostic lines from a server do not break
-// decoding.
-func firstJSONLine(b []byte) ([]byte, error) {
-	sc := bufio.NewScanner(bytes.NewReader(b))
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-	for sc.Scan() {
-		line := bytes.TrimSpace(sc.Bytes())
-		if len(line) == 0 || line[0] != '{' {
-			continue
-		}
-		cp := append([]byte{}, line...)
-		if json.Valid(cp) {
-			return cp, nil
-		}
-	}
-	if err := sc.Err(); err != nil {
-		return nil, err
-	}
-	return nil, fmt.Errorf("no JSON-RPC response line found")
-}
-
 // callHTTP issues a single stateless HTTP POST carrying the JSON-RPC request,
 // applying the configured headers (e.g. an Authorization bearer token). No
 // cookies or session state are retained.
-func (c *Client) callHTTP(ctx context.Context, server ServerConfig, request ToolRequest, timeout time.Duration) (Result, error) {
+func (c *Client) callHTTP(ctx context.Context, server ServerConfig, request ToolRequest) (Result, error) {
 	if server.URL == "" {
 		return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "no url configured"}
 	}
@@ -387,9 +343,6 @@ func (c *Client) callHTTP(ctx context.Context, server ServerConfig, request Tool
 	if err != nil {
 		return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "encoding request", Err: err}
 	}
-
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL, bytes.NewReader(reqBytes))
 	if err != nil {
@@ -422,16 +375,11 @@ func (c *Client) callHTTP(ctx context.Context, server ServerConfig, request Tool
 
 	resp, err := c.httpClient().Do(httpReq)
 	if err != nil {
-		c.notifyCancelledIfDone(ctx, server, 1, SpecVersion, "", true)
+		c.notifyCancelledIfDone(ctx, server, requestID, SpecVersion, "", true)
 		return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "request failed", Err: err}
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		c.notifyCancelledIfDone(ctx, server, 1, SpecVersion, "", true)
-		return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "reading response body", Err: err}
-	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return Result{}, &MCPError{
 			Server:    server.Name,
@@ -440,35 +388,12 @@ func (c *Client) callHTTP(ctx context.Context, server ServerConfig, request Tool
 			Message:   fmt.Sprintf("HTTP %s", resp.Status),
 		}
 	}
-
-	// The HTTP/SSE transport may frame the JSON-RPC message as an SSE `data:`
-	// event; unwrap it if present, otherwise decode the body directly.
-	payload := extractSSEData(body)
-	return decodeResponse(server, payload)
-}
-
-// extractSSEData returns the JSON payload from an SSE event body (concatenating
-// `data:` lines) or the original body if it is not SSE-framed.
-func extractSSEData(body []byte) []byte {
-	trimmed := bytes.TrimSpace(body)
-	if len(trimmed) > 0 && trimmed[0] == '{' {
-		return trimmed
+	msg, err := readHTTPMessage(resp.Body, requestID)
+	if err != nil {
+		c.notifyCancelledIfDone(ctx, server, requestID, SpecVersion, "", true)
+		return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "reading response body", Err: err}
 	}
-	var data bytes.Buffer
-	sc := bufio.NewScanner(bytes.NewReader(body))
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-	found := false
-	for sc.Scan() {
-		line := sc.Text()
-		if strings.HasPrefix(line, "data:") {
-			data.WriteString(strings.TrimSpace(strings.TrimPrefix(line, "data:")))
-			found = true
-		}
-	}
-	if found {
-		return data.Bytes()
-	}
-	return trimmed
+	return decodeResponse(server, msg)
 }
 
 // headerSentinelPrefix and headerSentinelSuffix mark a Base64-encoded HTTP

@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // declared builds the call params the host sends for `extension mcp <name>
@@ -46,6 +47,8 @@ func TestServerConfigFromProperties(t *testing.T) {
 		"url":       "http://x",
 		"headers":   map[string]any{"Authorization": "Bearer t", "X-N": 1},
 		"protocol":  "2025-06-18",
+		"timeout":   "2m",
+		"env":       map[string]any{"TOKEN": "t"},
 	}, "call", "t"))
 	if err != nil {
 		t.Fatal(err)
@@ -54,9 +57,39 @@ func TestServerConfigFromProperties(t *testing.T) {
 		Name: "S", Transport: TransportStdio, Protocol: ProtocolHandshake2506,
 		Command: "npx", Args: []string{"-y", "@scope/server"},
 		URL: "http://x", Headers: map[string]string{"Authorization": "Bearer t"},
+		Env: map[string]string{"TOKEN": "t"}, Timeout: 2 * time.Minute,
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Fatalf("cfg = %+v\nwant  %+v (non-string args/headers are dropped, as before)", cfg, want)
+	}
+}
+
+func TestServerConfigRejectsABadTimeoutOrEnv(t *testing.T) {
+	for _, tc := range []struct {
+		prop  string
+		value any
+		want  string
+	}{
+		{"timeout", "soon", `property timeout: "soon" is not a duration`},
+		{"timeout", -1.0, "property timeout must not be negative"},
+		{"timeout", true, "property timeout must be a duration, got bool"},
+		{"env", "TOKEN=x", "property env must be an object, got string"},
+		{"env", map[string]any{"PORT": 8080.0}, "property env: PORT must be a string, got number"},
+		{"env", map[string]any{"A=B": "x"}, `property env: "A=B" is not a variable name`},
+	} {
+		_, err := serverConfigFrom(declared(t, "S", map[string]any{tc.prop: tc.value}, "call"))
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v: err = %v, want %q", tc.prop, tc.value, err, tc.want)
+		}
+	}
+	if got := NewClient().timeout(); got != 60*time.Second {
+		t.Errorf("default timeout = %s, want the documented 60s", got)
+	}
+	for _, unset := range []any{nil, "", 0.0} {
+		cfg, err := serverConfigFrom(declared(t, "S", map[string]any{"timeout": unset}, "call"))
+		if err != nil || cfg.Timeout != 0 {
+			t.Errorf("timeout %#v = %s, %v; want the default", unset, cfg.Timeout, err)
+		}
 	}
 }
 

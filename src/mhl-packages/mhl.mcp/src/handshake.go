@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -41,6 +42,12 @@ func shouldFallBack(err error) bool {
 		return false
 	}
 }
+
+// initializeRefused is a server's own refusal of `initialize`: it does not
+// speak the handshake, and nothing was asked of it yet.
+type initializeRefused struct{ *MCPError }
+
+func (e *initializeRefused) Unwrap() error { return e.MCPError }
 
 // combinedProtocolError is returned when ProtocolAuto tried both the stateless
 // form and the handshake and both failed.
@@ -87,7 +94,10 @@ func decodeInitializeResult(server ServerConfig, transport string, data []byte) 
 		return HandshakeInitializeResult{}, &MCPError{Server: server.Name, Transport: transport, Message: "malformed initialize response", Err: err}
 	}
 	if resp.Error != nil {
-		return HandshakeInitializeResult{}, &MCPError{Server: server.Name, Transport: transport, Code: resp.Error.Code, Message: "initialize rejected: " + resp.Error.Message}
+		return HandshakeInitializeResult{}, &initializeRefused{&MCPError{Server: server.Name, Transport: transport, Code: resp.Error.Code, Message: "initialize rejected: " + resp.Error.Message}}
+	}
+	if resp.Result == nil {
+		return HandshakeInitializeResult{}, &MCPError{Server: server.Name, Transport: transport, Message: "the initialize response has neither a result nor an error"}
 	}
 	var res HandshakeInitializeResult
 	if len(resp.Result) > 0 {
@@ -114,24 +124,6 @@ func initializeResultAsDiscoverResult(r HandshakeInitializeResult) (Result, erro
 	return Result{Raw: raw, ResultType: "complete"}, nil
 }
 
-// readJSONLine reads newline-delimited lines from r until one is a JSON object,
-// returning it. Leading non-JSON lines (a server's startup log noise on stdout)
-// are skipped, matching firstJSONLine's tolerance.
-func readJSONLine(r *bufio.Reader) ([]byte, error) {
-	for {
-		line, err := r.ReadBytes('\n')
-		if trimmed := bytes.TrimSpace(line); len(trimmed) > 0 && trimmed[0] == '{' && json.Valid(trimmed) {
-			return append([]byte(nil), trimmed...), nil
-		}
-		if err != nil {
-			if err == io.EOF {
-				return nil, fmt.Errorf("no JSON-RPC response line found")
-			}
-			return nil, err
-		}
-	}
-}
-
 // stdioSession is a live stdio server process: stdin kept open, stdout read
 // incrementally, used for both the ProtocolAuto stateless probe (one write, one
 // read) and the full handshake (initialize / initialized / call).
@@ -149,16 +141,17 @@ type stdioSession struct {
 	stderrStr string
 }
 
-func startStdioSession(ctx context.Context, server ServerConfig, timeout time.Duration) (*stdioSession, error) {
+func startStdioSession(ctx context.Context, server ServerConfig) (*stdioSession, error) {
 	if server.Command == "" {
-		return nil, &MCPError{Server: server.Name, Transport: "stdio", Message: "no command configured"}
+		return nil, &MCPError{Server: server.Name, Transport: "stdio", Message: "no command configured", NotStarted: true}
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithCancel(ctx)
 
 	cmd := exec.CommandContext(ctx, server.Command, server.Args...)
 	// Bound how long Wait blocks on lingering I/O after ctx fires and the
 	// process is signalled (spec §Lifecycle: close stdin, then escalate).
-	cmd.WaitDelay = 2 * time.Second
+	cmd.WaitDelay = killGrace
+	cmd.Env = environ(os.Environ(), server.Env)
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -173,7 +166,7 @@ func startStdioSession(ctx context.Context, server ServerConfig, timeout time.Du
 	if err := cmd.Start(); err != nil {
 		cancel()
 		_ = stdin.Close()
-		return nil, &MCPError{Server: server.Name, Transport: "stdio", Message: "starting process", Err: err}
+		return nil, &MCPError{Server: server.Name, Transport: "stdio", Message: "starting process", Err: err, NotStarted: true}
 	}
 
 	s := &stdioSession{
@@ -201,18 +194,18 @@ func (s *stdioSession) write(b []byte) error {
 	return err
 }
 
-// readMessage returns the next JSON-RPC line, honoring the session deadline. On
+// readMessage returns the response to request id, honoring the call's deadline. On
 // timeout it returns ctx.Err(); the caller then shuts the session down, which
 // unblocks the pending read goroutine (its channel is buffered, so it cannot
 // leak).
-func (s *stdioSession) readMessage() ([]byte, error) {
+func (s *stdioSession) readMessage(id int) ([]byte, error) {
 	type result struct {
 		line []byte
 		err  error
 	}
 	ch := make(chan result, 1)
 	go func() {
-		line, err := readJSONLine(s.stdout)
+		line, err := readJSONLine(s.stdout, id)
 		ch <- result{line, err}
 	}()
 	select {
@@ -259,13 +252,11 @@ func (s *stdioSession) err(msg string, cause error) error {
 	return &MCPError{Server: s.server.Name, Transport: "stdio", Message: msg, Err: cause}
 }
 
-// callStdioStreaming is the ProtocolAuto stateless probe over stdio: same wire
-// bytes as callStdio (params._meta, id 1), but the response is read from a live
-// stream and the process is then torn down, instead of closing stdin and
-// waiting for exit. This detects a handshake server's -32602 (or silence)
-// promptly. Explicit ProtocolStateless keeps the unchanged callStdio.
-func (c *Client) callStdioStreaming(ctx context.Context, server ServerConfig, request ToolRequest, timeout time.Duration) (Result, error) {
-	sess, err := startStdioSession(ctx, server, timeout)
+// callStdioStreaming sends the same bytes as callStdio (params._meta, id 1),
+// but reads the response from a live stream and then tears the process down,
+// instead of closing stdin and waiting for the exit.
+func (c *Client) callStdioStreaming(ctx context.Context, server ServerConfig, request ToolRequest) (Result, error) {
+	sess, err := startStdioSession(ctx, server)
 	if err != nil {
 		return Result{}, err
 	}
@@ -278,7 +269,7 @@ func (c *Client) callStdioStreaming(ctx context.Context, server ServerConfig, re
 	if err := sess.write(reqBytes); err != nil {
 		return Result{}, sess.err("writing request", err)
 	}
-	line, err := sess.readMessage()
+	line, err := sess.readMessage(requestID)
 	if err != nil {
 		return Result{}, sess.err("process exited without a valid response", err)
 	}
@@ -287,8 +278,8 @@ func (c *Client) callStdioStreaming(ctx context.Context, server ServerConfig, re
 
 // callHandshakeStdio runs the full initialize / initialized / call sequence
 // against a single long-lived stdio process.
-func (c *Client) callHandshakeStdio(ctx context.Context, server ServerConfig, request ToolRequest, version string, timeout time.Duration) (Result, error) {
-	sess, err := startStdioSession(ctx, server, timeout)
+func (c *Client) callHandshakeStdio(ctx context.Context, server ServerConfig, request ToolRequest, version string) (Result, error) {
+	sess, err := startStdioSession(ctx, server)
 	if err != nil {
 		return Result{}, err
 	}
@@ -301,7 +292,7 @@ func (c *Client) callHandshakeStdio(ctx context.Context, server ServerConfig, re
 	if err := sess.write(initReq); err != nil {
 		return Result{}, sess.err("writing initialize", err)
 	}
-	initLine, err := sess.readMessage()
+	initLine, err := sess.readMessage(1)
 	if err != nil {
 		return Result{}, sess.err("reading initialize response", err)
 	}
@@ -326,7 +317,7 @@ func (c *Client) callHandshakeStdio(ctx context.Context, server ServerConfig, re
 	if err := sess.write(realReq); err != nil {
 		return Result{}, sess.err("writing request", err)
 	}
-	line, err := sess.readMessage()
+	line, err := sess.readMessage(2)
 	if err != nil {
 		return Result{}, sess.err("reading response", err)
 	}
@@ -336,25 +327,26 @@ func (c *Client) callHandshakeStdio(ctx context.Context, server ServerConfig, re
 // callHandshakeHTTP runs initialize / initialized / call as three POSTs over
 // the Streamable HTTP transport, threading the negotiated protocol version and
 // any assigned Mcp-Session-Id through the later requests.
-func (c *Client) callHandshakeHTTP(ctx context.Context, server ServerConfig, request ToolRequest, version string, timeout time.Duration) (Result, error) {
+func (c *Client) callHandshakeHTTP(ctx context.Context, server ServerConfig, request ToolRequest, version string) (Result, error) {
 	if server.URL == "" {
 		return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "no url configured"}
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
 	initReq, err := buildInitializeRequest(version, 1)
 	if err != nil {
 		return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "encoding initialize", Err: err}
 	}
-	body, status, respHeaders, err := c.postHandshakeMessage(ctx, server, initReq, "initialize", version, "")
+	body, status, respHeaders, err := c.postHandshakeMessage(ctx, server, initReq, 1, "initialize", version, "")
 	if err != nil {
 		return Result{}, err
 	}
 	if status < 200 || status >= 300 {
-		return Result{}, &MCPError{Server: server.Name, Transport: "http", Code: status, Message: fmt.Sprintf("initialize: HTTP %d", status)}
+		err := &MCPError{Server: server.Name, Transport: "http", Code: status, Message: fmt.Sprintf("initialize: HTTP %d", status)}
+		if status == http.StatusBadRequest || status == http.StatusNotFound {
+			return Result{}, &initializeRefused{err}
+		}
+		return Result{}, err
 	}
-	initResult, initErr := decodeInitializeResult(server, "http", extractSSEData(body))
+	initResult, initErr := decodeInitializeResult(server, "http", body)
 	if initErr != nil {
 		return Result{}, initErr
 	}
@@ -365,7 +357,7 @@ func (c *Client) callHandshakeHTTP(ctx context.Context, server ServerConfig, req
 	}
 
 	notif, _ := buildInitializedNotification()
-	_, status, _, err = c.postHandshakeMessage(ctx, server, notif, "notifications/initialized", negotiated, sessionID)
+	_, status, _, err = c.postHandshakeMessage(ctx, server, notif, 0, "notifications/initialized", negotiated, sessionID)
 	if err != nil {
 		return Result{}, err
 	}
@@ -381,7 +373,7 @@ func (c *Client) callHandshakeHTTP(ctx context.Context, server ServerConfig, req
 	if err != nil {
 		return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "encoding request", Err: err}
 	}
-	body, status, _, err = c.postHandshakeMessage(ctx, server, realReq, request.Method, negotiated, sessionID)
+	body, status, _, err = c.postHandshakeMessage(ctx, server, realReq, 2, request.Method, negotiated, sessionID)
 	if err != nil {
 		// Only the real call is cancelled: a client MUST NOT cancel initialize.
 		c.notifyCancelledIfDone(ctx, server, 2, negotiated, sessionID, false)
@@ -390,14 +382,16 @@ func (c *Client) callHandshakeHTTP(ctx context.Context, server ServerConfig, req
 	if status < 200 || status >= 300 {
 		return Result{}, &MCPError{Server: server.Name, Transport: "http", Code: status, Message: fmt.Sprintf("HTTP %d", status)}
 	}
-	return decodeResponse(server, extractSSEData(body))
+	return decodeResponse(server, body)
 }
 
 // postHandshakeMessage POSTs one JSON-RPC message. Unlike the stateless
 // callHTTP it does not send Mcp-Method / Mcp-Name (2026-07-28-only mirrored
 // headers a strict handshake server may reject), and it echoes MCP-Protocol-Version
-// (spec MUST after initialize) and Mcp-Session-Id when one was assigned.
-func (c *Client) postHandshakeMessage(ctx context.Context, server ServerConfig, payload []byte, method, protocolVersion, sessionID string) ([]byte, int, http.Header, error) {
+// (spec MUST after initialize) and Mcp-Session-Id when one was assigned. It
+// returns the response to request id, or no message for a notification (id 0)
+// or a status other than 2xx.
+func (c *Client) postHandshakeMessage(ctx context.Context, server ServerConfig, payload []byte, id int, method, protocolVersion, sessionID string) ([]byte, int, http.Header, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL, bytes.NewReader(payload))
 	if err != nil {
 		return nil, 0, nil, &MCPError{Server: server.Name, Transport: "http", Message: method + ": building request", Err: err}
@@ -420,7 +414,10 @@ func (c *Client) postHandshakeMessage(ctx context.Context, server ServerConfig, 
 		return nil, 0, nil, &MCPError{Server: server.Name, Transport: "http", Message: method + ": request failed", Err: err}
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(resp.Body)
+	if id == 0 || resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, resp.StatusCode, resp.Header, nil
+	}
+	b, err := readHTTPMessage(resp.Body, id)
 	if err != nil {
 		return nil, resp.StatusCode, resp.Header, &MCPError{Server: server.Name, Transport: "http", Message: method + ": reading response body", Err: err}
 	}

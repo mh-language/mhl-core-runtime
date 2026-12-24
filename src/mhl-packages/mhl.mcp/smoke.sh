@@ -13,6 +13,8 @@
 #     its parent process is the package, not the runtime;
 #   - protocol "auto" over stdio and http: stateless 2026-07-28 first, the
 #     2025-11-25 handshake when the server rejects it;
+#   - notifications sent before every stdio response, env: (redacted) and
+#     timeout: on a stdio server;
 #   - over http: an env() credential, a literal Authorization header redacted
 #     from output, x-mcp-header arguments mirrored into Mcp-Param-* headers,
 #     an input_required result rejected, and the package's User-Agent on every
@@ -72,6 +74,9 @@ parent = subprocess.run(["ps", "-o", "comm=", "-p", str(os.getppid())],
                         capture_output=True, text=True).stdout.strip()
 
 def reply(msg_id, result=None, error=None):
+    # Notifications may precede any response.
+    print(json.dumps({"jsonrpc": "2.0", "method": "notifications/message",
+                      "params": {"level": "info", "data": "working"}}), flush=True)
     msg = {"jsonrpc": "2.0", "id": msg_id}
     msg["error" if error else "result"] = error or result
     sys.stdout.write(json.dumps(msg) + "\n")
@@ -95,6 +100,7 @@ for line in sys.stdin:
         reply(req["id"], {"supportedVersions": ["2026-07-28"], "serverInfo": {"name": "smoke-npx"}})
     else:
         reply(req["id"], {"parent": parent, "marker": os.environ.get("MHL_SMOKE_MARKER", ""),
+                          "token": os.environ.get("MHL_SMOKE_TOKEN", ""),
                           "cwd": os.getcwd(), "argv": sys.argv[1:],
                           "stateless": stateless, "handshake": handshake})
 PY
@@ -187,6 +193,8 @@ extension mcp LegacyNpx {
     transport: "stdio"
     command: "npx"
     args: ["-y", "@smoke/server", "--legacy"]
+    env: { "MHL_SMOKE_TOKEN": "literal-env-123456" }
+    timeout: 1m
 }
 
 extension mcp Weather {
@@ -219,6 +227,7 @@ pipeline MCPRoundTrip {
     step legacy_stdio {
         var r = LegacyNpx.call("whoami", {})
         log("legacy stdio handshake: \${r.handshake}, stateless: \${r.stateless}")
+        log("env token: \${r.token}, length \${r.token.size()}")
     }
     step http {
         var w = Weather.call("forecast", { region: "us-west1" })
@@ -282,10 +291,12 @@ grep -Eq '^mhl\.mcp[[:space:]].*project' "$LIST" || fails+=("extension list does
 grep -q '^parent: .*mhl-mcp' "$OUT" || fails+=("the stdio server was not started by the mhl.mcp package")
 for want in "marker: inherited-123" "cwd: $PROJ" 'argv: ["-y","@smoke/server"]' "stateless: true" \
             '"name":"whoami"' "server: smoke-npx" "legacy stdio handshake: true, stateless: false" \
+            "env token: [REDACTED], length 18" \
             "forecast: sunny in us-west1" "http server: smoke-http" "legacy http: rainy in eu" \
             "sent [REDACTED] via Old"; do
   grep -qF "$want" "$OUT" || fails+=("output is missing \"$want\"")
 done
+grep -q 'literal-env-123456' "$OUT" && fails+=("a literal env: value leaked into the output")
 grep -q 'literal-tok-123456' "$OUT" && fails+=("the literal Authorization value leaked into the output")
 # The built-in sends Go's default User-Agent; only the package names itself.
 [[ $(grep -c '"user_agent": "mhl-mcp/' "$REQS") -eq $(wc -l <"$REQS") ]] \
