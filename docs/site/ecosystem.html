@@ -221,7 +221,7 @@ cp -R skills/mhl-* /path/to/project/.claude/skills/</code></pre></figure>
   <div class="table-wrap"><table>
     <thead><tr><th>Package</th><th>What it does, and how it is declared</th></tr></thead>
     <tbody>
-      <tr><td class="nowrap"><code>mhl.mcp</code><br><span class="small muted">mcp · 1.0.0</span></td><td>Model Context Protocol client, stdio and HTTP.<br><code>extension mcp Issues { transport: "stdio" command: "npx" args: […] }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.mcp</code><br><span class="small muted">mcp · 1.1.0</span></td><td>Model Context Protocol client, stdio and HTTP.<br><code>extension mcp Issues { transport: "stdio" command: "npx" args: […] }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.a2a</code><br><span class="small muted">a2a · 1.2.0</span></td><td>Agent2Agent client: send, poll, cancel tasks.<br><code>extension a2a Translator { url: "https://…/a2a" }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.model.anthropic</code><br><span class="small muted">model · 0.1.0</span></td><td>Claude through the Claude API as an agent engine; runs the tool loop over <code>tools:</code>.<br><code>extension model Claude from "mhl.model.anthropic" { api_key: env("ANTHROPIC_API_KEY") }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.model.openai</code><br><span class="small muted">model · 0.2.0</span></td><td>OpenAI models through the Responses API. No default model. <code>GPT.embed(texts)</code> returns their embeddings, with <code>embedding_model</code>; <code>base_url</code> also reaches a local Ollama.<br><code>extension model GPT from "mhl.model.openai" { api_key: env("OPENAI_API_KEY") model: "…" }</code></td></tr>
@@ -286,10 +286,10 @@ executed 1 step(s)</code></pre></figure>
   <div class="table-wrap"><table>
     <thead><tr><th>Product</th><th>Tag</th><th>Latest</th><th>Ships</th></tr></thead>
     <tbody>
-      <tr><td>Language and CLI</td><td class="nowrap"><code>vX.Y.Z</code></td><td>v3.11.0</td><td><code>mhl</code> archives for five platforms, a universal <code>.vsix</code>, <code>checksums.txt</code></td></tr>
-      <tr><td>VS Code extension</td><td class="nowrap"><code>extensions-vX.Y.Z</code></td><td>0.26.0</td><td>Per-platform VSIX with the bundled runtime, Marketplace and Open VSX</td></tr>
+      <tr><td>Language and CLI</td><td class="nowrap"><code>vX.Y.Z</code></td><td>v3.12.0</td><td><code>mhl</code> archives for five platforms, a universal <code>.vsix</code>, <code>checksums.txt</code></td></tr>
+      <tr><td>VS Code extension</td><td class="nowrap"><code>extensions-vX.Y.Z</code></td><td>0.27.0</td><td>Per-platform VSIX with the bundled runtime, Marketplace and Open VSX</td></tr>
       <tr><td>mhl studio</td><td class="nowrap"><code>studio-vX.Y.Z</code></td><td>0.12.0</td><td>Desktop installers with the runtime as a sidecar</td></tr>
-      <tr><td>Official packages</td><td class="nowrap"><code>packages-vX.Y.Z</code></td><td>1.5.0</td><td>Six-platform archives of every package; each package keeps its own version</td></tr>
+      <tr><td>Official packages</td><td class="nowrap"><code>packages-vX.Y.Z</code></td><td>1.6.0</td><td>Six-platform archives of every package; each package keeps its own version</td></tr>
     </tbody>
   </table></div>
   <p>Each runtime release pins the package release it installs from, so <code>mhl extension install mhl.mcp</code> is reproducible. Changes are recorded in the <a class="link" href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">changelog ↗</a>.</p>
