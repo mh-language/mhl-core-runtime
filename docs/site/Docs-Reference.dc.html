@@ -2311,7 +2311,7 @@ var info = IssueTracker.discover()</code></pre></div>
 
 <div class="table-scroll"><table class="doc-table signature-table"><thead><tr><th scope="col">Signature</th><th scope="col">Semantics</th></tr></thead><tbody>
 <tr><th scope="row" class="signature">Name.call(tool: string, arguments?: object) → any</th><td>Issues <code>tools/call</code> and returns the decoded result. An input-required response raises because this client cannot elicit and resubmit input.</td></tr>
-<tr><th scope="row" class="signature">Name.list_tools() → any</th><td>Issues <code>tools/list</code>.</td></tr>
+<tr><th scope="row" class="signature">Name.list_tools() → any</th><td>Issues <code>tools/list</code> and returns the whole catalogue. A list the server splits into pages (<code>nextCursor</code>) is read to the end; more than 100 pages, a repeated cursor or a failed page is an error (<code>mhl.mcp</code> 1.1.1; only the first page before).</td></tr>
 <tr><th scope="row" class="signature">Name.discover() → any</th><td>Issues <code>server/discover</code>, or returns initialize identity for handshake-only servers.</td></tr>
 </tbody></table></div>
 
