@@ -144,9 +144,23 @@ func (c *Client) probeTimeout() time.Duration {
 	return 5 * time.Second
 }
 
-// callStateless issues the request in the stateless SpecVersion form. Over stdio
-// the server sees end of input after the request, and its exit ends the call.
+// callStateless issues the request in the stateless SpecVersion form, a
+// tools/list with all its pages. Over stdio the server sees end of input after
+// the request, and its exit ends the call.
 func (c *Client) callStateless(ctx context.Context, server ServerConfig, request ToolRequest) (Result, error) {
+	res, err := c.sendStateless(ctx, server, request)
+	if err != nil {
+		return Result{}, err
+	}
+	return wholeList(server, request, res, c.statelessSender(ctx, server))
+}
+
+func (c *Client) statelessSender(ctx context.Context, server ServerConfig) sendFunc {
+	return func(r ToolRequest) (Result, error) { return c.sendStateless(ctx, server, r) }
+}
+
+// sendStateless is one stateless request and its answer.
+func (c *Client) sendStateless(ctx context.Context, server ServerConfig, request ToolRequest) (Result, error) {
 	switch server.Transport {
 	case TransportStdio:
 		return c.callStdio(ctx, server, request)
@@ -191,7 +205,8 @@ func (c *Client) callHandshake(ctx context.Context, server ServerConfig, request
 }
 
 // requestID is the id of a stateless request: one per process or POST, so ids
-// need not be unique across calls.
+// need not be unique across calls. The pages of a tools/list that share a
+// process count up from it.
 const requestID = 1
 
 // buildRequest constructs the JSON-RPC request bytes for a tool call.
@@ -200,7 +215,7 @@ const requestID = 1
 // both transports, not just HTTP, since it is what makes each call
 // self-describing now that there is no `initialize` handshake to establish
 // that context once per session.
-func buildRequest(request ToolRequest) ([]byte, error) {
+func buildRequest(request ToolRequest, id int) ([]byte, error) {
 	params := make(map[string]interface{}, len(request.Params)+1)
 	for k, v := range request.Params {
 		params[k] = v
@@ -216,7 +231,7 @@ func buildRequest(request ToolRequest) ([]byte, error) {
 	}
 	req := Request{
 		JSONRPC: JSONRPCVersion,
-		ID:      requestID,
+		ID:      id,
 		Method:  request.Method,
 		Params:  p,
 	}
@@ -287,7 +302,7 @@ func (c *Client) callStdio(ctx context.Context, server ServerConfig, request Too
 	if server.Command == "" {
 		return Result{}, &MCPError{Server: server.Name, Transport: "stdio", Message: "no command configured", NotStarted: true}
 	}
-	reqBytes, err := buildRequest(request)
+	reqBytes, err := buildRequest(request, requestID)
 	if err != nil {
 		return Result{}, &MCPError{Server: server.Name, Transport: "stdio", Message: "encoding request", Err: err}
 	}
@@ -339,7 +354,7 @@ func (c *Client) callHTTP(ctx context.Context, server ServerConfig, request Tool
 	if server.URL == "" {
 		return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "no url configured"}
 	}
-	reqBytes, err := buildRequest(request)
+	reqBytes, err := buildRequest(request, requestID)
 	if err != nil {
 		return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "encoding request", Err: err}
 	}

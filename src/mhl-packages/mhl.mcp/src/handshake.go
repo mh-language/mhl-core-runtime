@@ -262,18 +262,33 @@ func (c *Client) callStdioStreaming(ctx context.Context, server ServerConfig, re
 	}
 	defer sess.close()
 
-	reqBytes, err := buildRequest(request)
+	return sess.call(request, requestID, buildRequest, "process exited without a valid response")
+}
+
+// call sends request with the given id, and any further pages of a tools/list
+// with the ids after it, to this one process: a cursor may mean nothing to
+// another. build encodes a request; readFailed is the error of a missing answer.
+func (s *stdioSession) call(request ToolRequest, id int, build func(ToolRequest, int) ([]byte, error), readFailed string) (Result, error) {
+	send := func(r ToolRequest) (Result, error) {
+		b, err := build(r, id)
+		if err != nil {
+			return Result{}, &MCPError{Server: s.server.Name, Transport: "stdio", Message: "encoding request", Err: err}
+		}
+		if err := s.write(b); err != nil {
+			return Result{}, s.err("writing request", err)
+		}
+		line, err := s.readMessage(id)
+		if err != nil {
+			return Result{}, s.err(readFailed, err)
+		}
+		id++
+		return decodeResponse(s.server, line)
+	}
+	res, err := send(request)
 	if err != nil {
-		return Result{}, &MCPError{Server: server.Name, Transport: "stdio", Message: "encoding request", Err: err}
+		return Result{}, err
 	}
-	if err := sess.write(reqBytes); err != nil {
-		return Result{}, sess.err("writing request", err)
-	}
-	line, err := sess.readMessage(requestID)
-	if err != nil {
-		return Result{}, sess.err("process exited without a valid response", err)
-	}
-	return decodeResponse(server, line)
+	return wholeList(s.server, request, res, send)
 }
 
 // callHandshakeStdio runs the full initialize / initialized / call sequence
@@ -310,18 +325,7 @@ func (c *Client) callHandshakeStdio(ctx context.Context, server ServerConfig, re
 		return initializeResultAsDiscoverResult(initResult)
 	}
 
-	realReq, err := buildBareRequest(request, 2)
-	if err != nil {
-		return Result{}, &MCPError{Server: server.Name, Transport: "stdio", Message: "encoding request", Err: err}
-	}
-	if err := sess.write(realReq); err != nil {
-		return Result{}, sess.err("writing request", err)
-	}
-	line, err := sess.readMessage(2)
-	if err != nil {
-		return Result{}, sess.err("reading response", err)
-	}
-	return decodeResponse(server, line)
+	return sess.call(request, 2, buildBareRequest, "reading response")
 }
 
 // callHandshakeHTTP runs initialize / initialized / call as three POSTs over
@@ -369,20 +373,29 @@ func (c *Client) callHandshakeHTTP(ctx context.Context, server ServerConfig, req
 		return initializeResultAsDiscoverResult(initResult)
 	}
 
-	realReq, err := buildBareRequest(request, 2)
-	if err != nil {
-		return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "encoding request", Err: err}
+	id := 2 // then one more for each further page of a tools/list
+	send := func(r ToolRequest) (Result, error) {
+		realReq, err := buildBareRequest(r, id)
+		if err != nil {
+			return Result{}, &MCPError{Server: server.Name, Transport: "http", Message: "encoding request", Err: err}
+		}
+		body, status, _, err := c.postHandshakeMessage(ctx, server, realReq, id, r.Method, negotiated, sessionID)
+		if err != nil {
+			// Only the real call is cancelled: a client MUST NOT cancel initialize.
+			c.notifyCancelledIfDone(ctx, server, id, negotiated, sessionID, false)
+			return Result{}, err
+		}
+		if status < 200 || status >= 300 {
+			return Result{}, &MCPError{Server: server.Name, Transport: "http", Code: status, Message: fmt.Sprintf("HTTP %d", status)}
+		}
+		id++
+		return decodeResponse(server, body)
 	}
-	body, status, _, err = c.postHandshakeMessage(ctx, server, realReq, 2, request.Method, negotiated, sessionID)
+	res, err := send(request)
 	if err != nil {
-		// Only the real call is cancelled: a client MUST NOT cancel initialize.
-		c.notifyCancelledIfDone(ctx, server, 2, negotiated, sessionID, false)
 		return Result{}, err
 	}
-	if status < 200 || status >= 300 {
-		return Result{}, &MCPError{Server: server.Name, Transport: "http", Code: status, Message: fmt.Sprintf("HTTP %d", status)}
-	}
-	return decodeResponse(server, body)
+	return wholeList(server, request, res, send)
 }
 
 // postHandshakeMessage POSTs one JSON-RPC message. Unlike the stateless

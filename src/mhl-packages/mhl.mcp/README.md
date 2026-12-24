@@ -77,7 +77,7 @@ values under 6 characters, numbers and booleans. An ordinary word given there
 | method | |
 |---|---|
 | `call(tool, arguments?)` | `tools/call`; returns the decoded result. `arguments` is the tool's own input, shaped by its `inputSchema`. Over http, arguments the schema annotates with `x-mcp-header` are also sent as `Mcp-Param-*` headers. |
-| `list_tools()` | `tools/list`: the server's tool catalogue, live. |
+| `list_tools()` | `tools/list`: the server's whole tool catalogue, live. When the server splits it into pages (`nextCursor`), the client reads them all and returns one list, without `nextCursor`. More than 100 pages, a repeated cursor or a failed page is an error, never a shorter list. |
 | `discover()` | `server/discover`: the server's advertised versions, capabilities and identity. Under a handshake revision, the `initialize` result instead. |
 
 A result that asks for more input (`resultType: "input_required"`: elicitation, sampling) is an

@@ -7,6 +7,18 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.6.1 — 2026-12-24
+
+### Fixed
+
+- **`mhl.mcp` 1.1.1: `list_tools()` returns every page of the catalogue.** With a server that
+  splits `tools/list` into pages, it returned the first page and a `nextCursor` that nothing
+  could use. It now reads all the pages, on the same stdio process or handshake session, and
+  returns one list. `timeout` limits the whole operation. More than 100 pages, a repeated
+  cursor or a failed page is an error, never a shorter list.
+- **`mhl.mcp` 1.1.1: over HTTP, `call` finds a tool that is not on the first page.** Its
+  `x-mcp-header` arguments were not sent as headers, so the server could refuse the call.
+
 ## 1.6.0 — 2026-12-24
 
 ### Added

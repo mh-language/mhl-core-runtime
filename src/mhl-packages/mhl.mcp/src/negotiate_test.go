@@ -26,6 +26,7 @@ import (
 //	stateless      initialize is refused with -32601
 //	no-discover    server/discover gets -32601
 //	slow-start     300ms before reading anything
+//	pages          tools/list answers with pageResult's pages
 //	slow-tool      300ms before answering tools/call
 func runScriptedMock() {
 	script := map[string]bool{}
@@ -49,6 +50,9 @@ func runScriptedMock() {
 		var req struct {
 			ID     *int   `json:"id"`
 			Method string `json:"method"`
+			Params struct {
+				Cursor json.RawMessage `json:"cursor"`
+			} `json:"params"`
 		}
 		_ = json.Unmarshal(sc.Bytes(), &req)
 		record(req.Method)
@@ -80,6 +84,9 @@ func runScriptedMock() {
 			time.Sleep(300 * time.Millisecond)
 		}
 		result, _ := json.Marshal(map[string]any{"handshake": initialized, "token": os.Getenv("MHL_MCP_TOKEN"), "home": os.Getenv("MHL_MCP_INHERITED")})
+		if req.Method == "tools/list" && script["pages"] {
+			result = json.RawMessage(pageResult(string(req.Params.Cursor)))
+		}
 		mockWriteJSON(Response{JSONRPC: JSONRPCVersion, ID: *req.ID, Result: result})
 	}
 	os.Exit(0)

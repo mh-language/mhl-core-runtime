@@ -271,10 +271,10 @@ func issue(ctx context.Context, cl *Client, cfg ServerConfig, request ToolReques
 	return v, nil
 }
 
-// paramHeaders finds a tools/call's tool in list, a tools/list result, and
+// paramHeaders finds a tools/call's tool in list, a tools/list page, and
 // formats each argument its inputSchema annotates with a top-level
-// x-mcp-header. nil when the schema is not there.
-func paramHeaders(list Result, call ToolRequest) map[string]string {
+// x-mcp-header. found reports whether the page has the tool.
+func paramHeaders(list Result, call ToolRequest) (headers map[string]string, found bool) {
 	toolName, _ := call.Params["name"].(string)
 	toolArgs, _ := call.Params["arguments"].(map[string]any)
 	var decoded struct {
@@ -284,20 +284,20 @@ func paramHeaders(list Result, call ToolRequest) map[string]string {
 		} `json:"tools"`
 	}
 	if err := json.Unmarshal(list.Raw, &decoded); err != nil {
-		return nil
+		return nil, false
 	}
 	var schema map[string]any
 	for _, t := range decoded.Tools {
 		if t.Name == toolName {
-			schema = t.InputSchema
+			schema, found = t.InputSchema, true
 			break
 		}
 	}
 	if schema == nil {
-		return nil
+		return nil, found
 	}
 
-	headers := map[string]string{}
+	headers = map[string]string{}
 	for argName, headerName := range xMCPHeaderNames(schema) {
 		v, present := toolArgs[argName]
 		if !present || v == nil {
@@ -308,9 +308,9 @@ func paramHeaders(list Result, call ToolRequest) map[string]string {
 		}
 	}
 	if len(headers) == 0 {
-		return nil
+		return nil, true
 	}
-	return headers
+	return headers, true
 }
 
 // xMCPHeaderNames reads inputSchema's top-level `properties` for

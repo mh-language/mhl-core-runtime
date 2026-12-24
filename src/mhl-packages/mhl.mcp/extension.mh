@@ -10,7 +10,7 @@ the built-in.
 extensible mcp {
     manifest: {
         id: "mhl.mcp",
-        version: "1.1.0",
+        version: "1.1.1",
         api_version: "1",
         executable: "bin/mhl-mcp",
         permissions: {
@@ -36,6 +36,6 @@ extensible mcp {
         tool: string, /// Name of the tool to invoke, exactly as the server's tools/list catalogue names it (see list_tools()).
         arguments: object = {} /// The tool's own arguments, as a plain object shaped by its inputSchema. Omit for a tool that takes none.
     ): any
-    list_tools(): object /// tools/list: the server's tool catalogue, live.
+    list_tools(): object /// tools/list: the server's whole tool catalogue, live. A list the server splits into pages is read to the end, within timeout.
     discover(): object /// server/discover: the server's advertised versions, capabilities and identity. Under a handshake revision, the initialize result instead.
 }

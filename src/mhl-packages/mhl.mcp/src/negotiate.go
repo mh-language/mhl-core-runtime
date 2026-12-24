@@ -79,7 +79,7 @@ func (c *Client) callAuto(ctx context.Context, server ServerConfig, request Tool
 
 	probe := ToolRequest{Method: probeFor(server, request)}
 	probeCtx, cancel := context.WithTimeout(ctx, c.probeTimeout())
-	found, probeErr := c.callStatelessOnce(probeCtx, server, probe)
+	found, probeErr := c.sendProbe(probeCtx, server, probe)
 	cancel()
 	if ctx.Err() != nil { // the caller gave up, or the whole call ran out of time
 		return Result{}, probeErr
@@ -88,10 +88,10 @@ func (c *Client) callAuto(ctx context.Context, server ServerConfig, request Tool
 	if probeErr == nil {
 		c.learnRevision(server, ProtocolStateless)
 		if request.Method == probe.Method {
-			return found, nil
+			return wholeList(server, request, found, c.statelessSender(ctx, server))
 		}
 		if server.Transport == TransportHTTP {
-			request.ParamHeaders = paramHeaders(found, request)
+			request.ParamHeaders = c.paramHeaders(ctx, server, found, request)
 		}
 		return c.statelessOrHandshake(ctx, server, request)
 	}
@@ -124,6 +124,15 @@ func (c *Client) callAuto(ctx context.Context, server ServerConfig, request Tool
 		}
 		return Result{}, err
 	}
+}
+
+// sendProbe sends the probe and nothing after it: the further pages of a
+// tools/list are not the probe's to wait for.
+func (c *Client) sendProbe(ctx context.Context, server ServerConfig, probe ToolRequest) (Result, error) {
+	if server.Transport == TransportStdio {
+		return c.callStdioStreaming(ctx, server, probe)
+	}
+	return c.sendStateless(ctx, server, probe)
 }
 
 // statelessOrHandshake sends request in the stateless form, and over the
@@ -198,10 +207,22 @@ func (c *Client) withParamHeaders(ctx context.Context, server ServerConfig, requ
 	if server.Transport != TransportHTTP || request.Method != "tools/call" {
 		return request
 	}
-	if list, err := c.callStateless(ctx, server, ToolRequest{Method: "tools/list"}); err == nil {
-		request.ParamHeaders = paramHeaders(list, request)
+	if first, err := c.sendStateless(ctx, server, ToolRequest{Method: "tools/list"}); err == nil {
+		request.ParamHeaders = c.paramHeaders(ctx, server, first, request)
 	}
 	return request
+}
+
+// paramHeaders looks for call's tool in first, a tools/list page, and in the
+// pages after it, only as far as the one that has the tool.
+func (c *Client) paramHeaders(ctx context.Context, server ServerConfig, first Result, call ToolRequest) map[string]string {
+	var headers map[string]string
+	_ = eachPage(server, first, c.statelessSender(ctx, server), func(page Result) (bool, error) {
+		var found bool
+		headers, found = paramHeaders(page, call)
+		return !found, nil
+	})
+	return headers
 }
 
 // environ is the environment of a stdio server: mhl's own plus env, which wins
