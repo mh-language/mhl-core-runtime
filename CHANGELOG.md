@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.12.0 — 2026-12-24
+
 ### Changed
 
 - `mhl extension install` installs the official packages of `packages-v1.6.0`: `mhl.mcp` 1.1.0.
