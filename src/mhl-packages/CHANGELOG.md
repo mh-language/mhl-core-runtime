@@ -7,6 +7,8 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.6.0 — 2026-12-24
+
 ### Added
 
 - **`mhl.mcp` 1.1.0: `timeout` and `env`.** `timeout: 2m` limits one operation as a whole:
