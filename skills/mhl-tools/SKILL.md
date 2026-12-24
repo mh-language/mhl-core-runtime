@@ -262,7 +262,9 @@ http_status, message, task_id, state}` (`reason`: `rpc`, `http`, `transport`,
 `timeout:` (on the declaration, or by name on a call) is the deadline of each HTTP request,
 not of a waiting `send`; it needs `mhl.a2a` 1.2.0.
 
-Each call is stateless. `.call` on MCP takes the tool name and an arguments object. A
+Each call is stateless. `.call` on MCP takes the tool name and an arguments object. A call
+is limited to 60s unless the declaration sets `timeout: 2m`, and `env: { "TOKEN": env("X") }`
+gives one stdio server a variable of its own; both need `mhl.mcp` 1.1.0. A
 server asking for interactive input (`input_required`) is rejected, so design around
 one-shot calls.
 
