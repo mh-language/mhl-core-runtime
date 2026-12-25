@@ -1,0 +1,107 @@
+//: Human in the loop: a typed gate that pauses for a decision, round after round
+//
+// `pause(reason, decision: T)` parks the run and returns the decision a resume
+// passes. Each decision answers one gate, once: an old approval never approves
+// a later round.
+//
+//   mhl run workflow.mh --input topic="release notes" --format json
+//       → state "paused", with `awaiting` (the step and the decision's schema)
+//   mhl run workflow.mh --resume --decision '{"action": "Revise", "feedback": "shorter"}'
+//   mhl run workflow.mh --resume --decision '{"action": "Approve"}'
+//   mhl test workflow.mh
+//
+// Over `mhl serve mcp --http` the same run is resumed with mhl_run_resume.
+
+enum Action { Approve, Revise, Reject }
+
+type Review = { action: Action, feedback?: string }
+
+agent Writer {
+    command: "echo"            // a stand-in: swap for a real agent
+    args: ["${prompt}"]
+}
+
+prompt DraftRequest(topic: string, feedback: string) {
+    "Write a short text about ${topic}. Reviewer feedback so far: ${feedback}"
+}
+
+/// Drafts a text and publishes it only after a person approves it.
+workflow PublishText {
+    /// What the text is about.
+    input topic: string
+
+    const MAX_DRAFTS = 5
+
+    var draft = ""
+    var drafts = 0
+    var feedback = "none"
+    var status = "drafting"
+
+    output: { status, draft, drafts }
+
+    step Draft timeout 5m {
+        self.drafts = self.drafts + 1
+        self.draft = Writer.run(prompt: DraftRequest(topic: topic, feedback: feedback))
+    }
+
+    // A gate does nothing before its pause: a resume re-enters the step from
+    // its first line.
+    step Review {
+        /// Approve publishes the draft, Revise asks for another with the
+        /// feedback, Reject discards it.
+        var review = pause("review draft ${drafts} about ${topic}", decision: Review)
+
+        // An optional field a decision left out is absent: read it with get.
+        self.feedback = review.get("feedback", "none")
+
+        if (review.action == Action.Revise && self.drafts >= MAX_DRAFTS) {
+            goto Rejected
+        }
+
+        goto match review.action {
+            Action.Approve -> Publish
+            Action.Revise  -> Draft
+            Action.Reject  -> Rejected
+        }
+    }
+
+    // One step per external effect, so a resume repeats as little as possible.
+    step Publish {
+        self.status = "published"
+        log.info("published after ${drafts} draft(s)")
+
+        complete()
+    }
+
+    step Rejected {
+        self.status = "rejected"
+    }
+}
+
+test publish_text {
+    describe the_gate_reports_what_it_waits_for {
+        var result = PublishText.run(inputs: {topic: "v2"})
+
+        are_equal(result.state, "paused")
+        are_equal(result.executed, ["Draft", "Review"])
+        are_equal(result.awaiting.type, "Review")
+    }
+
+    describe each_decision_answers_one_round {
+        var result = PublishText.run(
+            inputs: {topic: "v2"},
+            decisions: [{action: "Revise", feedback: "shorter"}, {action: "Approve"}]
+        )
+
+        are_equal(result.state, "completed")
+        are_equal(result.output.status, "published")
+        are_equal(result.output.drafts, 2)
+        is_true(result.output.draft.contains("feedback so far: shorter"))
+    }
+
+    describe a_rejection_publishes_nothing {
+        var result = PublishText.run(inputs: {topic: "v2"}, decisions: [{action: "Reject"}])
+
+        are_equal(result.output.status, "rejected")
+    }
+}

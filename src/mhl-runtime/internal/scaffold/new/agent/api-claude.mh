@@ -1,0 +1,86 @@
+//: Claude through its API: the model calls your tool methods (tools:)
+//
+// Claude as a model engine: an API call, not a CLI. The model decides which
+// of the listed tool methods to call, and mhl runs each one.
+//
+//   mhl extension install mhl.model.anthropic      once per project
+//   export ANTHROPIC_API_KEY=...
+//   mhl run agent.mh --input question="Which files mention a timeout?"
+//   mhl test agent.mh        hermetic: the tests never call the model
+
+extension model Claude from "mhl.model.anthropic" {
+    api_key: env("ANTHROPIC_API_KEY")
+    model: "claude-opus-5-5"
+    max_turns: 12
+}
+
+tool Workspace {
+    const MAX_CHARS = 20000
+
+    /// Lists the files and folders directly under a directory of the project, sorted.
+    list(path: string = "."): string[] -> dir.list(self.inside(path))
+
+    /// Returns the text of one file of the project, cut to the first 20000 characters.
+    read_file(path: string): string {
+        var text = fs.read(self.inside(path))
+
+        if (text.size() > MAX_CHARS) {
+            return text.substring(0, MAX_CHARS)
+        }
+
+        return text
+    }
+
+    // Not offered to the model: `internal` methods never are.
+    internal inside(path: string): string {
+        if (path.starts_with("/") || path.contains("..")) {
+            fail("inside: ${path} is outside the project")
+        }
+
+        return path
+    }
+}
+
+agent Analyst {
+    engine: Claude
+    tools: [Workspace]              // list and read_file; never the internal one
+
+    timeout: 5m                     // the whole call, tool turns included
+    retry: { max_attempts: 2, delay: 2s }
+
+    guard: {
+        output: [(text) -> !text.is_empty()]
+    }
+}
+
+/// Answers a question about the files of the current directory. Read-only.
+workflow Investigate {
+    /// The question to answer about the project.
+    input question: string
+
+    var answer = ""
+
+    output: { answer }
+
+    step Ask timeout 12m {
+        self.answer = Analyst.run(prompt: "Answer from the project's files, naming each file you used.\n\n${question}")
+    }
+
+    step Report {
+        log(answer)
+    }
+}
+
+test workspace {
+    describe a_path_outside_the_project_is_refused {
+        var message = ""
+
+        try {
+            Workspace.read_file("../secrets.txt")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("outside the project"))
+    }
+}

@@ -1,0 +1,93 @@
+//: Concurrency: a parallel group with a merge, and a spawn fan-out that tolerates a failed call
+//
+// Two ways to run things at once: `parallel` runs whole steps side by side,
+// each a checkpointed branch; `spawn` + `wait` runs several agent calls inside
+// one step.
+//
+//   mhl run workflow.mh --input question="Is the cache safe to share?"
+//   mhl test workflow.mh
+//
+// The agents are stand-ins that echo their prompt: swap them for real ones
+// (`mhl new list agent`).
+
+agent Claude {
+    command: "echo"
+    args: ["claude:", "${prompt}"]
+}
+
+agent Codex {
+    command: "echo"
+    args: ["codex:", "${prompt}"]
+}
+
+agent Judge {
+    command: "echo"
+    args: ["agree:", "${prompt}"]
+}
+
+/// Asks two models the same question, then has three judges vote on the answers.
+workflow SecondOpinion {
+    /// The question both models answer.
+    input question: string
+    /// The angles the judges look from, one judge each.
+    input angles: string[] = ["accuracy", "clarity", "risk"]
+
+    var answers = []
+    var votes = []
+
+    output: { answers, votes }
+
+    // Branches get copies of the workflow's vars, merged when all have ended.
+    parallel Ask timeout 10m {
+        // Group vars are fresh each time the group starts, and gone after it.
+        var from_claude = ""
+        var from_codex = ""
+
+        step AskClaude {
+            self.from_claude = Claude.run(prompt: question)
+        }
+
+        step AskCodex {
+            self.from_codex = Codex.run(prompt: question)
+        }
+
+        merge {
+            self.answers = [self.from_claude, self.from_codex]
+        }
+    }
+
+    step Vote timeout 10m {
+        var summary = answers.join(" | ")
+
+        // One call per angle, at most two in flight.
+        spawn judges concurrency 2 = Judge.run(prompt: "${item}: ${summary}") for item in angles
+
+        // collect keeps the step alive when a judge fails: read .ok per handle.
+        wait judges timeout 5m collect
+
+        // A handle cannot be checkpointed: keep only its result.
+        self.votes = judges
+            .filter((handle) -> handle.ok)
+            .map((handle) -> handle.result)
+    }
+
+    step Report {
+        log("${votes.size()} of ${angles.size()} judges answered")
+    }
+}
+
+test second_opinion {
+    describe both_answers_are_kept_in_order {
+        var result = SecondOpinion.run(inputs: {question: "caching"})
+
+        are_equal(result.state, "completed")
+        are_equal(result.output.answers, ["claude: caching", "codex: caching"])
+    }
+
+    describe every_angle_gets_a_vote {
+        var result = SecondOpinion.run(inputs: {question: "caching", angles: ["a", "b"]})
+
+        are_equal(result.output.votes.size(), 2)
+        is_true(result.output.votes[0].starts_with("agree: a: claude: caching"))
+    }
+}

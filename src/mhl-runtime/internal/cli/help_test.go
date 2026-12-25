@@ -20,7 +20,7 @@ func TestHelpCommandAndAliasesListEveryCommand(t *testing.T) {
 		got := buf.String()
 		for _, want := range []string{
 			"Meta-Harness Language",
-			"init", "run", "test", "lint", "lsp", "serve", "pack", "extension", "cron", "version",
+			"init", "new", "run", "test", "lint", "lsp", "serve", "pack", "extension", "cron", "version",
 			"--dry-run", "--resume",
 		} {
 			if !strings.Contains(got, want) {
@@ -38,6 +38,7 @@ func TestPerCommandHelp(t *testing.T) {
 		want string
 	}{
 		{[]string{"init", "-h"}, "mhl init [dir]"},
+		{[]string{"new", "-h"}, "mhl new <type> [template] [path] [flags]"},
 		{[]string{"run", "--help"}, "mhl run <file.mh> [flags]"},
 		{[]string{"run", "main.mh", "--help"}, "mhl run <file.mh> [flags]"},
 		{[]string{"test", "-h"}, "mhl test <file.mh|dir>"},

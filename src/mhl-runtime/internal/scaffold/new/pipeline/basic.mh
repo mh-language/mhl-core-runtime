@@ -1,0 +1,95 @@
+//: Steps top to bottom: inputs, vars, output, a timeout, hooks and tests
+//: default
+//
+// A pipeline is a promise that its steps run top to bottom, once each. Move
+// to a `workflow` when a real branch appears (`mhl new workflow`).
+//
+//   mhl run pipeline.mh --input topic="checkpoints"
+//   mhl run pipeline.mh --input topic="checkpoints" --dry-run
+//   mhl test pipeline.mh
+//
+// Writer is a stand-in that echoes its prompt: swap it for a real agent
+// (`mhl new list agent`).
+
+agent Writer {
+    command: "echo"
+    args: ["${prompt}"]
+}
+
+prompt Outline(topic: string, sections: string) {
+    "Write an outline about ${topic} with ${sections} sections."
+}
+
+tool Draft {
+    /// The outline's non-empty lines.
+    lines(text: string): string[] ->
+        text.split("\n").filter((line) -> !line.trim().is_empty())
+}
+
+/// Drafts an outline about a topic and reports its size. Writes no file.
+pipeline DraftOutline {
+    /// What the outline is about.
+    input topic: string
+    /// How many sections to ask for.
+    input sections: number = 3
+
+    var outline = ""
+    var line_count = 0
+
+    on session_start(session) {
+        log.info("starting ${session.pipeline}")
+    }
+
+    on step_end(step) {
+        if (step.error != null) {
+            log.error("${step.step} failed: ${step.error}")
+        }
+    }
+
+    // What a caller receives; without it every var would leak.
+    output: {
+        outline: outline
+        line_count: line_count
+    }
+
+    // A step is the unit of progress: a failed run resumes at the failed step.
+    step Write timeout 5m {
+        self.outline = Writer.run(prompt: Outline(topic: topic, sections: "${sections}"))
+    }
+
+    step Measure {
+        self.line_count = Draft.lines(outline).size()
+    }
+
+    step Report {
+        log("${line_count} line(s) about ${topic}")
+    }
+}
+
+test draft_outline {
+    describe runs_every_step_in_order {
+        var result = DraftOutline.run(inputs: {topic: "caching"})
+
+        are_equal(result.state, "completed")
+        are_equal(result.executed, ["Write", "Measure", "Report"])
+    }
+
+    describe the_output_carries_the_outline {
+        var result = DraftOutline.run(inputs: {topic: "caching", sections: 5})
+
+        is_true(result.output.outline.contains("caching with 5 sections"))
+        are_equal(result.output.line_count, 1)
+    }
+
+    describe a_missing_input_is_refused {
+        var message = ""
+
+        try {
+            DraftOutline.run()
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("topic"))
+    }
+}

@@ -29,6 +29,7 @@ usage: mhl <command> [arguments]
 
 Commands:
   init [dir]                 Scaffold a project: main.mh, mhlproj.json, .mhl/skills
+  new <type> [template]      Write a .mh file from a template (see "mhl new list")
   run <file.mh> [flags]      Execute a pipeline or workflow
   test <file.mh|dir>         Run every test { ... } block in a file or directory
   eval <file.mh|dir> [flags] Score workflows over cases: every eval { ... } block
@@ -55,6 +56,7 @@ Flags for "run":
 
 Examples:
   mhl init myproject
+  mhl new agent cli-gemini
   mhl run main.mh --input name=World
   mhl run pipeline.mh --resume --format json
   mhl test ./sample/features
@@ -164,6 +166,35 @@ anything is written; any other existing file is skipped and reported.
 
   mhl init            # scaffold the current directory
   mhl init myproject  # scaffold ./myproject
+`,
+	"new": `mhl new <type> [template] [path] [flags]
+
+Write one .mh file from a template built into this binary. A template is a
+usual, complete implementation of its subject: it passes mhl lint as written,
+and its tests run without a model or a network. Edit it from there.
+
+  mhl new list [type]   Every template, by type; each type's default is marked
+  mhl new help          This help
+
+Types: agent, prompt, tool, pipeline, workflow, router, memory, extension,
+test, eval. Without a template, the type's default is written.
+
+The file is <type>.mh in the current directory, unless a path is given:
+
+  -o, --output <path>   The file to write, or a directory to write <type>.mh
+                        into (a trailing "/" creates it); "-" prints the
+                        template instead. The path may also be given bare,
+                        after the template.
+  -f, --force           Overwrite an existing file (default: refuse)
+
+Templates belong to the mhl version that wrote them (named in the file's first
+line) and change between versions; a file already written is never touched.
+
+  mhl new agent cli-gemini               # ./agent.mh
+  mhl new agent api-claude -o agents/    # agents/agent.mh
+  mhl new workflow approval -o flows/release.mh
+  mhl new prompt prompts/review.mh       # the default prompt template
+  mhl new tool http -o -                 # print it
 `,
 	"run": `mhl run <file.mh> [flags]
 

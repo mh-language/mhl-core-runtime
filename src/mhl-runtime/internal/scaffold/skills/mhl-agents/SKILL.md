@@ -14,6 +14,10 @@ call the `tool` methods the agent lists in `tools:` (see below).
 
 ## Declaring an agent
 
+For a real harness, start from its template: `mhl new list agent` names one per CLI
+(`cli-claude`, `cli-gemini`, `cli-codex`), `ollama`, and one per API (`api-claude`,
+`api-openai`, `api-gemini`), each with that harness's flags and a tested parser around it.
+
 The runtime reads exactly: `engine`, `command`, `args`, `stdin`, `cwd`, `env`,
 `env_remove`, `env_clear`, `endpoint`, `temperature`, `log`, `log_mode`, `trace`, `retry`,
 `cache`, `rate_limit`, `fallback`, `timeout`, `kill_grace`, `sandbox`, `tools`, `skills`,

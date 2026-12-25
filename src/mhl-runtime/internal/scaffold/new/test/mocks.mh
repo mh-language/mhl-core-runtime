@@ -1,0 +1,169 @@
+//: Hermetic tests: echo, canned and failing agents, workflow outcomes, error paths
+//: default
+//
+// Tests are .mh code: a `test` holds `describe` blocks, each a fresh scope.
+// They must be hermetic (no model, no network, no paid call) so they can run
+// on every change. An agent is a subprocess, so a mock is a cheap command.
+//
+//   mhl test test.mh
+//   mhl test .                 every test under the directory
+//
+// To test a file's declarations from a sibling file, `export` them there and
+// `import {Name} from "x.mh"` here.
+
+// 1. Echo: returns the built prompt, so a test can assert on its content.
+agent Reviewer {
+    command: "echo"
+    args: ["${prompt}"]
+}
+
+// 2. Canned answer: a fixed response, for parsing and branching logic.
+agent Classifier {
+    command: "sh"
+    args: ["-c", "printf '{\"label\":\"bug\"}'"]
+}
+
+// 3. Failure: exercises error paths.
+agent Broken {
+    command: "sh"
+    args: ["-c", "echo overloaded >&2; exit 1"]
+}
+
+// 4. A failing agent with a fallback: exercises the recovery.
+agent Resilient {
+    command: "sh"
+    args: ["-c", "exit 1"]
+    fallback: [Reviewer]
+}
+
+enum Level { Low, High }
+
+tool Labels {
+    /// The label a classifier reply names.
+    parse(reply: string): string {
+        var parsed = {}
+
+        try {
+            parsed = json.parse(reply)
+        } catch (e) {
+            fail("parse: the classifier returned invalid JSON")
+        }
+
+        return parsed.get("label", "unknown")
+    }
+}
+
+workflow Triage {
+    input title: string
+    input level: Level = Level.Low
+    input approved: bool = false
+
+    var label = ""
+
+    output: { label }
+
+    step Classify {
+        self.label = Labels.parse(Classifier.run(prompt: title))
+    }
+
+    step Guard {
+        if (level == Level.High && !approved) {
+            pause("a high-level ticket needs approval")
+        }
+
+        if (title.starts_with("[wontfix]")) {
+            break "nothing to review"
+        }
+    }
+
+    step Review {
+        log(Broken.run(prompt: title))
+    }
+}
+
+test agents {
+    describe echo_exposes_the_prompt {
+        is_true(Reviewer.run(prompt: "look at ${1 + 1}").contains("look at 2"))
+    }
+
+    // There is no `raises` assertion: catch, then assert on the message.
+    describe a_failure_raises_when_called_directly {
+        var message = ""
+
+        try {
+            Broken.run(prompt: "x")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("overloaded"))
+    }
+
+    describe a_fallback_takes_over {
+        are_equal(Resilient.run(prompt: "x"), "x")
+    }
+}
+
+test labels {
+    describe a_reply_names_its_label {
+        are_equal(Labels.parse("{\"label\":\"bug\"}"), "bug")
+        are_equal(Labels.parse("{}"), "unknown")
+    }
+
+    describe prose_is_refused {
+        var message = ""
+
+        try {
+            Labels.parse("Sure! It is a bug")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("invalid JSON"))
+    }
+}
+
+// Name.run returns the outcome instead of raising: assert on `state` and
+// `executed` first, which together pin the control flow.
+test triage {
+    describe a_failed_step_is_reported_not_raised {
+        var result = Triage.run(inputs: {title: "crash"})
+
+        are_equal(result.state, "failed")
+        are_equal(result.step, "Review")
+        are_equal(result.executed, ["Classify", "Guard", "Review"])
+        is_true(result.error.contains("overloaded"))
+    }
+
+    describe a_high_level_ticket_parks_at_the_guard {
+        var result = Triage.run(inputs: {title: "crash", level: "High"})
+
+        are_equal(result.state, "paused")
+        are_equal(result.pause_reason, "a high-level ticket needs approval")
+    }
+
+    describe a_wontfix_ticket_stops_cleanly {
+        var result = Triage.run(inputs: {title: "[wontfix] old bug"})
+
+        is_true(result.ok)
+        are_equal(result.state, "broke")
+        are_equal(result.break_reason, "nothing to review")
+        are_equal(result.output.label, "bug")
+    }
+
+    describe a_bad_input_raises {
+        var message = ""
+
+        try {
+            Triage.run(inputs: {title: "x", level: "Medium"})
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("Low"))
+    }
+
+    describe work_not_done_yet_is_marked {
+        incomplete("the Review step has no passing path yet")
+    }
+}

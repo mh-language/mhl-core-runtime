@@ -1,0 +1,90 @@
+//: Commands and files behind one checked API: cmd, fs, git, const, internal helpers
+//: default
+//
+// A tool is a namespace of methods: the place for logic, so steps stay thin.
+// cmd.exec returns a failed command as data ({stdout, stderr, exit_code}); an
+// unchecked exit code is the classic silent bug, so wrap it once, here.
+//
+//   mhl test tool.mh
+//
+// Use it from a step, a hook or another tool: `Shell.must(["go", "build"])`.
+
+tool Shell {
+    const NOTES_DIR = ".mhl/notes"
+
+    /// Runs argv and returns its trimmed stdout; fails on a non-zero exit.
+    must(argv: string[], cwd: string = "."): string {
+        var result = cmd.exec(argv, cwd: cwd, timeout: 30s)
+
+        if (result.exit_code != 0) {
+            fail(self.describe_failure(argv, result.stderr))
+        }
+
+        return result.stdout.trim()
+    }
+
+    /// Reports whether argv exits with zero, without failing.
+    succeeds(argv: string[], cwd: string = "."): bool ->
+        cmd.exec(argv, cwd: cwd, timeout: 30s).exit_code == 0
+
+    /// The files git reports as changed in a checkout, one path per entry.
+    changed_files(repo: string = "."): string[] ->
+        git.status(dir: repo).stdout
+            .split("\n")
+            .filter((line) -> !line.trim().is_empty())
+            .map((line) -> line.substring(3, line.size()))
+
+    /// Writes a note under .mhl/notes and returns its path.
+    save_note(name: string, text: string): string {
+        var path = fs.join(NOTES_DIR, self.safe_name(name) + ".md")
+
+        dir.create(NOTES_DIR)
+        fs.write(path, text)
+
+        return path
+    }
+
+    // internal: callable through self. and from this file's tests only.
+    internal describe_failure(argv: string[], stderr: string): string ->
+        "${argv.join(" ")} failed: ${stderr.trim()}"
+
+    // A caller-supplied name never chooses a directory.
+    internal safe_name(name: string): string ->
+        name.replace("/", "-").replace("..", "-")
+}
+
+test shell {
+    describe returns_trimmed_stdout {
+        are_equal(Shell.must(["echo", "hi"]), "hi")
+    }
+
+    describe a_nonzero_exit_fails_with_stderr {
+        var message = ""
+
+        try {
+            Shell.must(["sh", "-c", "echo nope >&2; exit 3"])
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("failed: nope"))
+    }
+
+    describe succeeds_reports_instead_of_failing {
+        is_true(Shell.succeeds(["true"]))
+        is_false(Shell.succeeds(["false"]))
+    }
+
+    describe a_note_is_written_inside_the_notes_dir {
+        var path = Shell.save_note("../escape", "hello")
+
+        are_equal(fs.read(path), "hello")
+        is_true(path.starts_with(".mhl/notes"))
+
+        fs.delete(path)
+    }
+
+    describe internal_helpers_are_testable_here {
+        are_equal(Shell.describe_failure(["ls", "-l"], "x\n"), "ls -l failed: x")
+    }
+}

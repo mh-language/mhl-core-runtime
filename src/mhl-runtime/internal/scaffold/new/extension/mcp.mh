@@ -1,0 +1,83 @@
+//: An MCP client: a stdio server, an HTTP server with a bearer token, calls from a hook
+//: default
+//
+// An `extension` declares a use of an external capability, served by an
+// installed package. For MCP that is the official `mhl.mcp`:
+//
+//   mhl extension install mhl.mcp      once per project, from its root
+//   mhl run extension.mh --input query="is:open label:bug"
+//
+// Until the package is installed, `mhl lint` warns on each declaration and
+// every call fails, naming that command.
+
+// A server mhl starts and talks to over stdio. `env` gives it a variable of
+// its own; env("KEY") in a declaration fails closed when unset, and is masked.
+extension mcp Tracker {
+    transport: "stdio"
+    command: "npx"
+    args: ["-y", "@example/tracker-mcp"]
+    env: { "TRACKER_TOKEN": env("TRACKER_TOKEN") }
+    timeout: 2m
+}
+
+// A server reached over HTTP.
+extension mcp Docs {
+    transport: "http"
+    url: "https://mcp.example.com"
+    headers: { "Authorization": "Bearer " + env("DOCS_MCP_TOKEN") }
+}
+
+tool Search {
+    /// The titles in a search result, whatever else each item carries.
+    titles(result: any): string[] ->
+        result.get("items", []).map((item) -> item.title)
+}
+
+agent Triager {
+    command: "echo"            // a stand-in: swap for a real agent
+    args: ["${prompt}"]
+
+    /// The tracker query whose results the model reads.
+    input query: string
+
+    // A cli/* model cannot call MCP through mhl, so the hook calls it first:
+    // its fields become ${...} bindings in the prompt.
+    before: () -> {
+        return { issues: Search.titles(Tracker.call("search_issues", {query: query})) }
+    }
+}
+
+/// Lists what the tracker's server offers, then triages the issues of a query.
+workflow TriageIssues {
+    /// A tracker search, in the tracker's own syntax.
+    input query: string
+
+    var tool_names = []
+    var triage = ""
+
+    output: { tool_names, triage }
+
+    step Discover timeout 3m {
+        self.tool_names = Tracker.list_tools().tools.map((entry) -> entry.name)
+    }
+
+    step Triage timeout 10m {
+        self.triage = Triager.run(prompt: "Triage these issues: ${issues}", query: query)
+    }
+
+    step Explain timeout 3m {
+        var page = Docs.call("search", {query: "triage policy"})
+
+        log(triage, page)
+    }
+}
+
+test search {
+    describe titles_are_extracted {
+        are_equal(Search.titles({items: [{title: "Crash", id: 1}]}), ["Crash"])
+    }
+
+    describe a_result_without_items_has_none {
+        are_equal(Search.titles({}), [])
+    }
+}

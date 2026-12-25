@@ -1,0 +1,113 @@
+//: Pick one of several agents: a deterministic select, an LLM decider for the rest
+//: default
+//
+// A router sends a prompt to one of its agents. The deterministic path does as
+// much as it can; the decider (an agent that answers with a name) handles what
+// is left.
+//
+//   mhl run router.mh --input message="I was charged twice"
+//   mhl test router.mh
+//
+// The agents are stand-ins: swap command/args for real ones
+// (`mhl new list agent`), and keep each `description`, which the decider reads.
+
+agent Billing {
+    command: "echo"
+    args: ["billing:", "${prompt}"]
+    description: "Invoices, charges, refunds and payment methods"
+}
+
+agent Support {
+    command: "echo"
+    args: ["support:", "${prompt}"]
+    description: "Account access, errors and how to use the product"
+}
+
+agent Sales {
+    command: "echo"
+    args: ["sales:", "${prompt}"]
+    description: "Plans, pricing and upgrades"
+}
+
+// Answers with the name of one agent. A real one is an LLM.
+agent Judge {
+    command: "sh"
+    args: ["-c", "printf Support"]
+}
+
+tool Keywords {
+    const BILLING_WORDS = ["invoice", "charged", "refund"]
+    const SALES_WORDS = ["pricing", "upgrade", "plan"]
+
+    /// Whether a message uses one of the words, in any case.
+    mentions(message: string, words: string[]): bool ->
+        words.any((word) -> message.to_lower().contains(word))
+
+    is_billing(message: string): bool -> self.mentions(message, BILLING_WORDS)
+
+    is_sales(message: string): bool -> self.mentions(message, SALES_WORDS)
+}
+
+router Frontdesk {
+    agents: [Billing, Support, Sales]
+
+    select: (prompt) -> {
+        if (Keywords.is_billing(prompt)) {
+            return nameof(Billing)        // nameof: lint catches a typo
+        }
+
+        if (Keywords.is_sales(prompt)) {
+            return nameof(Sales)
+        }
+
+        return null                       // null hands the choice to the decider
+    }
+
+    decider: Judge
+}
+
+/// Answers a customer message through the right desk. Sends nothing.
+pipeline AnswerCustomer {
+    /// The customer's message.
+    input message: string
+
+    var desk = ""
+    var reply = ""
+
+    output: { desk, reply }
+
+    step Route timeout 5m {
+        // select() runs only the hook, never an agent: null means "the decider's".
+        self.desk = Frontdesk.select(prompt: message) ?? "decider"
+        self.reply = Frontdesk.delegate(prompt: message)
+    }
+
+    step Report {
+        log("[${desk}] ${reply}")
+    }
+}
+
+test frontdesk {
+    describe a_keyword_skips_the_llm {
+        are_equal(Frontdesk.select(prompt: "I was CHARGED twice"), "Billing")
+        are_equal(Frontdesk.delegate(prompt: "refund please"), "billing: refund please")
+    }
+
+    describe sales_words_reach_sales {
+        are_equal(Frontdesk.delegate(prompt: "upgrade me"), "sales: upgrade me")
+    }
+
+    describe an_unknown_message_reaches_the_decider {
+        is_null(Frontdesk.select(prompt: "cannot log in"))
+        are_equal(Frontdesk.delegate(prompt: "cannot log in"), "support: cannot log in")
+    }
+}
+
+test answer_customer {
+    describe the_output_names_the_desk {
+        var result = AnswerCustomer.run(inputs: {message: "what is the pricing?"})
+
+        are_equal(result.output.desk, "Sales")
+        are_equal(result.output.reply, "sales: what is the pricing?")
+    }
+}

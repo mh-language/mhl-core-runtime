@@ -1,0 +1,105 @@
+//: Dispatch with an enum and an entry route, a bounded retry and a terminal step
+//
+// A state machine: the run starts at a route, which picks the first step from
+// an input. Lint checks every destination and that every enum variant is
+// handled.
+//
+//   mhl run workflow.mh --input kind=Bug --input title="Crash on save"
+//   mhl test workflow.mh
+
+enum Kind { Bug, Feature, Question }
+
+agent Helper {
+    command: "echo"            // a stand-in: swap for a real agent
+    args: ["${prompt}"]
+}
+
+tool Fix {
+    /// Whether a proposed fix is complete enough to stop retrying.
+    is_complete(proposal: string, attempt: number): bool ->
+        proposal.contains("attempt ${attempt}") && attempt >= 2
+}
+
+/// Routes a ticket by kind and prepares the first response. Sends nothing.
+workflow TriageTicket {
+    /// What the ticket is.
+    input kind: Kind
+    /// The ticket's title.
+    input title: string
+    /// How many times a fix may be proposed.
+    input max_attempts: number = 3
+
+    var attempts = 0
+    var response = ""
+
+    output: { response, attempts }
+
+    // The run begins here: `kind` is bound to the input of the same name.
+    entry route Dispatch(kind: Kind) {
+        Kind.Bug      -> ProposeFix
+        Kind.Feature  -> PlanFeature
+        Kind.Question -> Answer
+    }
+
+    step ProposeFix timeout 5m {
+        self.attempts = self.attempts + 1
+        self.response = Helper.run(prompt: "Propose a fix for: ${title} (attempt ${self.attempts})")
+
+        if (!Fix.is_complete(self.response, self.attempts) && self.attempts < max_attempts) {
+            goto ProposeFix
+        }
+
+        goto Done
+    }
+
+    step PlanFeature timeout 5m {
+        self.response = Helper.run(prompt: "Plan the feature: ${title}")
+
+        goto Done
+    }
+
+    step Answer timeout 5m {
+        self.response = Helper.run(prompt: "Answer the question: ${title}")
+
+        goto Done
+    }
+
+    // A convergence step calls complete(): it stays terminal wherever it sits.
+    step Done {
+        complete()
+    }
+}
+
+test triage_ticket {
+    describe a_bug_is_retried_until_the_fix_is_complete {
+        var result = TriageTicket.run(inputs: {kind: "Bug", title: "Crash"})
+
+        are_equal(result.executed, ["Dispatch", "ProposeFix", "ProposeFix", "Done"])
+        are_equal(result.output.attempts, 2)
+    }
+
+    describe the_retry_stops_at_its_limit {
+        var result = TriageTicket.run(inputs: {kind: "Bug", title: "Crash", max_attempts: 1})
+
+        are_equal(result.executed, ["Dispatch", "ProposeFix", "Done"])
+    }
+
+    describe a_feature_takes_its_own_branch {
+        var result = TriageTicket.run(inputs: {kind: "Feature", title: "Dark mode"})
+
+        are_equal(result.executed, ["Dispatch", "PlanFeature", "Done"])
+        is_true(result.output.response.contains("Plan the feature: Dark mode"))
+    }
+
+    describe an_unknown_kind_is_refused {
+        var message = ""
+
+        try {
+            TriageTicket.run(inputs: {kind: "Spam", title: "x"})
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("Bug"))
+    }
+}

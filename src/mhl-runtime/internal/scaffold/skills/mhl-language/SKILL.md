@@ -18,6 +18,23 @@ The other `mhl-*` skills go deeper: `mhl-workflows` (steps, branching, resume),
 extensions), `mhl-testing`, `mhl-serving`. Every native op and value method is in
 [references/stdlib.md](references/stdlib.md).
 
+## Start from a template
+
+For a new file, start from a template instead of a blank page. `mhl new list` shows the
+ones built into the binary, by type: `agent` (a CLI or an API per template), `prompt`,
+`tool`, `pipeline`, `workflow`, `router`, `memory`, `extension`, `test`, `eval`.
+
+```sh
+mhl new list agent                       # the agent templates, the default marked
+mhl new agent cli-gemini -o agents.mh    # writes the file; never overwrites without --force
+mhl new workflow approval -o -           # prints it, to read or adapt without writing
+```
+
+A template passes `mhl lint` as written, and its tests call no model. It matches the
+binary that wrote it, so prefer its syntax to your memory. Rename its declarations to the
+project's, delete what the task does not need, and run the loop below. When `mhl new` is
+an unknown command the binary predates it: write the file by hand from these skills.
+
 ## The verification loop
 
 `mhl` is the source of truth. Run this loop on every change:

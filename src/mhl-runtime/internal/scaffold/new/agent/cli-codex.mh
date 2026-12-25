@@ -1,0 +1,130 @@
+//: Codex CLI as a coding agent: cwd, live log, env allowlist, verify-and-retry loop
+//
+// Codex as an agent that edits a repository, then a deterministic check
+// decides whether it is done. Needs the `codex` CLI on PATH and logged in.
+//
+//   mhl run agent.mh --input repo=/abs/path --input task="Fix the failing test"
+//   mhl test agent.mh        hermetic: the tests never call the model
+//
+// CODER_CMD swaps the command; CHECK_CMD is the command that must pass
+// (default "true": replace it with your test suite, e.g. "go test ./...").
+
+tool Check {
+    /// Runs the check command in the repository and reports {ok, output}.
+    verify(repo: string): any {
+        var result = cmd.exec(env("CHECK_CMD", "true"), cwd: repo, timeout: 10m)
+
+        return {
+            ok: result.exit_code == 0,
+            output: self.tail(result.stdout + result.stderr)
+        }
+    }
+
+    /// The prompt for an attempt: the task, plus what the last check printed.
+    request(task: string, last_output: string): string {
+        if (last_output.is_empty()) {
+            return task
+        }
+
+        return "${task}\n\nThe check still fails with:\n${last_output}"
+    }
+
+    // Enough of the output for the model to act on, without flooding it.
+    internal tail(text: string): string {
+        var lines = text.trim().split("\n")
+
+        if (lines.size() <= 40) {
+            return lines.join("\n")
+        }
+
+        return lines[^40..].join("\n")
+    }
+}
+
+agent Coder {
+    /// The repository the agent works in, an absolute path.
+    input repo: string
+
+    engine: "cli/codex"
+    command: env("CODER_CMD", "codex")
+    args: ["exec", "-"]
+    stdin: "${prompt}"                  // the task arrives on stdin
+    cwd: repo                           // per call: no `cd` wrapper script
+
+    // The child sees your whole environment unless you trim it.
+    env_remove: ["GITHUB_TOKEN", "AWS_SECRET_ACCESS_KEY"]
+
+    // Every call's raw output, streamed live: `tail -f` it while it works.
+    log: ".mhl/logs/coder.log"
+    log_mode: "truncate"
+
+    timeout: 20m
+    kill_grace: 15s
+
+    // No "timeout" here: an agent that edits files must not be re-run blindly.
+    retry: { max_attempts: 2, delay: 10s, retry_on: [429, 503, "rate_limit"] }
+
+    // To contain what the agent runs, uncomment (needs Docker or Podman, and
+    // the CLI inside the image):
+    // sandbox: { image: "node:22", network: true, credentials: ["~/.codex"] }
+}
+
+/// Has a coding agent work on a task until the check command passes.
+/// Edits files in the repository; never commits or pushes.
+workflow Implement {
+    /// The repository to change, an absolute path.
+    input repo: string
+    /// What to do, in plain text.
+    input task: string
+
+    const MAX_ATTEMPTS = 3
+
+    var attempts = 0
+    var last_output = ""
+    var done = false
+
+    output: { done, attempts }
+
+    on stop_failure(failure) {
+        log.error("stopped at ${failure.step}: ${failure.reason}")
+    }
+
+    step Code timeout 45m {
+        self.attempts = self.attempts + 1
+
+        Coder.run(prompt: Check.request(task, last_output), repo: repo)
+    }
+
+    step Verify timeout 12m {
+        var check = Check.verify(repo)
+
+        self.done = check.ok
+        self.last_output = check.output
+
+        if (!check.ok && self.attempts < MAX_ATTEMPTS) {
+            goto Code
+        }
+    }
+
+    step Report {
+        if (!done) {
+            fail("the check still fails after ${attempts} attempts:\n${last_output}")
+        }
+
+        log.info("done in ${attempts} attempt(s)")
+    }
+}
+
+test check {
+    describe the_first_request_is_the_task {
+        are_equal(Check.request("fix it", ""), "fix it")
+    }
+
+    describe a_later_request_carries_the_failure {
+        is_true(Check.request("fix it", "FAIL x").contains("still fails with:\nFAIL x"))
+    }
+
+    describe a_passing_command_is_ok {
+        are_equal(Check.verify(".").ok, true)
+    }
+}

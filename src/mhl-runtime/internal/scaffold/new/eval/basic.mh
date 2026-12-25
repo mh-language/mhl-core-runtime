@@ -1,0 +1,90 @@
+//: Measure a workflow over cases: scorers, repeat, thresholds and a baseline
+//: default
+//
+// A test asserts; an eval measures. It runs a workflow over a set of cases
+// with the real agents, scores every run from 0 to 1, and fails when a mean
+// drops below its threshold or below an earlier report.
+//
+//   mhl eval eval.mh                                    run it
+//   mhl eval eval.mh -o main.json                       record a baseline
+//   mhl eval eval.mh --baseline main.json --tolerance 0.05
+//   mhl eval eval.mh --repeat 1 --cache                 tune scorers cheaply
+//
+// Classifier is a stand-in (a shell `case`): swap it for a real agent
+// (`mhl new list agent`). With one, every repeat pays for a model call.
+
+agent Classifier {
+    command: "sh"
+    args: ["-c", "case \"$0\" in *invoice*|*charged*) echo billing;; *) echo bug;; esac"]
+}
+
+workflow Triage {
+    /// The ticket's text.
+    input ticket: string
+
+    var category = ""
+
+    output: { category: category }
+
+    step Classify timeout 2m {
+        self.category = Classifier.run(prompt: ticket).trim()
+    }
+}
+
+tool Rubric {
+    /// 1 when the run completed with the expected category, else 0.
+    exact(c: object, run: object): number {
+        if (!run.ok) {
+            return 0
+        }
+
+        if (run.output.category == c.expected) {
+            return 1
+        }
+
+        return 0
+    }
+
+    /// 1 when the category is one the product knows, whatever was expected.
+    known(c: object, run: object): number {
+        if (!run.ok) {
+            return 0
+        }
+
+        return if (["billing", "bug"].contains(run.output.category)) 1 else 0
+    }
+}
+
+eval TriageQuality {
+    workflow: Triage
+
+    // Usually a file beside this one: `cases: "cases.jsonl"`, one case per line.
+    cases: [
+        { id: "invoice", input: { ticket: "my invoice is wrong" }, expected: "billing" },
+        { id: "charge", input: { ticket: "I was charged twice" }, expected: "billing" },
+        { id: "crash", input: { ticket: "the app crashes on save" }, expected: "bug" }
+    ]
+
+    repeat: 2           // exposes nondeterminism: how much a case's runs disagree
+
+    score: {
+        exact: Rubric.exact
+        known: Rubric.known
+        fast: (c, run) -> run.ms < 30000
+    }
+
+    threshold: { exact: 0.9, known: 1 }
+}
+
+test rubric {
+    describe a_failed_run_earns_nothing {
+        are_equal(Rubric.exact({expected: "bug"}, {ok: false}), 0)
+    }
+
+    describe the_expected_category_scores_one {
+        var run = {ok: true, output: {category: "bug"}}
+
+        are_equal(Rubric.exact({expected: "bug"}, run), 1)
+        are_equal(Rubric.exact({expected: "billing"}, run), 0)
+    }
+}

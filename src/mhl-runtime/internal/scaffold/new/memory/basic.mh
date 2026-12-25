@@ -1,0 +1,76 @@
+//: Stores outside the run: kv in memory, a JSON file per session, a jsonl audit trail
+//: default
+//
+// Where state lives:
+//   passed between the steps of one run            a pipeline `var`
+//   kept across loop iterations and a --resume     `mem x = init`
+//   a named store with keys, or a file             `memory` (this file)
+//   shared across runs or `mhl serve` replicas     an `extension` over a database
+//
+//   mhl run memory.mh --input user=ana --input theme=dark
+//   mhl test memory.mh
+//
+// A memory store is local to one process. Keep `.mhl/` out of git.
+
+// Lives in memory, for one execution.
+memory Scratch {
+    type: "kv"
+    store: "memory"
+}
+
+// One JSON file per session, so concurrent runs never share a file.
+memory Preferences {
+    type: "json"
+    path: ".mhl/preferences.${context.session_id}.json"
+    path_guard: "no_traversal"      // required when a path holds a caller's value
+}
+
+// Append-only; each entry is stamped {value, ts}.
+memory Audit {
+    type: "jsonl"
+    path: ".mhl/audit.jsonl"
+}
+
+tool Profile {
+    /// The key that reads one field of a user's entry; `::` navigates nested keys.
+    key(user: string, field: string): string -> "${user}::${field}"
+}
+
+/// Saves a user's theme and reads it back. Writes only under .mhl/.
+pipeline SavePreference {
+    /// Who the preference belongs to.
+    input user: string
+    /// The theme to remember.
+    input theme: string = "light"
+
+    var saved = ""
+
+    output: { saved }
+
+    step Save {
+        Preferences.set(user, {theme: theme})
+        Audit.append({event: "theme_saved", user: user})
+    }
+
+    step Read {
+        self.saved = Preferences.get(Profile.key(user, "theme"), "light")
+    }
+}
+
+test scratch {
+    describe a_value_reads_back {
+        Scratch.set("attempt", 1)
+
+        are_equal(Scratch.get("attempt"), 1)
+    }
+
+    describe a_missing_key_takes_the_default {
+        are_equal(Scratch.get("other", 0), 0)
+    }
+}
+
+test profile {
+    describe keys_are_nested_per_user {
+        are_equal(Profile.key("ana", "theme"), "ana::theme")
+    }
+}

@@ -1,0 +1,89 @@
+//: An HTTP API client: bearer auth from env(), timeouts, status checks, typed results
+//
+// One tool per external API: steps call `Issues.open("acme/app")` and never
+// see a URL, a header or a status code.
+//
+//   export ISSUES_API_TOKEN=...        read at call time, never written here
+//   mhl test tool.mh                   hermetic: the tests make no request
+//
+// A non-2xx reply comes back as data ({status, ok, body, json}); only a
+// transport failure raises. Check `.ok`, or pass raise_for_status: true.
+
+type Issue = { number: number, title: string, labels: string[] }
+
+tool Issues {
+    const BASE_URL = "https://api.example.com"
+
+    /// The open issues of a repository ("owner/name"), oldest first.
+    open(repo: string): Issue[] {
+        var response = http.get(
+            url: "${BASE_URL}/repos/${repo}/issues",
+            query: {state: "open", sort: "created"},
+            auth: {bearer: self.token()},
+            timeout: 10s
+        )
+
+        if (!response.ok) {
+            fail("open: ${repo}: HTTP ${response.status}")
+        }
+
+        return response.json.map((item) -> self.to_issue(item))
+    }
+
+    /// Adds a comment to an issue and returns the comment's id.
+    comment(repo: string, number: number, text: string): number {
+        var response = http.post(
+            url: "${BASE_URL}/repos/${repo}/issues/${number}/comments",
+            body: {body: text},
+            auth: {bearer: self.token()},
+            timeout: 10s,
+            raise_for_status: true
+        )
+
+        return response.json.id
+    }
+
+    /// The issues carrying a label.
+    labelled(issues: Issue[], label: string): Issue[] ->
+        issues.filter((issue) -> issue.labels.contains(label))
+
+    // In a tool, env() returns "" when unset: guard it before any request.
+    internal token(): string {
+        var token = env("ISSUES_API_TOKEN")
+
+        if (token.is_empty()) {
+            fail("token: ISSUES_API_TOKEN is required")
+        }
+
+        return token
+    }
+
+    // Keeps only the fields the program reads, whatever else the API sends.
+    internal to_issue(item: any): Issue ->
+        {
+            number: item.number,
+            title: item.title,
+            labels: item.get("labels", []).map((label) -> label.name)
+        }
+}
+
+test issues {
+    describe an_api_item_becomes_an_issue {
+        var item = {number: 7, title: "Crash", labels: [{name: "bug"}], user: {login: "ana"}}
+
+        are_equal(Issues.to_issue(item), {number: 7, title: "Crash", labels: ["bug"]})
+    }
+
+    describe an_item_without_labels_has_none {
+        are_equal(Issues.to_issue({number: 1, title: "Idea"}).labels, [])
+    }
+
+    describe filters_by_label {
+        var issues = [
+            {number: 1, title: "a", labels: ["bug"]},
+            {number: 2, title: "b", labels: ["docs"]}
+        ]
+
+        are_equal(Issues.labelled(issues, "bug").map((issue) -> issue.number), [1])
+    }
+}

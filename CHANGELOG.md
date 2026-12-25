@@ -21,6 +21,16 @@ Per-tag release notes are also generated automatically on the
 - `mhl lint` warns when a property of an `extension` reads a variable of whoever calls it. Such a
   property is evaluated in the scope of each call, so a caller without that variable failed only at
   run time. Programs that rely on it still run.
+- **`mhl new <type> [template]` writes a `.mh` file from a template built into the binary.**
+  `mhl new agent cli-gemini` writes `agent.mh` in the current directory: a complete, usual
+  implementation that passes `mhl lint` as written, with tests that call no model. There are
+  templates for `agent` (the Claude Code, Gemini and Codex CLIs, Ollama, and the Claude, OpenAI and
+  Gemini APIs), `prompt`, `tool`, `pipeline`, `workflow`, `router`, `memory`, `extension`, `test`
+  and `eval`. `mhl new list [type]` shows them all and `mhl new help` the options. Without a
+  template the type's default is written, so `mhl new prompt prompts/review.mh` works. `-o <path>`
+  names the file or a directory (`-o -` prints the template), and an existing file is kept unless
+  `--force` is given. Templates belong to the mhl version that wrote them and change between
+  versions; the file's first line names both.
 
 ## 3.12.1 — 2026-12-24
 

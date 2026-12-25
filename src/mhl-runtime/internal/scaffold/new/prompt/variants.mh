@@ -1,0 +1,54 @@
+//: One prompt, a different wording per harness or model (default / for arms)
+//
+// When a harness or model wants its own prompting style, the prompt holds one
+// `default` arm and `for "<pattern>"` arms, and each agent picks its arm in its
+// own declaration. Call sites never change.
+//
+//   mhl test prompt.mh
+//
+// The agents below are stand-ins (`sh -c cat` echoes what it receives): swap
+// command/args for a real CLI and keep the `prompt.target(...)` part.
+
+prompt ReviewRequest(file: string) {
+    default            { "Review ${file} and list the problems." }
+    for "claude/*"     { "<task>Review ${file}</task><format>one problem per line</format>" }
+    for "codex/gpt-5*" { "Review ${file}. Reply with a bullet list only." }
+}
+
+agent Claude {
+    /// The model family, the part after "claude/".
+    input model: string = "sonnet"
+
+    command: "sh"
+    args: ["-c", "cat"]
+    stdin: prompt.target("claude/" + model)     // `prompt` is the call's prompt
+}
+
+agent Codex {
+    /// The full target, matched against the prompt's patterns.
+    input model: string = "codex/gpt-5.6"
+
+    command: "sh"
+    args: ["-c", "cat"]
+    stdin: "${prompt.target(model)}"            // the literal form
+}
+
+test review_request {
+    // Selection: an exact pattern, then the longest prefix ending in *, then default.
+    describe each_agent_picks_its_arm {
+        var request = ReviewRequest(file: "auth.go")
+
+        is_true(Claude.run(prompt: request).starts_with("<task>Review auth.go</task>"))
+        are_equal(Codex.run(prompt: request), "Review auth.go. Reply with a bullet list only.")
+    }
+
+    describe an_unmatched_target_gets_the_default {
+        var request = ReviewRequest(file: "auth.go")
+
+        are_equal(Codex.run(prompt: request, model: "ollama/qwen"), "Review auth.go and list the problems.")
+    }
+
+    describe a_prompt_call_is_its_default_text {
+        are_equal(ReviewRequest(file: "a.go"), "Review a.go and list the problems.")
+    }
+}

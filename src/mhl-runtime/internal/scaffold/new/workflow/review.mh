@@ -1,0 +1,126 @@
+//: A typed signature, an enum verdict, a bounded retry with goto, output and hooks
+//: default
+//
+// A workflow is a pipeline that may branch: `goto` names the next step.
+//
+//   mhl run workflow.mh --input diff="fix typo"
+//   mhl test workflow.mh
+//   mhl graph workflow.mh       the control flow, as JSON
+//
+// Reviewer is a stand-in that echoes its prompt: swap it for a real agent
+// (`mhl new list agent`).
+
+enum Verdict { Approve, Reject }
+
+type ReviewInput = { diff: string, base?: string }
+type ReviewOutput = { verdict: Verdict, summary: string, rounds: number }
+
+agent Reviewer {
+    command: "echo"
+    args: ["${prompt}"]
+}
+
+prompt ReviewRequest(diff: string, base: string) {
+    "Review this diff against ${base}. Start the line of each problem that must stop the merge with BLOCKER: or SECURITY:.\n${diff}"
+}
+
+tool ReviewVerdict {
+    const BLOCKER_MARKERS = ["BLOCKER:", "SECURITY:"]
+
+    /// Rejects a review that names a blocker marker, and approves any other.
+    decide(review: string): Verdict {
+        if (self.has_blocker(review)) {
+            return Verdict.Reject
+        }
+
+        return Verdict.Approve
+    }
+
+    /// Whether a review is too short to trust, so it is asked again.
+    is_inconclusive(review: string): bool -> review.trim().size() < 10
+
+    // A marker counts only at the start of a line, never inside a sentence.
+    internal has_blocker(review: string): bool ->
+        review
+            .split("\n")
+            .any((line) -> BLOCKER_MARKERS.any((marker) -> line.trim().starts_with(marker)))
+}
+
+/// Reviews a diff and reports whether it can merge. Read-only: never merges.
+workflow ReviewChange(req: ReviewInput): ReviewOutput {
+    const DEFAULT_BASE = "main"
+    const MAX_ROUNDS = 2
+
+    var review = ""
+    var verdict = Verdict.Reject
+    var rounds = 0
+
+    on stop_failure(failure) {
+        log.error("review stopped at ${failure.step}: ${failure.reason}")
+    }
+
+    output: {
+        verdict: verdict
+        summary: review
+        rounds: rounds
+    }
+
+    step Analyze timeout 5m {
+        var base_branch = req.base ?? DEFAULT_BASE
+
+        self.rounds = self.rounds + 1
+        self.review = Reviewer.run(prompt: ReviewRequest(diff: req.diff, base: base_branch))
+    }
+
+    step Decide {
+        // Every backward goto has a counter: nothing else bounds the cycle.
+        if (ReviewVerdict.is_inconclusive(review) && self.rounds < MAX_ROUNDS) {
+            goto Analyze
+        }
+
+        self.verdict = ReviewVerdict.decide(review)
+
+        goto match self.verdict {
+            Verdict.Approve -> Approved
+            Verdict.Reject  -> Rejected
+        }
+    }
+
+    step Approved {
+        log.info("approved after ${rounds} round(s)")
+
+        complete()
+    }
+
+    step Rejected {
+        log.warn("blocked:", review)
+    }
+}
+
+test review_verdict {
+    describe a_review_without_markers_is_approved {
+        are_equal(ReviewVerdict.decide("looks good"), Verdict.Approve)
+    }
+
+    describe a_security_marker_rejects {
+        are_equal(ReviewVerdict.decide("SECURITY: token in a log"), Verdict.Reject)
+    }
+}
+
+test review_change {
+    describe a_clean_diff_is_approved {
+        var result = ReviewChange.run(inputs: {diff: "fix typo"})
+
+        are_equal(result.state, "completed")
+        are_equal(result.executed, ["Analyze", "Decide", "Approved"])
+        are_equal(result.output.verdict, Verdict.Approve)
+    }
+
+    describe a_blocker_takes_the_reject_branch {
+        var result = ReviewChange.run(inputs: {diff: "BLOCKER: drops a table", base: "release"})
+
+        are_equal(result.executed, ["Analyze", "Decide", "Rejected"])
+        are_equal(result.output.verdict, Verdict.Reject)
+        is_true(result.output.summary.contains("against release"))
+    }
+}

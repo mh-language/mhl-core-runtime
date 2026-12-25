@@ -1,0 +1,75 @@
+//: Repeat until done: loop workflow, mem state, break, and limits read from the environment
+//
+// A loop runs its steps again until a step says `break`, or until its ceiling.
+// A `var` resets every iteration; what carries over is `mem`.
+//
+//   mhl run workflow.mh --input target=3
+//   MAX_CHECKS=2 mhl run workflow.mh --input target=3      stops at the ceiling
+//   mhl run workflow.mh --input target=3 --dry-run         shows each limit's source
+//   mhl test workflow.mh
+//
+// `Name.run` cannot run a loop in a test, so the logic lives in a tool, which
+// can be tested.
+
+// Ceilings that change per environment, without editing the program. A value
+// that is fixed is written in place instead: `loop workflow X max 5`, `timeout 30s`.
+limits Polling {
+    iterations: env("MAX_CHECKS", 10)
+
+    timeouts: {
+        default: env("CHECK_TIMEOUT", 30s)
+        report:  env("REPORT_TIMEOUT", 1m)
+    }
+}
+
+tool Build {
+    /// The status after a number of checks: "done" once the target is reached.
+    status(checks: number, target: number): string -> if (checks >= target) "done" else "pending"
+
+    /// One line of the history kept across iterations.
+    entry(checks: number, status: string): string -> "check ${checks}: ${status}"
+}
+
+/// Polls until the build reports done, or the ceiling is reached.
+loop workflow PollBuild limits Polling {
+    /// How many checks the build needs (a stand-in for a real status call).
+    input target: number = 3
+
+    // The run's state: survives iterations and a --resume.
+    mem checks = 0
+    mem history = []
+
+    var status = "pending"
+
+    on session_end(session) {
+        log.info("stopped after ${checks} check(s)")
+    }
+
+    step Check {
+        checks = checks + 1
+
+        self.status = Build.status(checks, target)
+        history = [...history, Build.entry(checks, self.status)]
+    }
+
+    step Decide timeout Polling.timeouts.report {
+        log(history[^1..].join(""))
+
+        if (status == "done") {
+            break "build done"
+        }
+
+        time.sleep(100ms)
+    }
+}
+
+test build {
+    describe pending_until_the_target {
+        are_equal(Build.status(2, 3), "pending")
+        are_equal(Build.status(3, 3), "done")
+    }
+
+    describe an_entry_names_the_check {
+        are_equal(Build.entry(2, "pending"), "check 2: pending")
+    }
+}

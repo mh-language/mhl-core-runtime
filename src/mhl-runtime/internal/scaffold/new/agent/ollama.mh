@@ -1,0 +1,77 @@
+//: A local model through Ollama: endpoint, temperature, cache and a fan-out
+//
+// A model served by Ollama on this machine. Needs `ollama serve` running and
+// the model pulled (`ollama pull <model>`); change the engine's model name to
+// one you have.
+//
+//   mhl run agent.mh --input texts='["great product","arrived broken"]'
+//   mhl test agent.mh        hermetic: the tests never call the model
+
+enum Sentiment { Positive, Negative, Neutral }
+
+prompt Classify(text: string) {
+    """
+    Classify the sentiment of the text between the markers.
+    Answer with one word: Positive, Negative or Neutral.
+
+    <text>
+    ${text}
+    </text>
+    """
+}
+
+tool Label {
+    /// The sentiment a reply names; Neutral when it names none.
+    parse(reply: string): Sentiment {
+        var word = reply.trim().to_lower()
+
+        if (word.contains("positive")) {
+            return Sentiment.Positive
+        }
+
+        if (word.contains("negative")) {
+            return Sentiment.Negative
+        }
+
+        return Sentiment.Neutral
+    }
+}
+
+agent Local {
+    engine: "ollama/qwen2.5-coder"
+    endpoint: "http://localhost:11434"
+    temperature: 0.1
+
+    timeout: 2m
+    retry: { max_attempts: 2, delay: 1s }
+    cache: { ttl: 1h, storage: "disk" }
+}
+
+/// Labels each text as Positive, Negative or Neutral with a local model.
+pipeline LabelTexts {
+    /// The texts to classify.
+    input texts: string[]
+
+    var labels = []
+
+    output: { labels }
+
+    step Classify timeout 10m {
+        // One call per text, at most two in flight.
+        spawn replies concurrency 2 = Local.run(prompt: Classify(text: item)) for item in texts
+        wait replies timeout 8m
+
+        self.labels = replies.map((handle) -> Label.parse(handle.result))
+    }
+}
+
+test label {
+    describe a_reply_with_extra_words_still_parses {
+        are_equal(Label.parse("  Positive.\n"), Sentiment.Positive)
+        are_equal(Label.parse("negative"), Sentiment.Negative)
+    }
+
+    describe an_unknown_reply_is_neutral {
+        are_equal(Label.parse("I cannot tell"), Sentiment.Neutral)
+    }
+}
