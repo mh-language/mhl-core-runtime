@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.13.0 — 2026-12-25
+
 ### Added
 
 - **An extension's properties can be set where their values are.** `Server with { url: target.url }`
