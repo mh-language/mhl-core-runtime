@@ -415,7 +415,17 @@ func completionAt(path, text string, pos position) []completionItem {
 			Detail: s.Kind.label(),
 		})
 	}
-	items = append(items, propertyItemsFor(path, blockStack(textUpToPosition(text, pos)))...)
+	stack := blockStack(textUpToPosition(text, pos))
+	items = append(items, propertyItemsFor(path, stack)...)
+	if len(stack) > 0 && stack[len(stack)-1].Kind == blockWith {
+		// `Server with {` sets the properties of the extension Server names,
+		// or that the client in the variable Server was built from.
+		for _, s := range documentSymbols(path, text) {
+			if s.Name == stack[len(stack)-1].Name && s.Kind == symExtension {
+				items = append(items, extensionPropertyItems(path, s.ExtKind, s.ExtProvider)...)
+			}
+		}
+	}
 	if isGotoTargetPosition(linePrefix) {
 		items = append(items, gotoTargetItems(path, text, pos)...)
 	}

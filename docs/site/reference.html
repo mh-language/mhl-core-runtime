@@ -203,6 +203,7 @@
       <tr><td><code>match x { A -> v  _ -> w }</code></td><td>Expression; one expression per arm.</td></tr>
       <tr><td><code>(x) -> expr</code><br><code>(x) -> { …; return v }</code></td><td>Lambda. Sees a snapshot of its scope; its assignments never reach the caller.</td></tr>
       <tr><td><code>obj with { f: v }</code></td><td>A copy of <code>obj</code> with fields replaced.</td></tr>
+      <tr><td><code>Server with { p: v }</code></td><td>On a declared extension: a client with those properties set, for local use.</td></tr>
       <tr><td><code>ref { … }</code> <code>ref (expr)</code></td><td>A shared reference. Plain objects and arrays copy on every read; a <code>ref</code> is shared by every name holding it.</td></tr>
       <tr><td><code>{a, b: c}</code></td><td>Object literal with shorthand fields. Trailing commas are fine in arrays and objects, not in calls.</td></tr>
     </tbody>

@@ -137,6 +137,8 @@ func source(path, src string, cache *importCache) []Finding {
 	findings = append(findings, checkParamDefaults(path, merged)...)
 	findings = append(findings, checkConstReassign(path, merged)...)
 	findings = append(findings, checkExtensions(path, merged)...)
+	findings = append(findings, checkExtensionCallerScope(path, merged)...)
+	findings = append(findings, checkExtensionClients(path, merged)...)
 	findings = append(findings, checkExtensible(path, merged)...)
 	return findings
 }

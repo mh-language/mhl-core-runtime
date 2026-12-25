@@ -52,6 +52,8 @@ const (
 	// carries the param (see mergeParamCompletionAt).
 	blockMerge
 
+	blockWith // a `Name with { ... }` object; Name carries Name
+
 	blockLimits         // a `limits <Name>` body
 	blockLimitsTimeouts // its `timeouts: { ... }` object
 )
@@ -105,6 +107,7 @@ var headerRe = []struct {
 	{blockRetry, regexp.MustCompile(`\bretry\s*:\s*$`)},
 	{blockCache, regexp.MustCompile(`\bcache\s*:\s*$`)},
 	{blockRateLimit, regexp.MustCompile(`\brate_limit\s*:\s*$`)},
+	{blockWith, regexp.MustCompile(`\b(\w+)\s+with\s*$`)},
 	{blockGuard, regexp.MustCompile(`\bguard\s*:\s*$`)},
 	// Each hook has two headers: the `on <event>(param)` handler (its
 	// parameter optional — none gives Name "", so no field completion) and

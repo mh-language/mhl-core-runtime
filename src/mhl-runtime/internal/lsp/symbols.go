@@ -614,9 +614,35 @@ func documentSymbols(path, text string) []symbol {
 		syms = append(syms, symbolsFromText(path, text)...)
 		syms = append(syms, localVarSymbolsFromText(text)...)
 	}
-	syms = append(syms, importedSymbols(path, text)...)
-	syms = append(syms, workspaceSymbols(path)...)
-	return dedupeSymbols(syms)
+	nearby := append(importedSymbols(path, text), workspaceSymbols(path)...)
+	syms = append(syms, clientVarSymbols(text, syms, nearby)...)
+	return dedupeSymbols(append(syms, nearby...))
+}
+
+// clientVarRe matches `var client = Server with {`.
+var clientVarRe = regexp.MustCompile(`(?m)^[ \t]*(?:var|const)[ \t]+(\w+)[ \t]*=[ \t]*(\w+)[ \t]+with[ \t]*\{`)
+
+// clientVarSymbols returns a symbol for each variable holding an extension
+// client (`Server with { ... }`): it answers the methods of the extension
+// Server names, found in scopes, or those of the client Server already is.
+func clientVarSymbols(text string, scopes ...[]symbol) []symbol {
+	extensions := map[string]symbol{}
+	for _, scope := range scopes {
+		for _, s := range scope {
+			if _, seen := extensions[s.Name]; !seen && s.Kind == symExtension {
+				extensions[s.Name] = s
+			}
+		}
+	}
+	var out []symbol
+	for _, m := range clientVarRe.FindAllStringSubmatch(text, -1) {
+		if s, ok := extensions[m[2]]; ok {
+			s.Name = m[1]
+			extensions[s.Name] = s
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // parsedFileCache memoizes each file's parse result by mtime, so

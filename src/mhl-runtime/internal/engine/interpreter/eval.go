@@ -551,6 +551,13 @@ func evalIfExpr(ctx *evalCtx, e *ast.IfExpr, depth int) (any, error) {
 // a with-suffix can follow *any* of those shapes uniformly (an agent.run()
 // result, a router.select() result, a plain variable read, ...).
 func evalPostfix(ctx *evalCtx, p *ast.Postfix, depth int) (any, error) {
+	if decl, ok := extensionOfWith(ctx, p); ok {
+		client, err := newExtensionClient(ctx, decl, p.WithTail[0], depth)
+		if err != nil {
+			return nil, err
+		}
+		return evalWithTail(ctx, client, p.WithTail[1:], depth)
+	}
 	v, err := evalPostfixOps(ctx, p, depth)
 	if err != nil {
 		return nil, err
@@ -958,6 +965,9 @@ func evalPauseCall(ctx *evalCtx, call *ast.Call, depth int) (any, error) {
 		return nil, err
 	}
 	if len(values) == 1 {
+		if err := refuseClient(values[0]); err != nil {
+			return nil, fmt.Errorf("pause: %w", err)
+		}
 		return nil, &pauseSignal{reason: values[0]}
 	}
 	return nil, &pauseSignal{reason: joinValues(values)}
@@ -1137,6 +1147,17 @@ func applyTrailers(ctx *evalCtx, base any, ops []*ast.Trailer, depth int) (any, 
 			// whole rest of the chain to null instead of raising.
 			if op.Optional && v == nil {
 				return nil, nil
+			}
+			if c, ok := v.(*extensionClient); ok {
+				// Not a value method: named arguments and durations pass
+				// through as on `Name.method(...)`.
+				result, err := callExtension(ctx, c.decl, op.Member, ops[i+1].Call, depth)
+				if err != nil {
+					return nil, err
+				}
+				v = result
+				i++
+				break
 			}
 			args, err := evalPositionalValues(ctx, ops[i+1].Call, depth)
 			if err != nil {
@@ -2227,6 +2248,8 @@ func typeName(v any) string {
 		return "enum"
 	case *value.Ref:
 		return "object"
+	case *extensionClient:
+		return "extension"
 	default:
 		return fmt.Sprintf("%T", v)
 	}
@@ -2251,6 +2274,14 @@ func unref(v any) any {
 // refs, the depth limit — to any other object literal.
 func evalWithTail(ctx *evalCtx, v any, tail []*ast.WithOp, depth int) (any, error) {
 	for _, op := range tail {
+		if c, ok := v.(*extensionClient); ok {
+			next, err := c.with(ctx, op, depth)
+			if err != nil {
+				return nil, err
+			}
+			v = next
+			continue
+		}
 		base, ok := unref(v).(map[string]any)
 		if !ok {
 			return nil, fmt.Errorf("with: left side must be an object, got %s", typeName(v))
@@ -2281,6 +2312,9 @@ func evalRefExpr(ctx *evalCtx, r *ast.RefExpr, depth int) (any, error) {
 	}
 	if err != nil {
 		return nil, err
+	}
+	if err := refuseClient(v); err != nil {
+		return nil, fmt.Errorf("ref: %w", err)
 	}
 	switch t := v.(type) {
 	case map[string]any:

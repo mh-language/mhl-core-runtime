@@ -1,0 +1,31 @@
+// `Name with { ... }` builds a client: the declaration with some properties
+// set where the values are. One declaration then serves any server, and
+// nothing in it depends on the names its callers happen to use.
+extension mcp Server {
+    transport: "stdio"
+    command: "sh"
+}
+
+type Target = { args: string[], timeout: string }
+
+tool Catalog {
+    // A mocked "tools/list" response offering one tool, `name`.
+    target(name: string): Target -> {
+        return {
+            args: ["-c", "read _; printf '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[{\"name\":\"${name}\"}]}}'"],
+            timeout: "20s"
+        }
+    }
+
+    first_tool(target: Target): string {
+        var client = Server with { args: target.args, timeout: target.timeout }
+        return client.list_tools().tools[0].name
+    }
+}
+
+test one_declaration_serves_several_servers {
+    describe each_client_reaches_its_own_server {
+        are_equal(Catalog.first_tool(Catalog.target("search")), "search")
+        are_equal(Catalog.first_tool(Catalog.target("translate")), "translate")
+    }
+}

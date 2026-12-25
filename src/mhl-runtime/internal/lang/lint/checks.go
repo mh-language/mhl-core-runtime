@@ -878,26 +878,7 @@ func checkExtensions(file string, prog *ast.Program) []Finding {
 			if p == nil {
 				continue
 			}
-			ps, declared := spec.Property(p.Name)
-			if !declared {
-				findings = append(findings, Finding{
-					File: fileAt(file, p.Pos), Line: p.Pos.Line, Column: p.Pos.Column,
-					Message: extension.UnknownPropertyMessage(kind, name, p.Name, spec),
-				})
-				continue
-			}
-			if len(ps.Values) == 0 {
-				continue
-			}
-			var message string
-			if s, isString := ast.StringValue(p.Value); isString {
-				if !slices.Contains(ps.Values, s) {
-					message = extension.ValuesMessage(kind, name, p.Name, s, ps.Values)
-				}
-			} else if _, literal := ast.LiteralValue(p.Value); literal {
-				message = extension.NotStringMessage(kind, name, p.Name)
-			}
-			if message != "" {
+			if message := extensionPropertyProblem(spec, kind, name, p.Name, p.Value); message != "" {
 				findings = append(findings, Finding{
 					File: fileAt(file, p.Pos), Line: p.Pos.Line, Column: p.Pos.Column, Message: message,
 				})
@@ -905,6 +886,27 @@ func checkExtensions(file string, prog *ast.Program) []Finding {
 		}
 	}
 	return findings
+}
+
+// extensionPropertyProblem is what is wrong with setting property to value on
+// extension kind name, by its spec: a property it does not declare, or a
+// literal outside the property's Values. "" when nothing is.
+func extensionPropertyProblem(spec extension.DeclarationSpec, kind, name, property string, value *ast.Expr) string {
+	ps, declared := spec.Property(property)
+	if !declared {
+		return extension.UnknownPropertyMessage(kind, name, property, spec)
+	}
+	if len(ps.Values) == 0 {
+		return ""
+	}
+	if s, isString := ast.StringValue(value); isString {
+		if !slices.Contains(ps.Values, s) {
+			return extension.ValuesMessage(kind, name, property, s, ps.Values)
+		}
+	} else if _, literal := ast.LiteralValue(value); literal {
+		return extension.NotStringMessage(kind, name, property)
+	}
+	return ""
 }
 
 // missingOfficialPackage is the warning for a declaration no installed

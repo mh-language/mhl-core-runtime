@@ -10,6 +10,18 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **An extension's properties can be set where their values are.** `Server with { url: target.url }`
+  on a declared extension builds a client: the declaration with those properties set, evaluated
+  once, on which you call the extension's methods (`client.list_tools()`). One declaration can
+  serve several servers in the same step. A client is local: it is never checkpointed, and storing
+  it in pipeline state, returning it from a tool method or serializing it is an error. The editor
+  completes its properties and methods.
+- `mhl lint` warns when a property of an `extension` reads a variable of whoever calls it. Such a
+  property is evaluated in the scope of each call, so a caller without that variable failed only at
+  run time. Programs that rely on it still run.
+
 ## 3.12.1 — 2026-12-24
 
 ### Fixed

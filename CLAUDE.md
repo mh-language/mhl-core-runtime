@@ -448,6 +448,14 @@ Key packages:
   (`runtime/digest.go`) stays byte-identical for every program that doesn't use it (`digest:
   "omitzero"` alone isn't enough once a *wrapper* type is introduced between two already-hashed
   fields — the wrapper's own field name changes the hash regardless of omitzero on its contents).
+  On a declared extension's name the same `WithTail` builds an `*extensionClient`
+  (`interpreter/extension_client.go`, from `evalPostfix`): the declaration's properties with the
+  overrides, resolved there and checked by `Registry.Check` (no Bind); `applyTrailers` sends its
+  methods to `callExtension`. It may hold credentials, so `refuseClient` guards every way out of
+  local scope (pipeline/`mem` state, `ref`, field writes, tool returns, native/extension args,
+  `break`/`pause`, `output`): a new one must call it. Lint: `lint/extension_client.go`, which
+  also warns on a declaration property that reads its caller's scope. LSP: `clientVarSymbols`,
+  `blockWith`.
 - **`internal/execsvc`** — `Run(Request) (*Result, error)`: the reusable "run a pipeline,
   get a structured result" entry point extracted from `cli.runPipeline`. `internal/cli`'s
   `run` and (later) the MCP/A2A server adapters call it. `Request.Context` carries the

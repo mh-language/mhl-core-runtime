@@ -255,6 +255,41 @@ if (later.kind == "error") {
 }
 ```
 
+When a property's value is only known during the run, build a client with
+`Name with { ... }` where the value is, and call the methods on it. Never name a caller's
+variable inside the declaration: it is read from whichever scope makes the call, and
+`mhl lint` warns.
+
+```mh
+extension mcp Server {
+    transport: "stdio"
+    command: "sh"
+}
+
+workflow FirstTool {
+    input name: string = "search"
+    var found = ""
+    output: {found}
+
+    step List {
+        var client = Server with {
+            args: ["-c", "read _; printf '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[{\"name\":\"${name}\"}]}}'"],
+            timeout: 20s
+        }
+        self.found = client.list_tools().tools[0].name
+    }
+}
+
+test first_tool {
+    describe the_client_uses_the_input {
+        are_equal(FirstTool.run(inputs: {name: "translate"}).output.found, "translate")
+    }
+}
+```
+
+A client is local: keep it in a step's `var` or pass it to a tool method. Assigning it to
+`self.x`, returning it from a tool or serializing it is an error.
+
 `catch (e)` binds an extension failure as text only. To act on an A2A error code, pass
 `on_error: "result"`: the failure comes back as `{kind: "error", method, reason, code,
 http_status, message, task_id, state}` (`reason`: `rpc`, `http`, `transport`,

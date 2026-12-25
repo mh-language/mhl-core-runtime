@@ -354,6 +354,17 @@ type ObjectField struct {
 	Shorthand    *ShorthandName `parser:"| @Ident )" digest:"omitzero"`
 }
 
+// Key is the field's name, however it is spelled.
+func (f *ObjectField) Key() string {
+	if f.KeyStr != nil {
+		return *f.KeyStr
+	}
+	if f.KeyIdent != nil {
+		return *f.KeyIdent
+	}
+	return ""
+}
+
 // ShorthandRef is a shorthand object field naming pipeline state through
 // `base.` or `self.` (`{base.story_id}`); expanded by the parser like
 // ShorthandName, so nil on any parsed AST.

@@ -34,6 +34,8 @@ input) is rejected with a clear error, since this client can't gather and resubm
   `tools/call` request/response round trip deterministically, with no network involved
 - [stdio_mock_server_proves_list_tools_wiring.mh](stdio_mock_server_proves_list_tools_wiring.mh)
   — the same, for `.list_tools()` (`tools/list`)
+- [one_declaration_serves_several_servers.mh](one_declaration_serves_several_servers.mh)
+  — `Server with { ... }` sets the command and timeout at run time, one client per server
 - [extension_keyword_resolves_through_the_adapter.mh](extension_keyword_resolves_through_the_adapter.mh)
   — the generic `extension mcp <Name> { ... }` spelling dispatches `.list_tools()` through the
   very same `mhl.mcp` package

@@ -32,16 +32,20 @@ func findExtensionDecl(prog *ast.Program, name string) (*ast.Declaration, bool) 
 // exactly as the dedicated dispatch used to — so
 // this function returns the adapter's error verbatim rather than wrapping it.
 func evalExtensionCall(ctx *evalCtx, decl *ast.Declaration, member string, call *ast.Call, depth int) (any, error) {
-	kind, name, _, ok := ast.AsExtension(decl)
-	if !ok {
+	if _, _, _, ok := ast.AsExtension(decl); !ok {
 		return nil, fmt.Errorf("%s is not an extension declaration", member)
 	}
-
 	edecl, err := resolveExtensionDeclaration(ctx, decl, member, depth)
 	if err != nil {
 		return nil, err
 	}
+	return callExtension(ctx, edecl, member, call, depth)
+}
 
+// callExtension calls member on an extension whose properties are already
+// resolved: evalExtensionCall after its declaration's, or an extensionClient.
+func callExtension(ctx *evalCtx, edecl extension.Declaration, member string, call *ast.Call, depth int) (any, error) {
+	kind, name := edecl.Kind, edecl.Name
 	reg := extRegistryOf(ctx)
 	if _, err := reg.Lookup(kind, edecl.Provider); err != nil {
 		return nil, fmt.Errorf("%s.%s: %w", name, member, err)
@@ -83,31 +87,19 @@ func evalExtensionCall(ctx *evalCtx, decl *ast.Declaration, member string, call 
 // is masked only as any env() read is. The spec's sensitive properties are
 // registered after evaluation, by the Registry, whatever the program wrote.
 func resolveExtensionDeclaration(ctx *evalCtx, decl *ast.Declaration, member string, depth int) (extension.Declaration, error) {
-	kind, name, props, _ := ast.AsExtension(decl)
+	_, name, props, _ := ast.AsExtension(decl)
+	return resolveExtensionProperties(ctx, decl, props, name+"."+member, depth)
+}
 
-	out := make([]extension.Property, 0, len(props))
-	for _, p := range props {
-		if err := requireCredentials(p.Value); err != nil {
-			return extension.Declaration{}, fmt.Errorf("%s.%s: %w", name, member, err)
-		}
-
-		var v any
-		if d, ok := ast.DurationValue(p.Value); ok {
-			v = d
-		} else {
-			ev, err := evalExprAt(ctx, p.Value, depth)
-			if err != nil {
-				return extension.Declaration{}, fmt.Errorf("%s.%s: property %q: %w", name, member, p.Name, err)
-			}
-			v = ev
-		}
-		out = append(out, extension.Property{
-			Name:  p.Name,
-			Value: v,
-			Pos:   posToExt(p.Pos),
-		})
+// resolveExtensionProperties is resolveExtensionDeclaration with props in
+// place of decl's own: those plus what a `Name with { ... }` sets. at names
+// the expression in errors.
+func resolveExtensionProperties(ctx *evalCtx, decl *ast.Declaration, props []*ast.Property, at string, depth int) (extension.Declaration, error) {
+	kind, name, _, _ := ast.AsExtension(decl)
+	out, err := evalExtensionProperties(ctx, props, at, depth)
+	if err != nil {
+		return extension.Declaration{}, err
 	}
-
 	pos, provider := extension.Position{}, ""
 	if decl.Extension != nil {
 		pos, provider = posToExt(decl.Extension.Pos), decl.Extension.Provider

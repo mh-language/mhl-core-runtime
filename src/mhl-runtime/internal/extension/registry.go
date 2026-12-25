@@ -259,18 +259,8 @@ func (r *Registry) Resolve(decl Declaration) (Instance, error) {
 	if inst, cached := r.instances[key]; cached {
 		return inst, nil
 	}
-	if spec, ok := specFor(ext, decl.Kind); ok {
-		if err := CheckDeclared(spec, decl); err != nil {
-			return nil, err
-		}
-		if err := CheckValues(spec, decl); err != nil {
-			return nil, err
-		}
-		if reg, ok := r.host.(SecretRegistrar); ok {
-			for _, v := range SensitiveValues(spec, decl) {
-				reg.RegisterSecret(v)
-			}
-		}
+	if err := r.applyRules(ext, decl); err != nil {
+		return nil, err
 	}
 	inst, err := ext.Bind(decl, r.host)
 	if err != nil {
@@ -278,6 +268,36 @@ func (r *Registry) Resolve(decl Declaration) (Instance, error) {
 	}
 	r.instances[key] = inst
 	return inst, nil
+}
+
+// Check applies to decl what Resolve does before a Bind — an extension must
+// serve it, with only properties its spec declares and accepts, and its
+// sensitive values are registered for redaction — without binding anything.
+func (r *Registry) Check(decl Declaration) error {
+	ext, err := r.Lookup(decl.Kind, decl.Provider)
+	if err != nil {
+		return err
+	}
+	return r.applyRules(ext, decl)
+}
+
+func (r *Registry) applyRules(ext Extension, decl Declaration) error {
+	spec, ok := specFor(ext, decl.Kind)
+	if !ok {
+		return nil
+	}
+	if err := CheckDeclared(spec, decl); err != nil {
+		return err
+	}
+	if err := CheckValues(spec, decl); err != nil {
+		return err
+	}
+	if reg, ok := r.host.(SecretRegistrar); ok {
+		for _, v := range SensitiveValues(spec, decl) {
+			reg.RegisterSecret(v)
+		}
+	}
+	return nil
 }
 
 // Call resolves decl and invokes one method on it.

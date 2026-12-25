@@ -361,7 +361,7 @@ var chained = { a: 1 } with { b: 2 } with { c: 3 }   // { a: 1, b: 2, c: 3 }, ap
 
 <details class="doc-note">
 <summary id="where-with-is-recognized">Copy and override rules</summary>
-<p><code>expression "with" object</code> evaluates expression, which MUST be an object (a plain object or a reference object; any other kind is an error), and produces a new plain object: every field of expression's value not named in object is copied from it, and every field named in object is set to object's evaluated value instead, overriding any same-named field expression had. expression itself is left unchanged. A field whose value is a reference object keeps its identity in the copy, exactly as an ordinary object literal's field would; every other field is copied the same way a plain object read already copies (<a href="#values-and-references">value and reference semantics</a>). Applying <code>with</code> to a reference object's value yields a plain object, never a second name for the same identity.</p>
+<p>On the name of a declared extension, <code>with</code> builds a <a href="#extension-client">client</a> instead. <code>expression "with" object</code> evaluates expression, which MUST be an object (a plain object or a reference object; any other kind is an error), and produces a new plain object: every field of expression's value not named in object is copied from it, and every field named in object is set to object's evaluated value instead, overriding any same-named field expression had. expression itself is left unchanged. A field whose value is a reference object keeps its identity in the copy, exactly as an ordinary object literal's field would; every other field is copied the same way a plain object read already copies (<a href="#values-and-references">value and reference semantics</a>). Applying <code>with</code> to a reference object's value yields a plain object, never a second name for the same identity.</p>
 <p>Two or more <code>with</code> continuations on the same expression (<code>a with {x: 1} with {y: 2}</code>) apply left to right, each on the result of the one before it. A member or index access on a <code>with</code> expression's result requires parentheses (<code>(expr with {...}).field</code>); <code>with</code> is not itself followed by further postfix trailers.</p>
 <p><code>with</code> is contextual: only <code>with {</code> continues an expression this way, and <code>with</code> otherwise remains an ordinary identifier — there is no bare-object-following-an-expression construct elsewhere in the grammar for this to collide with.</p>
 </details>
@@ -2266,6 +2266,38 @@ var expires_at = time.add(time.now(), 7d)</code></pre>
 
 <pre class="code-block"><code class="language-mhl">extension data Cache from "mhl.data.redis"    { url: env("REDIS_URL") }
 extension data Db    from "mhl.data.postgres" { dsn: env("DATABASE_URL") }</code></pre>
+
+<h3 id="extension-client">Properties set at run time — <code>Name with { ... }</code></h3>
+
+<p>When a property's value is only known during the run, set it where the value is. <code>Name with { property: value, ... }</code> on a declared extension is a <em>client</em>: that declaration with the listed properties set, and the others as declared. Call the extension's methods on it. One declaration can serve several clients at once.</p>
+
+<pre class="code-block"><code class="language-mhl">type Target = { command: string, args: string[] }
+
+extension mcp Server { transport: "stdio" }
+
+workflow ListTools {
+    input target: Target
+    var catalog = null
+    output: {catalog}
+
+    step List {
+        var client = Server with {
+            command: target.command,
+            args: target.args,
+            timeout: 20s
+        }
+        self.catalog = client.list_tools()
+    }
+}</code></pre>
+
+<details class="doc-note"><summary id="extension-client-rules">Client rules</summary>
+<p>Every property of a client is evaluated once, where <code>with</code> is written; a property the object sets replaces the declared one, which is then not evaluated. The rules of a declaration apply to both: an unknown property or a value the extension does not accept is an error, and an <code>env("KEY")</code> without a default is required and masked. <code>client with { ... }</code> derives another client. A variable named like the extension shadows it, so <code>with</code> then applies to the variable.</p>
+<p>A client MAY hold credentials and is never persisted. It can be kept in a local <code>var</code> or <code>const</code>, in a plain array or object literal, and passed to a tool method. Storing it in a pipeline <code>var</code> or <code>mem</code>, a <code>ref</code> or an object's field, returning it from a tool method, or passing it to a native operation, an extension, <code>break</code>, <code>pause()</code> or <code>output</code> is an error. A resumed step builds it again. In text it shows as <code>&lt;extension mcp Server&gt;</code>, and <code>type_of(client)</code> is <code>"extension"</code>. An agent's <code>engine:</code> takes a declared name, not a client.</p>
+</details>
+
+<details class="doc-note"><summary id="extension-caller-scope">Properties that read the caller's variables</summary>
+<p>A declaration's properties are evaluated at every call made on its name, in the scope of that call. A property that names a variable therefore reads whatever the caller has under that name, and fails at run time when it has none. It works, but nothing in the declaration shows the dependency: <code>mhl lint</code> warns on it (except on <code>extension model</code>). Use <code>with</code> instead.</p>
+</details>
 
 <details class="doc-note"><summary id="building-one">Building One</summary><p>Writing an adapter for a new kind — its manifest, the JSON-RPC process protocol, permissions, secrets, and <code>mhl extension install</code> — is covered by the <a href="Docs-Extensions.dc.html">extension guide</a>, not this page.</p></details>
 

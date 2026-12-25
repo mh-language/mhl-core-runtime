@@ -148,6 +148,9 @@ func invokeToolMethod(ctx *evalCtx, tool *ast.Tool, method string, args []any, d
 			return nil, err
 		}
 	}
+	if err := refuseClient(result); err != nil {
+		return nil, fmt.Errorf("return value: %w", err)
+	}
 	return result, nil
 }
 
@@ -1211,6 +1214,16 @@ func (a callArgs) stringMap(name string) (map[string]string, error) {
 // interpreter, which never sees a ref's identity.
 func (a callArgs) materialized() (callArgs, error) {
 	out := callArgs{named: make(map[string]any, len(a.named))}
+	for _, v := range a.positional {
+		if err := refuseClient(v); err != nil {
+			return callArgs{}, err
+		}
+	}
+	for _, v := range a.named {
+		if err := refuseClient(v); err != nil {
+			return callArgs{}, err
+		}
+	}
 	for _, v := range a.positional {
 		mv, err := value.Materialize(v)
 		if err != nil {

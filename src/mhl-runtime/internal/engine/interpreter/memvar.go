@@ -94,6 +94,9 @@ func readMemVar(ctx *evalCtx, name string) (any, error) {
 // writeMemVar stores value under name, overwriting whatever get-or-init
 // would otherwise have produced.
 func writeMemVar(ctx *evalCtx, name string, v any) error {
+	if err := refuseClient(v); err != nil {
+		return fmt.Errorf("mem %q: %w", name, err)
+	}
 	// A `mem` is persisted JSON: a ref object is stored as the plain object
 	// it holds (its identity doesn't survive there).
 	plain, err := value.Materialize(v)

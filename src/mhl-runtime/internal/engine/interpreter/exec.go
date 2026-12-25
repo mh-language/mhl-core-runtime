@@ -143,6 +143,9 @@ func EvalGroupVars(goctx context.Context, prog *ast.Program, pipelineName, group
 		if err != nil {
 			return fmt.Errorf("var %q: %w", v.Decl.Name, err)
 		}
+		if err := refuseClient(val); err != nil {
+			return fmt.Errorf("var %q: %w", v.Decl.Name, err)
+		}
 		pipelineEnv[v.Decl.Name] = val
 	}
 	return nil
@@ -218,6 +221,11 @@ func EvalPipelineVars(prog *ast.Program, pipelineName, file string, out io.Write
 				return nil, fmt.Errorf("input %q default: %w", member.Input.Name, err)
 			}
 			env[member.Input.Name] = v
+		}
+	}
+	for name, v := range env {
+		if err := refuseClient(v); err != nil {
+			return nil, fmt.Errorf("%q: %w", name, err)
 		}
 	}
 	return env, nil
@@ -491,6 +499,9 @@ func execStatementBody(ctx *evalCtx, statement *ast.Statement) error {
 			if err != nil {
 				return err
 			}
+			if err := refuseClient(reason); err != nil {
+				return fmt.Errorf("break: %w", err)
+			}
 		}
 		return &breakSignal{reason: reason}
 	case statement.Goto != nil:
@@ -638,6 +649,7 @@ func execAssign(ctx *evalCtx, assign *ast.AssignStmt) error {
 		return fmt.Errorf("cannot assign to constant %q", name)
 	}
 	var target Env
+	shared := self
 	if self {
 		// `self.name = value` — see evalSelfPipelineRef's doc comment for
 		// why this bypasses step-local shadowing on purpose.
@@ -666,11 +678,18 @@ func execAssign(ctx *evalCtx, assign *ast.AssignStmt) error {
 				return fmt.Errorf("undefined variable %q", name)
 			}
 			target = ctx.pipelineEnv
+			shared = true
 		}
 	}
 	v, err := evalExpr(ctx, assign.Value)
 	if err != nil {
 		return err
+	}
+	if shared {
+		// The pipeline's own state outlives the step and is checkpointed.
+		if err := refuseClient(v); err != nil {
+			return fmt.Errorf("cannot assign to %q: %w", name, err)
+		}
 	}
 	if len(path) == 0 {
 		if assign.Op == "+=" {
@@ -702,7 +721,13 @@ func execAssign(ctx *evalCtx, assign *ast.AssignStmt) error {
 // object — added when the object has no such key, the same as `obj["key"] =
 // v`. A reference object on the way is written through, so every name
 // holding it sees the change.
+//
+// An extension client is refused: root may be, or lead to, an object that
+// outlives the step.
 func writePath(ctx *evalCtx, root any, path []*ast.Trailer, v any) error {
+	if err := refuseClient(v); err != nil {
+		return err
+	}
 	cur := root
 	for _, op := range path[:len(path)-1] {
 		if op.Index != nil {

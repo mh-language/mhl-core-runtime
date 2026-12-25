@@ -159,6 +159,9 @@ type undefWalker struct {
 	// "${...}" span is being walked: the span was re-parsed on its own, so
 	// its nodes carry positions relative to the span, not the file.
 	interpAt lexer.Position
+	// free, when set, receives every name that resolves to nothing instead
+	// of it being reported (checkExtensionCallerScope).
+	free func(name string)
 }
 
 // isAgentDispatch reports whether p is `Agent.run(...)` or
@@ -390,7 +393,11 @@ func (u *undefWalker) postfix(p *ast.Postfix, scope map[string]types.Type, pos l
 	if p == nil || p.Primary == nil {
 		return
 	}
-	if name := p.Primary.Ident; name != "" && len(p.Ops) > 0 && p.Ops[0].Member != "" && !hasSpecificNotFoundCheck(p) && !u.resolvable(name, scope) {
+	if name := p.Primary.Ident; u.free != nil {
+		if name == "self" || name == "base" || (name != "" && !u.resolvable(name, scope)) {
+			u.free(name)
+		}
+	} else if name != "" && len(p.Ops) > 0 && p.Ops[0].Member != "" && !hasSpecificNotFoundCheck(p) && !u.resolvable(name, scope) {
 		u.report(pos, "undefined name %q (not a local, input/var/mem, builtin, or declared/imported name)", name)
 	}
 	if name := p.Primary.Ident; u.strict && name != "" && len(p.Ops) == 0 && !u.resolvable(name, scope) {
@@ -404,6 +411,7 @@ func (u *undefWalker) postfix(p *ast.Postfix, scope map[string]types.Type, pos l
 			u.report(at, "undefined name %q (not an input of this agent, a builtin, or a declared/imported name — declare it as an input)", name)
 		}
 	}
+	u.extensionWith(p, scope)
 	u.internalCall(p, scope, pos)
 	u.primary(p.Primary, scope, pos)
 	for i, op := range p.Ops {
@@ -518,7 +526,9 @@ func (u *undefWalker) interpolation(s string, scope map[string]types.Type, pos l
 		}
 		inner := s[start+2 : end]
 		e, err := parser.ParseExpr(inner)
-		if err != nil {
+		if err == nil && u.free != nil {
+			u.expr(e, scope)
+		} else if err != nil {
 			u.report(pos, "invalid expression in \"${%s}\": %v", inner, err)
 		} else {
 			if pf := ast.BarePostfix(e); pf != nil && pf.Primary != nil && pf.Primary.Ident != "" && len(pf.Ops) == 0 &&

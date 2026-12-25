@@ -55,5 +55,8 @@ func EvalOutputs(goctx context.Context, prog *ast.Program, expr *ast.Expr, file 
 	if !ok {
 		return nil, fmt.Errorf("output must be an object mapping, got %s", typeName(v))
 	}
+	if err := refuseClient(obj); err != nil {
+		return nil, fmt.Errorf("output: %w", err)
+	}
 	return obj, nil
 }
