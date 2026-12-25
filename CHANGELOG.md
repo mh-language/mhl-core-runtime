@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.14.0 — 2026-12-25
+
 ### Added
 
 - **A router is called like an agent.** `Frontdesk.run(prompt: ...)` picks one of the router's
