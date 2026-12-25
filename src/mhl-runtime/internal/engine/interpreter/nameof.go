@@ -18,7 +18,7 @@ import (
 // specific call sites, e.g. `Billing.run(...)`).
 //
 // This exists so a value that names a declared construct — most
-// prominently a router's `select: (prompt) -> { return nameof(Billing) }`
+// prominently a router's `on select(prompt) { return nameof(Billing) }`
 // hook — can be written as an identifier reference instead of a free-
 // floating string literal ("Billing"): a typo in nameof's argument is a
 // clear, immediate error (both here and, for the common inline-lambda

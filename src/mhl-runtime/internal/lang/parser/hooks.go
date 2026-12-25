@@ -1,6 +1,8 @@
 package parser
 
 import (
+	"sort"
+
 	"github.com/alecthomas/participle/v2/lexer"
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 )
@@ -12,8 +14,14 @@ import (
 // so the lambda always takes the one argument the runtime passes. With more
 // than one parameter the lambda keeps only the first; Property.OnParams
 // keeps them all for lint to report.
+//
+// A router's `on select(prompt[, call]) { ... }` becomes its `select`
+// property the same way (expandRouterHooks).
 func expandHooks(prog *ast.Program) {
 	for _, decl := range prog.Decls {
+		if decl.Router != nil {
+			expandRouterHooks(decl.Router)
+		}
 		if decl.Pipeline == nil {
 			continue
 		}
@@ -37,6 +45,37 @@ func expandHooks(prog *ast.Program) {
 			m.Hook = nil
 		}
 	}
+}
+
+// expandRouterHooks rewrites each `on <event>(params) { ... }` member of a
+// router body into the property `<event>: (params) -> { ... }`, marked
+// Property.On, in source order among the other properties. The lambda keeps
+// every parameter as written (select takes one or two); a hook written
+// without any gets one named ast.HookParamOmitted. The lambda owns the
+// parameters — Property.OnParams stays nil — so nothing is shared between
+// two fields.
+func expandRouterHooks(r *ast.Router) {
+	if len(r.Hooks) == 0 {
+		return
+	}
+	for _, h := range r.Hooks {
+		params := h.Params
+		if len(params) == 0 {
+			params = []*ast.Param{{Pos: h.Pos, Name: ast.HookParamOmitted}}
+		}
+		r.Props = append(r.Props, &ast.Property{
+			Pos:    h.Pos,
+			EndPos: h.EndPos,
+			Name:   h.Event,
+			Value:  lambdaExpr(&ast.Lambda{Params: params, Block: h.Block}, h.Pos),
+			On:     true,
+		})
+	}
+	r.Hooks = nil
+	sort.SliceStable(r.Props, func(i, j int) bool {
+		a, b := r.Props[i].Pos, r.Props[j].Pos
+		return a.Offset < b.Offset
+	})
 }
 
 // lambdaExpr builds the expression for a bare lambda literal, at pos.

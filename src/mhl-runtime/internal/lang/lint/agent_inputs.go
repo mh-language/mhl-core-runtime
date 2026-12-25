@@ -50,14 +50,11 @@ func checkAgentInputs(file string, prog *ast.Program, aliases map[string]types.T
 	if err != nil {
 		return findings // reported by checkAgentCall's own fallback check
 	}
-	for i, ref := range refs {
-		fb, fbName := ref.Inline, fmt.Sprintf("%s.fallback[%d]", name, i)
-		if fb == nil {
-			var found bool
-			if fb, found = findAgent(prog, ref.Name); !found {
-				continue
-			}
-			fbName = ref.Name
+	// compatible checks one agent a fallback entry may run; via names the
+	// router that would pick it, "" for a direct entry.
+	compatible := func(fb *ast.Agent, fbName, via string) {
+		if via != "" {
+			fbName = fmt.Sprintf("%s (through router %s)", fbName, via)
 		}
 		for _, in := range a.Inputs {
 			if ast.IsAgentRunArg(in.Name) {
@@ -73,6 +70,22 @@ func checkAgentInputs(file string, prog *ast.Program, aliases map[string]types.T
 			}
 			if pin, ok := a.FindInput(fin.Name); !ok || pin.Default != nil {
 				add(a.Pos, "fallback %q requires input %q, which a call to %q may omit — give it a default, or require it here too", fbName, fin.Name, name)
+			}
+		}
+	}
+	for i, ref := range refs {
+		if ref.Inline != nil {
+			compatible(ref.Inline, fmt.Sprintf("%s.fallback[%d]", name, i), "")
+			continue
+		}
+		if fb, found := findAgent(prog, ref.Name); found {
+			compatible(fb, ref.Name, "")
+			continue
+		}
+		// A router entry: any agent it may pick is the leg.
+		if router, found := findRouter(prog, ref.Name); found {
+			for _, fb := range routerAgentDecls(prog, router) {
+				compatible(fb, fb.Name, ref.Name)
 			}
 		}
 	}
@@ -189,17 +202,32 @@ func contains(list []string, s string) bool {
 }
 
 // routerAgentDecls resolves a router's `agents: [...]` to the declared agents
-// lint can find (an unresolved name is checkRouterAgentRefs' finding).
+// a call to it may end up running — through the routers it lists, each once
+// (an unresolved name, or a cycle, is checkRouterAgentRefs' finding).
 func routerAgentDecls(prog *ast.Program, router *ast.Router) []*ast.Agent {
-	names, err := ast.RouterAgentRefs(router)
-	if err != nil {
-		return nil
-	}
 	var agents []*ast.Agent
-	for _, n := range names {
-		if a, ok := findAgent(prog, n); ok {
-			agents = append(agents, a)
+	seenRouter, seenAgent := map[string]bool{}, map[string]bool{}
+	var walk func(r *ast.Router)
+	walk = func(r *ast.Router) {
+		if seenRouter[r.Name] {
+			return
+		}
+		seenRouter[r.Name] = true
+		names, err := ast.RouterAgentRefs(r)
+		if err != nil {
+			return
+		}
+		for _, n := range names {
+			if a, ok := findAgent(prog, n); ok {
+				if !seenAgent[a.Name] {
+					seenAgent[a.Name] = true
+					agents = append(agents, a)
+				}
+			} else if sub, ok := findRouter(prog, n); ok {
+				walk(sub)
+			}
 		}
 	}
+	walk(router)
 	return agents
 }

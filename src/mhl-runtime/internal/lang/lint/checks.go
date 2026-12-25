@@ -329,7 +329,8 @@ func checkRouterProperties(file string, prog *ast.Program) []Finding {
 			continue
 		}
 		for _, p := range decl.Router.Props {
-			if knownRouterProperties[p.Name] {
+			// An `on <event>` hook is checkRouterHookSpelling's.
+			if knownRouterProperties[p.Name] || p.On {
 				continue
 			}
 			findings = append(findings, Finding{File: fileAt(file, p.Pos), Line: p.Pos.Line, Column: p.Pos.Column,
@@ -354,13 +355,49 @@ func checkRouterAgentRefs(file string, prog *ast.Program) []Finding {
 			continue
 		}
 		for _, name := range names {
-			if _, ok := findAgent(prog, name); !ok {
-				findings = append(findings, Finding{File: fileAt(file, decl.Router.Pos), Line: decl.Router.Pos.Line, Column: decl.Router.Pos.Column,
-					Message: fmt.Sprintf("router %q: agent %q is not declared", decl.Router.Name, name)})
+			if _, ok := findAgent(prog, name); ok {
+				continue
 			}
+			// An entry may be another router, which decides in turn.
+			if _, ok := findRouter(prog, name); ok {
+				continue
+			}
+			findings = append(findings, Finding{File: fileAt(file, decl.Router.Pos), Line: decl.Router.Pos.Line, Column: decl.Router.Pos.Column,
+				Message: fmt.Sprintf("router %q: agent %q is not declared", decl.Router.Name, name)})
+		}
+		if path := routerCycle(prog, decl.Router, nil); path != nil {
+			findings = append(findings, Finding{File: fileAt(file, decl.Router.Pos), Line: decl.Router.Pos.Line, Column: decl.Router.Pos.Column,
+				Message: fmt.Sprintf("router %q routes back to itself (%s) — a router listed in `agents` must not lead back here", decl.Router.Name, strings.Join(path, " -> "))})
 		}
 	}
 	return findings
+}
+
+// routerCycle returns the path of routers that leads from router back to
+// itself through `agents:` entries (router's name first and last), or nil.
+// via is the routers already on the path.
+func routerCycle(prog *ast.Program, router *ast.Router, via []string) []string {
+	via = append(via, router.Name)
+	names, err := ast.RouterAgentRefs(router)
+	if err != nil {
+		return nil
+	}
+	for _, name := range names {
+		sub, ok := findRouter(prog, name)
+		if !ok {
+			continue
+		}
+		if sub.Name == via[0] {
+			return append(append([]string(nil), via...), sub.Name)
+		}
+		if contains(via, sub.Name) {
+			continue // a cycle that does not pass through via[0]: reported at its own routers
+		}
+		if path := routerCycle(prog, sub, via); path != nil {
+			return path
+		}
+	}
+	return nil
 }
 
 // checkRouterDecidable flags a router that declares neither a `select` hook
@@ -411,23 +448,25 @@ func checkRouterDeciderRef(file string, prog *ast.Program) []Finding {
 	return findings
 }
 
-// checkRouterSelectBody statically walks a router's `select: (prompt) ->
-// {...}` hook body the same way checkToolBlocks walks a tool method's —
-// reusing collectVarNames/checkStatements with the hook's own parameter
-// (typed string, since that's always what runRouterDelegate binds it to)
-// seeded as the only known variable. This is what lets a `nameof(Billing)`
-// call inside select be validated at `mhl lint` time rather than only at
-// the first `.delegate()` call that reaches it. Only the common, literal
-// `(prompt) -> ...`/`(prompt) -> { ... }` shape is walked (ast.LambdaValue);
-// a select written some other way (e.g. a variable holding a lambda) is
-// left unchecked here, same graceful degradation every other static-AST
-// reader in this codebase already has.
+// checkRouterSelectBody statically walks a router's select hook — `on
+// select(prompt[, call]) { ... }`, or the `on select(prompt) {...}`
+// property it is rewritten into — the same way checkToolBlocks walks a tool
+// method's, reusing collectVarNames/checkStatements with the hook's own
+// parameters seeded as the only known variables: the prompt (a string) and,
+// when declared, the call (`{inputs, schema, skills}`,
+// interpreter.routerCallInfo). This is what lets a `nameof(Billing)` call
+// inside select be validated at `mhl lint` time rather than only at the
+// first call that reaches it. Only the literal lambda shape is walked
+// (ast.LambdaValue); a select written some other way (e.g. a variable
+// holding a lambda) is left unchecked here, same graceful degradation every
+// other static-AST reader in this codebase already has.
 func checkRouterSelectBody(file string, prog *ast.Program, aliases map[string]types.Type) []Finding {
 	var findings []Finding
 	for _, decl := range prog.Decls {
 		if decl.Router == nil {
 			continue
 		}
+		findings = append(findings, checkRouterHookSpelling(file, decl.Router)...)
 		expr, ok := ast.RouterSelectExpr(decl.Router)
 		if !ok {
 			continue
@@ -437,8 +476,11 @@ func checkRouterSelectBody(file string, prog *ast.Program, aliases map[string]ty
 			continue
 		}
 		seed := map[string]types.Type{}
-		if len(lambda.Params) == 1 {
+		if len(lambda.Params) > 0 {
 			seed[lambda.Params[0].Name] = types.String
+		}
+		if len(lambda.Params) == 2 {
+			seed[lambda.Params[1].Name] = types.Any
 		}
 		if lambda.Body != nil {
 			findings = append(findings, checkExprCall(file, prog, decl.Router.Pos, lambda.Body, seed, nil, aliases)...)
@@ -449,6 +491,39 @@ func checkRouterSelectBody(file string, prog *ast.Program, aliases map[string]ty
 		}
 		declared := collectVarNames(prog, lambda.Block, seed, nil)
 		findings = append(findings, checkStatements(file, prog, lambda.Block, declared, nil, aliases)...)
+	}
+	return findings
+}
+
+// checkRouterHookSpelling checks the hooks of one router body. A router has
+// one event, `select`: any other `on <event>` is an error, as is a select
+// taking more than the prompt and the call, or one written twice (only one
+// would run). The property spelling — `on select(prompt) { ... }` — still
+// works, with a warning to write it as `on select(prompt) { ... }`.
+func checkRouterHookSpelling(file string, router *ast.Router) []Finding {
+	var findings []Finding
+	at := func(prop *ast.Property, sev Severity, msg string) {
+		findings = append(findings, Finding{File: fileAt(file, prop.Pos), Line: prop.Pos.Line, Column: prop.Pos.Column, Severity: sev,
+			Message: fmt.Sprintf("router %q: %s", router.Name, msg)})
+	}
+	selects := 0
+	for _, prop := range router.Props {
+		if prop.Name != "select" {
+			if prop.On {
+				at(prop, SeverityError, fmt.Sprintf("`on %s`: not a router event — the only one is select: `on select(prompt) { ... }`", prop.Name))
+			}
+			continue
+		}
+		selects++
+		if selects == 2 {
+			at(prop, SeverityError, "select is declared twice — only one would run; merge them into one `on select(prompt) { ... }`")
+		}
+		if !prop.On {
+			at(prop, SeverityWarning, "`on select(prompt) { ... }` is deprecated — write the hook as an event handler: `on select(prompt) { ... }`")
+		}
+		if lambda, ok := ast.LambdaValue(prop.Value); ok && len(lambda.Params) > 2 {
+			at(prop, SeverityError, fmt.Sprintf("select takes the prompt and, optionally, the call (`on select(prompt, call) { ... }`), got %d parameters", len(lambda.Params)))
+		}
 	}
 	return findings
 }
@@ -1127,9 +1202,16 @@ func checkSpawnStmt(file string, prog *ast.Program, statement *ast.Statement, de
 		return []Finding{{File: fileAt(file, pos), Line: pos.Line, Column: pos.Column,
 			Message: "spawn is only valid inside a pipeline step, not a tool method"}}
 	}
-	if _, _, ok := agentRunCall(statement.Spawn.Call); !ok {
+	_, _, isRun := agentRunCall(statement.Spawn.Call)
+	if !isRun {
+		// `<Router>.delegate(...)`, the older spelling of a router's run.
+		if _, name, ok := routerDelegateCall(statement.Spawn.Call); ok {
+			_, isRun = findRouter(prog, name)
+		}
+	}
+	if !isRun {
 		return []Finding{{File: fileAt(file, pos), Line: pos.Line, Column: pos.Column,
-			Message: fmt.Sprintf("spawn %q: right-hand side must be an <Agent>.run(...) call", statement.Spawn.Name)}}
+			Message: fmt.Sprintf("spawn %q: right-hand side must be an <Agent>.run(...) or <Router>.run(...) call", statement.Spawn.Name)}}
 	}
 	var findings []Finding
 	if c := statement.Spawn.Concurrency; c != "" {
@@ -1286,11 +1368,29 @@ func checkExprCallShape(file string, prog *ast.Program, pos lexer.Position, expr
 	if call, ok := nameofCall(expr); ok {
 		return checkNameofCallShape(file, prog, pos, call)
 	}
-	if call, routerName, ok := routerDelegateCall(expr); ok {
-		return checkRouterDelegateCallShape(file, prog, pos, call, routerName)
+	// `delegate` and `select` are plain names: on a tool or a variable they
+	// are that receiver's method (the runtime takes them for a router call
+	// only on a declared router), checked further down like any other.
+	notRouter := func(name string) bool {
+		if _, isTool := findTool(prog, name); isTool {
+			return true
+		}
+		_, isVar := declared[name]
+		return isVar
 	}
-	if call, routerName, ok := routerSelectCall(expr); ok {
+	if call, routerName, ok := routerDelegateCall(expr); ok && !notRouter(routerName) {
+		return checkRouterDelegateCallShape(file, prog, pos, call, routerName, "delegate")
+	}
+	if call, routerName, ok := routerSelectCall(expr); ok && !notRouter(routerName) {
 		return checkRouterSelectCallShape(file, prog, pos, call, routerName)
+	}
+	// `<Router>.decide(...)` needs what its run does. Only a declared router
+	// is taken for one: `decide` is a plain name a tool method may carry.
+	if postfix := ast.BarePostfix(expr); postfix != nil && postfix.Primary != nil && postfix.Primary.Ident != "" &&
+		len(postfix.Ops) == 2 && postfix.Ops[0].Member == "decide" && postfix.Ops[1].Call != nil {
+		if _, isRouter := findRouter(prog, postfix.Primary.Ident); isRouter {
+			return checkRouterDelegateCallShape(file, prog, pos, postfix.Ops[1].Call, postfix.Primary.Ident, "decide")
+		}
 	}
 	call, agentName, ok := agentRunCall(expr)
 	if !ok {
@@ -1357,6 +1457,10 @@ func checkExprCallShape(file string, prog *ast.Program, pos lexer.Position, expr
 
 	agent, ok := findAgent(prog, agentName)
 	if !ok {
+		// A router answers `.run(...)` too (interpreter.runRouterDelegate).
+		if _, isRouter := findRouter(prog, agentName); isRouter {
+			return checkRouterDelegateCallShape(file, prog, pos, call, agentName, "run")
+		}
 		return []Finding{{File: fileAt(file, pos), Line: pos.Line, Column: pos.Column,
 			Message: fmt.Sprintf("agent %q not found", agentName)}}
 	}
@@ -1394,7 +1498,9 @@ func checkExprCallShape(file string, prog *ast.Program, pos lexer.Position, expr
 			if ref.Inline != nil {
 				continue
 			}
-			if _, ok := findAgent(prog, ref.Name); !ok {
+			_, isAgent := findAgent(prog, ref.Name)
+			_, isRouter := findRouter(prog, ref.Name) // a router picks the leg per call
+			if !isAgent && !isRouter {
 				return []Finding{{File: fileAt(file, agent.Pos), Line: agent.Pos.Line, Column: agent.Pos.Column,
 					Message: fmt.Sprintf("agent %q fallback: agent %q is not declared", agent.Name, ref.Name)}}
 			}
@@ -1607,13 +1713,14 @@ func routerSelectCall(expr *ast.Expr) (*ast.Call, string, bool) {
 	return nil, "", false
 }
 
-// checkRouterDelegateCallShape validates a `<router>.delegate(...)` call
-// site: the router must be declared, and the call must carry a non-empty
+// checkRouterDelegateCallShape validates a `<router>.run(...)` call site, or
+// one written with the older `delegate` (method is the name the call used,
+// for the message): the router must be declared, and the call must carry a non-empty
 // `prompt:` argument — the same shape agentRunCall's body validates for
 // `.run(...)`. Router-internal validation (unknown properties, `agents:`
 // entries that don't resolve) is checkRouterProperties/checkRouterAgentRefs'
 // job, run once per program rather than once per call site.
-func checkRouterDelegateCallShape(file string, prog *ast.Program, pos lexer.Position, call *ast.Call, routerName string) []Finding {
+func checkRouterDelegateCallShape(file string, prog *ast.Program, pos lexer.Position, call *ast.Call, routerName, method string) []Finding {
 	if _, ok := findRouter(prog, routerName); !ok {
 		return []Finding{{File: fileAt(file, pos), Line: pos.Line, Column: pos.Column,
 			Message: fmt.Sprintf("router %q not found", routerName)}}
@@ -1623,11 +1730,11 @@ func checkRouterDelegateCallShape(file string, prog *ast.Program, pos lexer.Posi
 	promptText, resolved, present, err := resolvePromptArgument(prog, call)
 	if err != nil {
 		return []Finding{{File: fileAt(file, pos), Line: pos.Line, Column: pos.Column,
-			Message: fmt.Sprintf("%s.delegate: %s", routerName, err)}}
+			Message: fmt.Sprintf("%s.%s: %s", routerName, method, err)}}
 	}
 	if !present || (resolved && promptText == "") {
 		return []Finding{{File: fileAt(file, pos), Line: pos.Line, Column: pos.Column,
-			Message: fmt.Sprintf("%s.delegate requires a non-empty prompt", routerName)}}
+			Message: fmt.Sprintf("%s.%s requires a non-empty prompt", routerName, method)}}
 	}
 	return nil
 }

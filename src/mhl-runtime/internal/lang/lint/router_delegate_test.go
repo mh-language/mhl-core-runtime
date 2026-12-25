@@ -39,7 +39,7 @@ agent Billing { command: "claude" }
 
 router Frontdesk {
     agents: [Billing]
-    select: (prompt) -> "Billing"
+    on select(prompt) { return "Billing" }
 }
 
 pipeline P {
@@ -67,7 +67,7 @@ agent Billing { command: "claude" }
 
 router Frontdesk {
     agents: [Billing]
-    select: (prompt) -> "Billing"
+    on select(prompt) { return "Billing" }
 }
 
 pipeline P {

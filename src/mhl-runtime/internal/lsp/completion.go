@@ -215,10 +215,10 @@ var declarationSnippets = map[string][]declarationSnippet{
 		},
 	},
 	"router": {{
-		detail: `router Name { agents: [...], select: (prompt) -> ... }`,
+		detail: `router Name { agents: [...] on select(prompt) { ... } }`,
 		body: "router ${1:Name} {\n" +
 			"\tagents: [${2:AgentA}, ${3:AgentB}]\n\n" +
-			"\tselect: (prompt) -> {\n" +
+			"\ton select(prompt) {\n" +
 			"\t\treturn nameof(${2:AgentA})\n" +
 			"\t}\n" +
 			"}\n$0",

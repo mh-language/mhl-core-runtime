@@ -158,7 +158,7 @@ agent Support {
 
 router Desk {
     agents: [Billing, Support]
-    select: (prompt) -> nameof(Support)
+    on select(prompt) { return nameof(Support) }
 }
 
 pipeline P {

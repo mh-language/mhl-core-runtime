@@ -677,7 +677,7 @@ type WaitOpt struct {
 // in the language (eval.go's evalNameofCall) is a real expression-position
 // builtin that validates its argument names a declared top-level thing;
 // here it is not evaluated as a call at all — plain grammar sugar so a
-// `goto` target reads the same way a router's `select: () -> nameof(X)`
+// `goto` target reads the same way a router's `on select(prompt) { return nameof(X) }`
 // already does, without goto needing an expression-typed Target (which
 // would ripple through every other reader of it — lint's
 // checkPipelineGoto, runtime.Runner's goto handling, execsvc's static

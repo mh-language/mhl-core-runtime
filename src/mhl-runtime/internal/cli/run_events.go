@@ -23,6 +23,8 @@ import (
 //	{"type":"step_end","step","index","status","target?","error?","stage?","ms","ts"}
 //	{"type":"guard","step","agent","phase","check","ok","reason?","error?","ms","ts"}
 //	                                    one per guard check an agent call runs
+//	{"type":"router","step","router","agent","by","ms","ts"}
+//	                                    one per decision a router makes
 //	{"type":"log","text","ts"}          one per line the run prints
 //	{"type":"result", ...}              the --format json object, last line
 //
@@ -133,6 +135,9 @@ func (w *eventWriter) hook(req *execsvc.Request) {
 			ev["error"] = auth.Redact(g.Error)
 		}
 		w.send(ev)
+	}
+	req.OnRouter = func(step string, r interpreter.RouterEvent) {
+		w.send(map[string]any{"type": "router", "step": step, "router": r.Router, "agent": r.Agent, "by": r.By, "ms": r.Elapsed.Milliseconds(), "ts": eventTime()})
 	}
 }
 

@@ -54,6 +54,13 @@ const (
 	OutputTokens = Key("mhl.agent.output_tokens")
 	Turns        = Key("mhl.agent.turns")
 
+	// Router decision span ("mhl.router <router>"): one per `Router.run(...)`
+	// — the agent call it makes is its child — or `Router.decide(...)`. The
+	// prompt it decided on is never recorded.
+	Router      = Key("mhl.router")
+	RouterAgent = Key("mhl.router.agent") // the agent chosen
+	RouterBy    = Key("mhl.router.by")    // "select" | "decider"
+
 	// Tool call span ("mhl.tool <Tool.method>"), a child of the attempt: one
 	// per tool a model engine's model called. Its arguments and result are
 	// never recorded.

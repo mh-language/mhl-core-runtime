@@ -142,9 +142,22 @@ var agentInputItem = completionItem{
 // also used by lint (checkRouterProperties) — the same pattern
 // pipelinePropertyItems uses, not hand-written like agentPropertyItems.
 var routerPropertyItems = func() []completionItem {
-	items := make([]completionItem, 0, len(ast.RouterBodyProperties))
+	items := make([]completionItem, 0, len(ast.RouterBodyProperties)+1)
 	for _, p := range ast.RouterBodyProperties {
-		items = append(items, propertyItem(p.Name, p.Doc))
+		it := propertyItem(p.Name, p.Doc)
+		if p.Hook {
+			// `on select(prompt) { ... }` is the current spelling; the
+			// property is offered struck through beside it.
+			items = append(items, completionItem{
+				Label:            "on " + p.Name,
+				Kind:             kindSnippet,
+				Detail:           p.Doc,
+				InsertText:       "on " + p.Name + "(${1:prompt}) {\n\t$0\n}",
+				InsertTextFormat: insertTextFormatSnippet,
+			})
+			it = deprecatedItem(it)
+		}
+		items = append(items, it)
 	}
 	return items
 }()

@@ -703,22 +703,36 @@ func evalPostfixOps(ctx *evalCtx, p *ast.Postfix, depth int) (any, error) {
 				}
 				return applyTrailers(ctx, v, p.Ops[2:], depth)
 			}
-		case member == "delegate":
+			// A router answers `.run(...)` like an agent does: it picks one
+			// of its agents and runs it with this call (router.go).
 			if router, ok := findRouter(ctx.prog, name); ok {
-				v, err := runRouterDelegate(ctx, name, router, call, depth)
+				v, err := runRouterDelegate(ctx, name, member, router, call, depth)
 				if err != nil {
 					return nil, err
 				}
 				return applyTrailers(ctx, v, p.Ops[2:], depth)
 			}
-		case member == "select":
-			if router, ok := findRouter(ctx.prog, name); ok {
-				v, err := runRouterSelect(ctx, name, router, call, depth)
-				if err != nil {
-					return nil, err
-				}
-				return applyTrailers(ctx, v, p.Ops[2:], depth)
+		case member == "delegate" && isRouter(ctx.prog, name):
+			router, _ := findRouter(ctx.prog, name)
+			v, err := runRouterDelegate(ctx, name, member, router, call, depth)
+			if err != nil {
+				return nil, err
 			}
+			return applyTrailers(ctx, v, p.Ops[2:], depth)
+		case member == "decide" && isRouter(ctx.prog, name):
+			router, _ := findRouter(ctx.prog, name)
+			v, err := runRouterDecide(ctx, name, router, call, depth)
+			if err != nil {
+				return nil, err
+			}
+			return applyTrailers(ctx, v, p.Ops[2:], depth)
+		case member == "select" && isRouter(ctx.prog, name):
+			router, _ := findRouter(ctx.prog, name)
+			v, err := runRouterSelect(ctx, name, router, call, depth)
+			if err != nil {
+				return nil, err
+			}
+			return applyTrailers(ctx, v, p.Ops[2:], depth)
 		case name == "self":
 			if ctx.selfTool == nil {
 				return nil, fmt.Errorf("self is only valid inside a tool method")

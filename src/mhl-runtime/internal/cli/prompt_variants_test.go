@@ -302,7 +302,7 @@ func TestPromptVariantRouterSelectSeesDefault(t *testing.T) {
 	out, err := runVariantProgram(t, variantPrompt+`
 router Desk {
     agents: [ByExprCodex, Plain]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt.starts_with("DEFAULT")) return nameof(ByExprCodex)
         return nameof(Plain)
     }

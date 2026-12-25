@@ -8,7 +8,7 @@ undeclared `agents:`/`decider:` entry or a `select` return matching no declared 
 declarations live in [fixtures/router.mh](fixtures/router.mh).
 
 - [router_select_hook_resolves_deterministically.mh](router_select_hook_resolves_deterministically.mh)
-  — `select: (prompt) -> {...}` runs first; a matching return picks the agent directly, with no
+  — `on select(prompt) {...}` runs first; a matching return picks the agent directly, with no
   LLM decision call
 - [router_cascades_to_llm_decision_when_select_is_inconclusive.mh](router_cascades_to_llm_decision_when_select_is_inconclusive.mh)
   — an absent (`null`) `select` result falls back to a decision call run through `decider: ...`
@@ -25,3 +25,9 @@ declarations live in [fixtures/router.mh](fixtures/router.mh).
 - [router_select_uses_nameof_for_ide_navigation.mh](router_select_uses_nameof_for_ide_navigation.mh)
   — `return nameof(Billing)` instead of `return "Billing"`: the same result, but `mhl lint`
   catches a typo in the name statically, and an editor's "go to definition" follows it
+- [router_runs_like_an_agent.mh](router_runs_like_an_agent.mh)
+  — `Router.run(...)` is the agent call: it can be spawned, and `on select(prompt, call)` reads
+  the call's inputs
+- [router_lists_a_router.mh](router_lists_a_router.mh)
+  — a router in another's `agents:` decides in turn; a router in an agent's `fallback:` picks
+  the leg

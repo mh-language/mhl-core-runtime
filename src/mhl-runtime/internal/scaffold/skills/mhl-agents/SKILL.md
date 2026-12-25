@@ -503,7 +503,7 @@ agent Judge {
 
 router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt.contains("invoice")) {
             return nameof(Billing)
         }
@@ -517,19 +517,40 @@ router Frontdesk {
 test frontdesk {
     describe keyword_skips_the_llm {
         are_equal(Frontdesk.select(prompt: "my invoice"), "Billing")
-        are_equal(Frontdesk.delegate(prompt: "my invoice"), "billing: my invoice")
+        are_equal(Frontdesk.run(prompt: "my invoice"), "billing: my invoice")
     }
 
     describe unknown_prompt_reaches_the_decider {
-        are_equal(Frontdesk.delegate(prompt: "cannot log in"), "support: cannot log in")
+        are_equal(Frontdesk.run(prompt: "cannot log in"), "support: cannot log in")
     }
 }
 ```
 
 Return `nameof(Billing)`, not `"Billing"`, so lint catches a typo. `.select()` runs only
 the hook and never the agent. An agent's `description` feeds the decider, so write it for
-that reader. A router without `decider` needs an exhaustive `select`. Use `spawn` on agents
-only; a router call cannot be spawned.
+that reader. A router without `decider` needs an exhaustive `select`.
+
+- Call a router like an agent: `Frontdesk.run(...)` takes `prompt`, `schema`, `skills`,
+  `timeout` and the inputs all its agents declare, and can be spawned
+  (`spawn replies = Frontdesk.run(prompt: m) for m in messages`). `.delegate(...)` is the
+  older name of the same call.
+- To route on data, not on wording, take the call too: `on select(prompt, call) { ... }`.
+  `call.inputs.<name>` is the value the call passed for that input (`null` when it passed
+  none), `call.schema` the schema text or `null`, `call.skills` the selected skill names.
+- `agents:` may list another router: it decides in turn on the same prompt. Give that
+  router a `description` for the outer decider. Routers must not lead back to each other.
+- A router may be an agent's `fallback` entry: the leg is the agent it picks for the
+  failed call.
+- The decider is called like `Judge.run(...)`: its `before`/`after`, `guard`, `retry`,
+  `cache` and `fallback` apply to the decision call.
+- To know who answers without running it, call `Frontdesk.decide(prompt: ...)`: it returns
+  `{agent, by}`, `by` being `"select"` or `"decider"`. `.select()` only knows the hook's
+  answer and is `null` when the decider would choose. A decider is a model call, repeated by
+  the `.run()` that follows unless the decider declares `cache:`.
+- Each decision is a `router` event in `--format jsonl` (`step`, `router`, `agent`, `by`)
+  and an `mhl.router` span.
+- Write the hook as `on select(prompt) { ... }`. `select: (prompt) -> { ... }` is the
+  deprecated spelling: lint warns.
 
 ## Skills
 

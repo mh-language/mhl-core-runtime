@@ -112,7 +112,7 @@
     <tbody>
       <tr><td class="nowrap"><code>import</code></td><td><code>import {A, B as C} from "lib.mh"</code><br><code>import "fragment.mh"</code></td><td>Named imports need <code>export</code> on the target and resolve relative to the importing file. The bare form merges every declaration; it exists for <code>partial</code> fragments.</td></tr>
       <tr><td class="nowrap"><code>agent</code></td><td><code>agent Name { property: value … }</code></td><td>A model behind a CLI, Ollama or a model extension. See <a class="link" href="#agents">agent</a>.</td></tr>
-      <tr><td class="nowrap"><code>router</code></td><td><code>router Name { agents: […] select: … decider: … }</code></td><td>Picks one of several agents per call.</td></tr>
+      <tr><td class="nowrap"><code>router</code></td><td><code>router Name { agents: […] on select(prompt) { … } decider: … }</code></td><td>Picks one of several agents per call.</td></tr>
       <tr><td class="nowrap"><code>prompt</code></td><td><code>prompt Name(p: T, q: string = "x") { "…" }</code><br><code>prompt Name(p: T) from "file.md"</code></td><td>A typed template, called with named arguments. May hold <code>default</code> / <code>for "pattern"</code> variant arms.</td></tr>
       <tr><td class="nowrap"><code>skill</code></td><td><code>skill Name from "SKILL.md"</code></td><td>A Markdown instruction package with flat frontmatter. Never executed.</td></tr>
       <tr><td class="nowrap"><code>schema</code></td><td><code>schema Name from "x.schema.json"</code></td><td>A JSON Schema file, read as <code>Name.content</code> and <code>Name.path</code>. Lint validates it.</td></tr>
@@ -379,7 +379,7 @@ wait any hs                         // the first success; cancels the rest
 wait 2 of a, b, c                   // a quorum of successes; cancels the rest
 wait hs timeout 90s collect         // all, never raising: read .ok .result .error .status</code></pre></figure>
   <ul>
-    <li><code>spawn</code> takes only an <code>Agent.run(...)</code> call: not a router, not a tool.</li>
+    <li><code>spawn</code> takes only an <code>Agent.run(...)</code> or <code>Router.run(...)</code> call: not a tool.</li>
     <li><code>concurrency N</code> (a positive integer literal) caps one fan-out. Spawns without it share a run-wide limit of 4.</li>
     <li>Wait options are clauses without a colon: <code>timeout &lt;dur&gt;</code> and <code>collect</code> (plain <code>wait</code> only). <code>timeout:</code> and <code>on_error: "collect"</code> are deprecated spellings.</li>
     <li>Handles are not checkpointable: copy <code>h.result</code> into a var before the step ends.</li>
@@ -463,7 +463,7 @@ wait hs timeout 90s collect         // all, never raising: read .ok .result .err
       <tr><td><code>retry</code></td><td><code>{max_attempts, delay, retry_on: [500, 503, "timeout", "rate_limit", "guardrail"], backoff: "exponential"}</code></td></tr>
       <tr><td><code>cache</code></td><td><code>{ttl: 10m, storage: "disk"}</code>; any other storage keeps it in memory. <code>strategy</code> accepts only <code>"exact"</code>.</td></tr>
       <tr><td><code>rate_limit</code></td><td><code>{requests_per_minute, concurrency}</code>; <code>on_exceeded</code> accepts only <code>"queue"</code>.</td></tr>
-      <tr><td><code>fallback</code></td><td><code>[AgentB, AgentC]</code>, tried in order after retries; each gets the same inputs.</td></tr>
+      <tr><td><code>fallback</code></td><td><code>[AgentB, AgentC]</code>, tried in order after retries; each gets the same inputs. A router entry picks the leg per call.</td></tr>
       <tr><td><code>timeout</code></td><td>Per attempt. On expiry the process group gets SIGTERM, then SIGKILL after <code>kill_grace</code>.</td></tr>
       <tr><td><code>kill_grace</code></td><td>Grace between SIGTERM and SIGKILL; default <code>10s</code>.</td></tr>
       <tr><td><code>sandbox</code></td><td><code>{image, network?, read_only?, credentials?}</code>: run each call in a fresh Docker or Podman container, <code>cwd</code> at <code>/work</code>, no network unless <code>network: true</code>.</td></tr>
@@ -492,11 +492,13 @@ wait hs timeout 90s collect         // all, never raising: read .ok .result .err
   <div class="table-wrap"><table>
     <thead><tr><th>Property / method</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>agents: [A, B]</code></td><td>Required. The agents it may choose.</td></tr>
-      <tr><td><code>select: (prompt) -> nameof(A) | null</code></td><td>Deterministic choice first; <code>null</code> cascades to the decider. A name that is not one of <code>agents</code> is an error.</td></tr>
-      <tr><td><code>decider: Agent</code></td><td>Optional LLM that picks when <code>select</code> is absent or returns <code>null</code>; reads each agent's <code>description</code>.</td></tr>
-      <tr><td><code>R.delegate(prompt:, schema?)</code></td><td>Chooses and runs one agent; returns its reply.</td></tr>
-      <tr><td><code>R.select(prompt:)</code></td><td>Runs only the <code>select</code> hook; never an agent.</td></tr>
+      <tr><td><code>agents: [A, B]</code></td><td>Required. The agents it may choose. An entry may be another router, which decides in turn (no cycles).</td></tr>
+      <tr><td><code>description: "…"</code></td><td>What the decider of a router listing this one reads about it.</td></tr>
+      <tr><td><code>on select(prompt[, call]) { return nameof(A) }</code></td><td>Deterministic choice first; returning nothing cascades to the decider. <code>call</code> is the rest of the call: <code>{inputs, schema, skills}</code>. A name that is not one of <code>agents</code> is an error.</td></tr>
+      <tr><td><code>decider: Agent</code></td><td>Optional LLM that picks when <code>select</code> is absent or returns <code>null</code>; reads each agent's <code>description</code>. Called like any agent: its hooks, guard and fallback apply.</td></tr>
+      <tr><td><code>R.run(prompt:, schema?, skills?, timeout?, inputs…)</code></td><td>Chooses and runs one agent with these arguments; returns its reply. Works wherever <code>Agent.run</code> does, <code>spawn</code> included. <code>R.delegate(…)</code> is its older name.</td></tr>
+      <tr><td><code>R.decide(prompt:, …)</code></td><td>Decides without running: <code>{agent, by}</code>, <code>by</code> being <code>"select"</code> or <code>"decider"</code>.</td></tr>
+      <tr><td><code>R.select(prompt:, …)</code></td><td>Runs only the <code>select</code> hook; never an agent.</td></tr>
     </tbody>
   </table></div>
   <p class="small"><a class="link" href="Docs-Reference.dc.html#router">Details: router</a></p>

@@ -123,7 +123,7 @@ agent A {
 
 router R {
     agents: [A]
-    select: (prompt) -> nameof(A)
+    on select(prompt) { return nameof(A) }
 }
 
 pipeline P {

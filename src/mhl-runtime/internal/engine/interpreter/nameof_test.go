@@ -35,7 +35,7 @@ agent Billing { command: "echo" }
 func TestNameofResolvesEveryDeclarationKind(t *testing.T) {
 	prog, err := parser.Parse(`
 agent Billing { command: "echo" }
-router Frontdesk { agents: [Billing] select: (prompt) -> nameof(Billing) }
+router Frontdesk { agents: [Billing] on select(prompt) { return nameof(Billing) } }
 memory Session { type: "kv" path: ".mhl/session.json" }
 tool Text { slug(value: string): string -> value.to_lower() }
 prompt Greeting() { "hi" }
@@ -113,7 +113,7 @@ export agent Support { command: "echo" args: ["support-said:"] }
 
 export router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt.contains("invoice")) { return nameof(Billing) }
         return nameof(Support)
     }
@@ -130,7 +130,7 @@ export router Frontdesk {
 	ctx := &evalCtx{prog: prog, env: Env{}, out: io.Discard}
 	call := parseDelegateCall(t, `Frontdesk.delegate(prompt: "an invoice question")`)
 
-	got, err := runRouterDelegate(ctx, "Frontdesk", router, call, 0)
+	got, err := runRouterDelegate(ctx, "Frontdesk", "delegate", router, call, 0)
 	if err != nil {
 		t.Fatalf("runRouterDelegate: %v", err)
 	}

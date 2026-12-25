@@ -43,8 +43,10 @@ reported as flaky.
 Outputs are compared after normalization: the pass directory, uuids, 32-hex
 ids, timestamps, durations and timing fields are masked. Lines of jsonl that
 only arrive in another order (parallel branches) count as equal. A difference
-explained by an entry of INTENDED (a change the CHANGELOG announces) is listed
-under its name and does not fail the suite. Anything else fails it.
+explained by an entry of INTENDED (a change the CHANGELOG announces), or by
+one of NEW_SYNTAX (a source the base cannot parse because it uses syntax added
+since), is listed under its name and does not fail the suite. Anything else
+fails it.
 
 usage: python3 -I tools/regress/regress.py [--base vX.Y.Z] [--work DIR]
            [--bundled DIR] [--stages probe,mutants,cli] [-j N]
@@ -126,10 +128,55 @@ def _html_attribute_order(v, side):
     return v
 
 
+def _router_body_expected(v, side):
+    """Added, "A router's select hook is written `on select(prompt) { ... }`":
+    a parse error inside a router body now lists the hook among what it
+    expected."""
+    if isinstance(v, str):
+        return v.replace('(expected "{" (PipelineHook | Property)* "}")', '(expected "{" Property* "}")')
+    if isinstance(v, list):
+        return [_router_body_expected(x, side) for x in v]
+    if isinstance(v, dict):
+        return {k: _router_body_expected(x, side) for k, x in v.items()}
+    return v
+
+
+def _router_event(v, side):
+    """Added, "A router's decisions are visible": --format jsonl has a
+    "router" event per decision, which the base did not write."""
+    if isinstance(v, list):
+        return [_router_event(x, side) for x in v if not (isinstance(x, dict) and x.get("type") == "router")]
+    if isinstance(v, dict):
+        return {k: _router_event(x, side) for k, x in v.items()}
+    return v
+
+
 INTENDED = [
     ("lexer-error-position", _lexer_position),
     ("html-attribute-order", _html_attribute_order),
+    ("router-body-expected", _router_body_expected),
+    ("router-event", _router_event),
 ]
+
+# Syntax the base does not have: (name, the parse error the base gives a source
+# that uses it). The sources of this tree are written in the new syntax, so the
+# base cannot read them and nothing it says about them compares. A key whose
+# base output carries that error is reported under the name, like an INTENDED
+# entry. Drop an entry once the base is a release that has the syntax.
+NEW_SYNTAX = [
+    # Added, "A router's select hook is written `on select(prompt) { ... }`".
+    ("router-on-select", 'unexpected token "select" (expected ":" Expr)'),
+]
+
+
+def new_syntax(base):
+    """The NEW_SYNTAX entry whose parse error base (one key's whole output on
+    the base side) carries, or None."""
+    text = json.dumps(base, ensure_ascii=False, default=str)
+    for name, error in NEW_SYNTAX:
+        if json.dumps(error, ensure_ascii=False)[1:-1] in text:
+            return name
+    return None
 
 
 # --- normalization -----------------------------------------------------------
@@ -189,16 +236,17 @@ def unordered(r):
     return out
 
 
-def judge(a, b, ordered=True):
-    """"same", the name of the INTENDED entry that explains the difference, or
-    "differs"."""
+def judge(a, b, ordered=True, base=None):
+    """"same", the name of the INTENDED or NEW_SYNTAX entry that explains the
+    difference, or "differs". base is the key's whole output on the base side,
+    when a is only one field of it."""
     if a == b or (not ordered and unordered(a) == unordered(b)):
         return "same"
     for name, rewrite in INTENDED:
         x, y = rewrite(a, "base"), rewrite(b, "head")
         if x == y or (not ordered and unordered(x) == unordered(y)):
             return name
-    return "differs"
+    return new_syntax(a if base is None else base) or "differs"
 
 
 def first_difference(a, b, path="$"):
@@ -532,7 +580,7 @@ def compare_probe(a, b, ordered=True):
     for f in sorted(set(a) | set(b)):
         x, y = a.get(f, {}), b.get(f, {})
         for field in sorted(set(x) | set(y)):
-            v = judge(x.get(field), y.get(field), ordered)
+            v = judge(x.get(field), y.get(field), ordered, base=x)
             if v != "same":
                 path, p, q = first_difference(x.get(field), y.get(field))
                 res.setdefault(v, []).append((f, field, path, p, q))
@@ -778,7 +826,7 @@ def compare_cli(passes, results, by_key):
                 v = "flaky" if k in by_key and not agrees(named["base"], named[name], k, by_key[k]) else "same"
                 a, b = base.get(k), head.get(k)
             else:
-                v = judge(a, b, ordered=False)
+                v = judge(a, b, ordered=False, base=base.get(k))
                 if v == "differs" and k in by_key and rerun < CONFIRM:
                     rerun += 1
                     if not reproduces(named["base"], named[name], k, by_key[k], m):

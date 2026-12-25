@@ -154,6 +154,12 @@ type Request struct {
 	// call in a step runs (`guard:`, interpreter/agent_guard.go), with the
 	// step it ran in. Same concurrency contract as OnStep.
 	OnGuard func(step string, ev interpreter.GuardEvent)
+
+	// OnRouter, when non-nil, is called once for each decision a router
+	// makes in a step (`Router.run(...)` / `.decide(...)`,
+	// interpreter/router.go), with the step it ran in. Same concurrency
+	// contract as OnStep.
+	OnRouter func(step string, ev interpreter.RouterEvent)
 }
 
 // Result is the structured outcome of a run.
@@ -692,6 +698,9 @@ func run(req Request) (*Result, error) {
 		}
 		if req.OnGuard != nil {
 			stepCtx = interpreter.WithGuardObserver(stepCtx, func(ev interpreter.GuardEvent) { req.OnGuard(step, ev) })
+		}
+		if req.OnRouter != nil {
+			stepCtx = interpreter.WithRouterObserver(stepCtx, func(ev interpreter.RouterEvent) { req.OnRouter(step, ev) })
 		}
 		stepErr := interpreter.RunStep(stepCtx, prog, pipeline.Decl, step, file, stepOut, store, jsonStore, ctx.Vars, mem, contextView, spawnSem)
 		breakReason, isBreak := interpreter.IsBreak(stepErr)

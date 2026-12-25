@@ -323,10 +323,25 @@ var agentMethodSigs = map[string]sig{
 }
 
 var routerMethodSigs = map[string]sig{
+	"run": {
+		Label:  "run(prompt: string | Prompt(...), schema?: string, skills?: [Name, ...], timeout?: duration, ...inputs) -> string",
+		Params: []string{"prompt", "schema", "skills", "timeout"},
+		Doc:    "Picks one of the router's declared `agents` — its `on select` hook first, then the `decider` when select is absent or returns nothing — runs it with these same arguments, as that agent's own `.run(...)` would, and returns its response text. Besides the run arguments it accepts the inputs every one of its agents declares. Valid wherever an agent's `.run(...)` is, `spawn` included.",
+	},
 	"delegate": {
-		Label:  "delegate(prompt: string | Prompt(...), schema?: string) -> string",
-		Params: []string{"prompt", "schema"},
-		Doc:    "Picks one of the router's declared `agents` — its `select` hook first, falling back to an LLM decision call when `select` is absent or inconclusive — runs it with these same arguments, and returns its response text.",
+		Label:  "delegate(prompt: string | Prompt(...), schema?: string, skills?: [Name, ...], timeout?: duration, ...inputs) -> string",
+		Params: []string{"prompt", "schema", "skills", "timeout"},
+		Doc:    "The older name of `run(...)` on a router: same arguments, same result.",
+	},
+	"decide": {
+		Label:  "decide(prompt: string | Prompt(...), ...) -> {agent: string, by: string}",
+		Params: []string{"prompt"},
+		Doc:    "Makes the decision `run(...)` would — the `on select` hook, then the `decider` when select returns nothing — without running the chosen agent. Returns `{agent, by}`: the agent's name and who chose it, `\"select\"` or `\"decider\"`. Never null: a router that cannot decide fails as its run would. The decider's call is made again by a `run(...)` that follows, unless the decider declares `cache:`.",
+	},
+	"select": {
+		Label:  "select(prompt: string | Prompt(...), ...) -> string | null",
+		Params: []string{"prompt"},
+		Doc:    "Runs only the router's `on select` hook, never an agent, and returns the name it chose — `null` when it returned nothing (the decider would choose). Takes the arguments `run(...)` does, so a hook that reads its `call` parameter sees them. An error on a router without a select hook.",
 	},
 }
 
@@ -346,7 +361,7 @@ var globalSigs = map[string]sig{
 	"pause":     {Label: "pause(reason?: any, decision?: Type) -> never | Type", Params: []string{"reason", "decision"}, Doc: "Suspends the run at this step for a human-in-the-loop hand-off — not a failure, not a completion. The checkpoint is kept; `mhl run --resume` / `run/resume {runId, arguments}` re-enters this step with the merged decision. `reason` rides in the run status. With `decision: T` (a declared `type`/`enum`, or string/number/bool) it is a gate: the run reports `awaiting` (T as JSON Schema), and a resume with a decision of type T (`--decision <json>`, `run/resume {decision}`) re-enters the step, where this call returns it — once: the next gate reached pauses again."},
 	"complete":  {Label: "complete() -> never", Params: nil, Doc: "Ends the run in the normal \"completed\" state right here, regardless of what step (if any) is declared after this one — the only other way a pipeline reaches \"completed\" is running off the very end of the fully merged step list. Takes no arguments. This is what a convergence/terminal step should call instead of relying on being physically last, especially in a `partial` pipeline where the merged order depends on cross-file `import` order rather than one file's own layout."},
 	"env":       {Label: "env(name: string, default?: string, sensitive?: bool) -> string", Params: []string{"name", "default", "sensitive"}, Doc: "Reads an OS environment variable. Returns `default` (or `\"\"` when no default is given) when unset. A value read from the environment is masked as `[REDACTED]` when the name looks like a credential (contains TOKEN, SECRET, PASSWORD, PASSWD, PASSPHRASE or CREDENTIAL, or KEY with API, ACCESS, PRIVATE, SECRET, CLIENT, ENCRYPT or SIGNING) and the value has 6+ characters and is not a number or bool word; `sensitive: true` masks it whatever its name and length. A default or a blank value is never masked. `name` and `default` may be passed by position or by name, `sensitive` by name only. In a `command`/`args`/extension-property position, only a call without a default is treated as a required credential (fail-closed when unset or blank + redacted), whatever `sensitive` says, except that `sensitive: false` leaves its value to the automatic rule (a required url stays readable); a default, by position or by name, opts out of the requirement on purpose."},
-	"nameof":    {Label: "nameof(Name) -> string", Params: []string{"Name"}, Doc: "Returns a declared top-level name (an `agent`, `router`, `memory`, `tool`, `prompt`, `pipeline`/`workflow`, `extension`, `type`, or `enum`) as a string, validated to exist. `Name` must be a bare identifier, not a string or expression — e.g. `nameof(Billing)`, not `nameof(\"Billing\")`. Useful anywhere a declared name is needed as a string but a free-floating literal would risk a silent typo — most commonly a router's `select: (prompt) -> { return nameof(Billing) }`."},
+	"nameof":    {Label: "nameof(Name) -> string", Params: []string{"Name"}, Doc: "Returns a declared top-level name (an `agent`, `router`, `memory`, `tool`, `prompt`, `pipeline`/`workflow`, `extension`, `type`, or `enum`) as a string, validated to exist. `Name` must be a bare identifier, not a string or expression — e.g. `nameof(Billing)`, not `nameof(\"Billing\")`. Useful anywhere a declared name is needed as a string but a free-floating literal would risk a silent typo — most commonly a router's `on select(prompt) { return nameof(Billing) }`."},
 	"type_of":   {Label: "type_of(value: any) -> string", Params: []string{"value"}, Doc: "The value's kind: `\"string\"`, `\"number\"`, `\"bool\"`, `\"array\"`, `\"object\"`, `\"null\"`, `\"enum\"`, `\"function\"`, or `\"task\"`."},
 	"is_string": {Label: "is_string(value: any) -> bool", Params: []string{"value"}, Doc: "Whether `type_of(value) == \"string\"`."},
 	"is_number": {Label: "is_number(value: any) -> bool", Params: []string{"value"}, Doc: "Whether `type_of(value) == \"number\"`."},

@@ -1,0 +1,56 @@
+// A router answers `.run(...)` like an agent, so it goes wherever an agent
+// call does — `spawn` included — and its select hook may read the rest of the
+// call (`call.inputs`, `call.schema`, `call.skills`), not only the prompt.
+
+agent Standard {
+    input tier: string = "free"
+    command: "echo"
+    args: ["standard:", "${prompt}"]
+}
+
+agent Priority {
+    input tier: string = "free"
+    command: "echo"
+    args: ["priority:", "${prompt}"]
+}
+
+router Desk {
+    agents: [Standard, Priority]
+
+    on select(prompt, call) {
+        if (call.inputs.tier == "gold") return nameof(Priority)
+        return nameof(Standard)
+    }
+}
+
+pipeline Answer {
+    input messages: string[]
+
+    var replies = []
+
+    output: { replies }
+
+    step Route {
+        spawn calls = Desk.run(prompt: m, tier: "gold") for m in messages
+        wait calls timeout 30s
+        self.replies = calls.map((c) -> c.result)
+    }
+}
+
+test router_runs_like_an_agent {
+    describe run_is_the_agent_call {
+        are_equal(Desk.run(prompt: "hello"), "standard: hello")
+        are_equal(Desk.run(prompt: "hello", tier: "gold"), "priority: hello")
+    }
+
+    describe select_reads_the_call {
+        are_equal(Desk.select(prompt: "hello", tier: "gold"), "Priority")
+        are_equal(Desk.select(prompt: "hello"), "Standard")
+    }
+
+    describe a_router_call_can_be_spawned {
+        var result = Answer.run(inputs: {messages: ["a", "b"]})
+
+        are_equal(result.output.replies, ["priority: a", "priority: b"])
+    }
+}

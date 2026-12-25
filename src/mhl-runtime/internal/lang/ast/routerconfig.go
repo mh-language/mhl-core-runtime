@@ -79,10 +79,11 @@ func RouterHasDecider(router *Router) bool {
 	return ok
 }
 
-// RouterSelectExpr reads a router's `select` property, if declared — an
-// ordinary Property whose Value is expected to resolve (at runtime, like any
-// other expression) to a one-parameter lambda literal (`(prompt) -> {
-// ... }`). This only reports whether the property is present at all; it's
+// RouterSelectExpr reads a router's select hook, if declared — written `on
+// select(prompt[, call]) { ... }`, which the parser rewrites into the
+// `select` property read here (the older spelling, `select: (prompt) -> {
+// ... }`): a Property whose Value resolves to a lambda of one or two
+// parameters. This only reports whether the property is present at all; it's
 // the shared building block for both the interpreter's evaluation of it and
 // lint's static "can this router ever decide anything" check
 // (checkRouterDecidable).
@@ -95,6 +96,18 @@ func RouterSelectExpr(router *Router) (*Expr, bool) {
 	return nil, false
 }
 
+// RouterDescription reads a router's optional `description: "..."` — what a
+// router listing this one in its own `agents:` tells its decider about it,
+// the way an agent's description does (AgentDescription).
+func RouterDescription(router *Router) (string, bool) {
+	for _, prop := range router.Props {
+		if prop.Name == "description" {
+			return StringValue(prop.Value)
+		}
+	}
+	return "", false
+}
+
 // RouterBodyProperty is one property allowed directly in a `router { ... }`
 // body. RouterBodyProperties below is the single source of truth
 // internal/lang/lint (checkRouterProperties) and internal/lsp (property
@@ -104,13 +117,18 @@ type RouterBodyProperty struct {
 	Name string
 	// Doc is the one-line detail shown in editor completion.
 	Doc string
+	// Hook marks a property written as an event handler — `on select(prompt)
+	// { ... }` — which the parser rewrites into this property; the property
+	// spelling still works, deprecated.
+	Hook bool
 }
 
 // RouterBodyProperties is the allow-list of router body properties.
 var RouterBodyProperties = []RouterBodyProperty{
-	{Name: "agents", Doc: "[Agent, ...] — required; the declared agents .delegate() may choose among"},
-	{Name: "select", Doc: "(prompt) -> agentName|null — deterministic hook tried before the LLM decision; an absent/null return cascades to the LLM if a decider is configured, else errors. A non-null return that names no declared agent is always an error (likely a typo), never a silent cascade — return nameof(Billing) instead of a string literal to catch that typo at mhl lint time"},
-	{Name: "decider", Doc: "Agent | agent {...} — optional; an ordinary declared agent (or inline literal) the LLM cascade calls to pick one of agents when select is absent/inconclusive. Its own engine/command/args/endpoint/temperature/log/trace/retry/cache configure that call — nothing is duplicated on the router. Omit entirely for a purely deterministic router driven only by select"},
+	{Name: "agents", Doc: "[Agent, ...] — required; the declared agents .run() may choose among. An entry may be another router, which then decides among its own"},
+	{Name: "select", Hook: true, Doc: "on select(prompt[, call]) { ... } — deterministic hook tried before the LLM decision; returns an agent name, or nothing to hand the choice to the decider (an error without one). call is what the call passed besides the prompt: {inputs, schema, skills}. A returned name that is not one of agents is always an error, never a silent cascade — return nameof(Billing), not a string literal, so mhl lint catches a typo"},
+	{Name: "description", Doc: "\"...\" — optional; what the decider of a router listing this one in its agents reads about it"},
+	{Name: "decider", Doc: "Agent | agent {...} — optional; an ordinary declared agent (or inline literal) the LLM cascade calls to pick one of agents when select is absent/inconclusive. It is called as Decider.run(...) would be: its engine, retry, cache, hooks, guard and fallback all apply — nothing is duplicated on the router. Omit entirely for a purely deterministic router driven only by select"},
 }
 
 // RouterBodyPropertyNames returns the allow-list as a set, for a membership

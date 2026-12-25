@@ -12,7 +12,7 @@ agent Support { command: "echo" args: ["support-said:"] }
 
 router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> "Biling"
+    on select(prompt) { return "Biling" }
 }
 
 test router_select_typo_errors_immediately {

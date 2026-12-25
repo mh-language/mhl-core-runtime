@@ -128,7 +128,7 @@ func symbolsFromProgram(path string, prog *ast.Program) []symbol {
 		case decl.Agent != nil && decl.Agent.Name != "":
 			syms = append(syms, symbol{Name: decl.Agent.Name, Kind: symAgent, Methods: []string{"run"}})
 		case decl.Router != nil:
-			syms = append(syms, symbol{Name: decl.Router.Name, Kind: symRouter, Methods: []string{"delegate"}})
+			syms = append(syms, symbol{Name: decl.Router.Name, Kind: symRouter, Methods: []string{"run", "delegate", "decide", "select"}})
 		case decl.Memory != nil:
 			syms = append(syms, symbol{Name: decl.Memory.Name, Kind: symMemory, Methods: memoryMethods(decl.Memory)})
 		case decl.Tool != nil:

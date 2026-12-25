@@ -358,7 +358,7 @@ agent Dispatcher {
 
 router Desk {
     agents: [Billing, Technical]
-    select: (prompt) -&gt; {
+    on select(prompt) {
         var text = prompt.to_lower()
 
         if (["invoice", "refund", "charge"].any((w) -&gt; text.contains(w))) {
@@ -426,7 +426,7 @@ export workflow HandleTicket(ticket: Ticket): Resolution {
 
     step Draft timeout 5m {
         var ask = Reply(subject: ticket.subject, body: ticket.body)
-        self.reply = Desk.delegate(prompt: ask).trim()
+        self.reply = Desk.run(prompt: ask).trim()
 
         if (priority != Priority.Urgent) {
             goto Send
@@ -514,7 +514,7 @@ test handle_ticket {
         is_false(run.output.sent)
     }
 }</code></pre></figure>
-<h3>What to notice</h3><ul><li><code>Desk.select</code> runs only the rules, so the output can record how a ticket was routed. <code>Desk.delegate</code> runs the chosen agent, asking <code>Dispatcher</code> first when no rule matched. A rule returns <code>nameof(Billing)</code>, not a string, so lint catches a typo.</li><li>The typed signature <code>HandleTicket(ticket: Ticket): Resolution</code> becomes the tool's <code>inputSchema</code> and <code>outputSchema</code>, with <code>Priority</code> published as an <code>enum</code> list. <code>output:</code> keeps the drafts and the input out of the response.</li><li>The <code>///</code> line above the gate is what the person deciding reads; it comes back as <code>awaiting.description</code> next to the decision's JSON Schema.</li><li><code>decision?.edited_reply</code>: a decision that leaves out an optional field does not carry it at all, so it is read with <code>?.</code>. A plain <code>decision.edited_reply</code> raises <code>field "edited_reply" not found</code> at run time, and lint does not flag it.</li><li><code>Send</code> is a step with exactly one effect. A resume repeats as little as possible, and the comment says what a real sender needs to stay idempotent.</li></ul>
+<h3>What to notice</h3><ul><li><code>Desk.select</code> runs only the rules, so the output can record how a ticket was routed. <code>Desk.run</code> runs the chosen agent, asking <code>Dispatcher</code> first when no rule matched. A rule returns <code>nameof(Billing)</code>, not a string, so lint catches a typo.</li><li>The typed signature <code>HandleTicket(ticket: Ticket): Resolution</code> becomes the tool's <code>inputSchema</code> and <code>outputSchema</code>, with <code>Priority</code> published as an <code>enum</code> list. <code>output:</code> keeps the drafts and the input out of the response.</li><li>The <code>///</code> line above the gate is what the person deciding reads; it comes back as <code>awaiting.description</code> next to the decision's JSON Schema.</li><li><code>decision?.edited_reply</code>: a decision that leaves out an optional field does not carry it at all, so it is read with <code>?.</code>. A plain <code>decision.edited_reply</code> raises <code>field "edited_reply" not found</code> at run time, and lint does not flag it.</li><li><code>Send</code> is a step with exactly one effect. A resume repeats as little as possible, and the comment says what a real sender needs to stay idempotent.</li></ul>
 <h3>Run it</h3>
 <figure class="code term"><div class="code-head"><span class="tag">terminal</span><button class="copy" type="button">Copy</button></div><pre><code class="language-sh">$ SUPPORT_CMD=echo DISPATCH_CMD=echo mhl test desk.mh
 ✓ desk.mh :: handle_ticket — 13 passed, 0 failed, 0 incomplete

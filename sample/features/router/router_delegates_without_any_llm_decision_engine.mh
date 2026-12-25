@@ -7,7 +7,7 @@ agent Support { command: "echo" args: ["support-said:"] }
 // routing never has to declare a decider.
 router FrontdeskDeterministic {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt.contains("invoice")) { return nameof(Billing) }
         return nameof(Support)
     }

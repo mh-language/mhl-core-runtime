@@ -39,7 +39,7 @@ pipeline P {
 }
 `)
 	findings := lint.File(main)
-	if len(findings) == 0 || !strings.Contains(findings[0].Message, "must be an <Agent>.run(...) call") {
+	if len(findings) == 0 || !strings.Contains(findings[0].Message, "must be an <Agent>.run(...) or <Router>.run(...) call") {
 		t.Fatalf("expected an <Agent>.run finding, got %+v", findings)
 	}
 }

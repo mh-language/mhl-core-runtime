@@ -51,7 +51,7 @@ tool Keywords {
 router Frontdesk {
     agents: [Billing, Support, Sales]
 
-    select: (prompt) -> {
+    on select(prompt) {
         if (Keywords.is_billing(prompt)) {
             return nameof(Billing)        // nameof: lint catches a typo
         }
@@ -79,7 +79,7 @@ pipeline AnswerCustomer {
     step Route timeout 5m {
         // select() runs only the hook, never an agent: null means "the decider's".
         self.desk = Frontdesk.select(prompt: message) ?? "decider"
-        self.reply = Frontdesk.delegate(prompt: message)
+        self.reply = Frontdesk.run(prompt: message)
     }
 
     step Report {
@@ -90,16 +90,16 @@ pipeline AnswerCustomer {
 test frontdesk {
     describe a_keyword_skips_the_llm {
         are_equal(Frontdesk.select(prompt: "I was CHARGED twice"), "Billing")
-        are_equal(Frontdesk.delegate(prompt: "refund please"), "billing: refund please")
+        are_equal(Frontdesk.run(prompt: "refund please"), "billing: refund please")
     }
 
     describe sales_words_reach_sales {
-        are_equal(Frontdesk.delegate(prompt: "upgrade me"), "sales: upgrade me")
+        are_equal(Frontdesk.run(prompt: "upgrade me"), "sales: upgrade me")
     }
 
     describe an_unknown_message_reaches_the_decider {
         is_null(Frontdesk.select(prompt: "cannot log in"))
-        are_equal(Frontdesk.delegate(prompt: "cannot log in"), "support: cannot log in")
+        are_equal(Frontdesk.run(prompt: "cannot log in"), "support: cannot log in")
     }
 }
 

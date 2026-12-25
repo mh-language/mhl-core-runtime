@@ -40,7 +40,7 @@ func TestDefinitionFollowsNameofArgument(t *testing.T) {
 
 router Frontdesk {
     agents: [Billing]
-    select: (prompt) -> nameof(Bil§ling)
+    on select(prompt) { return nameof(Bil§ling) }
 }
 `)
 	locs := definitionAt("/proj/main.mh", src, pos, nil)

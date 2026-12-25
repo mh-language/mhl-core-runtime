@@ -816,7 +816,7 @@ router Frontdesk {
     agents: [Billing, Support]
 
     // Deterministic first: return a name, or null to ask the decider.
-    select: (prompt) -&gt; {
+    on select(prompt) {
         if (prompt.contains("invoice")) {
             return nameof(Billing)
         }
@@ -830,18 +830,18 @@ router Frontdesk {
 test frontdesk {
     describe keywords_skip_the_model {
         are_equal(Frontdesk.select(prompt: "my invoice"), "Billing")
-        are_equal(Frontdesk.delegate(prompt: "my invoice"), "billing: my invoice")
+        are_equal(Frontdesk.run(prompt: "my invoice"), "billing: my invoice")
     }
 
     describe the_rest_reaches_the_decider {
-        var reply = Frontdesk.delegate(prompt: "cannot log in")
+        var reply = Frontdesk.run(prompt: "cannot log in")
         are_equal(reply, "support: cannot log in")
     }
 }</code></pre></figure>
   <ul>
     <li><code>select</code> returns an agent name, or <code>null</code> to cascade to the <code>decider</code>, an agent that answers with a name. Return <code>nameof(Billing)</code> rather than <code>"Billing"</code> so lint catches typos.</li>
     <li>Each agent's <code>description</code> is what the decider reads. A router without a <code>decider</code> needs a <code>select</code> that always answers.</li>
-    <li><code>Frontdesk.select(prompt: …)</code> runs only the selection; <code>Frontdesk.delegate(prompt: …)</code> calls the chosen agent. A router call cannot be spawned.</li>
+    <li><code>Frontdesk.select(prompt: …)</code> runs only the selection; <code>Frontdesk.run(prompt: …)</code> calls the chosen agent. A router call can be spawned like an agent call.</li>
   </ul>
   <h3>Skills</h3>
 <figure class="code"><div class="code-head"><span class="file">reviewer.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl">skill CodeReview from "./skills/code-review/SKILL.md"

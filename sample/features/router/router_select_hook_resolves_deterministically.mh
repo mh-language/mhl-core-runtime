@@ -1,6 +1,6 @@
 import {Frontdesk} from "fixtures/router.mh"
 
-// select: (prompt) -> {...} runs before any LLM call; when it returns a
+// on select(prompt) {...} runs before any LLM call; when it returns a
 // name matching one of `agents: [...]`, delegate runs straight to that
 // agent -- Frontdesk's own command/args (used only for the LLM cascade) is
 // never invoked.

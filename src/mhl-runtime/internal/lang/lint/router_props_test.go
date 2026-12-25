@@ -21,11 +21,11 @@ agent Billing { command: "claude" }
 
 router Frontdesk {
     agents: [Billing]
-    description: "not a real router property"
+    temperature: 0.2
 }
 `)
-	if !hasMessage(lint.File(main), `unknown property "description"`) {
-		t.Fatalf("expected description to be flagged")
+	if !hasMessage(lint.File(main), `unknown property "temperature"`) {
+		t.Fatalf("expected temperature to be flagged")
 	}
 }
 
@@ -40,7 +40,7 @@ agent Decider { command: "claude" }
 
 router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> { return null }
+    on select(prompt) { return null }
     decider: Decider
 }
 `)

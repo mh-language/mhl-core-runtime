@@ -73,7 +73,7 @@ agent Support { command: "echo" }
 
 router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt.contains("invoice")) { return nameof(Biling) }
         return nameof(Support)
     }
@@ -95,7 +95,7 @@ agent Support { command: "echo" }
 
 router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt.contains("invoice")) { return nameof(Billing) }
         return nameof(Support)
     }
@@ -115,7 +115,7 @@ agent Billing { command: "echo" }
 
 router Frontdesk {
     agents: [Billing]
-    select: (prompt) -> nameof(Biling)
+    on select(prompt) { return nameof(Biling) }
 }
 `)
 	if !hasMessage(lint.File(main), `nameof: "Biling" is not a declared name`) {
@@ -134,7 +134,7 @@ agent Billing { command: "echo" }
 
 router Frontdesk {
     agents: [Billing]
-    select: (prompt) -> {
+    on select(prompt) {
         Ghost.run(prompt: "hi")
         return nameof(Billing)
     }

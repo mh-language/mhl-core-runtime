@@ -1,0 +1,63 @@
+// An entry of `agents:` may be another router: it is chosen like an agent,
+// then decides among its own on the same prompt. A router may also be an
+// agent's fallback: the leg is the agent it picks for the failed call.
+
+agent Billing {
+    command: "echo"
+    args: ["billing:", "${prompt}"]
+}
+
+agent Refunds {
+    command: "echo"
+    args: ["refunds:", "${prompt}"]
+}
+
+agent Support {
+    command: "echo"
+    args: ["support:", "${prompt}"]
+}
+
+router Money {
+    description: "Invoices, charges and refunds"
+    agents: [Billing, Refunds]
+
+    on select(prompt) {
+        if (prompt.contains("refund")) return nameof(Refunds)
+        return nameof(Billing)
+    }
+}
+
+router Frontdesk {
+    agents: [Money, Support]
+
+    on select(prompt) {
+        if (prompt.contains("login")) return nameof(Support)
+        return nameof(Money)
+    }
+}
+
+// Always fails, so every call is answered by its fallback.
+agent Flaky {
+    command: "sh"
+    args: ["-c", "exit 1"]
+    fallback: [Frontdesk]
+}
+
+test router_lists_a_router {
+    describe each_router_decides_in_turn {
+        are_equal(Frontdesk.run(prompt: "refund my order"), "refunds: refund my order")
+        are_equal(Frontdesk.run(prompt: "wrong invoice"), "billing: wrong invoice")
+        are_equal(Frontdesk.run(prompt: "login fails"), "support: login fails")
+    }
+
+    describe decide_names_the_first_choice {
+        var d = Frontdesk.decide(prompt: "refund my order")
+
+        are_equal(d.agent, "Money")
+        are_equal(d.by, "select")
+    }
+
+    describe a_router_is_a_fallback {
+        are_equal(Flaky.run(prompt: "refund please"), "refunds: refund please")
+    }
+}

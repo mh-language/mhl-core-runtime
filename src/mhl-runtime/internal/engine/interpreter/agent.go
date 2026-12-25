@@ -144,7 +144,52 @@ func resolveSkillObjects(prog *ast.Program, agent *ast.Agent, agentName string, 
 // happens to already exist in the calling step. A declared `after` hook
 // runs once, against whichever leg (primary or fallback) produced the
 // final response, immediately before this returns — not once per attempt.
-func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, depth int) (response string, err error) {
+func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, depth int) (string, error) {
+	return runAgentArgs(ctx, agentName, agent, runCallArgs(ctx, agentName, agent, call, depth), depth)
+}
+
+// agentCallArgs is what one call supplies to an agent, each read when
+// runAgentArgs reaches it — in the order a `.run(...)` call's arguments have
+// always been evaluated. A nil func is an argument the call does not carry.
+// `.run(...)` fills it from the call (runCallArgs); a router's decider is called
+// with a prompt and a schema it built itself (routerDecide).
+type agentCallArgs struct {
+	// inputs checks the call's argument names and evaluates the ones that
+	// fill an input, in the caller's scope.
+	inputs func() (map[string]any, error)
+	// prompt and schema are resolved in the caller's scope plus the fields
+	// the agent's `before` hook returned.
+	prompt func(promptCtx *evalCtx) (string, bool, error)
+	schema func(promptCtx *evalCtx) (string, error)
+	// skills is the names `skills:` selects, and whether it was given.
+	skills  func() ([]string, bool, error)
+	timeout func() (time.Duration, error)
+}
+
+// runCallArgs reads agentCallArgs from a `.run(...)` call.
+func runCallArgs(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, depth int) agentCallArgs {
+	return agentCallArgs{
+		inputs: func() (map[string]any, error) {
+			if err := checkRunArgs(agentName, agent, call); err != nil {
+				return nil, err
+			}
+			return callInputArgs(ctx, agentName, call, depth)
+		},
+		prompt: func(promptCtx *evalCtx) (string, bool, error) {
+			return resolvePromptArgument(promptCtx, call, depth)
+		},
+		schema: func(promptCtx *evalCtx) (string, error) {
+			text, _, err := resolveAgentStringArg(promptCtx, call, "schema", depth)
+			return text, err
+		},
+		skills:  func() ([]string, bool, error) { return resolveCallSkillsArg(call) },
+		timeout: func() (time.Duration, error) { return resolveCallTimeoutArg(ctx, agentName, call, depth) },
+	}
+}
+
+// runAgentArgs is one whole call of agent — hooks, guard, retries, cache and
+// fallbacks — with the arguments args supplies.
+func runAgentArgs(ctx *evalCtx, agentName string, agent *ast.Agent, args agentCallArgs, depth int) (response string, err error) {
 	// One span per .run() call: its hooks, every attempt of every leg and
 	// whatever those evaluate are its children.
 	engine, _ := agentEngine(agent)
@@ -158,16 +203,15 @@ func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, 
 	defer enterSpan(ctx, spanCtx)()
 	defer func() { telemetry.End(span, err) }()
 
-	if err := checkRunArgs(agentName, agent, call); err != nil {
-		return "", err
-	}
 	// Input arguments are evaluated once, in the caller's scope; agentCtx is
 	// that scope plus the agent's own inputs, which every expression the
 	// agent declares (args, cwd, stdin, log, timeout, its hooks) reads.
 	// prompt:/schema: are the caller's expressions and never see them.
-	passed, err := callInputArgs(ctx, agentName, call, depth)
-	if err != nil {
-		return "", err
+	var passed map[string]any
+	if args.inputs != nil {
+		if passed, err = args.inputs(); err != nil {
+			return "", err
+		}
 	}
 	agentCtx, err := bindAgentInputs(ctx, agentName, agent, passed, depth)
 	if err != nil {
@@ -179,16 +223,18 @@ func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, 
 	}
 	promptCtx := withBindings(ctx, beforeResult)
 
-	promptText, ok, err := resolvePromptArgument(promptCtx, call, depth)
+	promptText, ok, err := args.prompt(promptCtx)
 	if err != nil {
 		return "", fmt.Errorf("%s.run: %w", agentName, err)
 	}
 	if !ok || promptText == "" {
 		return "", fmt.Errorf("%s.run requires a non-empty prompt", agentName)
 	}
-	schemaText, _, err := resolveAgentStringArg(promptCtx, call, "schema", depth)
-	if err != nil {
-		return "", fmt.Errorf("%s.run: %w", agentName, err)
+	var schemaText string
+	if args.schema != nil {
+		if schemaText, err = args.schema(promptCtx); err != nil {
+			return "", fmt.Errorf("%s.run: %w", agentName, err)
+		}
 	}
 
 	// Skills are composed once, here — before the primary attempt and
@@ -196,13 +242,19 @@ func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, 
 	// a fallback agent) receives the exact same already-composed
 	// promptText, the same way schemaText already is threaded to all of
 	// them. A call that selects no skills never invokes system_prompt at
-	// all: promptText stays exactly what resolvePromptArgument produced,
+	// all: promptText stays exactly what the prompt argument produced,
 	// so the request sent is identical to today's for any agent this
 	// feature doesn't touch.
-	selectedSkillNames, hasSkills, err := resolveCallSkillsArg(call)
-	if err != nil {
-		return "", fmt.Errorf("%s.run: %w", agentName, err)
+	var selectedSkillNames []string
+	var hasSkills bool
+	if args.skills != nil {
+		if selectedSkillNames, hasSkills, err = args.skills(); err != nil {
+			return "", fmt.Errorf("%s.run: %w", agentName, err)
+		}
 	}
+	// The prompt a router fallback decides on is the call's, not the one
+	// this agent's skills composed.
+	callPrompt := promptText
 	var skillObjs []any
 	if hasSkills && len(selectedSkillNames) > 0 {
 		skillObjs, err = resolveSkillObjects(ctx.prog, agent, agentName, selectedSkillNames)
@@ -215,9 +267,11 @@ func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, 
 		}
 	}
 
-	callTimeout, err := resolveCallTimeoutArg(ctx, agentName, call, depth)
-	if err != nil {
-		return "", err
+	var callTimeout time.Duration
+	if args.timeout != nil {
+		if callTimeout, err = args.timeout(); err != nil {
+			return "", err
+		}
 	}
 	opts := agentCallOptions{timeout: callTimeout}
 
@@ -251,8 +305,19 @@ func runAgent(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, 
 	if fbErr != nil {
 		return "", fbErr
 	}
-	for i, fb := range fallbacks {
-		fbName := fb.Name
+	for i, leg := range fallbacks {
+		fb, fbName := leg.agent, leg.name
+		if leg.router != nil {
+			// A router in `fallback:` decides, for this call, which of its
+			// agents is the leg. One that cannot decide is a leg that
+			// failed: the next fallback is tried.
+			chosen, routeErr := routerLeafAgent(ctx, leg.name, leg.router, callPrompt, routeCallOf(passed, schemaText, selectedSkillNames), depth)
+			if routeErr != nil {
+				err = routeErr
+				continue
+			}
+			fb, fbName = chosen, chosen.Name
+		}
 		if fbName == "" {
 			fbName = fmt.Sprintf("%s.fallback[%d]", agentName, i)
 		}
@@ -1030,22 +1095,38 @@ func agentLimiter(ctx *evalCtx, agentName string, agent *ast.Agent, depth int) (
 // another agent already declared in the program (e.g. `fallback:
 // [ClaudeCLI]`), resolved the same way a top-level `ClaudeCLI.run(...)`
 // statement resolves its receiver.
-func agentFallback(prog *ast.Program, agent *ast.Agent) ([]*ast.Agent, error) {
+//
+// A name may also be a declared router: that leg is whichever of the
+// router's agents it picks for the call (routerLeafAgent).
+func agentFallback(prog *ast.Program, agent *ast.Agent) ([]fallbackLeg, error) {
 	refs, err := ast.AgentFallbackRefs(agent)
 	if err != nil || refs == nil {
 		return nil, err
 	}
-	fallbacks := make([]*ast.Agent, 0, len(refs))
+	fallbacks := make([]fallbackLeg, 0, len(refs))
 	for _, ref := range refs {
 		if ref.Inline != nil {
-			fallbacks = append(fallbacks, ref.Inline)
+			fallbacks = append(fallbacks, fallbackLeg{agent: ref.Inline, name: ref.Inline.Name})
 			continue
 		}
-		fb, found := findAgent(prog, ref.Name)
-		if !found {
-			return nil, fmt.Errorf("agent %q fallback: agent %q is not declared", agent.Name, ref.Name)
+		if fb, found := findAgent(prog, ref.Name); found {
+			fallbacks = append(fallbacks, fallbackLeg{agent: fb, name: fb.Name})
+			continue
 		}
-		fallbacks = append(fallbacks, fb)
+		if router, found := findRouter(prog, ref.Name); found {
+			fallbacks = append(fallbacks, fallbackLeg{router: router, name: ref.Name})
+			continue
+		}
+		return nil, fmt.Errorf("agent %q fallback: agent %q is not declared", agent.Name, ref.Name)
 	}
 	return fallbacks, nil
+}
+
+// fallbackLeg is one entry of an agent's `fallback:`: an agent, or a router
+// that picks one per call. name is the declared name ("" for an inline
+// agent).
+type fallbackLeg struct {
+	agent  *ast.Agent
+	router *ast.Router
+	name   string
 }

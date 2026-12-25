@@ -60,7 +60,7 @@ export agent BrokenDecider { command: "this-command-does-not-exist-and-must-neve
 
 export router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt == "invoice question") { return "Billing" }
         return null
     }
@@ -78,7 +78,7 @@ export router Frontdesk {
 	ctx := &evalCtx{prog: prog, env: Env{}, out: io.Discard}
 	call := parseDelegateCall(t, `Frontdesk.delegate(prompt: "invoice question")`)
 
-	got, err := runRouterDelegate(ctx, "Frontdesk", router, call, 0)
+	got, err := runRouterDelegate(ctx, "Frontdesk", "delegate", router, call, 0)
 	if err != nil {
 		t.Fatalf("runRouterDelegate: %v", err)
 	}
@@ -99,7 +99,7 @@ export agent Decider { command: "sh" args: ["-c", "printf 'Support'"] }
 
 export router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> null
+    on select(prompt) { return null }
     decider: Decider
 }
 `
@@ -114,7 +114,7 @@ export router Frontdesk {
 	ctx := &evalCtx{prog: prog, env: Env{}, out: io.Discard}
 	call := parseDelegateCall(t, `Frontdesk.delegate(prompt: "my account is locked")`)
 
-	got, err := runRouterDelegate(ctx, "Frontdesk", router, call, 0)
+	got, err := runRouterDelegate(ctx, "Frontdesk", "delegate", router, call, 0)
 	if err != nil {
 		t.Fatalf("runRouterDelegate: %v", err)
 	}
@@ -147,7 +147,7 @@ export router Frontdesk {
 	ctx := &evalCtx{prog: prog, env: Env{}, out: io.Discard}
 	call := parseDelegateCall(t, `Frontdesk.delegate(prompt: "anything")`)
 
-	got, err := runRouterDelegate(ctx, "Frontdesk", router, call, 0)
+	got, err := runRouterDelegate(ctx, "Frontdesk", "delegate", router, call, 0)
 	if err != nil {
 		t.Fatalf("runRouterDelegate: %v", err)
 	}
@@ -176,7 +176,7 @@ export router Frontdesk {
 	ctx := &evalCtx{prog: prog, env: Env{}, out: io.Discard}
 	call := parseDelegateCall(t, `Frontdesk.delegate(prompt: "anything")`)
 
-	_, err = runRouterDelegate(ctx, "Frontdesk", router, call, 0)
+	_, err = runRouterDelegate(ctx, "Frontdesk", "delegate", router, call, 0)
 	if err == nil {
 		t.Fatal("expected an error for a router referencing an undeclared agent")
 	}
@@ -193,7 +193,7 @@ export agent Support { command: "echo" args: ["support-said:"] }
 
 export router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt.contains("invoice")) { return "Billing" }
         return "Support"
     }
@@ -210,7 +210,7 @@ export router Frontdesk {
 	ctx := &evalCtx{prog: prog, env: Env{}, out: io.Discard}
 	call := parseDelegateCall(t, `Frontdesk.delegate(prompt: "my account is locked")`)
 
-	got, err := runRouterDelegate(ctx, "Frontdesk", router, call, 0)
+	got, err := runRouterDelegate(ctx, "Frontdesk", "delegate", router, call, 0)
 	if err != nil {
 		t.Fatalf("runRouterDelegate: %v", err)
 	}
@@ -230,7 +230,7 @@ export agent Billing { command: "echo" args: ["billing-said:"] }
 
 export router Frontdesk {
     agents: [Billing]
-    select: (prompt) -> null
+    on select(prompt) { return null }
 }
 `
 	prog, err := parser.Parse(src)
@@ -244,7 +244,7 @@ export router Frontdesk {
 	ctx := &evalCtx{prog: prog, env: Env{}, out: io.Discard}
 	call := parseDelegateCall(t, `Frontdesk.delegate(prompt: "anything")`)
 
-	_, err = runRouterDelegate(ctx, "Frontdesk", router, call, 0)
+	_, err = runRouterDelegate(ctx, "Frontdesk", "delegate", router, call, 0)
 	if err == nil {
 		t.Fatal("expected an error when select misses and no decider is configured")
 	}
@@ -275,7 +275,7 @@ export router Frontdesk {
 	ctx := &evalCtx{prog: prog, env: Env{}, out: io.Discard}
 	call := parseDelegateCall(t, `Frontdesk.delegate(prompt: "anything")`)
 
-	_, err = runRouterDelegate(ctx, "Frontdesk", router, call, 0)
+	_, err = runRouterDelegate(ctx, "Frontdesk", "delegate", router, call, 0)
 	if err == nil {
 		t.Fatal("expected an error when neither select nor a decider is configured")
 	}
@@ -298,7 +298,7 @@ export agent BrokenDecider { command: "this-command-does-not-exist-and-must-neve
 
 export router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> "Biling"
+    on select(prompt) { return "Biling" }
     decider: BrokenDecider
 }
 `
@@ -313,7 +313,7 @@ export router Frontdesk {
 	ctx := &evalCtx{prog: prog, env: Env{}, out: io.Discard}
 	call := parseDelegateCall(t, `Frontdesk.delegate(prompt: "anything")`)
 
-	_, err = runRouterDelegate(ctx, "Frontdesk", router, call, 0)
+	_, err = runRouterDelegate(ctx, "Frontdesk", "delegate", router, call, 0)
 	if err == nil {
 		t.Fatal("expected an error for a select return that names no declared agent")
 	}
@@ -332,7 +332,7 @@ export agent Billing { command: "echo" args: ["billing-said:"] }
 
 export router Frontdesk {
     agents: [Billing]
-    select: (prompt) -> "Biling"
+    on select(prompt) { return "Biling" }
 }
 `
 	prog, err := parser.Parse(src)
@@ -346,7 +346,7 @@ export router Frontdesk {
 	ctx := &evalCtx{prog: prog, env: Env{}, out: io.Discard}
 	call := parseDelegateCall(t, `Frontdesk.delegate(prompt: "anything")`)
 
-	_, err = runRouterDelegate(ctx, "Frontdesk", router, call, 0)
+	_, err = runRouterDelegate(ctx, "Frontdesk", "delegate", router, call, 0)
 	if err == nil {
 		t.Fatal("expected an error for a select return that names no declared agent")
 	}
@@ -379,7 +379,7 @@ agent Support { command: "echo" }
 		t.Fatal("agent Support not found")
 	}
 
-	got := routerDecisionPrompt([]*ast.Agent{billing, support}, "my invoice is wrong")
+	got := routerDecisionPrompt([]routeTarget{{name: "Billing", agent: billing}, {name: "Support", agent: support}}, "my invoice is wrong")
 	if !strings.Contains(got, "- Billing: Handles invoices and refunds\n") {
 		t.Fatalf("expected Billing's description in the prompt, got: %s", got)
 	}
@@ -412,7 +412,7 @@ export router Frontdesk {
 	ctx := &evalCtx{prog: prog, env: Env{}, out: io.Discard}
 	call := parseDelegateCall(t, `Frontdesk.delegate(prompt: "anything")`)
 
-	_, err = runRouterDelegate(ctx, "Frontdesk", router, call, 0)
+	_, err = runRouterDelegate(ctx, "Frontdesk", "delegate", router, call, 0)
 	if err == nil {
 		t.Fatal("expected an error when the decision call matches no declared agent")
 	}
@@ -432,7 +432,7 @@ export agent Support { command: "echo" }
 
 export router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt == "invoice question") { return "Billing" }
         return null
     }
@@ -467,7 +467,7 @@ export agent Billing { command: "echo" }
 
 export router Frontdesk {
     agents: [Billing]
-    select: (prompt) -> null
+    on select(prompt) { return null }
 }
 `
 	prog, err := parser.Parse(src)
@@ -532,7 +532,7 @@ export agent Billing { command: "echo" }
 
 export router Frontdesk {
     agents: [Billing]
-    select: (prompt) -> "Biling"
+    on select(prompt) { return "Biling" }
 }
 `
 	prog, err := parser.Parse(src)

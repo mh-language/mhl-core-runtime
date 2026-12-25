@@ -10,6 +10,56 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **A router is called like an agent.** `Frontdesk.run(prompt: ...)` picks one of the router's
+  agents and runs it with the call's arguments: `prompt`, `schema`, `skills`, `timeout` and the
+  inputs all its agents declare. `.delegate(...)` stays as the older name of the same call.
+- **`spawn` accepts a router.** `spawn replies = Frontdesk.run(prompt: m) for m in messages` routes
+  each call of the fan-out on its own. It used to be refused.
+- **A router's select hook is written `on select(prompt) { ... }`,** like a workflow's hooks. It
+  may take a second parameter, `on select(prompt, call) { ... }`, holding the rest of the call:
+  `call.inputs` (each input the router's agents declare: the value passed, or `null`),
+  `call.schema` and `call.skills`. A router can now decide on an input, not only on the prompt's
+  text. `Router.select(...)` takes the same arguments as `run`.
+
+- **`Router.decide(prompt: ...)`** makes a router's whole decision without running the agent and
+  returns `{agent, by}`: the agent chosen and who chose it, `"select"` or `"decider"`.
+  `Router.select(...)` could not say what the decider would pick.
+- **A router's decisions are visible.** `mhl run --format jsonl` writes a `router` event per
+  decision (`step`, `router`, `agent`, `by`, `ms`), `mhl cron logs` shows it, and a trace has an
+  `mhl.router` span (`mhl.router.agent`, `mhl.router.by`) that is the parent of the chosen agent's
+  call. Neither holds the prompt.
+
+- **A router can list routers.** An entry of `agents:` may be another router: it is chosen like
+  an agent, then decides among its own agents on the same prompt and call. A router takes an
+  optional `description`, which the outer decider reads. Routers that lead back to each other are
+  a `mhl lint` error, and fail the call at run time.
+- **A router can be a fallback.** `fallback: [Backup]` with `Backup` a router runs, as that leg,
+  the agent the router picks for the failed call's prompt and inputs.
+
+### Deprecated
+
+- A router's `select: (prompt) -> { ... }` property. It still runs; `mhl lint` warns and names the
+  `on select(prompt) { ... }` spelling.
+
+### Fixed
+
+- A `tool` method named `select` or `delegate` could not be called: `Tool.select(...)` was taken
+  for a router call, so `mhl lint` reported "router not found" and the run "undefined variable".
+  Those names (and `decide`) are a router's only on a declared router.
+
+### Changed
+
+- **A router's decider is called like any agent.** The decision call now goes through the
+  decider's `before`/`after` hooks, its `guard` and its `fallback`, and has its own `mhl.agent`
+  span; before, only its engine, `retry` and `cache` applied and the rest was skipped silently. A
+  decider that declares one of them behaves differently: an `after` hook that returns a string
+  replaces the decision text, an output guard can refuse it, a failing decider tries its
+  fallbacks. A decider that declares a required `input` now fails the call (nothing fills it).
+- The error for a `spawn` whose right-hand side is neither call now reads "must be an
+  `<Agent>.run(...)` or `<Router>.run(...)` call".
+
 ## 3.13.0 — 2026-12-25
 
 ### Added

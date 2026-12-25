@@ -22,7 +22,7 @@ export agent Decider {
 // Decider agent.
 export router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt.contains("invoice")) return nameof(Billing)
         return null
     }

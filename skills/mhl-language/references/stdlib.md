@@ -137,7 +137,7 @@ Returns `{status, body, headers, ok, json}`. A non-2xx status is a **value** (ch
 | Receiver | Methods |
 |---|---|
 | `agent` | `run(prompt, schema?, skills?)` |
-| `router` | `delegate(prompt, schema?)`, `select(prompt)` |
+| `router` | `run(prompt, schema?, skills?, timeout?, ...inputs)` (older name: `delegate`), `decide(prompt, ...)` → `{agent, by}`, `select(prompt, ...)` |
 | `memory` | `set(key, value)`, `set(object)`, `get(key, default?)`, `remove(key)`, `append(value)`, by store type |
 | `mem` variable | `reset()` |
 | `extension mcp` (package `mhl.mcp`) | `call(tool, args)`, `list_tools()`, `discover()` |

@@ -171,7 +171,10 @@ func (r *spawnRegistry) register(h *spawnHandle) {
 // goroutine gets a cancellable context so `wait` timeout / fail-fast can
 // abort the subprocess. local is the statement's own `concurrency N`
 // semaphore, nil when it has none.
-func (r *spawnRegistry) spawn(ctx *evalCtx, agentName string, agent *ast.Agent, call *ast.Call, depth int, local chan struct{}) *spawnHandle {
+//
+// run is the call itself, given the goroutine's own context: an agent's
+// `.run(...)`, or a router's, which picks its agent there too (spawnTarget).
+func (r *spawnRegistry) spawn(ctx *evalCtx, agentName string, run func(*evalCtx) (string, error), local chan struct{}) *spawnHandle {
 	snapshot := deepCopyEnv(ctx.env)
 	for k, v := range ctx.pipelineEnv {
 		if _, shadowed := snapshot[k]; !shadowed {
@@ -220,7 +223,7 @@ func (r *spawnRegistry) spawn(ctx *evalCtx, agentName string, agent *ast.Agent, 
 			return
 		}
 
-		resp, err := runAgent(&hctx, agentName, agent, call, depth)
+		resp, err := run(&hctx)
 		h.finish(resp, err)
 	}()
 
@@ -267,9 +270,9 @@ func execSpawn(ctx *evalCtx, stmt *ast.SpawnStmt) error {
 	if ctx.inSpawn {
 		return fmt.Errorf("spawn %q: a spawned agent cannot spawn again", stmt.Name)
 	}
-	name, agent, call, ok := agentRunTarget(ctx, stmt.Call)
+	name, run, ok := spawnTarget(ctx, stmt.Call)
 	if !ok {
-		return fmt.Errorf("spawn %q: right-hand side must be an <Agent>.run(...) call", stmt.Name)
+		return fmt.Errorf("spawn %q: right-hand side must be an <Agent>.run(...) or <Router>.run(...) call", stmt.Name)
 	}
 
 	var local chan struct{}
@@ -284,7 +287,7 @@ func execSpawn(ctx *evalCtx, stmt *ast.SpawnStmt) error {
 	}
 
 	if stmt.Iterable == nil {
-		ctx.env[stmt.Name] = ctx.spawns.spawn(ctx, name, agent, call, 0, local)
+		ctx.env[stmt.Name] = ctx.spawns.spawn(ctx, name, run, local)
 		return nil
 	}
 
@@ -304,7 +307,7 @@ func execSpawn(ctx *evalCtx, stmt *ast.SpawnStmt) error {
 	handles := make([]any, len(items))
 	for i, it := range items {
 		ctx.env[stmt.EachVar] = it
-		handles[i] = ctx.spawns.spawn(ctx, name, agent, call, 0, local)
+		handles[i] = ctx.spawns.spawn(ctx, name, run, local)
 	}
 	if had {
 		ctx.env[stmt.EachVar] = prev
@@ -315,21 +318,31 @@ func execSpawn(ctx *evalCtx, stmt *ast.SpawnStmt) error {
 	return nil
 }
 
-// agentRunTarget matches a bare `<Agent>.run(<call>)` expression — the only
-// shape `spawn`'s right-hand side accepts — and resolves the agent.
-func agentRunTarget(ctx *evalCtx, e *ast.Expr) (string, *ast.Agent, *ast.Call, bool) {
+// spawnTarget matches the only shapes `spawn`'s right-hand side accepts — a
+// bare `<Agent>.run(<call>)`, or `<Router>.run(<call>)` / the older
+// `<Router>.delegate(<call>)` — and returns the name the handle reports and
+// the call to make on the spawned goroutine. A router decides there, per
+// call, so a fan-out routes each element on its own.
+func spawnTarget(ctx *evalCtx, e *ast.Expr) (string, func(*evalCtx) (string, error), bool) {
 	pf := ast.BarePostfix(e)
 	if pf == nil || pf.Primary == nil || pf.Primary.Ident == "" {
-		return "", nil, nil, false
+		return "", nil, false
 	}
-	if len(pf.Ops) != 2 || pf.Ops[0].Member != "run" || pf.Ops[1].Call == nil {
-		return "", nil, nil, false
+	if len(pf.Ops) != 2 || pf.Ops[1].Call == nil {
+		return "", nil, false
 	}
-	agent, ok := findAgent(ctx.prog, pf.Primary.Ident)
-	if !ok {
-		return "", nil, nil, false
+	name, member, call := pf.Primary.Ident, pf.Ops[0].Member, pf.Ops[1].Call
+	if member == "run" {
+		if agent, ok := findAgent(ctx.prog, name); ok {
+			return name, func(c *evalCtx) (string, error) { return runAgent(c, name, agent, call, 0) }, true
+		}
 	}
-	return pf.Primary.Ident, agent, pf.Ops[1].Call, true
+	if member == "run" || member == "delegate" {
+		if router, ok := findRouter(ctx.prog, name); ok {
+			return name, func(c *evalCtx) (string, error) { return runRouterDelegate(c, name, member, router, call, 0) }, true
+		}
+	}
+	return "", nil, false
 }
 
 // execWait runs a `wait ...` statement: it resolves the named handles, reads

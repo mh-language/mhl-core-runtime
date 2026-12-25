@@ -9,7 +9,7 @@ agent Support { command: "claude" }
 
 router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt == "invoice") { return "Billing" }
         return null
     }

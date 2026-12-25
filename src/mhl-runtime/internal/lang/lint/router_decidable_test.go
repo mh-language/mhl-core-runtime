@@ -35,7 +35,7 @@ agent Billing { command: "claude" }
 
 router Frontdesk {
     agents: [Billing]
-    select: (prompt) -> "Billing"
+    on select(prompt) { return "Billing" }
 }
 `)
 	if hasMessage(lint.File(main), "declares neither select nor a decider") {

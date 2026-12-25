@@ -65,7 +65,7 @@ func TestSignatureCatalogueMatchesSymbolTables(t *testing.T) {
 	checkExact(t, "agentMethodSigs", []string{"run"}, agentMethodSigs)
 
 	// router
-	checkExact(t, "routerMethodSigs", []string{"delegate"}, routerMethodSigs)
+	checkExact(t, "routerMethodSigs", []string{"run", "delegate", "decide", "select"}, routerMethodSigs)
 
 	// pipeline/workflow (test-only .run())
 	checkExact(t, "pipelineMethodSigs", []string{"run"}, pipelineMethodSigs)

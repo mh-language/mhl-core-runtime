@@ -331,7 +331,7 @@ test fan_out {
 }
 ```
 
-- `spawn` accepts only `<Agent>.run(...)`, not a router or a tool.
+- `spawn` accepts only `<Agent>.run(...)` or `<Router>.run(...)`, not a tool.
 - `concurrency N` goes between the handle name and `=`, and only limits a fan-out (`for ...`).
   N is a positive integer literal. A spawn without it shares a run-wide limit of 4. Do not
   write `spawn: { max_concurrency: N }` in a pipeline body: it is deprecated (a lint warning).

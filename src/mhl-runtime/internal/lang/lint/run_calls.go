@@ -85,6 +85,11 @@ func (w *runCallWalker) postfix(p *ast.Postfix, pos lexer.Position) {
 	case "run":
 		agent, ok := findAgent(w.prog, name)
 		if !ok {
+			// A router's run accepts what delegate does.
+			if router, isRouter := findRouter(w.prog, name); isRouter {
+				problems = runArgProblems(p.Primary.Ident+".run", call, w.aliases, routerAgentDecls(w.prog, router)...)
+				break
+			}
 			return // "agent not found" is checkAgentCall's / the undefined-name check's
 		}
 		problems = runArgProblems(p.Primary.Ident+".run", call, w.aliases, agent)

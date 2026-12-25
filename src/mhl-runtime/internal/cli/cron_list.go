@@ -314,6 +314,8 @@ func renderCronRun(out io.Writer, path string, job *cron.Job) error {
 			if ok, _ := ev["ok"].(bool); !ok {
 				fmt.Fprintf(out, "guard %s.%s %s refused: %s\n", str("agent"), str("phase"), str("check"), str("reason"))
 			}
+		case "router":
+			fmt.Fprintf(out, "router %s: %s (by %s)\n", str("router"), str("agent"), str("by"))
 		case "cron_skip":
 			fmt.Fprintf(out, "%s: %s\n", str("status"), str("reason"))
 		case "result":

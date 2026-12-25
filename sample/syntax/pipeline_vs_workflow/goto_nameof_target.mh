@@ -7,7 +7,7 @@
 // GotoStmt and are checked identically by `mhl lint`'s goto rules (only
 // legal in a `workflow`; the target must name a step of that `workflow`).
 // The point of the wrapped spelling is purely readability at the call
-// site — it reads the same way a router's `select: () -> nameof(Billing)`
+// site — it reads the same way a router's `on select(prompt) { return nameof(Billing) }`
 // already does.
 
 workflow ReviewLoop {

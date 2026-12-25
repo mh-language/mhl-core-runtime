@@ -185,7 +185,7 @@ func AgentValue(e *Expr) (*Agent, bool) {
 
 // LambdaValue reads e as a bare inline lambda literal (`(params) -> ...`) —
 // used by static checks that need to look inside a hook body (e.g. a
-// router's `select: (prompt) -> {...}`) without going through full
+// router's `on select(prompt) {...}`) without going through full
 // expression evaluation. It returns ok=false for anything else, including a
 // variable that merely holds a lambda at runtime — the same graceful
 // degradation every other Bare*/*Value reader in this file already has.

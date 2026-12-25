@@ -164,8 +164,8 @@ type undefWalker struct {
 	free func(name string)
 }
 
-// isAgentDispatch reports whether p is `Agent.run(...)` or
-// `Router.delegate(...)` on a declared agent/router.
+// isAgentDispatch reports whether p is `Agent.run(...)`, `Router.run(...)`
+// or `Router.delegate(...)` on a declared agent/router.
 func (u *undefWalker) isAgentDispatch(p *ast.Postfix) bool {
 	if p.Primary.Ident == "" || len(p.Ops) < 2 || p.Ops[1].Call == nil {
 		return false
@@ -173,7 +173,10 @@ func (u *undefWalker) isAgentDispatch(p *ast.Postfix) bool {
 	name := resolveName(u.prog, p.Primary.Ident)
 	switch p.Ops[0].Member {
 	case "run":
-		_, ok := findAgent(u.prog, name)
+		if _, ok := findAgent(u.prog, name); ok {
+			return true
+		}
+		_, ok := findRouter(u.prog, name)
 		return ok
 	case "delegate":
 		_, ok := findRouter(u.prog, name)

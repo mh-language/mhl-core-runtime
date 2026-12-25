@@ -24,7 +24,7 @@ agent BrokenDecider { command: "this-command-does-not-exist-and-must-never-run" 
 
 router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt == "invoice question") { return "Billing" }
         return null
     }
@@ -99,7 +99,7 @@ agent Support { command: "echo" args: ["support-said:"] }
 
 router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> "Biling"
+    on select(prompt) { return "Biling" }
 }
 
 pipeline P {
@@ -136,7 +136,7 @@ agent Support { command: "echo" args: ["support-said:"] trace: true }
 
 router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt.contains("invoice")) { return nameof(Billing) }
         return nameof(Support)
     }
@@ -177,7 +177,7 @@ agent Billing { command: "echo" }
 
 router Frontdesk {
     agents: [Billing]
-    select: (prompt) -> nameof(Biling)
+    on select(prompt) { return nameof(Biling) }
 }
 `
 	if err := os.WriteFile(main, []byte(src), 0o644); err != nil {
@@ -208,7 +208,7 @@ agent Support { command: "echo" args: ["support-said:"] trace: true }
 
 router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt.contains("invoice")) { return "Billing" }
         return "Support"
     }
@@ -287,7 +287,7 @@ agent Support { command: "echo" }
 
 router Frontdesk {
     agents: [Billing, Support]
-    select: (prompt) -> {
+    on select(prompt) {
         if (prompt == "invoice question") { return "Billing" }
         return null
     }
