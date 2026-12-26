@@ -19,9 +19,9 @@ use crate::sidecar;
 
 #[derive(Default)]
 pub struct Runs {
-    next: AtomicU64,
+    pub(crate) next: AtomicU64,
     /// run id -> OS process id of its `mhl run`
-    pids: Arc<Mutex<HashMap<u64, u32>>>,
+    pub(crate) pids: Arc<Mutex<HashMap<u64, u32>>>,
 }
 
 #[derive(Deserialize)]

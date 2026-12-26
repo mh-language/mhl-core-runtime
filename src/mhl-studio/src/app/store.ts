@@ -5,8 +5,11 @@ import { isEnvName } from "../sync/templates";
 
 export type View = "split" | "design" | "code";
 
-/** The main area: the workflow editor, or the MCP test bench (src/mcp). */
-export type Mode = "editor" | "mcp";
+/**
+ * The main area: the conversation with the agent beside a preview of what it
+ * writes (src/chat), the workflow designer, or the MCP test bench (src/mcp).
+ */
+export type Mode = "chat" | "editor" | "mcp";
 
 /** The color theme the user picked (app/theme.ts): follow the OS, or force one. */
 export type ThemePref = "system" | "light" | "dark";
@@ -149,7 +152,7 @@ export const useStore = create<State>(() => ({
   importFocus: null,
   tool: null,
   view: "split",
-  mode: "editor",
+  mode: "chat",
   toast: null,
   mhlVersion: "",
   inspection: null,

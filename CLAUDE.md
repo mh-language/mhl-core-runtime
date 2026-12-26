@@ -12,14 +12,24 @@ prompts, and the pipelines that wire them together. It has seven tracked parts:
   runtime, LSP). This is where nearly all engineering work happens.
 - **`src/mhl-vscode/`** — a VS Code extension providing syntax highlighting, diagnostics, and
   completion for `.mh` files; it's a thin `vscode-languageclient` wrapper around `mhl lsp`.
-- **`src/mhl-studio/`** — **mhl studio**, a Tauri 2 (Rust) + React desktop app: a Step Functions-style workflow
+- **`src/mhl-studio/`** — **mhl studio**, a Tauri 2 (Rust) + React desktop app. Its default mode is a
+  chat (`src/chat/`): each message is one `mhl run` of `agent/chat.mh` (compiled into the app by
+  `src-tauri/src/chat.rs`), whose `Write` step hands it to the coding CLI the user picked (codex | claude | devin |
+  antigravity | copilot: one `agent` each, `CoderSelector`/`Coder.call`, modelled on the senpai
+  project; `src-tauri/src/agents.rs` lists the installed ones and each CLI's models, `limits.rs` the account's usage limits,
+  `src/chat/agents.ts` what the picker offers) in the user's folder and whose `Check`/`Repair` steps require `mhl lint` to pass; the CLI is given
+  the sidecar's path and the skills that sidecar embeds (unpacked with `mhl init` into the app
+  cache), and its events (`log: live`) feed the activity list (`src/chat/model.ts`). Checked by
+  `npm run agent-check` (lint + tests with a stand-in CLI). A flag of either CLI changes in
+  `chat.mh`, and a language change that breaks it is fixed there like a skill's example. Beside
+  the chat is a preview of what it wrote, the same components as the Designer mode: a Step Functions-style workflow
   designer (React Flow) synced both ways with a Monaco editor, running workflows live. It
   vendors the runtime as a sidecar (`npm run sidecar` → `src-tauri/binaries/mhl-<triple>`) and
   never parses `.mh` itself: the diagram is `mhl graph --stdin`, runs are `mhl run --format
   jsonl [--workflow W]`, the editor talks to `mhl lsp`. The text is the source of truth —
   diagram edits become span-based text edits (`src/sync/edits.ts`), so a change to `mhl
   graph`'s JSON (`internal/lang/flow`) must be mirrored in `src/lib/types.ts`. Checks: `npm
-  run sidecar && npm run typecheck && npm test && npx vite build`, then `cargo clippy
+  run sidecar && npm run agent-check && npm run typecheck && npm test && npx vite build`, then `cargo clippy
   --all-targets -- -D warnings && cargo test` in `src-tauri` (`.github/workflows/studio.yml`, deliberately outside the release gate: the language must release independently of the studio). Released on its own
   `studio-vX.Y.Z` tags (`src/mhl-studio/release.sh` → `.github/workflows/studio-release.yml`:
   studio.yml's checks via `workflow_call`, a tauri-action build per target, draft release

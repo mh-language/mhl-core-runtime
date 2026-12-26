@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { ChevronDown, Code, Columns2, FolderOpen, Monitor, Moon, PenLine, Plug, Plus, Redo2, Save, Sun, Undo2, Workflow, type LucideIcon } from "lucide-react";
+import { ChevronDown, Code, Columns2, FolderOpen, MessageSquare, Monitor, Moon, PenLine, Plug, Plus, Redo2, Save, Sun, Undo2, Workflow, type LucideIcon } from "lucide-react";
 import { edit, openFolder, redo, save, undo } from "./controller";
-import { hasNoWorkflow, isMh, set, useStore, type Mode, type ThemePref, type View } from "./store";
+import { get, hasNoWorkflow, isMh, set, useStore, type Mode, type ThemePref, type View } from "./store";
 import { cycleTheme, nextTheme } from "./theme";
 import { addWorkflow } from "../sync/edits";
 import { newWorkflowSource } from "../sync/templates";
@@ -15,6 +15,10 @@ import { McpPanel } from "../mcp/McpPanel";
 import { useMcp } from "../mcp/store";
 import { togglePanel, type Panel } from "./panels";
 import { FileTree } from "./FileTree";
+import { ChatView } from "../chat/ChatView";
+import { Sessions } from "../chat/Sessions";
+import { PreviewEmpty, PreviewHead } from "../chat/PreviewHead";
+import { newSession, useChat } from "../chat/store";
 import { ICON } from "../lib/icons";
 import logo from "../assets/mhl-logo.png";
 
@@ -54,11 +58,12 @@ function LayoutToggles() {
   const rightOpen = useStore((s) => s.rightOpen);
   const bottomOpen = useStore((s) => s.bottomOpen);
   const editor = useStore((s) => s.mode === "editor");
+  const chat = useStore((s) => s.mode === "chat");
   if (!root) return null;
   return (
     <span className="tb-group">
-      <PanelToggle panel="left" open={leftOpen} label="files" keys={`${MOD}B`} />
-      {editor && activePath && !noFlow && <PanelToggle panel="bottom" open={bottomOpen} label="run panel" keys={`${MOD}J`} />}
+      {!chat && <PanelToggle panel="left" open={leftOpen} label="files" keys={`${MOD}B`} />}
+      {(editor || chat) && activePath && !noFlow && <PanelToggle panel="bottom" open={bottomOpen} label="run panel" keys={`${MOD}J`} />}
       {editor && isMh(activePath) && view !== "code" && <PanelToggle panel="right" open={rightOpen} label="inspector" keys={`${ALT}${MOD}B`} />}
     </span>
   );
@@ -112,7 +117,7 @@ function Toolbar() {
           </button>
         )}
       </span>
-      {root && <ModeSwitch />}
+      <ModeSwitch />
       {editor && activePath && (
         <span className="tb-group">
           <button className="tb-btn" onClick={undo} title={`Undo (${MOD}Z)`} aria-label="Undo">
@@ -185,7 +190,8 @@ function ModeSwitch() {
   const mode = useStore((s) => s.mode);
   const serving = useMcp((s) => s.status === "ready");
   const modes: [Mode, string, string, LucideIcon][] = [
-    ["editor", "Editor", "Edit the workflows (diagram and code)", PenLine],
+    ["chat", "Chat", "Build workflows by talking to the agent, with the flow beside it", MessageSquare],
+    ["editor", "Designer", "Edit the workflows by hand (diagram, inspector and code)", PenLine],
     ["mcp", "MCP", "Test this folder as an MCP server (mhl serve mcp)", Plug],
   ];
   return (
@@ -205,7 +211,7 @@ function Welcome() {
   return (
     <div className="welcome">
       <h1>mhl studio</h1>
-      <p>Design mhl workflows visually — every change is written as `.mh` code, and every code change redraws the diagram.</p>
+      <p>Open a folder of `.mh` workflows to design them by hand or test them as an MCP server.</p>
       <button className="btn primary" onClick={() => void openFolder()}>
         Open a folder
       </button>
@@ -231,6 +237,12 @@ export function App() {
   const leftOpen = useStore((s) => s.leftOpen);
   const rightOpen = useStore((s) => s.rightOpen);
   const mcp = useStore((s) => s.mode === "mcp");
+  const chat = useStore((s) => s.mode === "chat");
+  const previewOpen = useChat((s) => s.previewOpen);
+  const previewView = useChat((s) => s.previewView);
+  // The conversation needs no folder to start; its preview needs one.
+  const showMain = !chat || (!!root && previewOpen);
+  const blank = chat && !activePath;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -243,6 +255,9 @@ export function App() {
       } else if (e.key === "o" && !e.shiftKey) {
         e.preventDefault();
         void openFolder();
+      } else if (e.key === "n" && !e.shiftKey && get().mode === "chat") {
+        e.preventDefault();
+        newSession();
       } else if (e.key.toLowerCase() === "z" && !inEditor) {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -256,31 +271,40 @@ export function App() {
   return (
     <div className="app">
       <Toolbar />
-      {!root ? (
+      {!root && !chat ? (
         <Welcome />
       ) : (
-        <div className="workbench">
-          {leftOpen && (
-            <aside className="sidebar-left">
-              <FileTree />
-            </aside>
+        <div className={`workbench ${chat ? "mode-chat" : ""}`}>
+          {chat ? (
+            <Sessions />
+          ) : (
+            leftOpen && (
+              <aside className="sidebar-left">
+                <FileTree />
+              </aside>
+            )
           )}
-          <main className="main-area">
-            {mcp && <McpPanel />}
-            <div className={`views view-${noFlow ? "code" : view} ${mcp ? "hidden" : ""}`}>
-              <div className="design-pane">
-                <StatesBar />
-                <div className="canvas-host">
-                  <WorkflowCanvas />
+          {chat && <ChatView />}
+          {showMain && (
+            <main className="main-area">
+              {mcp && <McpPanel />}
+              {chat && <PreviewHead />}
+              {blank && <PreviewEmpty />}
+              <div className={`views view-${noFlow ? "code" : chat ? previewView : view} ${mcp || blank ? "hidden" : ""}`}>
+                <div className="design-pane">
+                  {!chat && <StatesBar />}
+                  <div className="canvas-host">
+                    <WorkflowCanvas />
+                  </div>
+                </div>
+                <div className="code-pane">
+                  <CodeEditor />
                 </div>
               </div>
-              <div className="code-pane">
-                <CodeEditor />
-              </div>
-            </div>
-            {!noFlow && !mcp && <RunPanel />}
-          </main>
-          {!mcp && rightOpen && view !== "code" && isMh(activePath) && (
+              {!noFlow && !mcp && !blank && <RunPanel />}
+            </main>
+          )}
+          {!mcp && !chat && rightOpen && view !== "code" && isMh(activePath) && (
             <aside className="sidebar-right">
               <div className="panel-head">Inspector</div>
               <Inspector />

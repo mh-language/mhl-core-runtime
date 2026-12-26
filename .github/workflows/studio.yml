@@ -60,6 +60,8 @@ jobs:
       # Vendors the runtime: builds src/mhl-runtime into src-tauri/binaries/,
       # which the edit round-trip tests and the Rust LSP test run against.
       - run: npm run sidecar
+      # The chat agent is an mhl program: lint and test it with that runtime.
+      - run: npm run agent-check
       - run: npm run typecheck
       - run: npm test
       - run: npx vite build

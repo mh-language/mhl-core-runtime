@@ -1,8 +1,87 @@
 # mhl studio
 
-A desktop IDE for designing and running mhl workflows, in the spirit of the AWS Step Functions
-Workflow Studio. You build a workflow by dragging states onto a diagram, and the diagram and
-the `.mh` code stay in sync in both directions. Tauri 2 (Rust) + React + React Flow + Monaco.
+A desktop app for building and running mhl workflows by talking to an agent. You describe
+the workflow, the agent writes the `.mh` files in your folder, and the flow is drawn beside
+the conversation. A designer in the spirit of the AWS Step Functions Workflow Studio is one
+click away, for editing by hand: the diagram and the `.mh` code stay in sync in both
+directions. Tauri 2 (Rust) + React + React Flow + Monaco.
+
+The toolbar switches between three modes: **Chat** (the default), **Designer** and **MCP**.
+
+## Chat
+
+- **Conversation:** type what you want in the composer. Under each reply you see what the
+  agent did (files read and written, commands run), live while it works. Enter sends,
+  Shift+Enter breaks the line, the stop button cancels the turn.
+- **Preview:** the right half shows the flow of the file the agent last wrote, redrawn as
+  the files change, with the code one click away and **Run** above it. The run panel
+  below is the designer's.
+- **Composer:** the folder the agent works in, and the agent chip, which opens a panel
+  with one row per question; the choices are kept per agent:
+  - **Agent:** Codex, Claude, Devin, Antigravity or Copilot. Only those whose CLI is on
+    your `PATH` are offered. If the agent in use is no longer installed, the chip asks you
+    to choose another; it never swaps on its own, since another CLI is another account
+    and another cost.
+  - **Model:** the list the CLI itself gives (`codex debug models`, `devin models list`,
+    `agy models`, Copilot's ACP session; Claude Code has no such command, so its
+    documented aliases), searchable. **Custom…** takes a model id typed by hand, and
+    **Use the agent's default** leaves it to the CLI.
+  - **Effort:** a scale for the CLIs that take one (Claude, Codex, and Copilot with a
+    model other than `auto`). **Default** leaves it to the CLI; where the CLI says which
+    level that is (Codex, per model), the bars outline it. Antigravity carries the effort
+    in the model id and Devin has none.
+  - **Limits:** how much of your account's quota is used in each window (5 hours,
+    weekly) and when it resets. Codex is asked directly (`codex app-server`, no model
+    call); Claude Code only tells it inside a call, so the panel shows what the last turn
+    saw; the other CLIs have no source.
+- **Sessions:** the left column lists past conversations by folder. Deleting a session
+  never touches the files it wrote. Claude and Codex continue their own CLI session;
+  Devin, Antigravity and Copilot are told the last 20 messages each turn, and so is any
+  agent you switch to inside a session.
+
+### How the chat works
+
+**The agent is an mhl program, run by the bundled runtime.** `agent/chat.mh` is compiled
+into the app and each message is one run of its `Chat` workflow
+(`src-tauri/src/chat.rs`):
+
+| Step | What it does |
+|---|---|
+| `Write` | Hands the message to the chosen coding CLI, working in your folder. The first message of a session (every message, for a CLI that keeps no session) is preceded by a brief: write `.mh` here, read the bundled skills first, call the bundled `mhl` by its full path, lint and test after every change, never `mhl run` for real. |
+| `Check` | Runs `mhl lint .` on the folder. Clean, or after two repairs, the turn ends. |
+| `Repair` | Sends lint's findings back to the same CLI session, then checks again. |
+
+- **Vendored runtime.** The CLI is told the path of the studio's own `mhl` (the sidecar),
+  and `Check` runs that same binary.
+- **Vendored skills.** The skills are the copy embedded in that runtime. The first turn
+  unpacks them with `mhl init` into the app's cache directory, once per runtime build, so
+  they always describe the language that binary runs.
+- **Live activity.** The agents declare `log: live`, so the CLI's JSONL events are
+  streamed into a file the backend follows. `src/chat/model.ts` turns Claude Code's and
+  Codex's events into the steps shown under a reply.
+- **Preview sync.** The agent edits the folder directly, so after each finished edit or
+  command the studio reloads the buffers without unsaved edits and regraphs
+  (`syncFromDisk` in `src/app/controller.ts`).
+- **Agent selection.** `chat.mh` has one `agent` per CLI, with the flags that let it edit
+  and run builds inside the folder only; `CoderSelector.pick_for` maps the choice to its
+  agent (an unknown one fails) and `Coder.call` hides what differs: Devin reads its prompt
+  from a file and answers in a trajectory export, Antigravity takes one NDJSON event on
+  stdin, each has its own output to read the answer from. `src-tauri/src/agents.rs` finds
+  the installed CLIs and lists their models; `limits.rs` reads the account limits. The
+  selection model, the panel, the flags and the
+  parsers follow the senpai project's.
+- **Permissions.** Claude Code runs with `--permission-mode acceptEdits` and Bash allowed;
+  Codex in its `workspace-write` sandbox with network; Devin with `accept-edits` and a
+  per-turn config that allows exec; Antigravity with `accept-edits` and inline rules;
+  Copilot with `--sandbox`, shell and write allowed.
+- **Known limit: Copilot cannot run `mhl` itself.** Its path check asks before a command
+  names a path outside the folder, and with nobody to answer it refuses. Its work is
+  still checked by the `Check` step. `--allow-all-paths` would lift it; it is left off.
+- **Checks.** `npm run agent-check` lints and tests `agent/chat.mh` with the sidecar and a
+  stand-in CLI: no model is called.
+
+## Designer
+
 
 - **Design:** a bar of flow states above the diagram (Pass, Choice, Parallel, Human approval,
   Succeed, Fail), an auto-laid-out diagram of the workflow, and an inspector for the selected
@@ -37,7 +116,7 @@ the `.mh` code stay in sync in both directions. Tauri 2 (Rust) + React + React F
   each step's status is drawn live on the diagram and the path taken is highlighted. Below
   the diagram are an event history, logs and the final variables. A run that hits
   `pause(...)` can be approved and resumed, and a run in flight can be cancelled.
-- **MCP test bench:** the toolbar's **Editor | MCP** switch swaps the editor for a bench that
+- **MCP test bench:** the toolbar's **MCP** mode swaps the editor for a bench that
   serves the open folder with `mhl serve mcp`, the way Claude Desktop or VS Code would see
   it: one tool per workflow, and a manifest resource for each. It is laid out like an API
   client.
@@ -87,6 +166,7 @@ runtime it ships. That copy is used for:
 | Diagram | `mhl graph <file> --stdin` |
 | Input form, validation | `mhl run <file> --dry-run --format json [--workflow W]` |
 | Execution | `mhl run <file> --format jsonl [--workflow W] [--resume --session S]`: streams `run_start` / `step_start` / `step_end` / `log` / `result` events. Cancel sends SIGINT, which saves a resumable checkpoint. |
+| Chat | `mhl run <cache>/agent/chat.mh --workflow Chat --format jsonl --state-dir <cache>/state --input …`, plus `mhl init <cache>/skills/…` once per runtime build for the skills (`src-tauri/src/chat.rs`) |
 | Editor intelligence | `mhl lsp`, bridged over stdio by `src-tauri/src/lsp.rs` |
 | MCP test bench | `mhl serve mcp .` (stdio) or `mhl serve mcp --http --addr 127.0.0.1:<free port> .` with `MHL_SERVE_TOKEN` in its environment, managed by `src-tauri/src/mcp.rs`. HTTP requests go through the backend (`mcp_http`, a minimal loopback HTTP/1.1 client), not the webview's `fetch`: the server refuses a non-loopback `Origin`, and a `tauri://` page always sends one. The JSON-RPC client is `src/mcp/` (`rpc.ts`, `connection.ts`). |
 | Tool "Run method" | `mhl run <tmp>/eval.mh --workflow __mhl_studio_eval --format json`, where `eval.mh` imports the saved file and runs one step, `self.result = Tool.method(…)`, with checkpointing off, so nothing is written to the workspace. The language has no "evaluate an expression" command, so `src-tauri/src/mhl.rs` (`evaluate`) writes that throwaway program. |

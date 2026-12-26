@@ -1,0 +1,686 @@
+// The conversational agent of mhl studio, written in mhl and run by the
+// studio's own vendored runtime: one `mhl run chat.mh --workflow Chat` per
+// message the user sends (src-tauri/src/chat.rs).
+//
+// A turn hands the message to a coding CLI working in the user's folder,
+// then checks the folder with `mhl lint`; what lint reports goes back to the
+// same CLI to be fixed, twice at most. The CLI streams its output into
+// `live`, which the studio follows to show the work as it happens.
+//
+// Which CLI is the user's choice, made in the composer: codex | claude |
+// devin | antigravity | copilot, with a model and an effort ("" = the CLI's
+// own default). One `agent` per CLI below, each with the flags that let it
+// edit and run builds inside the folder only; CoderSelector maps the choice
+// to its agent and Coder.call hides what differs between them (how the
+// prompt gets in, where the answer comes out, who can continue a session).
+
+type Turn = { text: string, thread: string }
+
+/// What the coding CLI is told once, when a conversation starts.
+prompt Brief(repo: string, mhl: string, skills: string) {
+    """
+    You are the assistant of mhl studio, a desktop app for building AI agent
+    pipelines in mhl (Meta-Harness Language, `.mh` files). You work in the
+    folder ${repo}, which the user has open: a diagram of the workflow you
+    write is drawn beside this conversation and redrawn whenever a file changes.
+
+    Rules:
+    - Write and edit `.mh` files in that folder. Reply in the user's language.
+    - Before writing any mhl, read the skills in ${skills}: every folder there
+      holds a SKILL.md. Start with mhl-language/SKILL.md, then the ones the
+      task needs (mhl-workflows, mhl-agents, mhl-tools, mhl-testing,
+      mhl-style, mhl-serving). They match the runtime exactly; prefer them to
+      what you remember of the language.
+    - The mhl runtime is the binary ${mhl}. Always call it by that full path,
+      never a bare `mhl`. Start new files from its templates
+      (`new list`, `new <type> <template> -o <file>`).
+    - After every change run `lint .` until it prints `No problems found.`,
+      then `test .` until it exits 0. Never run a plain `run`: it launches
+      real agents. `run <file> --dry-run` is safe.
+    - Prefer a `workflow` or `pipeline` with small named steps, so the
+      diagram reads well. Give each one a `///` description and a `test`.
+    - Finish with a short answer: what you wrote, in which files, and what
+      the user can do next. Do not paste whole files.
+    """
+}
+
+/// Sent back to the same session when the folder does not lint.
+prompt Fix(mhl: string, problems: string) {
+    """
+    `${mhl} lint .` still reports problems in this folder. Fix them, run lint
+    again until it prints `No problems found.`, then say in one or two
+    sentences what you changed.
+
+    ${problems}
+    """
+}
+
+tool CliArgs {
+    /// `--flag value` when the choice is set, nothing when it is the CLI's default.
+    opt(flag: string, value: string): string[] -> if (value.is_empty()) [] else [flag, value]
+
+    /// Copilot refuses an effort with the model `auto`, which is also its default.
+    copilot_effort(model: string, effort: string): string[] ->
+        if (effort.is_empty() || model.is_empty() || model == "auto") [] else ["--reasoning-effort", effort]
+}
+
+// acceptEdits plus Bash: edits, lint and tests run without a prompt. Claude
+// Code reads only inside its folder, so the skills folder is added.
+agent ClaudeCoder {
+    input repo: string
+    input guides: string
+    input thread: string = ""
+    input model: string = ""
+    input effort: string = ""
+    input live: string = ""
+
+    engine: "cli/claude-code"
+    command: env("MHL_STUDIO_CLAUDE", "claude")
+    args: [
+        "-p", "Read the content below and carry out what it asks.",
+        "--output-format", "stream-json", "--verbose",
+        ...CliArgs.opt("--model", model),
+        ...CliArgs.opt("--effort", effort),
+        ...CliArgs.opt("--resume", thread),
+        "--permission-mode", "acceptEdits",
+        "--add-dir", guides,
+        "--allowed-tools", "Bash"
+    ]
+    stdin: "${prompt}"
+    cwd: repo
+    log: live
+    timeout: 40m
+    retry: {
+        max_attempts: 2
+        delay: 5s
+        retry_on: [500, 503, "rate_limit", "overloaded"]
+    }
+}
+
+// workspace-write keeps writes inside the folder; without network even
+// 127.0.0.1 is denied, and test runners need it. Given as `-c` because
+// `exec resume` has no `--sandbox`.
+agent CodexCoder {
+    input repo: string
+    input thread: string = ""
+    input model: string = ""
+    input effort: string = ""
+    input live: string = ""
+
+    engine: "cli/codex"
+    command: env("MHL_STUDIO_CODEX", "codex")
+    args: [
+        "exec",
+        ...CliArgs.opt("resume", thread),
+        "-c", "sandbox_mode=workspace-write",
+        "-c", "sandbox_workspace_write.network_access=true",
+        "--skip-git-repo-check",
+        ...CliArgs.opt("--model", model),
+        ...(if (effort.is_empty()) [] else ["-c", "model_reasoning_effort=" + effort]),
+        "--json",
+        "-"
+    ]
+    stdin: "${prompt}"
+    cwd: repo
+    log: live
+    timeout: 40m
+    retry: {
+        max_attempts: 2
+        delay: 5s
+        retry_on: [500, 503, "rate_limit"]
+    }
+}
+
+// Devin reads its prompt from a file (`${prompt}` is that file's path) and
+// writes its trajectory to `export_file`: `--print` may end with tool calls
+// only, and the answer is then the last message there. `config` allows
+// exec, which `--print` otherwise rejects.
+agent DevinCoder {
+    input repo: string
+    input config: string
+    input export_file: string
+    input model: string = ""
+    input live: string = ""
+
+    command: env("MHL_STUDIO_DEVIN", "devin")
+    args: [
+        "--config", config,
+        ...CliArgs.opt("--model", model),
+        "--respect-workspace-trust", "false",
+        "--permission-mode", "accept-edits",
+        "--prompt-file", "${prompt}",
+        "--export", export_file,
+        "--print"
+    ]
+    cwd: repo
+    log: live
+    timeout: 40m
+    retry: {
+        max_attempts: 2
+        delay: 5s
+        retry_on: [500, 503, "rate_limit", "retryable", "unavailable", "Connection error"]
+    }
+}
+
+// Antigravity takes the prompt as one NDJSON `user` event on stdin (with
+// `-p` it ignores stdin). Its permissions come inline in `--settings`, for
+// this call only. It reads inside its workspace only: the skills are added.
+agent AntigravityCoder {
+    input repo: string
+    input guides: string
+    input model: string = ""
+    input live: string = ""
+
+    command: env("MHL_STUDIO_ANTIGRAVITY", "agy")
+    args: [
+        "--input-format", "stream-json",
+        "--output-format", "stream-json",
+        ...CliArgs.opt("--model", model),
+        "--mode", "accept-edits",
+        "--settings", Antigravity.settings(),
+        "--add-dir", guides,
+        "--disable-slash-commands"
+    ]
+    stdin: "${prompt}"
+    cwd: repo
+    log: live
+    timeout: 40m
+    retry: {
+        max_attempts: 2
+        delay: 5s
+        retry_on: [500, 503, "rate_limit", "RESOURCE_EXHAUSTED", "UNAVAILABLE"]
+    }
+}
+
+// Shell and write allowed, the web denied. `--sandbox` is what keeps a
+// command from writing outside the folder. Its path check asks before a
+// command names a path outside the folder, and with nobody to answer it
+// refuses: Copilot cannot run the mhl binary itself, so its work is checked
+// only by the workflow's own Check step. Retried only for what fails before
+// any work: a second run over a half-done first is worse than a failure.
+agent CopilotCoder {
+    input repo: string
+    input guides: string
+    input model: string = ""
+    input effort: string = ""
+    input live: string = ""
+
+    command: env("MHL_STUDIO_COPILOT", "copilot")
+    args: [
+        ...CliArgs.opt("--model", model),
+        ...CliArgs.copilot_effort(model, effort),
+        "--output-format", "json",
+        "--no-ask-user",
+        "--no-color",
+        "--sandbox",
+        "--allow-tool", "shell",
+        "--allow-tool", "write",
+        "--deny-tool", "url",
+        "--disable-builtin-mcps",
+        "--add-dir", guides
+    ]
+    stdin: "${prompt}"
+    cwd: repo
+    log: live
+    timeout: 40m
+    retry: {
+        max_attempts: 2
+        delay: 5s
+        retry_on: ["Failed to load models"]
+    }
+}
+
+tool Antigravity {
+    /// The prompt as `agy --input-format stream-json` reads it: one `user` event on one line.
+    line(text: string): string -> json.stringify({event: "user", message: {content: text}}) + "\n"
+
+    /// Edits and commands without asking; no browser, no MCP.
+    settings(): string -> json.stringify({permissions: {
+        allow: ["write_file(*)", "command(*)", "unsandboxed(*)"],
+        deny: ["read_url(*)", "execute_url(*)", "mcp(*)"]
+    }})
+}
+
+tool Devin {
+    /// Its configuration for one turn, written to `path`: exec allowed (lint
+    /// and tests), no MCP, no web, and AGENTS.md-style skills honored.
+    config(path: string): string {
+        fs.write(path, json.stringify({
+            notify: "never",
+            permissions: {allow: ["read", "edit", "grep", "glob", "exec"], ask: [], deny: ["mcp__*", "Fetch(*)"]},
+            read_config_from: {agents_standard: true, cursor: false, windsurf: false, claude: false},
+            version: 1,
+            theme_mode: "nocolor",
+            shell: {setup_complete: true}
+        }))
+
+        return path
+    }
+
+    /// The answer: the last message of the trajectory. Stdout joins what
+    /// Devin said along the way with it, and is the fallback when the
+    /// trajectory did not come.
+    answer(raw: string, exported: string): string {
+        if (exported.trim().is_empty()) {
+            return raw.trim()
+        }
+
+        try {
+            var steps = json.parse(exported)?.steps ?? []
+            var said = steps.filter((s) -> s?.source == "agent" && !"${s?.message ?? ""}".trim().is_empty())
+
+            return if (said.is_empty()) raw.trim() else "${said[said.size() - 1].message}"
+        } catch (e) {
+            return raw.trim()
+        }
+    }
+}
+
+tool CoderSelector {
+    /// The agent of the user's choice. An unknown one fails: another CLI is
+    /// another account and another cost, never picked silently.
+    pick_for(agent: string): string -> match agent {
+        "claude" -> nameof(ClaudeCoder)
+        "codex" -> nameof(CodexCoder)
+        "devin" -> nameof(DevinCoder)
+        "antigravity" -> nameof(AntigravityCoder)
+        "copilot" -> nameof(CopilotCoder)
+        _ -> fail("unknown agent \"${agent}\": expected codex, claude, devin, antigravity or copilot")
+    }
+
+    /// Whether the CLI continues its own session (`thread`). The others are
+    /// told the conversation so far in the prompt.
+    resumes(agent: string): bool -> agent == "claude" || agent == "codex"
+}
+
+tool Stream {
+    /// The JSON events of a CLI's JSONL output; any other line is skipped.
+    events(raw: string): any[] {
+        var out = []
+
+        for (var line in raw.split("\n")) {
+            if (line.trim().starts_with("{")) {
+                try {
+                    out += [json.parse(line)]
+                } catch (e) {
+                    log.warn("skipped a line that is not JSON")
+                }
+            }
+        }
+
+        return out
+    }
+
+    /// Claude Code: the `result` event carries the final message and the session.
+    claude(raw: string): Turn {
+        var done = self.events(raw).filter((e) -> e?.type == "result")
+
+        if (done.is_empty()) {
+            fail("Claude Code ended without a result")
+        }
+
+        var last = done[done.size() - 1]
+
+        if (last?.is_error == true) {
+            fail("Claude Code: ${last?.result ?? last?.subtype ?? "failed"}")
+        }
+
+        return {text: "${last?.result ?? ""}", thread: "${last?.session_id ?? ""}"}
+    }
+
+    /// Codex: the last agent_message is the answer; thread.started names the session.
+    codex(raw: string, thread: string): Turn {
+        var events = self.events(raw)
+        var started = events.filter((e) -> e?.type == "thread.started")
+        var said = events.filter((e) -> e?.type == "item.completed" && e?.item?.type == "agent_message")
+
+        if (said.is_empty()) {
+            fail("Codex ended without a message")
+        }
+
+        var id = if (started.is_empty()) thread else "${started[0]?.thread_id ?? thread}"
+
+        return {text: "${said[said.size() - 1].item?.text ?? ""}", thread: id}
+    }
+    /// Antigravity: the `result` event carries the answer, and a status to check.
+    antigravity(raw: string): Turn {
+        var done = self.events(raw).filter((e) -> e?.event == "result")
+
+        if (done.is_empty()) {
+            fail("Antigravity ended without a result")
+        }
+
+        var result = done[done.size() - 1]?.result
+
+        if (result?.status != "SUCCESS") {
+            fail("Antigravity ended with status ${result?.status ?? "?"}: ${result?.error ?? result?.response ?? ""}")
+        }
+
+        return {text: "${result?.response ?? ""}".trim(), thread: ""}
+    }
+
+    /// Copilot: the last non-empty assistant.message is the answer; `result` has the exit code.
+    copilot(raw: string): Turn {
+        var events = self.events(raw)
+        var done = events.filter((e) -> e?.type == "result")
+        var said = events
+            .filter((e) -> e?.type == "assistant.message" && e?.ephemeral != true)
+            .map((e) -> "${e?.data?.content ?? ""}".trim())
+            .filter((text) -> !text.is_empty())
+
+        if (done.is_empty()) {
+            fail("Copilot ended without a result")
+        }
+
+        if ((done[done.size() - 1]?.exitCode ?? 1) != 0) {
+            fail("Copilot ended with exit code ${done[done.size() - 1]?.exitCode ?? "?"}")
+        }
+
+        return {text: if (said.is_empty()) "" else said[said.size() - 1], thread: ""}
+    }
+}
+
+tool Folder {
+    /// What `mhl lint` reports for the folder; empty when it is clean.
+    problems(mhl: string, repo: string): string {
+        var result = cmd.exec([mhl, "lint", "."], cwd: repo, timeout: 2m)
+
+        if (result.exit_code == 0) {
+            return ""
+        }
+
+        var text = "${result.stdout}\n${result.stderr}".trim()
+
+        return if (text.is_empty()) "mhl lint failed with exit code ${result.exit_code}" else text
+    }
+}
+
+tool History {
+    /// How many earlier messages go in the prompt.
+    internal limit(): number -> 20
+
+    /// The conversation so far, for a CLI that does not continue a session:
+    /// `messages` is the JSON of `[{role: "user" | "assistant", text}]`.
+    text(messages: string): string {
+        var list = []
+
+        try {
+            list = json.parse(if (messages.trim().is_empty()) "[]" else messages)
+        } catch (e) {
+            return ""
+        }
+
+        var from = if (list.size() > self.limit()) list.size() - self.limit() else 0
+
+        return list[from..list.size()]
+            .map((m) -> (if (m?.role == "user") "**User:** " else "**Assistant:** ") + "${m?.text ?? ""}")
+            .join("\n\n")
+    }
+}
+
+type Choice = { agent: string, model: string, effort: string }
+
+tool Coder {
+    /// One call of the chosen CLI in `repo`. `scratch` is a folder of this
+    /// turn's own, for what a CLI takes or leaves as files.
+    call(choice: Choice, text: string, thread: string, repo: string, guides: string, scratch: string, live: string): Turn {
+        var picked = CoderSelector.pick_for(choice.agent)
+        var model = choice.model
+        var effort = choice.effort
+
+        if (picked == nameof(ClaudeCoder)) {
+            return Stream.claude(ClaudeCoder.run(prompt: text, repo: repo, guides: guides, thread: thread, model: model, effort: effort, live: live))
+        }
+
+        if (picked == nameof(CodexCoder)) {
+            return Stream.codex(CodexCoder.run(prompt: text, repo: repo, thread: thread, model: model, effort: effort, live: live), thread)
+        }
+
+        if (picked == nameof(AntigravityCoder)) {
+            return Stream.antigravity(AntigravityCoder.run(prompt: Antigravity.line(text), repo: repo, guides: guides, model: model, live: live))
+        }
+
+        if (picked == nameof(CopilotCoder)) {
+            return Stream.copilot(CopilotCoder.run(prompt: text, repo: repo, guides: guides, model: model, effort: effort, live: live))
+        }
+
+        return self.devin(text, model, repo, scratch, live)
+    }
+
+    internal devin(text: string, model: string, repo: string, scratch: string, live: string): Turn {
+        var prompt_file = "${scratch}/prompt.txt"
+        var export_file = "${scratch}/export.json"
+
+        dir.create(scratch)
+        fs.write(prompt_file, text)
+
+        var raw = DevinCoder.run(prompt: prompt_file, repo: repo, config: Devin.config("${scratch}/devin-coder.json"), export_file: export_file, model: model, live: live)
+        var exported = if (fs.exists(export_file)) fs.read(export_file) else ""
+
+        return {text: Devin.answer(raw, exported), thread: ""}
+    }
+}
+
+/// One turn of the mhl studio conversation: the coding CLI the user chose
+/// carries out the message in their folder, and the folder must lint
+/// before it ends.
+///
+/// Writes only inside `repo`. Never runs the workflows it writes.
+workflow Chat {
+    /// What the user typed.
+    input message: string
+    /// The folder the user has open, an absolute path.
+    input repo: string
+    /// The vendored mhl binary, an absolute path.
+    input mhl: string
+    /// The folder of vendored skills (one SKILL.md per subfolder).
+    input skills: string
+    /// A folder of this turn's own, an absolute path.
+    input scratch: string
+    /// codex | claude | devin | antigravity | copilot.
+    input agent: string = "codex"
+    /// The model and the effort chosen for that agent; empty is its default.
+    input model: string = ""
+    input effort: string = ""
+    /// The CLI session of the conversation so far; empty starts one.
+    input thread: string = ""
+    /// The earlier messages, as JSON, for a CLI that cannot continue a session.
+    input history: string = ""
+    /// The file the CLI's output is streamed into.
+    input live: string = ""
+
+    var reply = ""
+    var session = ""
+    var problems = ""
+    var repairs = 0
+
+    output: {
+        reply: reply
+        thread: session
+        problems: problems
+        repairs: repairs
+    }
+
+    step Write timeout 45m {
+        var turn = Coder.call({agent: agent, model: model, effort: effort}, Request.first(agent, thread, Brief(repo: repo, mhl: mhl, skills: skills), History.text(history), message), thread, repo, skills, scratch, live)
+
+        self.reply = turn.text
+        self.session = turn.thread
+    }
+
+    step Check {
+        self.problems = Folder.problems(mhl, repo)
+
+        if (self.problems.is_empty() || repairs >= 2) {
+            complete()
+        }
+    }
+
+    step Repair timeout 30m {
+        self.repairs += 1
+
+        var fix = "${Fix(mhl: mhl, problems: problems)}"
+        var text = if (CoderSelector.resumes(agent)) fix else "${Brief(repo: repo, mhl: mhl, skills: skills)}\n\n# Request\n\n${fix}"
+        var turn = Coder.call({agent: agent, model: model, effort: effort}, text, session, repo, skills, scratch, live)
+
+        self.reply = "${reply}\n\n${turn.text}"
+        self.session = turn.thread
+
+        goto Check
+    }
+}
+
+tool Request {
+    /// The text of a turn's first call. A CLI that continues its session
+    /// was told the brief when the session started; the others get it every
+    /// time, with the conversation so far.
+    first(agent: string, thread: string, brief: string, history: string, message: string): string {
+        if (CoderSelector.resumes(agent) && !thread.is_empty()) {
+            return message
+        }
+
+        var past = if (CoderSelector.resumes(agent) || history.is_empty()) "" else "\n\n# Conversation so far\n\n${history}"
+
+        return "${brief}${past}\n\n# Request\n\n${message}"
+    }
+}
+
+test stream {
+    describe claude_result_is_the_answer {
+        var raw = """
+        {"type":"system","subtype":"init","session_id":"s-1"}
+        {"type":"assistant","message":{"content":[{"type":"text","text":"working"}]}}
+        {"type":"result","subtype":"success","is_error":false,"result":"Done.","session_id":"s-1"}
+        """
+
+        are_equal(Stream.claude(raw), {text: "Done.", thread: "s-1"})
+    }
+
+    describe claude_error_fails_the_turn {
+        var message = ""
+
+        try {
+            Stream.claude("{\"type\":\"result\",\"is_error\":true,\"result\":\"Not logged in\"}")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("Not logged in"))
+    }
+
+    describe codex_last_message_is_the_answer {
+        var raw = """
+        {"type":"thread.started","thread_id":"t-9"}
+        {"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"first"}}
+        not json
+        {"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"ls"}}
+        {"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"Done."}}
+        """
+
+        are_equal(Stream.codex(raw, ""), {text: "Done.", thread: "t-9"})
+    }
+
+    describe codex_resumed_session_keeps_its_id {
+        var raw = "{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"ok\"}}"
+
+        are_equal(Stream.codex(raw, "t-9").thread, "t-9")
+    }
+
+    describe antigravity_result_must_succeed {
+        var ok = "{\"event\":\"init\"}\n{\"event\":\"result\",\"result\":{\"status\":\"SUCCESS\",\"response\":\"  Done.\\n\"}}"
+        var message = ""
+
+        are_equal(Stream.antigravity(ok).text, "Done.")
+
+        try {
+            Stream.antigravity("{\"event\":\"result\",\"result\":{\"status\":\"ERROR\",\"error\":\"quota\"}}")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("quota"))
+    }
+
+    describe copilot_last_spoken_message_is_the_answer {
+        var raw = """
+        {"type":"assistant.message","data":{"content":"","toolRequests":[{"name":"view"}]}}
+        {"type":"assistant.message","data":{"content":"Done."}}
+        {"type":"assistant.message","ephemeral":true,"data":{"content":"draft"}}
+        {"type":"result","exitCode":0}
+        """
+
+        are_equal(Stream.copilot(raw).text, "Done.")
+    }
+}
+
+test selection {
+    describe each_choice_has_its_agent_and_an_unknown_one_fails {
+        var message = ""
+
+        are_equal(CoderSelector.pick_for("codex"), nameof(CodexCoder))
+        are_equal(CoderSelector.pick_for("claude"), nameof(ClaudeCoder))
+        are_equal(CoderSelector.pick_for("devin"), nameof(DevinCoder))
+        are_equal(CoderSelector.pick_for("antigravity"), nameof(AntigravityCoder))
+        are_equal(CoderSelector.pick_for("copilot"), nameof(CopilotCoder))
+
+        try {
+            CoderSelector.pick_for("gpt")
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("unknown agent"))
+    }
+
+    describe flags_follow_the_choice {
+        are_equal(CliArgs.opt("--model", ""), [])
+        are_equal(CliArgs.opt("--model", "opus"), ["--model", "opus"])
+        are_equal(CliArgs.copilot_effort("", "high"), [])
+        are_equal(CliArgs.copilot_effort("auto", "high"), [])
+        are_equal(CliArgs.copilot_effort("gpt-5.6", ""), [])
+        are_equal(CliArgs.copilot_effort("gpt-5.6", "low"), ["--reasoning-effort", "low"])
+    }
+
+    describe antigravity_prompt_is_one_event_on_one_line {
+        var line = Antigravity.line("line 1\nline \"2\"")
+
+        are_equal(line.split("\n").size(), 2)
+        are_equal(json.parse(line.trim()), {event: "user", message: {content: "line 1\nline \"2\""}})
+    }
+
+    describe devin_answer_is_the_last_message_of_the_trajectory {
+        var exported = json.stringify({steps: [{source: "user", message: "do"}, {source: "agent", message: "first"}, {source: "agent", message: ""}, {source: "agent", message: "Done."}]})
+
+        are_equal(Devin.answer("I will look. Done.", exported), "Done.")
+        are_equal(Devin.answer("  only stdout  ", ""), "only stdout")
+        are_equal(Devin.answer(" raw ", "not json"), "raw")
+    }
+}
+
+test request {
+    describe a_resumed_session_gets_only_the_message {
+        are_equal(Request.first("claude", "s-1", "BRIEF", "", "hi"), "hi")
+        are_equal(Request.first("codex", "", "BRIEF", "", "hi"), "BRIEF\n\n# Request\n\nhi")
+    }
+
+    describe the_others_get_the_brief_and_the_conversation_every_time {
+        var history = History.text("[{\"role\":\"user\",\"text\":\"a\"},{\"role\":\"assistant\",\"text\":\"b\"}]")
+
+        are_equal(history, "**User:** a\n\n**Assistant:** b")
+        are_equal(Request.first("devin", "", "BRIEF", history, "hi"), "BRIEF\n\n# Conversation so far\n\n**User:** a\n\n**Assistant:** b\n\n# Request\n\nhi")
+        are_equal(History.text(""), "")
+        are_equal(History.text("{broken"), "")
+    }
+}
+
+test chat {
+    describe a_clean_folder_ends_after_the_check {
+        // MHL_STUDIO_CLAUDE=<stand-in> is set by the caller: see agent/check.sh.
+        var result = Chat.run(inputs: {message: "hi", agent: "claude", repo: env("CHAT_TEST_REPO", "."), mhl: env("CHAT_TEST_MHL", "mhl"), skills: ".", scratch: env("CHAT_TEST_REPO", ".")})
+
+        are_equal(result.state, "completed")
+        are_equal(result.executed, ["Write", "Check"])
+        are_equal(result.output.reply, "Stand-in reply.")
+        are_equal(result.output.thread, "s-test")
+    }
+}

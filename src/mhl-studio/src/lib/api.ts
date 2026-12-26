@@ -1,6 +1,8 @@
 // Typed wrappers over the Tauri commands in src-tauri/src.
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Graph, Inspection, RunEvent, RunResult } from "./types";
+import type { CliModel } from "../chat/agents";
+import type { AgentLimits } from "../chat/limits";
 
 export const api = {
   /** The workspace's `.mh`/`.md` files and its folders (src-tauri/src/workspace.rs). */
@@ -43,6 +45,22 @@ export const api = {
     channel.onmessage = onEvent;
     return invoke<number>("run_start", { request, onEvent: channel });
   },
+  /**
+   * One turn of the conversation: runs the studio's chat agent (agent/chat.mh)
+   * on the vendored runtime, in `cwd` (src-tauri/src/chat.rs). Cancel it with
+   * `runCancel`.
+   */
+  chatStart: (request: { cwd: string; message: string; agent: string; thread: string; model: string; effort: string; history: string }, onEvent: (ev: ChatEvent) => void) => {
+    const channel = new Channel<ChatEvent>();
+    channel.onmessage = onEvent;
+    return invoke<number>("chat_start", { request, onEvent: channel });
+  },
+  /** The agents whose CLI is on the PATH the runtime inherits (src-tauri/src/agents.rs). */
+  installedAgents: () => invoke<string[]>("installed_agents"),
+  /** The models an agent's CLI offers, asked of the CLI itself. */
+  agentModels: (agent: string) => invoke<CliModel[]>("agent_models", { agent }),
+  /** How much of the account's quota an agent has used (src-tauri/src/limits.rs); never fails. */
+  agentLimits: (agent: string) => invoke<AgentLimits>("agent_limits", { agent }),
   runCancel: (id: number, force: boolean) => invoke<void>("run_cancel", { id, force }),
   /** Where each named CLI is on the (login-shell) PATH; absent ones are left out (shellenv.rs). */
   findClis: (names: string[]) => invoke<Record<string, string>>("find_clis", { names }),
@@ -65,6 +83,9 @@ export const api = {
     invoke<{ status: number; headers: [string, string][]; body: string }>("mcp_http", { method, path, headers, body }),
   mcpStop: () => invoke<void>("mcp_stop"),
 };
+
+/** A turn's events: the run's own, plus each line the coding CLI streams (`agent`). */
+export type ChatEvent = RunEvent | { type: "agent"; event?: unknown; text?: string };
 
 /** What `mhl serve mcp` sends the studio: a stdio protocol message, a log line, or its exit (always last). */
 export type McpEvent = { type: "message"; text: string } | { type: "log"; text: string } | { type: "exit" };

@@ -6,6 +6,33 @@ section here, and the release workflow uses that section as the release notes.
 
 ## Unreleased
 
+### Added
+
+- **Chat.** The studio now opens on a conversation with an agent that writes mhl for you:
+  describe a workflow, and it writes the `.mh` files in your folder while the flow is drawn
+  beside the conversation, redrawn whenever a file changes. The preview has the diagram, the
+  code and Run.
+  - The agent is itself an mhl program (`agent/chat.mh`), run by the bundled runtime. Each
+    message is one run: a coding CLI carries it out, then the folder must pass `mhl lint`;
+    what lint reports goes back to the same CLI, twice at most.
+  - The composer picks the CLI: Codex, Claude, Devin, Antigravity or Copilot. Only the ones
+    installed on your machine are offered. Its panel lists the models that CLI offers, asked
+    of the CLI itself (searchable; a model id can also be typed), an effort scale for the
+    CLIs that take one, and how much of the account's quota is used (Codex, and Claude
+    after its first turn). The choice is kept per agent. An agent in use that is no longer installed is
+    never swapped for another: the picker asks you to choose.
+  - It works from the skills bundled in the runtime (`mhl-language`, `mhl-workflows`, …),
+    and lints and tests with the bundled `mhl`, never one on `PATH`.
+  - What the CLI does (files read and written, commands run) is listed live under the
+    reply. A turn can be stopped.
+  - Sessions are kept per folder in the left column. Claude and Codex continue their own
+    CLI session; Devin, Antigravity and Copilot are told the last 20 messages each turn.
+
+### Changed
+
+- The former main view is the **Designer** mode (diagram, inspector, files), next to
+  **Chat** and **MCP** in the toolbar. Nothing was removed from it.
+
 ## 0.12.0
 
 ### Added

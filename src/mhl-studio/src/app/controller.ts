@@ -95,6 +95,50 @@ export async function refreshFiles() {
   void refreshLibrary();
 }
 
+let syncing = false;
+
+/**
+ * Catches up with files changed outside the studio — by the chat's agent,
+ * which edits the folder directly: lists the folder again, reloads every
+ * open buffer without unsaved edits whose file changed, and redraws the
+ * diagram. Then shows `show` (an absolute path of an mhl file) when given,
+ * else an mhl file that has just appeared, or the folder's first one when
+ * nothing is open yet.
+ */
+export async function syncFromDisk(show: string | null = null): Promise<void> {
+  const root = get().root;
+  if (!root) return;
+  const before = new Set(get().files);
+  await refreshFiles();
+  // A file that was not there before is what the agent just wrote (Codex
+  // writes through its shell, so no event names the file).
+  if (!show) {
+    const added = get().files.filter((f) => isMh(f) && !before.has(f));
+    if (added.length && before.size) show = joinPath(root, added[added.length - 1]);
+  }
+  for (const [path, model] of [...models]) {
+    if (get().dirty[path]) continue;
+    let text: string;
+    try {
+      text = await api.readFile(path);
+    } catch {
+      continue; // deleted or unreadable: the buffer keeps what it had
+    }
+    if (models.get(path) !== model || text === model.getValue()) continue;
+    syncing = true;
+    try {
+      model.setValue(text);
+    } finally {
+      syncing = false;
+    }
+  }
+  const files = get().files.filter(isMh).map((f) => joinPath(root, f));
+  const active = get().activePath;
+  if (show && show !== active && files.includes(show)) await openFile(show);
+  else if (!active && files.length) await openFile(files.find((f) => !relPath(root, f).includes("/")) ?? files[0]);
+  else await refreshGraph();
+}
+
 // ---------------------------------------------------------------- library
 
 let librarySeq = 0;
@@ -277,7 +321,8 @@ export function closeStage(select: string | null = null) {
 function onModelChange(path: string) {
   const model = models.get(path);
   if (!model) return;
-  set((s) => ({ dirty: { ...s.dirty, [path]: true } }));
+  // Text taken from disk (syncFromDisk) is what is saved: not an unsaved edit.
+  if (!syncing) set((s) => ({ dirty: { ...s.dirty, [path]: true } }));
   if (!isMh(path)) return;
   lsp?.didChange(model);
   if (path === get().activePath) {

@@ -4,6 +4,9 @@
 //! `run --dry-run`, `lsp`, `serve mcp`); this crate only spawns it, pipes data and
 //! streams events back to the UI.
 
+mod agents;
+mod chat;
+mod limits;
 mod lsp;
 mod mcp;
 mod mhl;
@@ -35,6 +38,10 @@ pub fn run() {
             mhl::evaluate,
             run::run_start,
             run::run_cancel,
+            chat::chat_start,
+            agents::installed_agents,
+            agents::agent_models,
+            limits::agent_limits,
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,
