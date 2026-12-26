@@ -29,6 +29,12 @@ time is its latency minus the time its model calls took (their union: the two br
 
 The harness (the client threads and the gateway) runs on its own CPU. The share of that CPU it
 used is recorded, because a saturated client would show up as latency.
+
+The `live` suite runs the servers' levels again with the real model behind the gateway (never the
+cold variants). What a simulated model cannot show is recorded there: each request's model time
+(it varies, and the API may throttle), the tokens the level spent, and whether each answer is the
+one the model gave to that very request (`faithful`: under load, a server must not hand a client
+another request's labels). A level also ends when the run's budget of model calls does.
 """
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -357,11 +363,18 @@ class Record:
     error: str | None
     correct: bool
     cpu_ms: float | None = None
+    values: dict | None = None  # what the request answered, to compare with what the model said
 
 
 def wait_until(moment: float) -> None:
     while (left := moment - perf_counter()) > 0:
         sleep(min(left, 0.1))  # short steps: Ctrl-C stays responsive
+
+
+def faithful(values: dict, calls: list[dict]) -> bool:
+    """Whether a request answered, for every task, the label the model gave to its own call."""
+    said = {call["task"]: call.get("label") for call in calls if call["status"] == 200}
+    return all(task in said and values.get(task) == said[task] for task in massive.TASKS)
 
 
 def window_for(window: float, first_latencies: list[float]) -> float:
@@ -375,10 +388,13 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
     """One concurrency level of one variant: a row of results.jsonl."""
     n, args = job.concurrency, ctx.args
     serving = job.variant.key.endswith("-serve")
+    live = job.suite == "live"
+    warmup_s, window_s = ((args.live_warmup, args.live_window) if live
+                          else (args.concurrency_warmup, args.concurrency_window))
     row = {"suite": job.suite, "variant": job.variant.key, "engine": job.variant.engine,
            "workload": job.workload, "backend": job.backend, "latency_ms": job.latency_ms,
            "mode": "serve" if serving else "cold", "concurrency": n, "rep": job.rep,
-           "warmup_s": args.concurrency_warmup, "window_s": args.concurrency_window}
+           "warmup_s": warmup_s, "window_s": window_s}
     exchange = ctx.gateway.begin(Exchange(job.backend, job.latency_ms / 1000, {}))
     tag = f"{job.variant.key}-{n}-{job.rep}"
     records, numbers, stop = [], count(), Event()
@@ -415,7 +431,7 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
                         records.append(Record(-1, perf_counter(), perf_counter(), str(error), False))
                         settled.release()
                         return
-                while not stop.is_set() and perf_counter() < t1:
+                while not stop.is_set() and perf_counter() < t1 and not ctx.gateway.budget_exhausted:
                     number = next(numbers)
                     case = cases[number % len(cases)]
                     prompts = {task: f"{massive.prompt(task, case['utt'])} [{tag}-{number}]" for task in massive.TASKS}
@@ -437,7 +453,7 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
                     for text in prompts.values():
                         exchange.answers.pop(text, None)
                     correct = error is None and all(values.get(t) == case[t] for t in massive.TASKS)
-                    records.append(Record(number, start, end, error, correct, cpu))
+                    records.append(Record(number, start, end, error, correct, cpu, values))
                     if first:
                         first = False
                         firsts.append(end - start)
@@ -452,9 +468,9 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
                 thread.start()
             for _ in threads:
                 settled.acquire(timeout=REQUEST_TIMEOUT_S + 30)
-            wait_until(started + args.concurrency_warmup)
+            wait_until(started + warmup_s)
             t0 = perf_counter()
-            window = window_for(args.concurrency_window, firsts)
+            window = window_for(window_s, firsts)
             t1 = t0 + window
             row.update(warmup_s=round(t0 - started, 2), window_s=round(window, 2))
             cpu0, harness0 = usage.cpu_ms(), process_time()
@@ -486,7 +502,7 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
     for call in exchange.calls:
         if call.get("req") is not None:
             calls[call["req"]].append(call)
-    latency, orchestration, model, per_request = [], [], [], []
+    latency, orchestration, model, per_request, kept = [], [], [], [], 0
     for r in ok:
         mine = calls.get(r.number, [])
         wall = (r.end - r.start) * 1000
@@ -495,6 +511,7 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
         orchestration.append(round(wall - spent, 1))
         model.append(spent)
         per_request.append(len(mine))
+        kept += faithful(r.values or {}, mine)
     if usage.method == "cgroup" or serving:
         cpu = cpu1 - cpu0 if cpu0 is not None and cpu1 is not None else None
     else:  # cold runs without a cgroup: wait4 of each run that ended in the window
@@ -518,6 +535,17 @@ def run_level(ctx, job, cases: list[dict]) -> dict:
                cpu_per_request_ms=round(cpu / len(completed), 2) if cpu is not None and completed else None,
                harness_cpu=round((harness1 - harness0) / window, 3),
                errors=[[text[:300], k] for text, k in errors.most_common(3)])
+    if live:
+        # The whole level's spend, warm-up included: it is what the level cost.
+        answered = [c for c in exchange.calls if c["status"] == 200]
+        refused = Counter(c.get("error") for c in exchange.calls if c["status"] != 200)
+        row.update(model_request_ms=[round(v, 1) for v in model], faithful=kept,
+                   model_calls_total=len(exchange.calls),
+                   input_tokens=sum(c.get("input_tokens", 0) for c in answered),
+                   output_tokens=sum(c.get("output_tokens", 0) for c in answered),
+                   model_retries=sum(c.get("retries", 0) for c in answered),
+                   model_errors=[[text, k] for text, k in refused.most_common(3)],
+                   budget_exhausted=ctx.gateway.budget_exhausted)
     if not ok:
         row["error"] = next(iter(errors), "no request finished in the window")
     return row

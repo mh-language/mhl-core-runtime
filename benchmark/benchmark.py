@@ -9,6 +9,9 @@ Suites (see README.md):
                     cold runs of each (serve.py)
   quality   live    accuracy on MASSIVE with the real model: Claude Haiku 5.5 on Amazon Bedrock
                     (AWS credentials) or Gemini (GEMINI_API_KEY); costs tokens
+  live      live    the MCP servers of the concurrency suite under N concurrent clients, with the
+                    real model behind them (--model claude-fable-5-2 calls the Anthropic API);
+                    costs tokens, and only runs when named
 
 The engines are in engines.py; --engines picks them (MHL × LangGraph by default, MHL always runs).
 
@@ -38,6 +41,7 @@ from urllib.request import Request, urlopen
 
 from cgroups import CgroupError, Meter, parse_cpus
 import bedrock
+import claude_api
 from engines import DEFAULT_ENGINES, ENGINES, REFERENCE, VARIANTS, Variant, parse_engines
 from gateway import BedrockUpstream, Exchange, Gateway, GeminiUpstream
 import massive
@@ -53,12 +57,19 @@ OFFICIAL_LIST = REPO / "src" / "mhl-runtime" / "internal" / "extension" / "offic
 # --model: the name the workflows ask the gateway for → (provider, the provider's model id).
 MODELS = {
     "claude-haiku-5-5": ("bedrock", "global.anthropic.claude-haiku-5-5"),  # global profile: any source region
+    "claude-fable-5-2": ("anthropic", "claude-fable-5-2"),
+    "claude-opus-5-6": ("anthropic", "claude-opus-5-6"),
+    "claude-sonnet-5-6": ("anthropic", "claude-sonnet-5-6"),
     "gemini-3.5-flash-lite": ("gemini", "gemini-3.5-flash-lite"),
     "gemini-3.1-flash-lite": ("gemini", "gemini-3.1-flash-lite"),
 }
 PRIME_TIMEOUT_S = 150  # Bedrock compiles a new schema's grammar on its first use: up to ~90 s
-SUITES = ("overhead", "scaling", "resume", "concurrency", "quality")
+SUITES = ("overhead", "scaling", "resume", "concurrency", "quality", "live")
 OFFLINE = ("overhead", "scaling", "resume", "concurrency")
+EVERY = ("overhead", "scaling", "resume", "concurrency", "quality")  # --suites all: live only when named
+LEVELS = ("concurrency", "live")  # a job is one whole concurrency level (serve.run_level)
+LIVE = ("quality", "live")  # the suites that call the real model
+LIVE_REQUEST_S = 1.0  # live: the request time the default call budget assumes (a faster model ends the suite early)
 FAULTS = ("intent", "done", "kill")
 PROCESS_TIMEOUT_S = 90
 INJECTED = "injected benchmark failure"
@@ -231,7 +242,7 @@ class Context:
         # AWS variable reaches a workflow.
         self.env = {k: v for k, v in os.environ.items()
                     if k not in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "MHL_TELEMETRY", "TRACEPARENT")
-                    and not k.startswith("AWS_")}
+                    and not k.startswith(("AWS_", "ANTHROPIC_"))}
         self.env.setdefault("HOME", str(Path.home()))
         self.env.update(BENCH_GATEWAY=gateway.url, BENCH_MODEL=gateway.model,
                         BENCH_SQLITE_SYNC=args.langgraph_sync.upper(),
@@ -248,7 +259,7 @@ class Context:
 def execute(ctx: Context, job: Job) -> dict:
     """One execution: a single process, or the failing process plus the one that resumes it (a
     concurrency job is one whole level instead: serve.run_level)."""
-    if job.suite == "concurrency":
+    if job.suite in LEVELS:
         return serve.run_level(ctx, job, ctx.cases)
     if job.workload == "classify":
         prompts = {task: massive.prompt(task, job.case["utt"]) for task in massive.TASKS}
@@ -366,9 +377,14 @@ def plan(args, cases) -> list[Job]:
             [Job("concurrency", variant, "classify", latency_ms=latency, concurrency=clients, rep=rep)
              for variant in rotated([engine.served for engine in engines] + cold, rep + index)]
             for rep in range(args.concurrency_reps) for index, clients in enumerate(args.concurrency)]
+    if "live" in args.suites:  # the servers alone, in front of the real model
+        suites["live"] = [
+            [Job("live", variant, "classify", backend=args.provider, concurrency=clients, rep=rep)
+             for variant in rotated([engine.served for engine in engines], rep + index)]
+            for rep in range(args.live_reps) for index, clients in enumerate(args.live_concurrency)]
     if "quality" in args.suites:
         suites["quality"] = [
-            [Job("quality", variant, "classify", backend=MODELS[args.model][0], case=case, rep=index)
+            [Job("quality", variant, "classify", backend=args.provider, case=case, rep=index)
              for variant in rotated(cold, index)]
             for index, case in enumerate(cases[:args.quality_cases])]
     return [job for suite in SUITES if suite in suites for job in arrange(suites[suite], args.order, rng)]
@@ -627,7 +643,8 @@ def parse_args(argv=None):
                         help="bundle da extensão (padrão: .mhl/extensions-<versão>-<so>-<arq>)")
     parser.add_argument("--suites", default="offline",
                         help="lista separada por vírgulas de overhead,scaling,resume,concurrency,quality; "
-                             "'offline' = as quatro primeiras (sem custo), 'all' = as cinco")
+                             "'offline' = as quatro primeiras (sem custo), 'all' = as cinco; live (os "
+                             "servidores MCP sob concorrência com o modelo real) só roda quando nomeada")
     parser.add_argument("--engines", default=",".join(DEFAULT_ENGINES),
                         help=f"motores comparados, separados por vírgulas, ou 'all': {', '.join(ENGINES)} "
                              f"({REFERENCE} sempre roda)")
@@ -649,11 +666,23 @@ def parse_args(argv=None):
     parser.add_argument("--langgraph-workers", type=int,
                         help="concurrency: processos do uvicorn nos servidores MCP em Python, os do LangGraph, do "
                              "CrewAI e do Python puro (padrão: as CPUs dos orquestradores, as que o mhl serve usa)")
+    parser.add_argument("--live-concurrency", default="1,4,16", help="live: clientes simultâneos de cada nível")
+    parser.add_argument("--live-reps", type=int, default=2, help="live: repetições por nível")
+    parser.add_argument("--live-window", type=float, default=20, help="live: segundos medidos por nível")
+    parser.add_argument("--live-warmup", type=float, default=3,
+                        help="live: segundos descartados no início de cada nível")
     parser.add_argument("--quality-cases", type=int, default=40, help="quality: frases do MASSIVE")
     parser.add_argument("--max-calls", type=int, default=0,
-                        help="quality: teto de chamadas à API do modelo (0 = 4 × quality-cases)")
+                        help="quality e live: teto de chamadas à API do modelo (0 = 2 por execução de quality, "
+                             f"mais as que os níveis de live fariam a {LIVE_REQUEST_S:.0f} s por requisição)")
     parser.add_argument("--model", choices=list(MODELS), default="claude-haiku-5-5",
-                        help="quality: o modelo real (claude-* pelo Amazon Bedrock, gemini-* pela API do Gemini)")
+                        help="quality e live: o modelo real (claude-haiku-5-5 pelo Amazon Bedrock, os outros "
+                             "claude-* pela API da Anthropic, gemini-* pela API do Gemini)")
+    parser.add_argument("--provider", choices=("bedrock", "anthropic", "gemini"),
+                        help="de onde vem o modelo, quando não é o padrão dele (ex.: --model claude-haiku-5-5 "
+                             "--provider anthropic)")
+    parser.add_argument("--model-price", help="USD por milhão de tokens, entrada,saída (ex.: 0.10,0.50), para a "
+                                              "linha de custo do relatório quando o preço da sua região é outro")
     parser.add_argument("--bedrock-region",
                         help="quality: região do Bedrock (padrão: AWS_REGION, AWS_DEFAULT_REGION, a da "
                              "instância, a do AWS CLI, us-east-1)")
@@ -681,7 +710,7 @@ def parse_args(argv=None):
     parser.add_argument("--output-dir", type=Path, help="padrão: runs/<data-hora>")
     parser.add_argument("--open", action="store_true", help="abre o relatório no navegador ao final")
     args = parser.parse_args(argv)
-    names = {"offline": list(OFFLINE), "all": list(SUITES)}.get(args.suites, args.suites.split(","))
+    names = {"offline": list(OFFLINE), "all": list(EVERY)}.get(args.suites, args.suites.split(","))
     unknown = [name for name in names if name not in SUITES]
     if unknown:
         parser.error(f"suíte desconhecida: {', '.join(unknown)}")
@@ -698,6 +727,22 @@ def parse_args(argv=None):
         parser.error("--concurrency precisa de níveis ≥ 1")
     if args.concurrency_reps < 1 or args.concurrency_window <= 0 or args.concurrency_warmup < 0:
         parser.error("--concurrency-reps ≥ 1, --concurrency-window > 0 e --concurrency-warmup ≥ 0")
+    args.live_concurrency = sorted({int(value) for value in args.live_concurrency.split(",")})
+    if min(args.live_concurrency) < 1 or args.live_reps < 1 or args.live_window <= 0 or args.live_warmup < 0:
+        parser.error("--live-concurrency e --live-reps ≥ 1, --live-window > 0 e --live-warmup ≥ 0")
+    if args.model_price:
+        try:
+            args.model_price = [float(value) for value in args.model_price.split(",")]
+        except ValueError:
+            args.model_price = []
+        if len(args.model_price) != 2 or min(args.model_price) < 0:
+            parser.error("--model-price precisa de dois preços, entrada,saída (ex.: 0.10,0.50)")
+    default_provider, args.model_id = MODELS[args.model]
+    args.provider = args.provider or default_provider
+    if args.provider != default_provider:
+        if args.provider == "gemini" or default_provider == "gemini":
+            parser.error(f"--provider {args.provider} não serve o modelo {args.model}")
+        args.model_id = args.model if args.provider == "anthropic" else f"global.anthropic.{args.model}"
     if args.langgraph_workers is None:
         cpus = parse_cpus(args.cpus_workload)
         args.langgraph_workers = len(cpus) if cpus else os.cpu_count() or 1
@@ -708,7 +753,7 @@ def parse_args(argv=None):
     if min(args.runs, args.scaling_reps, args.resume_reps, args.quality_cases) < 1:
         parser.error("--runs, --reps, --scaling-reps, --resume-reps e --quality-cases precisam ser ≥ 1")
     args.order_seed = args.seed if args.order_seed is None else args.order_seed
-    args.max_calls = args.max_calls or 2 * len(args.engines) * args.quality_cases  # two calls per run
+    args.max_calls = args.max_calls or default_max_calls(args)
     args.mhl = args.mhl.resolve()
     args.official_list = args.official_list.resolve()
     if args.work_dir:
@@ -724,44 +769,104 @@ def loadavg() -> list[float] | None:
         return None
 
 
-def live_model(args, gemini_key: str | None, aws_secrets: dict):
-    """The quality suite's upstream (None without it) and what the manifest records about the model."""
-    provider, model_id = MODELS[args.model]
+def default_max_calls(args) -> int:
+    """--max-calls 0: two calls per quality execution, plus what the live levels would make if a
+    request took LIVE_REQUEST_S (two calls each and the N requests still open at the end, plus a
+    quarter of slack)."""
+    calls = 0
+    if "quality" in args.suites:
+        calls += 2 * len(args.engines) * args.quality_cases
+    if "live" in args.suites:
+        per_client = (args.live_warmup + args.live_window) / LIVE_REQUEST_S + 1
+        calls += round(2.5 * per_client * sum(args.live_concurrency) * args.live_reps * len(args.engines))
+    return calls or 2 * len(args.engines) * args.quality_cases
+
+
+def live_model(args, gemini_key: str | None, aws_secrets: dict, anthropic_secrets: dict):
+    """The live suites' upstream (None without them) and what the manifest records about the model."""
+    provider, model_id = args.provider, args.model_id
     info = {"model_provider": provider, "model_id": model_id}
-    if "quality" not in args.suites:
+    suites = ", ".join(name for name in LIVE if name in args.suites)
+    if not suites:
         return None, info
     if provider == "gemini":
         if not gemini_key:
-            sys.exit(f"a suíte quality com {args.model} chama a API do Gemini: defina GEMINI_API_KEY no ambiente")
+            sys.exit(f"{suites} com {args.model} chama a API do Gemini: defina GEMINI_API_KEY no ambiente")
         return GeminiUpstream(gemini_key, model_id), info
+    if provider == "anthropic":
+        try:
+            upstream = claude_api.Claude(model_id, anthropic_secrets)
+        except ImportError:
+            sys.exit(f"{suites} com {args.model} usa o pacote anthropic: instale o requirements.lock (README.md)")
+        except claude_api.ApiError as error:
+            sys.exit(f"{suites} com {args.model} chama a API da Anthropic: {error}")
+        print(f"Anthropic: {model_id} (credenciais: {upstream.source})", file=sys.stderr)
+        return upstream, {**info, "model_price_usd_mtok": args.model_price or claude_api.PRICES.get(model_id),
+                          "model_request": {"max_tokens": claude_api.MAX_TOKENS, "effort": claude_api.EFFORT}}
     region = args.bedrock_region or bedrock.default_region(os.environ)
     credentials = bedrock.CredentialProvider(aws_secrets)
     try:
         source = credentials.get().source
     except bedrock.CredentialError as error:
-        sys.exit(f"a suíte quality com {args.model} chama o Amazon Bedrock: {error}")
+        sys.exit(f"{suites} com {args.model} chama o Amazon Bedrock: {error}")
     print(f"Bedrock: {model_id} em {region} (credenciais: {source})", file=sys.stderr)
-    return BedrockUpstream(bedrock.Bedrock(model_id, region, credentials)), {**info, "model_region": region}
+    return BedrockUpstream(bedrock.Bedrock(model_id, region, credentials)), {
+        **info, "model_region": region, "model_price_usd_mtok": args.model_price or bedrock.PRICES.get(model_id),
+        "model_request": {"max_tokens": bedrock.MAX_TOKENS, "thinking": "disabled"}}
 
 
-def prime(upstream, schemas: dict) -> dict | None:
-    """Bedrock compiles each new schema into a grammar on its first call, which can take ~90 s:
-    one untimed call per schema, before anything is measured, keeps that out of the results."""
-    if not isinstance(upstream, BedrockUpstream):
-        return None
-    print("Bedrock: compilando os schemas (até ~90 s cada na primeira vez) …", file=sys.stderr, flush=True)
-    took = {}
+def budget_line(name: str, results: list[dict], price, max_calls: int) -> str:
+    """What --max-calls calls like the priming ones would cost, said before the first one is spent."""
+    usage = [result["usageMetadata"] for result in results]
+    tokens_in = sum(u["promptTokenCount"] for u in usage) / len(usage)
+    tokens_out = sum(u["candidatesTokenCount"] for u in usage) / len(usage)
+    line = (f"{name}: {tokens_in:.0f} tokens de entrada e {tokens_out:.0f} de saída por chamada; teto de "
+            f"{max_calls} chamadas")
+    if price:
+        line += f" ≈ US$ {(tokens_in * price[0] + tokens_out * price[1]) / 1e6 * max_calls:.2f} no máximo (--max-calls)"
+    return line
+
+
+def prime_claude(upstream, schemas: dict, max_calls: int, price) -> dict:
+    """The Anthropic API also compiles a new schema on its first call: one untimed call per schema.
+    They double as the check of the credentials and the model, and their tokens price the run."""
+    took, results = {}, []
     for task, schema in schemas.items():
         started = perf_counter()
         try:
-            upstream.generate(massive.prompt(task, "acorda-me às sete"), schema,
-                              budget_s=2 * PRIME_TIMEOUT_S, attempt_s=PRIME_TIMEOUT_S)
+            result, _ = upstream.generate(massive.prompt(task, "acorda-me às sete"), schema,
+                                          attempt_s=PRIME_TIMEOUT_S)
+        except claude_api.ApiError as error:
+            hint = ("\ncredenciais: rode `ant auth login` ou defina ANTHROPIC_API_KEY"
+                    if str(error).startswith(("HTTP 401", "HTTP 403")) or "HTTP" not in str(error) else "")
+            sys.exit(f"a API da Anthropic recusou a chamada de preparo ({task}): {error}{hint}")
+        took[task] = round((perf_counter() - started) * 1000)
+        results.append(result)
+    print(budget_line("Anthropic", results, price, max_calls), file=sys.stderr, flush=True)
+    return took
+
+
+def prime(upstream, schemas: dict, max_calls: int = 0, price=None) -> dict | None:
+    """Bedrock compiles each new schema into a grammar on its first call, which can take ~90 s:
+    one untimed call per schema, before anything is measured, keeps that out of the results."""
+    if isinstance(upstream, claude_api.Claude):
+        return prime_claude(upstream, schemas, max_calls, price)
+    if not isinstance(upstream, BedrockUpstream):
+        return None
+    print("Bedrock: compilando os schemas (até ~90 s cada na primeira vez) …", file=sys.stderr, flush=True)
+    took, results = {}, []
+    for task, schema in schemas.items():
+        started = perf_counter()
+        try:
+            results.append(upstream.generate(massive.prompt(task, "acorda-me às sete"), schema,
+                                             budget_s=2 * PRIME_TIMEOUT_S, attempt_s=PRIME_TIMEOUT_S)[0])
         except HTTPError as error:
             detail = error.read().decode(errors="replace")[:300]
             sys.exit(f"Bedrock recusou a chamada de preparo ({task}): HTTP {error.code} {detail}")
         except (OSError, ValueError, bedrock.CredentialError) as error:
             sys.exit(f"Bedrock recusou a chamada de preparo ({task}): {error}")
         took[task] = round((perf_counter() - started) * 1000)
+    print(budget_line("Bedrock", results, price, max_calls), file=sys.stderr, flush=True)
     return took
 
 
@@ -772,11 +877,13 @@ def main(argv=None) -> int:
     gemini_key = os.environ.pop("GEMINI_API_KEY", None)
     os.environ.pop("GOOGLE_API_KEY", None)
     aws_secrets = {name: os.environ.pop(name) for name in bedrock.SECRETS if name in os.environ}
+    anthropic_secrets = {name: os.environ.pop(name) for name in claude_api.SECRETS if name in os.environ}
     check_setup(args)
-    upstream, model_info = live_model(args, gemini_key, aws_secrets)
+    upstream, model_info = live_model(args, gemini_key, aws_secrets, anthropic_secrets)
     launch = setup_launch(args)
+    # The live levels cycle through the sample: 120 utterances cover every intent twice.
     count = max(args.runs, args.resume_reps, args.quality_cases if "quality" in args.suites else 0,
-                args.warmup, 2)
+                120 if "live" in args.suites else 0, args.warmup, 2)
     cases, labels, digest = massive.load(args.archive, args.locale, args.seed, count)
     schemas = {task: massive.schema(labels[task]) for task in massive.TASKS}
     if launch.meter:
@@ -797,6 +904,8 @@ def main(argv=None) -> int:
                    "concurrency": args.concurrency, "concurrency_reps": args.concurrency_reps,
                    "concurrency_window_s": args.concurrency_window,
                    "concurrency_warmup_s": args.concurrency_warmup,
+                   "live_concurrency": args.live_concurrency, "live_reps": args.live_reps,
+                   "live_window_s": args.live_window, "live_warmup_s": args.live_warmup,
                    "langgraph_workers": args.langgraph_workers,
                    "max_calls": args.max_calls, "model": args.model, **model_info, "warmup": args.warmup,
                    "order": args.order, "order_seed": args.order_seed,
@@ -816,9 +925,9 @@ def main(argv=None) -> int:
     }
     write_json(run_dir / "manifest.json", manifest)
     print(f"{len(jobs)} execuções planejadas em {run_dir}", file=sys.stderr)
-    if "quality" not in args.suites:
+    if not set(LIVE) & set(args.suites):
         print("dica: --suites all inclui a suíte quality (modelo real, consome tokens)", file=sys.stderr)
-    primed = prime(upstream, schemas)
+    primed = prime(upstream, schemas, args.max_calls, model_info.get("model_price_usd_mtok"))
     if primed:
         manifest["config"]["model_prime_ms"] = primed
         write_json(run_dir / "manifest.json", manifest)
@@ -836,8 +945,8 @@ def main(argv=None) -> int:
             for index, job in enumerate(jobs, 1):
                 if job.suite not in manifest["load"]:
                     manifest["load"][job.suite] = {"start": loadavg()}
-                if job.suite == "quality" and gateway.budget_exhausted:
-                    print("orçamento de chamadas ao modelo esgotado: quality interrompida", file=sys.stderr)
+                if job.suite in LIVE and gateway.budget_exhausted:
+                    print(f"orçamento de chamadas ao modelo esgotado: {job.suite} interrompida", file=sys.stderr)
                     break
                 started_s = perf_counter() - origin
                 row = {"seq": index, "started_s": round(started_s, 3), **execute(ctx, job)}
@@ -874,12 +983,15 @@ def copy_workflows(target: Path) -> None:
 
 
 def progress(index: int, total: int, job: Job, row: dict) -> None:
-    if job.suite == "concurrency":
+    if job.suite in LEVELS:
         where = f"{job.concurrency} cliente(s)"
         if row["status"] == "ok":
             latency = sorted(row["latency_ms"])
             status = (f"ok · {row['throughput_rps']:.1f} req/s · p50 {report.fmt_ms(quantile(latency, 0.5))} · "
                       f"p95 {report.fmt_ms(quantile(latency, 0.95))} · {row['failed']} falha(s)")
+            if job.suite == "live":
+                status += (f" · orquestração {report.fmt_ms(quantile(sorted(row['orchestration_ms']), 0.5))} · "
+                           f"{row['model_calls_total']} chamadas")
         else:
             status = f"ERRO · {row.get('error', '')[:120]}"
         print(f"[{job.suite} {index}/{total}] {job.variant.label} · {where} · {status}", file=sys.stderr, flush=True)

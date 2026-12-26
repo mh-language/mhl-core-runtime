@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import benchmark  # noqa: E402
 import cgroups  # noqa: E402
+import claude_api  # noqa: E402
 import engines  # noqa: E402
 import gateway  # noqa: E402
 import serve  # noqa: E402
@@ -142,6 +143,98 @@ class ConcurrencyPlan(unittest.TestCase):
         self.assertIn("concurrency", benchmark.parse_args([]).suites)
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             benchmark.parse_args(["--concurrency", "0,4"])
+
+
+class LiveSuite(unittest.TestCase):
+    def test_only_the_servers_run_and_only_when_named(self):
+        self.assertNotIn("live", benchmark.parse_args(["--suites", "all"]).suites)
+        args = benchmark.parse_args(["--suites", "live", "--model", "claude-fable-5-2", "--live-concurrency", "4,1",
+                                     "--live-reps", "2"])
+        jobs = benchmark.plan(args, [{"id": "1", "utt": "x", "scenario": "a", "intent": "b"}] * 2)
+        self.assertEqual({job.suite for job in jobs}, {"live"})
+        self.assertEqual({job.variant.key for job in jobs}, {"mhl-serve", "langgraph-serve"})
+        self.assertEqual({job.backend for job in jobs}, {"anthropic"})
+        self.assertEqual(sorted(job.concurrency for job in jobs), [1, 1, 1, 1, 4, 4, 4, 4])
+
+    def test_the_call_budget_covers_the_levels(self):
+        args = benchmark.parse_args(["--suites", "live", "--live-concurrency", "1,4", "--live-reps", "1",
+                                     "--live-window", "9", "--live-warmup", "1"])
+        self.assertEqual(args.max_calls, round(2.5 * 11 * 5 * 2))  # 11 requests a client, 5 clients, 2 engines
+        self.assertEqual(benchmark.parse_args(["--suites", "live", "--max-calls", "7"]).max_calls, 7)
+
+    def test_provider_of_a_model(self):
+        self.assertEqual(benchmark.parse_args(["--model", "claude-fable-5-2"]).provider, "anthropic")
+        haiku = benchmark.parse_args([])
+        self.assertEqual((haiku.provider, haiku.model_id), ("bedrock", "global.anthropic.claude-haiku-5-5"))
+        direct = benchmark.parse_args(["--provider", "anthropic"])
+        self.assertEqual((direct.provider, direct.model_id), ("anthropic", "claude-haiku-5-5"))
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            benchmark.parse_args(["--model", "claude-fable-5-2", "--provider", "gemini"])
+
+    def test_the_cost_ceiling_is_said_before_the_run(self):
+        results = [{"usageMetadata": {"promptTokenCount": 300, "candidatesTokenCount": 10}},
+                   {"usageMetadata": {"promptTokenCount": 500, "candidatesTokenCount": 20}}]
+        line = benchmark.budget_line("Bedrock", results, (0.10, 0.50), 100000)
+        self.assertIn("400 tokens de entrada e 15 de saída por chamada", line)
+        self.assertIn("≈ US$ 4.75 no máximo", line)
+        self.assertNotIn("US$", benchmark.budget_line("Bedrock", results, None, 100000))
+
+    def test_the_price_of_a_model_can_be_given(self):
+        self.assertEqual(benchmark.parse_args(["--model-price", "0.12,0.6"]).model_price, [0.12, 0.6])
+        self.assertIsNone(benchmark.parse_args([]).model_price)
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            benchmark.parse_args(["--model-price", "caro"])
+
+    def test_no_credential_reaches_a_workflow(self):
+        self.assertEqual(claude_api.SECRETS, ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"))
+
+    def test_an_answer_is_faithful_when_it_is_the_models_own(self):
+        calls = [{"task": "scenario", "status": 200, "label": "alarm"}, {"task": "intent", "status": 200, "label": "set"}]
+        self.assertTrue(serve.faithful({"scenario": "alarm", "intent": "set"}, calls))
+        self.assertFalse(serve.faithful({"scenario": "alarm", "intent": "query"}, calls))
+        self.assertFalse(serve.faithful({"scenario": "alarm", "intent": "set"}, calls[:1]))
+        self.assertFalse(serve.faithful({"scenario": "alarm", "intent": "set"}, [{**calls[0], "status": 502}, calls[1]]))
+
+
+class ClaudeRequest(unittest.TestCase):
+    def setUp(self):
+        self.claude = claude_api.Claude("claude-fable-5-2", {"ANTHROPIC_API_KEY": "test"})
+
+    def test_the_request_leaves_thinking_to_the_model(self):
+        schema = {"type": "object", "properties": {"label": {"type": "string", "enum": ["a", "b"]}}, "required": ["label"]}
+        params = self.claude.params("classifique", schema)
+        self.assertEqual(params["model"], "claude-fable-5-2")
+        self.assertNotIn("thinking", params)  # Fable refuses any explicit setting but adaptive
+        self.assertNotIn("temperature", params)
+        self.assertEqual(params["output_config"]["effort"], "low")
+        self.assertIs(params["output_config"]["format"]["schema"]["additionalProperties"], False)
+        self.assertNotIn("additionalProperties", schema)
+        self.assertNotIn("format", self.claude.params("passo 1", None)["output_config"])
+
+    def test_the_answer_comes_back_in_geminis_shape(self):
+        from types import SimpleNamespace as N
+        message = N(content=[N(type="thinking", thinking=""), N(type="text", text='{"label": "a"}')],
+                    stop_reason="end_turn", model="claude-fable-5-2",
+                    usage=N(input_tokens=400, output_tokens=90, cache_read_input_tokens=None))
+        result = claude_api.Claude.as_gemini(message)
+        self.assertEqual(gateway.answer_label(result), "a")
+        self.assertEqual(result["usageMetadata"], {"promptTokenCount": 400, "candidatesTokenCount": 90,
+                                                   "cachedContentTokenCount": 0, "totalTokenCount": 490})
+        self.assertEqual(result["candidates"][0]["finishReason"], "STOP")
+
+    def test_a_refusal_and_an_api_error_fail_the_call(self):
+        from types import SimpleNamespace as N
+        sdk = self.claude.sdk
+        refused = N(parse=lambda: N(stop_reason="refusal", content=[], usage=None, model="m"), retries_taken=0)
+        self.claude.client = N(messages=N(with_raw_response=N(create=lambda **_: refused)))
+        with self.assertRaisesRegex(claude_api.ApiError, "refusal"):
+            self.claude.generate("x", None)
+
+        def limited(**_):
+            raise sdk.APITimeoutError(request=None)
+        self.claude.client = N(messages=N(with_raw_response=N(create=limited)))
+        with self.assertRaisesRegex(claude_api.ApiError, "timeout"):
+            self.claude.generate("x", None)
 
 
 class ConcurrencyWindow(unittest.TestCase):

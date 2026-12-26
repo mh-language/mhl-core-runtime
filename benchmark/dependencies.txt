@@ -42,3 +42,7 @@ zstandard==0.26.0
 # Suíte concurrency: o servidor MCP do lado LangGraph (SDK oficial do MCP) e o servidor ASGI dele.
 mcp==2.3.0
 uvicorn==0.56.0
+# Suíte live: o modelo real pela API da Anthropic. Só o harness importa estes pacotes.
+anthropic==2.25.0
+docstring-parser==0.18.0
+jiter==0.21.0

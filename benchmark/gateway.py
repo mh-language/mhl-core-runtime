@@ -9,8 +9,9 @@ and time spent orchestrating.
   Deterministic and free, so what varies between runs is the orchestrator alone.
 - the live model (the quality suite): sends one normalized request upstream (the same prompt,
   schema and generation config whichever workflow asked) and returns its answer, from the
-  Gemini API or from Claude on Amazon Bedrock (bedrock.py, the Converse API). Transient errors
-  are retried here, inside the model time, so they never count against an orchestrator.
+  Gemini API, from Claude on Amazon Bedrock (bedrock.py, the Converse API) or from Claude on the
+  Anthropic API (claude_api.py). Transient errors are retried here, inside the model time, so
+  they never count against an orchestrator.
 
 POST /fault is the hook of the injected failure: it holds the failing branch until the domain
 call has answered, so the failure always lands after one completed model call. For the `kill`
@@ -25,6 +26,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import bedrock
+import claude_api
 
 GEMINI_API = "https://generativelanguage.googleapis.com"
 API_TIMEOUT_S = 30  # one attempt
@@ -64,7 +66,8 @@ class _Server(ThreadingHTTPServer):
 
 class Gateway:
     """model is the name the workflows ask for (the request path); upstream answers the live
-    model's calls (GeminiUpstream or BedrockUpstream), None when only the simulated one runs."""
+    model's calls (GeminiUpstream, BedrockUpstream or claude_api.Claude), None when only the
+    simulated one runs."""
 
     def __init__(self, model: str, upstream=None, max_calls: int = 0, schemas: dict | None = None):
         self.model = model
@@ -177,6 +180,9 @@ class Gateway:
                     result, retries = upstream.generate(prompt, gateway.schemas.get(task))
                 except HTTPError as error:
                     call["error"] = f"{upstream.name} HTTP {error.code}"
+                    return None, 502
+                except claude_api.ApiError as error:
+                    call["error"] = f"{upstream.name} {error}"
                     return None, 502
                 except (URLError, TimeoutError, ValueError, bedrock.CredentialError) as error:
                     call["error"] = f"{upstream.name} {type(error).__name__}"

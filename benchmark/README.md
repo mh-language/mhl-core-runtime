@@ -1,6 +1,6 @@
 # MHL × outros orquestradores
 
-Este benchmark compara o MHL com outros orquestradores no mesmo workflow de agentes e responde a cinco perguntas. Por padrão, o outro é o LangGraph; `--engines` escolhe os demais. Cada execução termina com uma página `report.html`, que traz as conclusões em texto, gráficos e tabelas.
+Este benchmark compara o MHL com outros orquestradores no mesmo workflow de agentes e responde a seis perguntas. Por padrão, o outro é o LangGraph; `--engines` escolhe os demais. Cada execução termina com uma página `report.html`, que traz as conclusões em texto, gráficos e tabelas.
 
 | Suíte | Pergunta | Modelo | Custo |
 | --- | --- | --- | --- |
@@ -9,8 +9,9 @@ Este benchmark compara o MHL com outros orquestradores no mesmo workflow de agen
 | `resume` | Quando uma execução falha e é retomada em outro processo, quantas chamadas ao modelo ela repete? | simulado, 300 ms | nenhum |
 | `concurrency` | Com N clientes ao mesmo tempo, quanto cada orquestrador atende, com que latência, memória e CPU, como servidor MCP e como N processos frios simultâneos? | simulado, 300 ms | nenhum |
 | `quality` | Com o modelo real, as respostas estão certas? Os orquestradores chegam ao mesmo resultado? | Claude Haiku 5.5 no Amazon Bedrock (ou Gemini) | tokens |
+| `live` | Com o modelo real atrás do servidor MCP e N clientes ao mesmo tempo, quanto da latência é do orquestrador? Cada cliente recebe a resposta da própria requisição? | o de `--model`, como o Claude Fable 5.2 pela API da Anthropic | tokens |
 
-As quatro primeiras suítes usam um modelo simulado com latência fixa. Elas rodam sem chave de API e dão o mesmo resultado em qualquer máquina, salvo o ruído do sistema operacional. Com o modelo constante, as diferenças medidas vêm só do orquestrador. A última usa o modelo real e mede a qualidade das respostas.
+As quatro primeiras suítes usam um modelo simulado com latência fixa. Elas rodam sem chave de API e dão o mesmo resultado em qualquer máquina, salvo o ruído do sistema operacional. Com o modelo constante, as diferenças medidas vêm só do orquestrador. A `quality` usa o modelo real e mede a qualidade das respostas. A `live` repete os servidores MCP da `concurrency` com o modelo real, e só roda quando nomeada em `--suites`.
 
 | Motor (`--engines`) | O que é | Precisa de |
 | --- | --- | --- |
@@ -44,6 +45,16 @@ uv pip sync --python .venv-crewai/bin/python --require-hashes --only-binary :all
 .venv/bin/python benchmark.py --suites all     # inclui quality: precisa de credenciais da AWS com acesso ao Bedrock
 .venv/bin/python benchmark.py --engines all    # os seis motores, nas suítes simuladas: ~20 min
 .venv/bin/python benchmark.py --open           # abre o relatório no navegador ao final
+```
+
+A suíte `live` chama a API da Anthropic e gasta tokens. Antes da primeira medida, o harness faz uma chamada por schema, mostra quantos tokens ela usou e quanto custaria o teto de chamadas (`--max-calls`):
+
+```sh
+ant auth login   # ou defina ANTHROPIC_API_KEY; CLI ant: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+.venv/bin/python benchmark.py --suites live --model claude-haiku-5-5 --provider anthropic \
+    --live-concurrency 1,4 --live-reps 1 --max-calls 200      # ensaio barato, centavos
+.venv/bin/python benchmark.py --suites live --model claude-fable-5-2 --open
+.venv/bin/python benchmark.py --suites live --model claude-fable-5-2 --engines all --live-concurrency 1,4,16,64
 ```
 
 Na primeira execução, o script baixa o MASSIVE 1.1 (40 MB) para `massive-1.1.tar.gz` e confere o sha256 fixado em `massive.py`. Antes de cada rodada, empacota a extensão oficial `mhl.model.google` em `.mhl/extensions-<versão>-<so>-<arq>/`, com `mhl extension bundle`, que confere o pacote contra o sha256 da lista oficial, e roda `mhl extension doctor`. Cada rodada grava os arquivos abaixo em `runs/<data-hora>/`, e `runs/latest` aponta para a última.
@@ -82,9 +93,15 @@ Para rodar numa máquina limpa da AWS (x86 e Graviton), veja [`aws/README.md`](a
 | `--concurrency-window` | 10 | Segundos medidos em cada nível. |
 | `--concurrency-warmup` | 3 | Segundos descartados no começo de cada nível, antes da janela. |
 | `--langgraph-workers` | as CPUs de `--cpus-workload` (sem elas, todas) | Processos do uvicorn nos servidores MCP em Python: o do LangGraph, o do CrewAI e o do Python puro. |
+| `--live-concurrency` | `1,4,16` | Níveis da suíte `live`. |
+| `--live-reps` | 2 | Repetições de cada nível da suíte `live`. |
+| `--live-window` | 20 | Segundos medidos em cada nível da suíte `live`. |
+| `--live-warmup` | 3 | Segundos descartados no começo de cada nível da suíte `live`. |
 | `--quality-cases` | 40 | Frases do MASSIVE na suíte `quality`. |
-| `--max-calls` | 2 × motores × casos | Teto de chamadas à API do modelo. |
-| `--model` | `claude-haiku-5-5` | Modelo da suíte `quality`: `claude-haiku-5-5` pelo Amazon Bedrock, ou `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` pela API do Gemini (com `GEMINI_API_KEY`). |
+| `--max-calls` | 2 × motores × casos, mais as chamadas que os níveis de `live` fariam a 1 s por requisição, com 25% de folga | Teto de chamadas à API do modelo. Quando acaba, a suíte para. |
+| `--model` | `claude-haiku-5-5` | Modelo das suítes `quality` e `live`: `claude-haiku-5-5` pelo Amazon Bedrock; `claude-fable-5-2`, `claude-opus-5-6` ou `claude-sonnet-5-6` pela API da Anthropic; `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` pela API do Gemini (com `GEMINI_API_KEY`). |
+| `--provider` | o do modelo | `anthropic` manda o `claude-haiku-5-5` pela API da Anthropic, e `bedrock` manda os outros `claude-*` pelo Bedrock. |
+| `--model-price` | o preço de lista do modelo | USD por milhão de tokens, `entrada,saída`, para a linha de custo do relatório. |
 | `--bedrock-region` | `AWS_REGION`, a da instância, a do AWS CLI | Região do endpoint do Bedrock. |
 | `--seed` | 42 | Semente da amostra do MASSIVE. |
 | `--order` | `shuffle` | Ordem das execuções: blocos aleatórios (`shuffle`) ou alternância fixa (`rotate`, a das rodadas antigas). |
@@ -130,6 +147,15 @@ Todos os orquestradores gravam checkpoints, com a mesma garantia: sobrevivem à 
 
 Cada nível começa com `--concurrency-warmup` segundos descartados e mede `--concurrency-window` segundos. Quando as execuções são lentas, os dois se esticam, por uma regra igual para todos os motores: a janela só abre depois que cada cliente termina a primeira requisição e dura pelo menos 3 vezes a latência mediana delas. Os N clientes começam juntos, então uma CPU saturada conclui as execuções em levas, e uma janela menor que uma leva não contaria nenhuma ou contaria todas. Cada linha de `results.jsonl` traz o aquecimento e a janela que teve. As rodadas anteriores a essa regra usaram janelas fixas. A **vazão** conta as requisições concluídas dentro da janela, e a **latência** usa as que começaram dentro dela, todas esperadas até o fim. Cada requisição manda prompts próprios, marcados com o número dela, para o gateway saber a que requisição cada chamada ao modelo pertence. A **orquestração** de uma requisição é a latência dela menos a união das suas chamadas ao modelo. A **memória** é o `memory.peak` do cgroup do nível, com o cache de página dos arquivos gravados, e a mediana da memória anônima na janela, sem esse cache. Sem cgroup (macOS), é a maior soma de RSS amostrada com `ps` a cada 0,2 s, que conta mais de uma vez as páginas compartilhadas. A **CPU por requisição** é a CPU do cgroup durante a janela dividida pelas requisições concluídas. Clientes e gateway rodam no harness, na CPU dele, e cada linha registra a fração dessa CPU que usaram (`harness_cpu`): perto de 100%, parte da latência vem do próprio cliente.
 
+**Modelo real sob concorrência (suíte `live`).** São os mesmos servidores MCP, clientes e regras de janela da suíte `concurrency`, sem os processos frios, com o modelo real no lugar do simulado. O gateway continua no meio: os workflows falam a API do Gemini com ele, e o `claude_api.py` manda cada requisição pela API Messages com o SDK oficial, a mesma para todos os motores: o prompt, a saída estruturada com o schema da tarefa, esforço `low` e teto de 1.024 tokens. O raciocínio fica por conta do modelo, porque o Claude Fable 5.2 não aceita desligá-lo; ele conta como saída. A chave da API fica no harness e não chega a nenhum workflow. Cada nível registra o que o modelo simulado não mostra:
+
+- **Tempo do modelo por requisição** (p50 e p95). Ele varia e domina a latência, então a vazão tem o teto de N dividido por esse tempo, igual para todos. O que compara os motores é a **orquestração** (latência menos a espera pelo modelo) e a parcela dela na latência.
+- **Respostas fiéis**: a requisição devolveu, nas duas tarefas, o rótulo que o modelo deu à chamada dela. O gateway sabe a que requisição cada chamada pertence, pelo prompt marcado. Um servidor que troca respostas entre clientes sob carga aparece aqui.
+- **Acertos**, contra o gabarito do MASSIVE. Medem o modelo, não o orquestrador.
+- **Tokens e custo** do nível, com o aquecimento, e as chamadas que o SDK repetiu depois de um erro transitório (429, 5xx). Essa espera entra no tempo do modelo. Uma recusa do modelo conta como chamada falha: o harness não pede um modelo substituto, que mudaria o que é medido.
+
+A ordem dos níveis é sorteada como nas outras suítes, para que uma mudança de latência da API ao longo da rodada não se alinhe com um motor.
+
 **Workloads.** `workflows/classify.mh` e `workflows/classify_langgraph.py` classificam o domínio e a intenção de uma frase com dois agentes em paralelo e depois executam um passo final. A suíte `scaling` gera cadeias de K passos sequenciais. No MHL, elas ficam em `runs/<rodada>/workflows/chain-*.mh`. Nos outros motores, o programa monta a cadeia (`workflows/chain_langgraph.py`, `chain_crewai.py`, `chain_python.py`, `agent_framework/Chain.cs`). Há dois tipos de passo: um só atualiza o estado, o outro faz uma chamada ao modelo.
 
 **Falhas injetadas.** A suíte `resume` injeta a falha em três pontos:
@@ -166,6 +192,7 @@ O programa é medido em dois modos de publicação porque eles dão resultados m
 - As suítes `overhead`, `scaling`, `resume` e `quality` usam processos frios, como em `mhl run` ou em um job agendado. Um servidor de longa duração paga a partida uma vez só, como `mhl serve` ou o LangGraph dentro de uma API. Nesse cenário, desconte a linha **Partida**.
 - O servidor MCP do LangGraph da suíte `concurrency` foi escrito para o benchmark: é uma implantação possível, não a do produto. A LangGraph Platform e o `langgraph dev` não foram medidos. Compare servidor com servidor e processo frio com processo frio. A suíte é um laço fechado: a vazão é a que N clientes alcançam esperando cada resposta, não a vazão máxima sob chegada aberta.
 - O lado LangGraph chama o modelo com `urllib`, sem o ChatModel do LangChain, que acrescentaria importações e camadas. É a comparação conservadora: o LangGraph idiomático custaria mais. Pelo mesmo critério, o CrewAI e o Python puro usam `urllib`, sem o `LLM` do CrewAI, e o Agent Framework, `HttpClient`, sem um `AIAgent`. O MHL usa o pacote oficial `mhl.model.google`, que roda o SDK genai em um processo de extensão.
+- Na suíte `live`, o limite de taxa da conta na API (requisições e tokens por minuto) pode ser o gargalo nos níveis altos: as repetições do SDK aparecem no relatório, e nesse caso a vazão mede a conta, não o servidor. O workload continua pequeno (duas chamadas curtas por requisição): com respostas longas ou em streaming, a parcela do orquestrador seria outra.
 - O gateway padroniza a requisição. Sem ele, o `mhl.model.google` enviaria o schema como instrução de sistema, e não como `responseJsonSchema`.
 - A memória só é comparável entre rodadas que usaram o mesmo método (`config.memory_method`). A do macOS é a do maior processo.
 - Na queda por SIGKILL, o MHL refaz o grupo paralelo inteiro, a menos que o cache de agente esteja ligado: o progresso de um grupo só é gravado quando a execução para de forma ordenada. O LangGraph grava a escrita de cada nó ao terminar e não refaz o ramo concluído. O Agent Framework também perde o ramo concluído, porque só grava ao fim do superstep.
@@ -180,9 +207,10 @@ O programa é medido em dois modos de publicação porque eles dão resultados m
 | `engines.py` | Os motores: como cada um prepara o ambiente, inicia um processo, sobe o servidor MCP e informa as versões. Um motor novo é uma classe aqui e os programas dele em `workflows/`. |
 | `gateway.py` | Gateway do modelo, com o backend simulado e o modelo real (Gemini ou Bedrock), e o registro do tempo de cada chamada. |
 | `bedrock.py` | O Amazon Bedrock só com a biblioteca padrão: credenciais, assinatura SigV4 e a tradução para a API Converse e de volta. |
+| `claude_api.py` | A API da Anthropic pelo SDK oficial: a requisição normalizada, a tradução da resposta e os preços usados na linha de custo. |
 | `massive.py` | Download do dataset, amostra reproduzível, prompts e schemas. |
 | `stats.py` | Quantis, bootstrap, diferença pareada, ajuste linear, intervalo de Wilson, teste de McNemar e κ de Cohen, só com a biblioteca padrão. |
-| `serve.py` | A suíte `concurrency`: os servidores MCP, o cliente MCP, os N clientes em laço fechado e a medida de cada nível. |
+| `serve.py` | As suítes `concurrency` e `live`: os servidores MCP, o cliente MCP, os N clientes em laço fechado e a medida de cada nível. |
 | `cgroups.py` | Um cgroup v2 por execução: pico de memória e CPU da árvore de processos. |
 | `report.py` | Análise e página HTML autocontida, com SVG inline e sem dependências externas. |
 | `site_benchmark.py` | O relatório por execução do site (`docs/site/benchmark.html` e `-en.html`), feito só com as rodadas publicadas em `docs/site/benchmarks/`. As seções de qualidade e tokens ficam como estão na página, porque vêm de uma rodada anterior. Rode antes do `site_concurrency.py`. |

@@ -429,6 +429,40 @@ class SyntheticRun(unittest.TestCase):
         self.assertIn("anonymous 56 MB", page)
         self.assertIn("3 uvicorn process(es)", page)
 
+    def test_live_section_and_finding(self):
+        run = synthetic_run(self.root, "cgroup", concurrency=True)
+        manifest = json.loads((run / "manifest.json").read_text())
+        manifest["suites"].append("live")
+        manifest["config"].update(model="claude-fable-5-2", model_provider="anthropic", live_concurrency=[1, 16],
+                                  live_reps=1, live_window_s=20, live_warmup_s=3, model_price_usd_mtok=[8.0, 40.0])
+        (run / "manifest.json").write_text(json.dumps(manifest))
+        with (run / "results.jsonl").open("a") as results:
+            for n in (1, 16):
+                for variant, orchestration in (("mhl-serve", 5.0), ("langgraph-serve", 8.0)):
+                    row = {**concurrency_row(variant, n, 0.5 * n, orchestration, 60.0, 6.0), "suite": "live",
+                           "latency_ms": [2000.0 + orchestration + i for i in range(20)],
+                           "model_request_ms": [2000.0] * 20, "faithful": 20, "correct": 18, "model_calls_total": 50,
+                           "input_tokens": 20000, "output_tokens": 5000, "model_retries": 1, "model_errors": [],
+                           "budget_exhausted": False}
+                    results.write(json.dumps(row) + "\n")
+        for lang in report.LANGS:
+            page = report.build(run, lang)
+            self.assertIn('<section id="live"', page)
+            self.assertIn('href="#live"', page)
+            for chart in re.findall(r"<svg[\s\S]*?</svg>", page):
+                ET.fromstring(chart)
+        c = report.Ctx(report.Analysis(run), "en")
+        self.assertEqual(c.a.live["mhl-serve"][16]["faithful"], 20)
+        finding = dict(report.findings(c))["With the real model (claude-fable-5-2), N = 16"]
+        self.assertIn("MHL 14.5 ms (0.7%)", finding)
+        self.assertIn("LangGraph 17.5 ms (0.9%)", finding)
+        self.assertIn("Faithful answers: MHL 20/20; LangGraph 20/20", finding)
+        page = report.build(run, "en")
+        self.assertIn("200 model calls, 80,000 input tokens and 20,000 output tokens", page)
+        self.assertIn("about US$ 1.44", page)
+        self.assertIn("18 of 20", page)
+        self.assertNotIn("ran out before the end", page)
+
     def test_concurrency_with_mhl_alone_compares_its_two_modes(self):
         run = synthetic_run(self.root, "cgroup", concurrency="mhl")
         found = dict(report.findings(report.Ctx(report.Analysis(run), "en")))

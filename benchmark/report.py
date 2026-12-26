@@ -827,17 +827,17 @@ MSG = {
                           "The gateway standardizes the request. Without it, <code>mhl.model.google</code> would "
                           "send the schema as a system instruction rather than as <code>responseJsonSchema</code>."),
     "m.limit.bedrock_h": (
-        "Na suíte <code>quality</code>, o modelo é o <code>{id}</code> no Amazon Bedrock, chamado de {region}. Um "
+        "Com o modelo real, o modelo é o <code>{id}</code> no Amazon Bedrock, chamado de {region}. Um "
         "perfil de inferência <code>global.</code> pode atender em outra região: o tempo da API varia com isso, a "
         "acurácia não. O gateway traduz a requisição de cada workflow para a API Converse, igual para os dois: o "
         "schema ganha <code>additionalProperties: false</code>, que o Bedrock exige, e o raciocínio do modelo fica "
-        "desligado. Antes da suíte, uma chamada por schema compila a gramática da saída estruturada, fora das "
+        "desligado. Antes das medidas, uma chamada por schema compila a gramática da saída estruturada, fora das "
         "medidas.",
-        "In the <code>quality</code> suite, the model is <code>{id}</code> on Amazon Bedrock, called from {region}. "
+        "With the real model, the model is <code>{id}</code> on Amazon Bedrock, called from {region}. "
         "A <code>global.</code> inference profile may serve from another region: API time varies with that, "
         "accuracy does not. The gateway translates each workflow's request into the Converse API, the same for "
         "both: the schema gets <code>additionalProperties: false</code>, which Bedrock requires, and the model's "
-        "thinking is off. Before the suite, one call per schema compiles the structured output's grammar, outside "
+        "thinking is off. Before the measurements, one call per schema compiles the structured output's grammar, outside "
         "the measurements."),
     "m.limit.memory_h": ("A memória só é comparável entre rodadas que usaram o mesmo método "
                          "(<code>config.memory_method</code>).{this}",
@@ -1069,6 +1069,70 @@ MSG = {
         "for each answer, not the maximum throughput under open arrivals. Clients and gateway share the harness's "
         "CPU; the share used is in each row (<code>harness_cpu</code>)."),
     "nav.concurrency": ("Concorrência", "Concurrency"),
+    # live: the MCP servers under concurrency with the real model
+    "nav.live": ("Modelo real", "Real model"),
+    "lv.title": ("Servidores MCP sob concorrência, com o modelo real",
+                 "MCP servers under concurrency, with the real model"),
+    "lv.lede_h": ("Os mesmos servidores MCP da suíte <code>concurrency</code>, agora com o {model} respondendo de "
+                  "verdade. Cada um dos N clientes chama a ferramenta <code>Classify</code> de novo assim que a "
+                  "chamada anterior responde (laço fechado), e cada chamada faz duas requisições ao modelo em "
+                  "paralelo. N = {levels}; {window} medidos por nível, depois de {warmup} de aquecimento; {reps} "
+                  "repetição(ões) por nível. O tempo do modelo varia de chamada para chamada e domina a latência: "
+                  "o que compara os orquestradores é a orquestração, a latência de cada requisição menos o tempo "
+                  "em que ela esperou o modelo.",
+                  "The same MCP servers as in the <code>concurrency</code> suite, now with {model} really "
+                  "answering. Each of the N clients calls the <code>Classify</code> tool again as soon as the "
+                  "previous call answers (a closed loop), and each call makes two requests to the model in "
+                  "parallel. N = {levels}; {window} measured per level after {warmup} of warm-up; {reps} "
+                  "repetition(s) per level. The model's time varies from call to call and dominates the latency: "
+                  "what compares the orchestrators is the orchestration, each request's latency minus the time "
+                  "it spent waiting for the model."),
+    "lv.orch": ("Orquestração por requisição (mediana)", "Orchestration per request (median)"),
+    "lv.orch95": ("Orquestração por requisição (p95)", "Orchestration per request (p95)"),
+    "lv.note": ("Escalas verticais independentes por painel. A vazão é a mediana das repetições do nível, e o teto "
+                "dela é o modelo: N clientes dividido pelo tempo de uma requisição. A orquestração junta as "
+                "requisições de todas as repetições.",
+                "Independent vertical scales per panel. Throughput is the median of the level's repetitions, and "
+                "its ceiling is the model: N clients divided by the time of one request. Orchestration pools the "
+                "requests of all repetitions."),
+    "lv.table": ("Medições por nível, com o modelo real", "Measurements by level, with the real model"),
+    "lv.h.model": ("Modelo p50 · p95", "Model p50 · p95"),
+    "lv.h.share": ("Orquestração na latência", "Orchestration share of latency"),
+    "lv.h.faithful": ("Respostas fiéis", "Faithful answers"),
+    "lv.h.correct": ("Acertos", "Correct"),
+    "lv.of": ("{k} de {n}", "{k} of {n}"),
+    "lv.faithful_h": ("<strong>Respostas fiéis</strong>: requisições que devolveram, nas duas tarefas, o rótulo que "
+                      "o modelo deu à chamada daquela mesma requisição. Sob carga, um servidor não pode entregar a um "
+                      "cliente a resposta de outro. <strong>Acertos</strong> compara com o gabarito do MASSIVE, e "
+                      "mede o modelo, não o orquestrador: todos mandam a mesma requisição.",
+                      "<strong>Faithful answers</strong>: requests that returned, for both tasks, the label the "
+                      "model gave to that very request's call. Under load, a server must not hand one client "
+                      "another's answer. <strong>Correct</strong> compares with MASSIVE's gold labels and measures "
+                      "the model, not the orchestrator: they all send the same request."),
+    "lv.spend_h": ("<strong>Gasto da suíte</strong>: {calls} chamadas ao modelo, {tin} tokens de entrada e {tout} "
+                   "de saída (o raciocínio conta como saída){cost}; {retries} chamada(s) repetida(s) pelo SDK "
+                   "depois de um erro transitório da API, tempo que entra na espera pelo modelo.",
+                   "<strong>What the suite spent</strong>: {calls} model calls, {tin} input tokens and {tout} "
+                   "output tokens (thinking counts as output){cost}; {retries} call(s) retried by the SDK after "
+                   "a transient API error, time that counts as waiting for the model."),
+    "lv.cost": (", cerca de US$ {usd}", ", about US$ {usd}"),
+    "lv.budget_h": ("O teto de chamadas ao modelo (<code>--max-calls</code>) acabou antes do fim: os níveis que "
+                    "faltam não rodaram, e o último pode ter menos requisições.",
+                    "The model call budget (<code>--max-calls</code>) ran out before the end: the remaining levels "
+                    "did not run, and the last one may have fewer requests."),
+    "f.lv.title": ("Com o modelo real ({model}), N = {n}", "With the real model ({model}), N = {n}"),
+    "f.lv": ("Orquestração por requisição, mediana (parcela da latência): {orch}. Vazão: {rps}. O modelo levou "
+             "{model_ms} por requisição (mediana). Respostas fiéis: {faithful}.",
+             "Orchestration per request, median (share of latency): {orch}. Throughput: {rps}. The model took "
+             "{model_ms} per request (median). Faithful answers: {faithful}."),
+    "f.lv.part": ("{label} {ms} ({share})", "{label} {ms} ({share})"),
+    "f.lv.rps": ("{label} {v} req/s", "{label} {v} req/s"),
+    "f.lv.faithful": ("{label} {k}/{n}", "{label} {k}/{n}"),
+    "m.live": ("Modelo real sob concorrência", "Real model under concurrency"),
+    "m.live.value": ("{model} ({provider}); N = {levels}; {window} medidos por nível após {warmup} de aquecimento; "
+                     "{reps} repetição(ões); teto de {cap} chamadas, {made} feitas",
+                     "{model} ({provider}); N = {levels}; {window} measured per level after {warmup} of warm-up; "
+                     "{reps} repetition(s); budget of {cap} calls, {made} made"),
     # drift
     "d.line_h": ("Deriva ao longo da suíte (ρ de Spearman entre <code>seq</code> e a orquestração normalizada pela "
                  "mediana de cada célula): {parts}. Perto de 0, nenhuma tendência; |ρ| ≥ 0,5 indica que a máquina "
@@ -1307,7 +1371,8 @@ class Analysis:
         self.scaling = self._scaling()
         self.resume = self._resume()
         self.quality = self._quality()
-        self.concurrency = self._concurrency()
+        self.concurrency = self._levels("concurrency")
+        self.live = self._levels("live")
         if self.overhead and not any(v["summary"]["rss"] for v in self.overhead.values()):
             self.mem_field = None  # declared but every value is null: say "not measured", never 0
         if self.memory_method != "cgroup" and self.mem_field is None:
@@ -1349,7 +1414,8 @@ class Analysis:
     def cause(row: dict) -> str:
         """Why a failed execution failed: the model provider, the call budget or the orchestrator."""
         errors = [c.get("error") or "" for c in row.get("calls", []) if c.get("status") != 200]
-        if any(e.startswith(("Gemini", "Bedrock")) for e in errors):
+        errors += [text or "" for text, _ in row.get("model_errors", [])]  # a level of the live suite
+        if any(e.startswith(("Gemini", "Bedrock", "Anthropic")) for e in errors):
             return "provider"
         if any("budget" in e for e in errors):
             return "budget"
@@ -1458,10 +1524,11 @@ class Analysis:
                 "resume_wall": procs["resume"]["wall_ms"] if ok else None,
                 "total_wall": sum(p["wall_ms"] for p in row["processes"]) if ok else None}
 
-    def _concurrency(self):
+    def _levels(self, suite: str):
         """Per variant and level: the repetitions' throughput, memory and CPU, and every request's
-        latency and orchestration pooled."""
-        rows = self.suite("concurrency")
+        latency and orchestration pooled. The live suite's levels add the model's time, the answers
+        that are the model's own and the tokens spent."""
+        rows = self.suite(suite)
         if not rows:
             return None
         result = {}
@@ -1487,6 +1554,13 @@ class Analysis:
                     "cpu": stats.summary([row.get("cpu_per_request_ms") for row in ok]),
                     "harness": max((row.get("harness_cpu") or 0 for row in ok), default=None),
                     "mem_methods": sorted({row.get("mem_method") for row in ok if row.get("mem_method")}),
+                    "model": stats.summary([v for row in ok for v in row.get("model_request_ms", [])]),
+                    "faithful": sum(row.get("faithful", 0) for row in ok),
+                    "calls": sum(row.get("model_calls_total", 0) for row in at),
+                    "input_tokens": sum(row.get("input_tokens", 0) for row in at),
+                    "output_tokens": sum(row.get("output_tokens", 0) for row in at),
+                    "retries": sum(row.get("model_retries", 0) for row in at),
+                    "budget": any(row.get("budget_exhausted") for row in at),
                 }
             result[key] = levels
         return result
@@ -1753,6 +1827,7 @@ def findings(c: Ctx) -> list[tuple[str, str]]:
             text = step_pair(c, kind, fits, others[0]) if len(others) == 1 else step_many(c, kind, fits)
             out.append((c.t("f.step.title", noun=c.t(f"noun.{kind}")), text))
     out += concurrency_findings(c)
+    out += live_findings(c)
     r = a.resume
     if r and "intent" in r:
         text = c.t("f.resume.intent", parts="; ".join(resume_parts(c, r["intent"])))
@@ -1880,6 +1955,37 @@ def concurrency_findings(c: Ctx) -> list[tuple[str, str]]:
     if busiest >= 0.7:
         out[-1][1] += c.t("f.cc.harness", pct=c.pct(busiest))
     return [tuple(f) for f in out]
+
+
+def live_share(lv) -> float | None:
+    """The orchestration's share of a level's latency, median over median."""
+    if not (lv["orchestration"] and lv["latency"] and lv["latency"]["median"]):
+        return None
+    return lv["orchestration"]["median"] / lv["latency"]["median"]
+
+
+def live_findings(c: Ctx) -> list[tuple[str, str]]:
+    """Every server at the highest level they all completed with the real model."""
+    live = c.a.live
+    if not live:
+        return []
+    levels = {key: concurrency_levels(live, key) for key in live}
+    levels = {key: found for key, found in levels.items() if found}
+    common = sorted(set.intersection(*(set(found) for found in levels.values()))) if levels else []
+    if not common:
+        return []
+    n = common[-1]
+    name = lambda key: c.label(VARIANTS[key].engine) if key in VARIANTS else c.label(key)  # noqa: E731
+    at = {key: found[n] for key, found in levels.items()}
+    share = lambda lv: c.pct(live_share(lv), 1) if live_share(lv) is not None else "—"  # noqa: E731
+    orch = "; ".join(c.t("f.lv.part", label=name(k), ms=c.ms(lv["orchestration"]["median"]) if lv["orchestration"] else "—",
+                         share=share(lv)) for k, lv in at.items())
+    rps = "; ".join(c.t("f.lv.rps", label=name(k), v=c.num(lv["throughput"]["median"], 1)) for k, lv in at.items())
+    kept = "; ".join(c.t("f.lv.faithful", label=name(k), k=c.count(lv["faithful"]),
+                         n=c.count(lv["requests"] - lv["failed"])) for k, lv in at.items())
+    model = [lv["model"]["median"] for lv in at.values() if lv["model"]]
+    return [(c.t("f.lv.title", model=c.a.config.get("model", "?"), n=c.num(n)),
+             c.t("f.lv", orch=orch, rps=rps, faithful=kept, model_ms=c.ms(stats.median(model)) if model else "—"))]
 
 
 def verdict_text(c: Ctx, verdict, margin_pp) -> str:
@@ -2377,6 +2483,82 @@ def section_concurrency(c: Ctx) -> str:
 {notes}{errors_block(c, "concurrency")}</section>"""
 
 
+def section_live(c: Ctx) -> str:
+    a, live = c.a, c.a.live
+    if not live:
+        return ""
+    cfg, keys = a.config, concurrency_keys(live)
+
+    def pick(metric, stat="median"):
+        return {k: {n: lv[metric][stat] if lv[metric] else None for n, lv in live[k].items()} for k in keys}
+
+    panels = [level_panel(c, c.t("lv.orch"), pick("orchestration"), "ms", c.t("lv.orch"), stat="requests"),
+              level_panel(c, c.t("lv.orch95"), pick("orchestration", "p95"), "ms", c.t("lv.orch95"), stat="p95"),
+              level_panel(c, c.t("cc.throughput"), pick("throughput"), "rps", c.t("cc.throughput")),
+              level_panel(c, c.t("cc.memory"), pick("memory"), "mb", c.t("cc.memory"))]
+    panels_html = (f'{line_legend(c, keys)}<div class="panels">'
+                   + "".join(f'<div class="panel">{panel}</div>' for panel in panels) + "</div>")
+
+    def value(text_, sub=""):
+        return (f'<td class="num"><strong>{esc(text_)}</strong>'
+                + (f'<span class="sub">{esc(sub)}</span>' if sub else "") + "</td>")
+
+    heads = [c.t("cc.h.variant"), c.t("cc.h.throughput"), c.t("cc.h.latency"), c.t("lv.h.model"), c.t("cc.h.orch"),
+             c.t("lv.h.share"), c.t("cc.h.memory"), c.t("cc.h.cpu"), c.t("lv.h.faithful"), c.t("lv.h.correct"),
+             c.t("cc.h.failed")]
+    body = ""
+    for n in sorted({n for k in keys for n in live[k]}):
+        level = c.t("cc.level1") if n == 1 else c.t("cc.level", n=c.num(n))
+        body += f'<tr class="group"><th colspan="{len(heads)}">{esc(level)}</th></tr>'
+        for k in keys:
+            lv = live[k].get(n)
+            if lv is None:
+                continue
+            if not (lv["ok"] and lv["latency"]):
+                body += (f'<tr><th scope="row">{esc(c.label(k))}</th>' + '<td class="num">—</td>' * (len(heads) - 2)
+                         + value(c.t("cc.failed", f=len(lv["errors"]), n=lv["reps"])) + "</tr>")
+                continue
+            t, lat, mem, anon, model = lv["throughput"], lv["latency"], lv["memory"], lv["anon"], lv["model"]
+            answered, share = lv["requests"] - lv["failed"], live_share(lv)
+            body += (f'<tr><th scope="row">{esc(c.label(k))}</th>'
+                     + value(c.t("cc.rps", v=c.num(t["median"], 1)) if t else "—")
+                     + value(f'{c.ms(lat["median"])} · {c.ms(lat["p95"])} · {c.ms(lv["p99"])}')
+                     + value(f'{c.ms(model["median"])} · {c.ms(model["p95"])}' if model else "—")
+                     + cell(lv["orchestration"], c.ms)
+                     + value(c.pct(share, 1) if share is not None else "—")
+                     + value(c.mb(mem["median"]) if mem else "—", c.t("cc.anon", v=c.mb(anon["median"])) if anon else "")
+                     + value(c.ms(lv["cpu"]["median"]) if lv["cpu"] else "—")
+                     + value(c.t("lv.of", k=c.count(lv["faithful"]), n=c.count(answered)))
+                     + value(c.t("lv.of", k=c.count(lv["correct"]), n=c.count(answered)))
+                     + value(c.t("cc.failed", f=c.count(lv["failed"]), n=c.count(lv["requests"])))
+                     + "</tr>")
+    head = "".join(f"<th>{esc(h)}</th>" for h in heads)
+    table = table_box(f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>", c.t("lv.table"))
+    every = [lv for k in keys for lv in live[k].values()]
+    spent = {field: sum(lv[field] for lv in every) for field in ("calls", "input_tokens", "output_tokens", "retries")}
+    price = cfg.get("model_price_usd_mtok")
+    cost = ""
+    if price:
+        usd = (spent["input_tokens"] * price[0] + spent["output_tokens"] * price[1]) / 1e6
+        cost = c.t("lv.cost", usd=c.num(usd, 2))
+    notes = f'<p class="note">{c.h("lv.faithful_h")}</p>'
+    notes += (f'<p class="note">' + c.h("lv.spend_h", calls=c.count(spent["calls"]), tin=c.count(spent["input_tokens"]),
+                                       tout=c.count(spent["output_tokens"]), cost=cost,
+                                       retries=c.count(spent["retries"])) + "</p>")
+    if any(lv["budget"] for lv in every):
+        notes += f'<p class="note">{c.h("lv.budget_h")}</p>'
+    seconds = lambda v: f"{c.num(v, 0 if float(v).is_integer() else 1)} s"  # noqa: E731
+    lede = c.h("lv.lede_h", model=cfg.get("model", "?"), levels=", ".join(c.num(n) for n in cfg.get("live_concurrency", [])),
+               window=seconds(cfg.get("live_window_s", 0)), warmup=seconds(cfg.get("live_warmup_s", 0)),
+               reps=cfg.get("live_reps"))
+    return f"""<section id="live"><h2>{esc(c.t("lv.title"))}</h2>
+<p class="lede">{lede}</p>
+{panels_html}
+<p class="note">{esc(c.t("lv.note"))}</p>
+{table}
+{notes}{errors_block(c, "live")}</section>"""
+
+
 def drift_note(c: Ctx, suite: str) -> str:
     found = c.a.drift(suite)
     if not found:
@@ -2726,6 +2908,13 @@ def method_rows(c: Ctx):
             window=f"{c.num(cfg.get('concurrency_window_s') or 0, 1)} s",
             warmup=f"{c.num(cfg.get('concurrency_warmup_s') or 0, 1)} s", reps=cfg.get("concurrency_reps"),
             latency=c.ms(cfg.get("sim_latency_ms")))))
+    if "live" in suites:
+        seconds = lambda v: f"{c.num(v or 0, 1)} s"  # noqa: E731
+        config_rows.append((c.t("m.live"), c.t(
+            "m.live.value", model=cfg.get("model"), provider=cfg.get("model_provider"),
+            levels=", ".join(map(str, cfg.get("live_concurrency", []))), window=seconds(cfg.get("live_window_s")),
+            warmup=seconds(cfg.get("live_warmup_s")), reps=cfg.get("live_reps"), cap=cfg.get("max_calls"),
+            made=m.get("model_api_calls", 0))))
     if "quality" in suites:
         config_rows.append((c.t("m.quality"), c.t("m.quality.value", cases=cfg.get("quality_cases"),
                                                   cap=cfg.get("max_calls"), made=m.get("model_api_calls", m.get("gemini_api_calls", 0)))))
@@ -2874,7 +3063,7 @@ def limit_items(c: Ctx) -> list[str]:
     serving = "concurrency" in a.manifest.get("suites", [])
     items = [c.h("m.limit.cold.serve_h" if serving else "m.limit.cold_h"), c.h("m.limit.urllib_h"), c.h("m.limit.gateway_h"),
              c.h("m.limit.memory_h", this=c.h(f"m.limit.memory.{a.memory_method}_h"))]
-    if "quality" in a.manifest.get("suites", []) and cfg.get("model_provider") == "bedrock":
+    if {"quality", "live"} & set(a.manifest.get("suites", [])) and cfg.get("model_provider") == "bedrock":
         items.append(c.h("m.limit.bedrock_h", id=cfg.get("model_id"), region=cfg.get("model_region")))
     kill = (a.resume or {}).get("kill")
     if kill:
@@ -3040,12 +3229,12 @@ SCRIPT = """
 })();
 """
 
-SECTION_IDS = ("resumo", "overhead", "scaling", "resume", "concurrency", "quality", "codigo", "metodo")
+SECTION_IDS = ("resumo", "overhead", "scaling", "resume", "concurrency", "live", "quality", "codigo", "metodo")
 
 
 def sections(c: Ctx) -> list[str]:
     return [section_summary(c), section_overhead(c), section_scaling(c), section_resume(c),
-            section_concurrency(c), section_quality(c), section_code(c), section_method(c)]
+            section_concurrency(c), section_live(c), section_quality(c), section_code(c), section_method(c)]
 
 
 def page_name(lang: str) -> str:

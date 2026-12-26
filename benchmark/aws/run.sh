@@ -17,8 +17,10 @@ Uso:
 Opções:
   --arch A               x86_64 (c7i), arm64 (c7g) ou both
   --smoke                rodada curta: overhead, scaling, resume e concurrency com poucas repetições
-  --suites S             all, offline ou lista de overhead,scaling,resume,concurrency,quality
-                         (padrão: all na x86_64, offline na arm64; offline no --smoke)
+                         (com --suites live: N = 1 e 16, uma repetição, 5 s por nível)
+  --suites S             all, offline ou lista de overhead,scaling,resume,concurrency,quality,live
+                         (padrão: all na x86_64, offline na arm64; offline no --smoke); live, os
+                         servidores MCP sob concorrência com o modelo real, só roda quando nomeada
   --engines E            all ou lista de mhl,langgraph,crewai,python,agent-framework,agent-framework-aot
                          (padrão mhl,langgraph)
   --instance-type T      c7i.2xlarge|c7i.4xlarge (x86_64), c7g.2xlarge|c7g.4xlarge (arm64)
@@ -26,9 +28,10 @@ Opções:
   --release vX.Y.Z       release do mhl a medir (padrão v3.5.1)
   --checksums-sha256 H   sha256 esperado do checksums.txt da release (fixado para a v3.5.1)
   --quality-cases N      frases do MASSIVE na suíte quality (padrão 400; 10 no --smoke)
-  --model M              modelo real da suíte quality: claude-haiku-5-5 (Amazon Bedrock, padrão),
-                         gemini-3.5-flash-lite ou gemini-3.1-flash-lite (chave do Gemini no SSM)
-  --max-calls N          teto de chamadas ao modelo (padrão 2 × motores × quality-cases)
+  --model M              modelo real das suítes quality e live: claude-haiku-5-5 (Amazon Bedrock,
+                         padrão), gemini-3.5-flash-lite ou gemini-3.1-flash-lite (chave do Gemini no SSM)
+  --max-calls N          teto de chamadas ao modelo (padrão 2 × motores × quality-cases; com live,
+                         o que o benchmark.py calcula para os níveis dela)
   --order-seed N         semente da ordem embaralhada (padrão: sorteada e gravada no config)
   --region R             região (padrão: AWS_REGION, AWS_DEFAULT_REGION, aws configure, sa-east-1)
   --publish              rodada para publicação: exige HEAD em origin/main e sha256 fixado
@@ -155,7 +158,7 @@ valid_suites() {
   local IFS=, s
   case $1 in all | offline) return 0 ;; '') return 1 ;; esac
   for s in $1; do
-    case $s in overhead | scaling | resume | concurrency | quality) ;; *) return 1 ;; esac
+    case $s in overhead | scaling | resume | concurrency | quality | live) ;; *) return 1 ;; esac
   done
 }
 
@@ -182,13 +185,15 @@ suites_for() {
 }
 
 has_quality() { case ",$1," in *,all,* | *,quality,*) return 0 ;; *) return 1 ;; esac }
+has_live() { case ",$1," in *,live,*) return 0 ;; *) return 1 ;; esac }
+uses_model() { has_quality "$1" || has_live "$1"; }
 
 kv() { printf '%s=%q\n' "$1" "$2"; }
 
 # config.env: lido pelo bootstrap.sh com ".", por isso cada valor sai com printf %q.
 write_config() { # write_config <índice> <arquivo>
   local file=$2 arch=${ARCHES[$1]} type=${TYPES[$1]} suites runs scaling resume steps warmup cases a
-  local levels creps cwindow cwarmup
+  local levels creps cwindow cwarmup max_calls
   suites=$(suites_for "$arch")
   if [ "$SMOKE" = 1 ]; then
     runs=3 scaling=1 resume=1 steps=1,128 warmup=1 cases=10
@@ -198,6 +203,10 @@ write_config() { # write_config <índice> <arquivo>
     levels=1,4,16,64 creps=3 cwindow=30 cwarmup=5
   fi
   cases=${QUALITY_CASES_OPT:-$cases}
+  # Com a suíte live, o teto padrão é o do benchmark.py (0), que soma os níveis dela.
+  if has_live "$suites"; then max_calls=${MAX_CALLS_OPT:-0}
+  else max_calls=${MAX_CALLS_OPT:-$((2 * $(engine_list | wc -w) * cases))}
+  fi
   {
     printf '# config.env do mhl-bench, gerado pelo run.sh em %s\n' "$(date -u +%FT%TZ)"
     kv BENCH_RUN_ID "$RUN_ID"
@@ -224,7 +233,11 @@ write_config() { # write_config <índice> <arquivo>
     kv BENCH_CONCURRENCY_WARMUP "$cwarmup"
     kv BENCH_QUALITY_CASES "$cases"
     kv BENCH_QUALITY_MODEL "$MODEL"
-    kv BENCH_MAX_CALLS "${MAX_CALLS_OPT:-$((2 * $(engine_list | wc -w) * cases))}"
+    kv BENCH_MAX_CALLS "$max_calls"
+    kv BENCH_LIVE_CONCURRENCY "$levels"
+    kv BENCH_LIVE_REPS "$creps"
+    kv BENCH_LIVE_WINDOW "$cwindow"
+    kv BENCH_LIVE_WARMUP "$cwarmup"
     kv BENCH_ORDER shuffle
     kv BENCH_ORDER_SEED "$ORDER_SEED"
     kv BENCH_SEED 42
@@ -358,15 +371,30 @@ $busy"
 preflight_key() {
   local i=0 needs=0 found
   while [ $i -lt ${#ARCHES[@]} ]; do
-    if has_quality "$(suites_for "${ARCHES[i]}")"; then needs=1; fi
+    if uses_model "$(suites_for "${ARCHES[i]}")"; then needs=1; fi
     i=$((i + 1))
   done
   [ "$needs" = 1 ] || return 0
-  case $MODEL in gemini-*) ;; *) return 0 ;; esac  # o Bedrock usa a role da instância, sem chave
+  case $MODEL in gemini-*) ;; *) preflight_bedrock; return 0 ;; esac  # a role da instância, sem chave
   # describe-parameters não devolve o valor: só confere que a chave existe.
   found=$(aws ssm describe-parameters --parameter-filters "Key=Name,Values=$PARAM_NAME" \
     --query 'length(Parameters)' --output text)
-  [ "$found" = 1 ] || die "a suíte quality com $MODEL precisa da chave do Gemini em $PARAM_NAME (veja README.md)"
+  [ "$found" = 1 ] || die "o modelo real $MODEL precisa da chave do Gemini em $PARAM_NAME (veja README.md)"
+}
+
+# A cota de tokens por minuto do perfil global do modelo, na região da rodada: uma região pode
+# ter cota zero para um modelo que a conta usa em outra. Só avisa quando não consegue ler.
+preflight_bedrock() {
+  local quota
+  # A consulta vale por página da resposta: fica o único número entre as linhas vazias.
+  quota=$(aws service-quotas list-service-quotas --service-code bedrock --output text \
+    --query "Quotas[?QuotaName=='Global cross-region model inference tokens per minute for Anthropic Claude Haiku 5.5'].Value" \
+    2>/dev/null | tr '\t' '\n' | grep -E '^[0-9.]+$' | head -n 1) || quota=""
+  case $quota in
+    '') warn "não consegui ler a cota do Bedrock para o $MODEL em $REGION (service-quotas): siga se ela existir" ;;
+    0 | 0.0) die "a cota do Bedrock para o $MODEL em $REGION é zero tokens por minuto: use --region com uma região onde a conta tem cota (ex.: us-east-1)" ;;
+    *) info "Bedrock em $REGION: cota de ${quota%.*} tokens por minuto para o $MODEL" ;;
+  esac
 }
 
 # --- recursos (descreve; cria só o que falta) --------------------------------------------
