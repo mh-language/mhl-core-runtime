@@ -29,7 +29,8 @@ Opções:
   --checksums-sha256 H   sha256 esperado do checksums.txt da release (fixado para a v3.5.1)
   --quality-cases N      frases do MASSIVE na suíte quality (padrão 400; 10 no --smoke)
   --model M              modelo real das suítes quality e live: claude-haiku-5-5 (Amazon Bedrock,
-                         padrão), gemini-3.5-flash-lite ou gemini-3.1-flash-lite (chave do Gemini no SSM)
+                         padrão), claude-haiku-4-5 (Amazon Bedrock), gemini-3.5-flash-lite ou
+                         gemini-3.1-flash-lite (chave do Gemini no SSM)
   --max-calls N          teto de chamadas ao modelo (padrão 2 × motores × quality-cases; com live,
                          o que o benchmark.py calcula para os níveis dela)
   --order-seed N         semente da ordem embaralhada (padrão: sorteada e gravada no config)
@@ -273,7 +274,7 @@ validate_launch_options() {
   [ -z "$SUITES_OPT" ] || valid_suites "$SUITES_OPT" || die "--suites inválido: $SUITES_OPT"
   engine_list >/dev/null || die "--engines inválido: $ENGINES"
   case $MODEL in
-    claude-haiku-5-5 | gemini-3.5-flash-lite | gemini-3.1-flash-lite) ;;
+    claude-haiku-5-5 | claude-haiku-4-5 | gemini-3.5-flash-lite | gemini-3.1-flash-lite) ;;
     *) die "--model inválido: $MODEL" ;;
   esac
   [ -z "$QUALITY_CASES_OPT" ] || { is_uint "$QUALITY_CASES_OPT" && [ "$QUALITY_CASES_OPT" -ge 1 ]; } ||
@@ -385,10 +386,11 @@ preflight_key() {
 # A cota de tokens por minuto do perfil global do modelo, na região da rodada: uma região pode
 # ter cota zero para um modelo que a conta usa em outra. Só avisa quando não consegue ler.
 preflight_bedrock() {
-  local quota
+  local quota name
+  case $MODEL in claude-haiku-4-5) name="Claude Haiku 4.5" ;; *) name="Claude Haiku 5.5" ;; esac
   # A consulta vale por página da resposta: fica o único número entre as linhas vazias.
   quota=$(aws service-quotas list-service-quotas --service-code bedrock --output text \
-    --query "Quotas[?QuotaName=='Global cross-region model inference tokens per minute for Anthropic Claude Haiku 5.5'].Value" \
+    --query "Quotas[?QuotaName=='Global cross-region model inference tokens per minute for Anthropic $name'].Value" \
     2>/dev/null | tr '\t' '\n' | grep -E '^[0-9.]+$' | head -n 1) || quota=""
   case $quota in
     '') warn "não consegui ler a cota do Bedrock para o $MODEL em $REGION (service-quotas): siga se ela existir" ;;

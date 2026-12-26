@@ -78,7 +78,7 @@ A qualidade roda só na x86, porque a acurácia não depende da máquina. A conc
 | `--release` | `v3.5.1` | A release do `mhl` a medir. |
 | `--checksums-sha256` | fixado para a v3.5.1 | O sha256 esperado do `checksums.txt`. Sem ele, o `run.sh` fixa o que baixar agora e avisa. |
 | `--quality-cases` | 400 (10 no smoke) | Frases do MASSIVE na suíte `quality`. |
-| `--model` | `claude-haiku-5-5` | Modelo real das suítes `quality` e `live`: o Claude Haiku 5.5 no Bedrock, ou `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` com a chave do SSM. |
+| `--model` | `claude-haiku-5-5` | Modelo real das suítes `quality` e `live`: o Claude Haiku 5.5 no Bedrock, o Claude Haiku 4.5 no Bedrock (`claude-haiku-4-5`, US$ 1 e US$ 5 por milhão de tokens, para contas sem cota para o 5.5), ou `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` com a chave do SSM. |
 | `--max-calls` | 2 × motores × `--quality-cases`; com `live`, o que o `benchmark.py` calcula para os níveis dela | Teto de chamadas ao modelo. Quando acaba, a suíte para. |
 | `--order-seed` | sorteada | Semente da ordem embaralhada. Ela fica gravada no manifest. |
 | `--publish` | — | Rodada para publicação. Ver acima. |
@@ -202,7 +202,7 @@ aws ec2 describe-volumes --filters Name=tag:Project,Values=mhl-bench --query 'Vo
 
 - **Sem entrada.** O security group não tem regra de entrada, não há key pair e não há SSH. O acesso é só pelo SSM.
 - **IMDSv2 obrigatório**, com hop limit 1.
-- **A role da instância** lê e grava só em `mhl-bench/*` do bucket, lê só o parâmetro `/mhl-bench/gemini-api-key`, com `kms:Decrypt` restrito ao SSM, e só pode invocar o Claude Haiku 5.5 no Bedrock (`bedrock:InvokeModel` no perfil global e no modelo). Para o agente SSM, ela tem uma policy mínima (`ssm:UpdateInstanceInformation`, `ssmmessages:*Channel`, `ec2messages:*`) no lugar da `AmazonSSMManagedInstanceCore`, que libera `ssm:GetParameter*` em qualquer parâmetro.
+- **A role da instância** lê e grava só em `mhl-bench/*` do bucket, lê só o parâmetro `/mhl-bench/gemini-api-key`, com `kms:Decrypt` restrito ao SSM, e só pode invocar o Claude Haiku 5.5 e o 4.5 no Bedrock (`bedrock:InvokeModel` no perfil global e no modelo). Para o agente SSM, ela tem uma policy mínima (`ssm:UpdateInstanceInformation`, `ssmmessages:*Channel`, `ec2messages:*`) no lugar da `AmazonSSMManagedInstanceCore`, que libera `ssm:GetParameter*` em qualquer parâmetro.
 - **A chave do Gemini** fica só no Parameter Store. A máquina só a lê quando a suíte `quality` ou a `live` roda, e a exporta só para o processo do harness, que a tira do ambiente dos orquestradores. Ela nunca vai nos parâmetros do Run Command, na linha de comando nem nos logs.
 - **O bucket** é privado, com Block Public Access, SSE-S3 e TLS obrigatório.
 - **Nada identifica a conta nos resultados.** O manifest não grava instance-id, conta, IP nem hostname. O nome do bucket contém o número da conta, e os logs em `.state/` contêm o instance-id. Por isso, nunca publique uma URL do S3 nem os logs, só o que está em `benchmark/runs/`.

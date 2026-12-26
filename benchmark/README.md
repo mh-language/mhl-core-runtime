@@ -99,7 +99,7 @@ Para rodar numa máquina limpa da AWS (x86 e Graviton), veja [`aws/README.md`](a
 | `--live-warmup` | 3 | Segundos descartados no começo de cada nível da suíte `live`. |
 | `--quality-cases` | 40 | Frases do MASSIVE na suíte `quality`. |
 | `--max-calls` | 2 × motores × casos, mais as chamadas que os níveis de `live` fariam a 1 s por requisição, com 25% de folga | Teto de chamadas à API do modelo. Quando acaba, a suíte para. |
-| `--model` | `claude-haiku-5-5` | Modelo das suítes `quality` e `live`: `claude-haiku-5-5` pelo Amazon Bedrock; `claude-fable-5-2`, `claude-opus-5-6` ou `claude-sonnet-5-6` pela API da Anthropic; `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` pela API do Gemini (com `GEMINI_API_KEY`). |
+| `--model` | `claude-haiku-5-5` | Modelo das suítes `quality` e `live`: `claude-haiku-5-5` ou `claude-haiku-4-5` pelo Amazon Bedrock; `claude-fable-5-2`, `claude-opus-5-6` ou `claude-sonnet-5-6` pela API da Anthropic; `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` pela API do Gemini (com `GEMINI_API_KEY`). |
 | `--provider` | o do modelo | `anthropic` manda o `claude-haiku-5-5` pela API da Anthropic, e `bedrock` manda os outros `claude-*` pelo Bedrock. |
 | `--model-price` | o preço de lista do modelo | USD por milhão de tokens, `entrada,saída`, para a linha de custo do relatório. |
 | `--bedrock-region` | `AWS_REGION`, a da instância, a do AWS CLI | Região do endpoint do Bedrock. |

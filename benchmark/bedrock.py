@@ -30,7 +30,7 @@ MAX_TOKENS = 128  # the same ceiling the Gemini backend sets
 STOP = {"end_turn": "STOP", "stop_sequence": "STOP", "max_tokens": "MAX_TOKENS"}
 # USD per million tokens (input, output) for the report's cost line: the model's list price, which
 # Bedrock's own may not match in every region (--model-price says otherwise).
-PRICES = {"global.anthropic.claude-haiku-5-5": (0.10, 0.50)}
+PRICES = {"global.anthropic.claude-haiku-5-5": (0.10, 0.50), "global.anthropic.claude-haiku-4-5-20251001-v1:0": (1.00, 5.00)}
 
 
 class CredentialError(RuntimeError):

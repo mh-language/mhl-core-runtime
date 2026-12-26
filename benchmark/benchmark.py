@@ -57,6 +57,7 @@ OFFICIAL_LIST = REPO / "src" / "mhl-runtime" / "internal" / "extension" / "offic
 # --model: the name the workflows ask the gateway for → (provider, the provider's model id).
 MODELS = {
     "claude-haiku-5-5": ("bedrock", "global.anthropic.claude-haiku-5-5"),  # global profile: any source region
+    "claude-haiku-4-5": ("bedrock", "global.anthropic.claude-haiku-4-5-20251001-v1:0"),
     "claude-fable-5-2": ("anthropic", "claude-fable-5-2"),
     "claude-opus-5-6": ("anthropic", "claude-opus-5-6"),
     "claude-sonnet-5-6": ("anthropic", "claude-sonnet-5-6"),
@@ -742,7 +743,10 @@ def parse_args(argv=None):
     if args.provider != default_provider:
         if args.provider == "gemini" or default_provider == "gemini":
             parser.error(f"--provider {args.provider} não serve o modelo {args.model}")
-        args.model_id = args.model if args.provider == "anthropic" else f"global.anthropic.{args.model}"
+        args.model_id = (args.model if args.provider == "anthropic" else f"global.anthropic.{args.model}"
+                         if default_provider == "anthropic" else None)
+        if args.model_id is None:
+            parser.error(f"--provider {args.provider} não serve o modelo {args.model}")
     if args.langgraph_workers is None:
         cpus = parse_cpus(args.cpus_workload)
         args.langgraph_workers = len(cpus) if cpus else os.cpu_count() or 1

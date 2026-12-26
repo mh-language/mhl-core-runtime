@@ -47,7 +47,10 @@
       "Resource": [
         "arn:aws:bedrock:${REGION}:${ACCOUNT}:inference-profile/global.anthropic.claude-haiku-5-5",
         "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-5-5",
-        "arn:aws:bedrock:::foundation-model/anthropic.claude-haiku-5-5"
+        "arn:aws:bedrock:::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:${REGION}:${ACCOUNT}:inference-profile/global.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
       ]
     },
     {
