@@ -1230,6 +1230,12 @@ agent Picky {
     ]
 }
 
+// Answers after two seconds, so a race against it has one winner.
+agent Slow {
+    command: "sh"
+    args: ["-c", "sleep 2; echo \"$0\"", "${prompt}"]
+}
+
 /// Checks every file, at most two calls in flight.
 pipeline FanOut {
     input files: string[] = ["api.go", "auth.go", "cli.go"]
@@ -1248,8 +1254,8 @@ pipeline FanOut {
 
     step FirstAnswer timeout 1m {
         spawn a = Checker.run(prompt: "mirror A")
-        spawn b = Checker.run(prompt: "mirror B")
-        wait any a, b
+        spawn b = Slow.run(prompt: "mirror B")
+        wait any a, b   // a answers first; b is cancelled
 
         self.first = if (a.ok) a.result else b.result
     }
@@ -1267,7 +1273,7 @@ test fan_out {
         var run = FanOut.run()
 
         are_equal(run.vars.results, ["check api.go", "check auth.go", "check cli.go"])
-        is_true(run.vars.first.starts_with("mirror"))
+        are_equal(run.vars.first, "mirror A")
         are_equal(run.vars.problems, ["failed"])
     }
 }</code></pre></figure>
