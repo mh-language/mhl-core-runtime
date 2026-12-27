@@ -6,6 +6,8 @@ section here, and the release workflow uses that section as the release notes.
 
 ## Unreleased
 
+## 0.13.0
+
 ### Added
 
 - **Each input of an MCP tool is drawn as what it holds.** The form used to be text boxes, with
