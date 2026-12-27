@@ -240,8 +240,8 @@ npm run tauri build</code></pre>
             <h2>Start in the Chat</h2>
             <p class="feature-lede">Studio opens on <strong>Chat</strong>. Open a folder, describe the workflow you want, and an agent writes the <code>.mh</code> files in it. The flow is drawn beside the conversation and redrawn whenever a file changes.</p>
             <figure class="studio-figure">
-              <a class="studio-shot-frame" href="assets/studio/chat.webp" target="_blank" rel="noreferrer"><img src="assets/studio/chat.webp" width="3200" height="2000" loading="lazy" alt="The Chat mode: a request to triage support tickets, the agent's reply listing the files it wrote, and the workflow drawn beside the conversation." /></a>
-              <figcaption>A finished turn: what the agent did is listed above its reply, and the preview shows the workflow it wrote.</figcaption>
+              <a class="studio-shot-frame" href="assets/studio/chat.webp" target="_blank" rel="noreferrer"><img src="assets/studio/chat.webp" width="3200" height="2000" loading="lazy" alt="The Chat mode: a request to triage support tickets, the steps the agent took and its reply listing the files it wrote, then a second request and what changed." /></a>
+              <figcaption>Two finished turns, with the preview closed: what the agent did is listed above each reply, and <em>mhl lint: no problems</em> closes it.</figcaption>
             </figure>
             <ul>
               <li>The composer picks the coding CLI: Codex, Claude, Devin, Antigravity or Copilot. Only the ones installed on your computer are offered. Its panel lists that CLI's models, an effort scale where the CLI takes one, and how much of the account's quota is used.</li>
@@ -249,7 +249,7 @@ npm run tauri build</code></pre>
               <li>The agent works from the skills bundled in the runtime and lints and tests with the bundled <code>mhl</code>.</li>
               <li>Sessions are kept per folder in the left column. A turn can be stopped while it runs.</li>
             </ul>
-            <p>The preview has the diagram and the code. To edit either, switch to <strong>Designer</strong>.</p>
+            <p>The preview, opened with the button at the top right of the conversation, has the diagram and the code. To edit either, switch to <strong>Designer</strong>.</p>
           </section>
 
 
@@ -281,7 +281,7 @@ npm run tauri build</code></pre>
             <h2>Create files from templates</h2>
             <p class="feature-lede">Use <strong>+</strong> in the Explorer or on a folder. The template takes its declaration name from the file, so <code>review_bot.mh</code> starts with <code>ReviewBot</code>. New tools, agents and prompts are exported for named imports.</p>
             <figure class="studio-figure studio-figure-narrow">
-              <a class="studio-shot-frame" href="assets/studio/new-file.webp" target="_blank" rel="noreferrer"><img src="assets/studio/new-file.webp" width="959" height="1639" loading="lazy" alt="Studio’s New menu with workflow, tool, agent, prompt, schema, environment and test templates." /></a>
+              <a class="studio-shot-frame" href="assets/studio/new-file.webp" target="_blank" rel="noreferrer"><img src="assets/studio/new-file.webp" width="920" height="1668" loading="lazy" alt="Studio’s New menu with workflow, tool, agent, prompt, schema, environment, memory, MCP server, type, enum and test templates." /></a>
               <figcaption>The <strong>+</strong> menu: one template per kind of declaration.</figcaption>
             </figure>
             <ul>
@@ -294,7 +294,7 @@ npm run tauri build</code></pre>
             <h3 id="agent-picker">Choose an agent</h3>
             <p>Choose <strong>Agent…</strong>, a CLI or HTTP API, and a role. The picker checks CLI availability on the login shell's <code>PATH</code>. You can choose a missing CLI for workflows that run elsewhere.</p>
             <figure class="studio-figure studio-figure-portrait">
-              <a class="studio-shot-frame" href="assets/studio/agent-picker.webp" target="_blank" rel="noreferrer"><img src="assets/studio/agent-picker.webp" width="1088" height="1096" loading="lazy" alt="Agent picker with CLI and HTTP API options, supported roles, and installation status." /></a>
+              <a class="studio-shot-frame" href="assets/studio/agent-picker.webp" target="_blank" rel="noreferrer"><img src="assets/studio/agent-picker.webp" width="1096" height="1114" loading="lazy" alt="Agent picker with CLI and HTTP API options, supported roles, and installation status." /></a>
               <figcaption><strong>Agent…</strong> picks a ready-made agent: a CLI or an HTTP API, and a role.</figcaption>
             </figure>
             <details class="doc-note">
@@ -412,7 +412,7 @@ npm run tauri build</code></pre>
               <li>For a declaration in another file, Studio adds or merges the named import and marks the declaration <code>export</code> as needed.</li>
             </ul>
             <figure class="studio-figure">
-              <a class="studio-shot-frame" href="assets/studio/drop-prompt.webp" target="_blank" rel="noreferrer"><img src="assets/studio/drop-prompt.webp" width="2080" height="1200" loading="lazy" alt="The DraftEmpathetic agent call uses Reply after dropping reply.prompt.md onto its step." /></a>
+              <a class="studio-shot-frame" href="assets/studio/drop-prompt.webp" target="_blank" rel="noreferrer"><img src="assets/studio/drop-prompt.webp" width="2080" height="1720" loading="lazy" alt="The DraftEmpathetic step is selected after dropping reply.prompt.md onto it; a note says the prompt Reply was declared, and the step is highlighted in the code." /></a>
               <figcaption><code>reply.prompt.md</code> dropped on an agent step: the prompt is declared and the call now reads <code>Drafter.run(prompt: Reply(ticket: ticket))</code>.</figcaption>
             </figure>
             <details class="doc-note">
@@ -474,7 +474,7 @@ test Greeting {
             </div>
             <p>In the inspector's test form, enter the MHL literal <code>"support team"</code> and click <strong>Run method</strong>.</p>
             <figure class="studio-figure">
-              <a class="studio-shot-frame" href="assets/studio/tool-method.webp" target="_blank" rel="noreferrer"><img src="assets/studio/tool-method.webp" width="2720" height="1472" loading="lazy" alt="The tool inspector runs ReplyFormat.greet with support team as input and returns hello support team." /></a>
+              <a class="studio-shot-frame" href="assets/studio/tool-method.webp" target="_blank" rel="noreferrer"><img src="assets/studio/tool-method.webp" width="2720" height="1520" loading="lazy" alt="The tool inspector runs ReplyFormat.greet with support team as input and returns hello support team." /></a>
               <figcaption><strong>Run method</strong> called <code>ReplyFormat.greet("support team")</code> through the bundled runtime and shows its result.</figcaption>
             </figure>
             <details class="doc-note">

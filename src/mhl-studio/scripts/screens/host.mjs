@@ -124,7 +124,8 @@ function pageSide() {
  * Opens the app on `folder`. Options: `width`/`height` (CSS pixels, drawn at
  * 2x), `theme` ("dark" | "light"), `storage` (localStorage entries set before
  * the app starts), `dialog` (what the system's open dialog answers),
- * `agents`/`models`/`limits` (what the chat's picker finds), `chat` (an async
+ * `agents`/`models`/`limits` (what the chat's picker finds), `clis` (the
+ * commands found on the PATH, for the agent templates), `chat` (an async
  * `(request, send)` that plays a turn), `env` (for the mhl processes).
  */
 export async function open(folder, opts = {}) {
@@ -200,7 +201,24 @@ export async function open(folder, opts = {}) {
     installed_agents: () => opts.agents ?? [],
     agent_models: ({ agent }) => opts.models?.[agent] ?? [],
     agent_limits: ({ agent }) => opts.limits?.[agent] ?? { agent, source: "none", seen_ms: 0, windows: [], plan: "", blocked: "", error: "" },
-    find_clis: ({ names }) => Object.fromEntries(names.filter((n) => (opts.agents ?? []).includes(n)).map((n) => [n, `/usr/local/bin/${n}`])),
+    find_clis: ({ names }) => Object.fromEntries(names.filter((n) => (opts.clis ?? opts.agents ?? []).includes(n)).map((n) => [n, `/usr/local/bin/${n}`])),
+    // mhl.rs `evaluate`: the expression as the one step of a throwaway workflow that imports the file.
+    evaluate: ({ cwd, path: file, expr }) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mhl-studio-eval-"));
+      try {
+        const rel = path.relative(fs.realpathSync(dir), fs.realpathSync(file)).split(path.sep).join("/");
+        const program = path.join(dir, "eval.mh");
+        fs.writeFileSync(program, `import ${JSON.stringify(rel)}\n\nworkflow __mhl_studio_eval {\n    var result = null\n    step call {\n        self.result = ${expr}\n    }\n}\n`);
+        const r = run(["run", program, "--workflow", "__mhl_studio_eval", "--format", "json", "--state-dir", dir], cwd);
+        try {
+          return JSON.parse(r.stdout);
+        } catch {
+          throw `mhl: ${r.stderr.trim().replace(/^mhl: /, "")}`;
+        }
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
     chat_start: ({ request, onEvent }) => {
       if (!opts.chat) throw "no chat in this screen";
       const send = channel(onEvent);

@@ -25,12 +25,15 @@ function project() {
   return dir;
 }
 
-/** Writes the page as `<name>.webp` (and the PNG too when `png` names one). */
-async function shot(app, name, png) {
+/**
+ * Writes the page as `<name>.webp` (and the PNG too when `png` names one).
+ * `clip` keeps one part of the window: a rectangle in CSS pixels.
+ */
+async function shot(app, name, png, clip) {
   if (!wanted(name)) return;
   const tmp = path.join(os.tmpdir(), `mhl-screen-${name}.png`);
   await app.page.waitForTimeout(350);
-  await app.shot(tmp);
+  await app.shot(tmp, clip);
   fs.mkdirSync(OUT, { recursive: true });
   execFileSync("cwebp", ["-quiet", "-q", "88", tmp, "-o", path.join(OUT, `${name}.webp`)]);
   if (png) fs.copyFileSync(tmp, png);
@@ -83,6 +86,32 @@ const SESSION = {
         { id: "a6", kind: "run", verb: "Run", target: "mhl lint . && mhl test .", done: true },
       ],
     },
+    {
+      id: "m3",
+      role: "user",
+      status: "done",
+      activities: [],
+      text: "Let the caller skip the human: an input that sends the reply without asking. And the decision should be able to hold the reply until a given time.",
+    },
+    {
+      id: "m4",
+      role: "assistant",
+      status: "done",
+      text: [
+        "Both are in.",
+        "",
+        "- `auto_send: bool = false` is a new input. When it is `true`, `Approve` no longer pauses and the reply goes straight to `Send`.",
+        "- `Review` has a new optional field, `send_at: datetime`. A form shows it with a calendar, and a value that is not a date and time is refused before the run resumes.",
+        "",
+        "I added a test for the `auto_send` path. `mhl lint` reports no problems and the 9 assertions pass.",
+      ].join("\n"),
+      activities: [
+        { id: "b1", kind: "read", verb: "Read", target: "support_triage.mh", path: "support_triage.mh", done: true },
+        { id: "b2", kind: "edit", verb: "Edit", target: "types.mh", path: "types.mh", done: true },
+        { id: "b3", kind: "edit", verb: "Edit", target: "support_triage.mh", path: "support_triage.mh", done: true },
+        { id: "b4", kind: "run", verb: "Run", target: "mhl lint . && mhl test .", done: true },
+      ],
+    },
   ],
 };
 
@@ -117,16 +146,15 @@ async function design() {
     ...AGENTS,
     storage: {
       "mhl-studio.sessions": JSON.stringify([{ ...SESSION, root: dir, updated: Date.now() }]),
-      "mhl-studio.chat": JSON.stringify({ agent: "claude", model: {}, effort: {}, previewOpen: true }),
+      // The conversation alone: the preview beside it is closed.
+      "mhl-studio.chat": JSON.stringify({ agent: "claude", model: {}, effort: {}, previewOpen: false }),
     },
   });
   const p = app.page;
   await p.waitForTimeout(1500);
   await step("open the session", () => p.getByText(SESSION.title.slice(0, 24)).first().click());
-  await p.waitForTimeout(3500);
-  await step("fold the preview's imports", () => p.getByRole("button", { name: /^Imports/ }).click());
-  await step("fit the preview", () => p.locator('button[title^="Fit the whole diagram"]').click());
-  await p.waitForTimeout(900);
+  await p.waitForTimeout(2500);
+  await step("show what the first turn did", () => p.getByText(/^6 steps/).click());
   await shot(app, "chat");
 
   await p.getByText("Designer", { exact: true }).click();
@@ -146,6 +174,124 @@ async function design() {
   await step("open Packages", () => p.locator('button[title^="Packages"]').click());
   await p.waitForTimeout(2500);
   await shot(app, "packages");
+  await app.close();
+}
+
+/** The smallest rectangle that holds every element given, with a margin, inside the window. */
+async function around(p, locators, { pad = 0, maxHeight } = {}) {
+  const boxes = (await Promise.all(locators.map((l) => l.first().boundingBox()))).filter(Boolean);
+  if (!boxes.length) throw new Error("around: nothing to clip to");
+  const view = p.viewportSize();
+  const x = Math.max(0, Math.min(...boxes.map((b) => b.x)) - pad);
+  const y = Math.max(0, Math.min(...boxes.map((b) => b.y)) - pad);
+  const right = Math.min(view.width, Math.max(...boxes.map((b) => b.x + b.width)) + pad);
+  const bottom = Math.min(view.height, Math.max(...boxes.map((b) => b.y + b.height)) + pad);
+  const height = Math.min(bottom - y, maxHeight ?? Infinity);
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(right - x), height: Math.round(height) };
+}
+
+/** The middle of `word` where the editor shows it, on the first visible line that contains `onLine`. */
+function wordAt(p, word, onLine) {
+  return p.evaluate(
+    ([w, on]) => {
+      for (const line of document.querySelectorAll(".monaco-editor .view-line")) {
+        if (!line.textContent.includes(on)) continue;
+        const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const at = n.textContent.indexOf(w);
+          if (at < 0) continue;
+          const range = document.createRange();
+          range.setStart(n, at);
+          range.setEnd(n, at + w.length);
+          const r = range.getBoundingClientRect();
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        }
+      }
+      return null;
+    },
+    [word, onLine],
+  );
+}
+
+/** The Designer's menus, drags, hovers and the tool builder: parts of the window, not the whole of it. */
+async function details() {
+  const dir = project();
+  fs.mkdirSync(path.join(dir, "prompts"));
+  fs.writeFileSync(path.join(dir, "prompts/reply.prompt.md"), "Write a short, kind reply to this support ticket:\n\n${ticket}\n");
+  const app = await open(dir, { ...AGENTS, clis: ["claude", "codex", "copilot", "agy", "devin", "curl", "jq"] });
+  const p = app.page;
+  const canvas = p.locator(".react-flow");
+  const editor = p.locator(".monaco-editor");
+  const tree = p.getByText("support_triage.mh").first();
+  const plus = p.locator("button").filter({ hasText: /^\+$/ }).first();
+  await p.waitForTimeout(1200);
+  await p.getByText("Designer", { exact: true }).click();
+  await p.waitForTimeout(600);
+  await tree.click();
+  await p.waitForTimeout(2500);
+  await step("fold the imports", () => p.getByRole("button", { name: /^Imports/ }).click());
+  await step("fit", () => p.locator('button[title^="Fit the whole diagram"]').click());
+  await p.waitForTimeout(800);
+
+  // + in the explorer: the templates
+  await step("open +", () => plus.click());
+  await p.waitForTimeout(400);
+  await step("new-file", async () => {
+    const menu = await around(p, [p.locator('[role="menu"], .menu').filter({ hasText: "Empty file" })], { pad: 12 });
+    await shot(app, "new-file", null, { x: 0, y: 0, width: menu.x + menu.width, height: menu.y + menu.height });
+  });
+  await step("Agent…", () => p.getByText("Agent…").first().click());
+  await p.waitForTimeout(1000);
+  await step("agent-picker", async () => shot(app, "agent-picker", null, await around(p, [p.locator('[role="dialog"].agent-picker')], { pad: 4 })));
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(300);
+
+  // a call box finds its call in the code
+  await step("click the call", () => node(p, "Classify").getByText("Tickets.priority").click());
+  await p.waitForTimeout(500);
+  await step("call-site", async () => shot(app, "call-site", null, await around(p, [canvas, editor], { maxHeight: 520 })));
+
+  // a state dropped on a step, then a prompt file dropped on an agent step
+  const fit = p.locator('button[title^="Fit the whole diagram"]');
+  await step("drop a Pass", () => p.getByText("Pass", { exact: true }).dragTo(node(p, "Normalize")));
+  await p.waitForTimeout(1500);
+  await step("fit after the drop", () => fit.click());
+  await p.waitForTimeout(700);
+  await step("drop-state", async () => shot(app, "drop-state", null, await around(p, [canvas, editor], { maxHeight: 744 })));
+  await step("drop a prompt", () => p.getByText("reply.prompt.md").first().dragTo(node(p, "DraftEmpathetic")));
+  await p.waitForTimeout(500);
+  // At once: the note that says what was declared goes away by itself. Selecting the step shows its call in the code.
+  await step("select the step", () => node(p, "DraftEmpathetic").locator(".node-name").click());
+  await step("drop-prompt", async () => shot(app, "drop-prompt", null, await around(p, [canvas, editor], { maxHeight: 860 })));
+
+  // + → Tool opens the tool builder; a method is run from the inspector
+  await step("open + again", () => plus.click());
+  await step("Tool", () => p.getByText("Tool", { exact: true }).first().click());
+  await p.waitForTimeout(600);
+  await p.keyboard.type("reply_format");
+  await p.keyboard.press("Enter");
+  await p.waitForTimeout(3000);
+  const inspector = p.locator(".inspector");
+  await step("the method", () => inspector.locator("button.link-row", { hasText: "greet" }).click());
+  await p.waitForTimeout(500);
+  await step("its argument", () => inspector.locator("section", { hasText: "Test" }).locator("label.field.inline input").first().fill('"support team"'));
+  await step("Run method", () => inspector.getByText("Run method").click());
+  await p.waitForTimeout(3500);
+  await step("tool-method", async () => shot(app, "tool-method", null, await around(p, [editor, inspector], { maxHeight: 760 })));
+
+  // the editor's hover, in the Code view
+  await tree.click();
+  await p.waitForTimeout(2000);
+  await step("Code view", () => p.locator('button[title^="Code"], button[aria-label="Code"]').first().click());
+  await p.waitForTimeout(900);
+  await step("hover", async () => {
+    const at = await wordAt(p, "Tickets", "tools/tickets.mh");
+    if (!at) throw new Error("no Tickets token to hover");
+    await p.mouse.move(at.x - 3, at.y);
+    await p.mouse.move(at.x, at.y);
+  });
+  await p.waitForTimeout(1800);
+  await step("code-hover", async () => shot(app, "code-hover", null, { ...(await around(p, [editor])), width: 1040, height: 656 }));
   await app.close();
 }
 
@@ -197,7 +343,7 @@ async function http() {
   await app.close();
 }
 
-const scenes = { design, stdio, http };
+const scenes = { design, details, stdio, http };
 const pick = process.env.SCENES ? process.env.SCENES.split(",") : Object.keys(scenes);
 for (const s of pick) await scenes[s]();
 console.log(`written to ${OUT}: ${written.join(", ") || "nothing"}`);
