@@ -1,0 +1,54 @@
+{
+  "mhl.a2a": {
+    "kinds": ["a2a"],
+    "summary": "Call a remote agent that speaks the Agent2Agent (A2A) protocol."
+  },
+  "mhl.data.postgres": {
+    "kinds": ["data"],
+    "summary": "Query a PostgreSQL database and get rows back as objects. Read-only by default."
+  },
+  "mhl.data.redis": {
+    "kinds": ["data"],
+    "summary": "A key/value cache in Redis, with a default expiry."
+  },
+  "mhl.data.sqlite": {
+    "kinds": ["data"],
+    "summary": "Query a local SQLite file and get rows back as objects. Read-only by default."
+  },
+  "mhl.mcp": {
+    "kinds": ["mcp"],
+    "summary": "Call the tools of a Model Context Protocol (MCP) server, over stdio or HTTP."
+  },
+  "mhl.model.anthropic": {
+    "kinds": ["model"],
+    "summary": "Claude, through the Claude API, as an agent's engine: the model calls the agent's tools."
+  },
+  "mhl.model.google": {
+    "kinds": ["model"],
+    "summary": "Gemini, through the Gemini API, as an agent's engine: the model calls the agent's tools."
+  },
+  "mhl.model.openai": {
+    "kinds": ["model"],
+    "summary": "OpenAI models, through the Responses API, as an agent's engine: the model calls the agent's tools."
+  },
+  "mhl.otel": {
+    "kinds": ["telemetry"],
+    "summary": "Export the spans of runs to an OpenTelemetry collector over OTLP. Named by MHL_TELEMETRY, not declared in a file."
+  },
+  "mhl.rag.sqlite-vec": {
+    "kinds": ["rag"],
+    "summary": "A vector store in a local SQLite file for retrieval: keep chunks with their embeddings, fetch the nearest."
+  },
+  "mhl.state.postgres": {
+    "kinds": ["state"],
+    "summary": "Durable state of `mhl serve mcp --http` (sessions, checkpoints) in a PostgreSQL table."
+  },
+  "mhl.state.redis": {
+    "kinds": ["state"],
+    "summary": "Durable state of `mhl serve mcp --http` in Redis, with the locks several replicas need."
+  },
+  "mhl.state.sqlite": {
+    "kinds": ["state"],
+    "summary": "Durable state of `mhl serve mcp --http` in a local SQLite file. Single host."
+  }
+}

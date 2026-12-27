@@ -1,0 +1,71 @@
+test rounding_operations {
+    describe floor_and_ceil {
+        are_equal(2.7.floor(), 2)
+        are_equal(2.1.ceil(), 3)
+        are_equal((7 / 2).floor(), 3)
+        are_equal((7 / 2).ceil(), 4)
+
+        // Toward minus and plus infinity, not toward zero.
+        are_equal((0 - 2.1).floor(), -3)
+        are_equal((0 - 2.7).ceil(), -2)
+
+        // A whole number is its own floor and ceil.
+        var n = 5
+        are_equal(n.floor(), 5)
+        are_equal(n.ceil(), 5)
+    }
+
+    describe trunc_drops_the_fraction {
+        are_equal(2.7.trunc(), 2)
+
+        // Toward zero: where floor goes down, trunc does not.
+        are_equal((0 - 2.7).trunc(), -2)
+        are_equal((0 - 2.7).floor(), -3)
+        are_equal((0 - 0.4).trunc(), 0)
+    }
+
+    describe round_to_the_nearest {
+        are_equal(2.4.round(), 2)
+        are_equal(2.5.round(), 3)
+
+        // A half goes away from zero.
+        are_equal((0 - 2.5).round(), -3)
+        are_equal((0 - 0.4).round(), 0)
+    }
+
+    describe round_keeps_decimal_places {
+        are_equal(3.14159.round(2), 3.14)
+        are_equal(1234.5678.round(1), 1234.6)
+        are_equal(2.5.round(0), 3)
+
+        // What float arithmetic leaves behind is rounded away.
+        are_equal((0.1 + 0.2).round(2), 0.3)
+    }
+
+    describe wrong_uses_raise {
+        var result = ""
+        try {
+            var ignored = "2.5".round()
+            result = "no error"
+        } catch (e) {
+            result = "${e}"
+        }
+        is_true(result.contains("round() is not defined for a string value"))
+
+        try {
+            var ignored = 2.5.round(1.5)
+            result = "no error"
+        } catch (e) {
+            result = "${e}"
+        }
+        is_true(result.contains("round() decimal places must be a whole number from 0 to 15"))
+
+        try {
+            var ignored = 2.5.floor(1)
+            result = "no error"
+        } catch (e) {
+            result = "${e}"
+        }
+        is_true(result.contains("floor() takes no arguments"))
+    }
+}

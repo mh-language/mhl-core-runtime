@@ -1989,9 +1989,64 @@ func callValueMethod(receiver any, name string, args []any, depth int) (any, err
 			return args[1], nil
 		}
 		return nil, nil
+	case "floor", "ceil", "trunc", "round":
+		return roundNumber(receiver, name, args)
 	default:
 		return nil, fmt.Errorf("%s value has no method %q", typeName(receiver), name)
 	}
+}
+
+// maxRoundDigits is the most decimal places round() keeps: a float64 holds
+// 15 to 17 significant digits, so more would only expose its noise.
+const maxRoundDigits = 15
+
+// roundNumber is a number's floor(), ceil(), trunc() and round(digits?): the
+// whole number at or below it, at or above it, the one toward zero (its
+// fraction dropped), and the nearest one (a half goes away from zero, so 2.5
+// is 3 and -2.5 is -3). round(n) keeps n decimal
+// places instead. The result is never the negative zero a float64 has.
+func roundNumber(receiver any, name string, args []any) (any, error) {
+	n, ok := receiver.(float64)
+	if !ok {
+		return nil, fmt.Errorf("%s() is not defined for a %s value", name, typeName(receiver))
+	}
+	var out float64
+	switch name {
+	case "floor", "ceil", "trunc":
+		if len(args) != 0 {
+			return nil, fmt.Errorf("%s() takes no arguments", name)
+		}
+		switch name {
+		case "floor":
+			out = math.Floor(n)
+		case "ceil":
+			out = math.Ceil(n)
+		default:
+			out = math.Trunc(n)
+		}
+	default:
+		digits := 0.0
+		if len(args) > 1 {
+			return nil, fmt.Errorf("round() takes at most one argument (the decimal places to keep)")
+		}
+		if len(args) == 1 {
+			d, isNum := args[0].(float64)
+			if !isNum || d != math.Trunc(d) || d < 0 || d > maxRoundDigits {
+				return nil, fmt.Errorf("round() decimal places must be a whole number from 0 to %d", maxRoundDigits)
+			}
+			digits = d
+		}
+		scale := math.Pow(10, digits)
+		out = math.Round(n*scale) / scale
+		// A number too large to scale has no decimal places left to round.
+		if math.IsInf(n*scale, 0) || math.IsNaN(out) {
+			out = n
+		}
+	}
+	if out == 0 {
+		return 0.0, nil
+	}
+	return out, nil
 }
 
 // substringBounds validates rawStart/rawEnd (already-evaluated method

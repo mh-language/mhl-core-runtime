@@ -5,7 +5,6 @@ import { openFile } from "../app/controller";
 import { hasNoWorkflow, isMh, set, useStore } from "../app/store";
 import { joinPath } from "../lib/api";
 import { ICON } from "../lib/icons";
-import { RunControls } from "../run/RunControls";
 import { setPreview, useChat, type PreviewView } from "./store";
 
 export function PreviewHead() {
@@ -53,7 +52,6 @@ export function PreviewHead() {
         </label>
       )}
       <span className="spacer" />
-      {activePath && !noFlow && <RunControls />}
       {!noFlow && (
         <div className="view-switch" role="group" aria-label="Preview">
           {views.map(([v, label, Icon]) => (

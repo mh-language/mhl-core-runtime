@@ -5,8 +5,8 @@ differs is the transport and **who waits for the run to finish**.
 
 | Flow | Transport | Blocks the client? | Per-step progress? |
 |---|---|---|---|
-| 1. stdio | one JSON-RPC line on stdin/stdout | yes (one message at a time) | no |
-| 2. HTTP synchronous (`tools/call`) | `POST /mcp` | yes, for the whole run | no |
+| 1. stdio | one JSON-RPC line on stdin/stdout | yes (one message at a time) | yes, when the call sends `_meta.progressToken`: a `notifications/progress` per step start/end (`progress.go`) |
+| 2. HTTP synchronous (`tools/call`) | `POST /mcp` | yes, for the whole run | no (one JSON body: nowhere to write a notification) |
 | 3. HTTP asynchronous (`run/*`) | `POST /mcp` | no — returns a `runId` | yes, via `run/status` |
 | 3b. HTTP async via control tools (`mhl_run_*`) | `POST /mcp` → `tools/call` | no — returns a `runId` | yes, via `mhl_run_status` |
 

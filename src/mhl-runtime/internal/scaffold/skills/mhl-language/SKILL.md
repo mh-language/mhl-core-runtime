@@ -13,7 +13,8 @@ over your priors.
 Write every line in the house style of the `mhl-style` skill: naming, file layout,
 spacing, method size. Load it with this one whenever you write or edit code.
 
-The other `mhl-*` skills go deeper: `mhl-workflows` (steps, branching, resume),
+`mhl-guidelines` is the short form of all the skills: the checklists to walk before a
+change is done. The other `mhl-*` skills go deeper: `mhl-workflows` (steps, branching, resume),
 `mhl-agents` (agents, prompts, routers), `mhl-tools` (tools, native ops, memory,
 extensions), `mhl-testing`, `mhl-serving`. Every native op and value method is in
 [references/stdlib.md](references/stdlib.md).
@@ -143,9 +144,10 @@ To change an input, copy it into a pipeline `var` first.
 | Block bodies in `match` arms | Arms hold one expression. Call a tool method for anything longer |
 | Trailing comma in a call | Parse error in calls. Fine in arrays and objects |
 | `len(x)`, `.length`, `print` | `x.size()`, `log(...)` |
+| `Math.floor(x)`, `round(x)`, `x // y` | `x.floor()`, `x.ceil()`, `x.trunc()`, `x.round()`, `x.round(2)`; `(x / y).floor()` |
 | `"x" + null` | Raises. Use `"x ${value}"`, which renders `null` |
 | `Status.Draft == "Draft"` | Always false: enums are tagged values. Compare to `Status.Draft` |
-| `str`, `Array<T>`, unions | Types are `string`, `number`, `bool`, `any`, `T[]`, `{a: T, b?: T}`, aliases, enums. No unions |
+| `str`, `Array<T>`, unions | Types are `string`, `path`, `url`, `datetime`, `date`, `number`, `int`, `bool`, `any`, `T[]`, `{a: T, b?: T}`, aliases, enums. No unions |
 
 ## Expressions
 
@@ -250,11 +252,11 @@ with unescaped nested quotes.
 ## Types
 
 ```mh
-type Finding = { file: string, message: string, line?: number }
+type Finding = { file: path, message: string, line?: int }
 type Findings = Finding[]
 
 tool Report {
-    count(items: Findings): number -> items.size()
+    count(items: Findings): int -> items.size()
 }
 
 pipeline Audit {
@@ -269,6 +271,31 @@ pipeline Audit {
 An optional field (`line?`) reads as `null` when absent, so its default lives at the use
 site: `item.line ?? 0`. `prompt` is also a parameter type for a prompt that takes another
 prompt's rendered text.
+
+`path`, `url`, `datetime` and `date` are strings that say what they hold. Use `path` for
+every file or directory path, `url` for every address, `datetime` for every instant and
+`date` for every calendar day: an `input`, a tool parameter or return, a field of a type.
+They change nothing in the code: a `string` is accepted where one is declared and the
+reverse, and every string method works. What changes is what callers see: the input
+schema carries a `"format"`, so a screen offers a file picker or a calendar instead of a
+text box. Three of them are checked at the boundary, and a wrong value fails like a wrong
+type:
+
+| Type | Accepts |
+|---|---|
+| `path` | any string: an output path does not exist yet |
+| `url` | an absolute URL, with a scheme and a host: `https://host/x` |
+| `datetime` | RFC 3339 with its offset: `2026-01-31T09:30:00Z`. `time.now()`, `time.parse()` and `time.add()` return one |
+| `date` | `YYYY-MM-DD`: `2026-01-31`. `time.*` reads one as that day's midnight UTC and returns a `datetime`; `time.format(at, "yyyy-MM-dd")` gives the day back |
+
+`int` does the same for a number: a count, an index, a size or a limit is an `int`, a
+measure or a ratio a `number`. An `int` is a number checked to have no fraction (`2.5`
+fails at the boundary), shown to callers as `"type": "integer"`. A `number` is accepted
+where an `int` is declared and the reverse, and arithmetic is unchanged: `7 / 2` is `3.5`
+even between two `int`s. Make it whole with `.floor()`, `.ceil()`, `.trunc()` (toward zero) or
+`.round()`: `(7 / 2).floor()` is `3`. `.round(2)` keeps two decimal places instead.
+
+None of these names can be reused for a `type` alias.
 
 Enums, type aliases and typed inputs are checked at the boundary, and a typed input with
 a declared enum advertises its variants to MCP callers. Prefer an enum over a free-form

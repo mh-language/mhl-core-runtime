@@ -257,3 +257,39 @@ func TestTimeSleepInterruptedByContext(t *testing.T) {
 		t.Errorf("TimeSleep did not stop promptly on cancel: waited %v", elapsed)
 	}
 }
+
+// A calendar day alone (mhl's `date`) is its first instant in UTC, wherever
+// a datetime is read.
+func TestTimeAcceptsACalendarDay(t *testing.T) {
+	if got, err := nativeops.TimeParse("2026-01-31", ""); err != nil || got != "2026-01-31T00:00:00Z" {
+		t.Errorf("TimeParse = %q, %v", got, err)
+	}
+	if got, err := nativeops.TimeParseIn("2026-01-31", "", "America/Sao_Paulo"); err != nil || got != "2026-01-31T03:00:00Z" {
+		t.Errorf("TimeParseIn = %q, %v", got, err)
+	}
+	if got, err := nativeops.TimeAdd("2026-01-31", 36*time.Hour); err != nil || got != "2026-02-01T12:00:00Z" {
+		t.Errorf("TimeAdd = %q, %v", got, err)
+	}
+	if got, err := nativeops.TimeFormat("2026-01-31", "dd/MM/yyyy"); err != nil || got != "31/01/2026" {
+		t.Errorf("TimeFormat = %q, %v", got, err)
+	}
+	if got, err := nativeops.TimeFormatIn("2026-01-31", "yyyy-MM-dd HH:mm", "America/Sao_Paulo"); err != nil || got != "2026-01-30 21:00" {
+		t.Errorf("TimeFormatIn = %q, %v", got, err)
+	}
+	if got, err := nativeops.TimeDiff("2026-02-01", "2026-01-31T12:00:00Z"); err != nil || got != 43200 {
+		t.Errorf("TimeDiff = %v, %v", got, err)
+	}
+	if got, err := nativeops.TimeCompare("2026-01-31", "2026-01-31T00:00:00Z"); err != nil || got != 0 {
+		t.Errorf("TimeCompare = %v, %v", got, err)
+	}
+	// Not a day and not RFC3339: the error is the RFC3339 one, as before.
+	for _, bad := range []string{"2026-02-30", "31/01/2026", "2026-01-31 09:30"} {
+		if _, err := nativeops.TimeAdd(bad, time.Hour); err == nil || !strings.Contains(err.Error(), "2006-01-02T15:04:05Z07:00") {
+			t.Errorf("nativeops.TimeAdd(%q) = %v", bad, err)
+		}
+	}
+	// An explicit layout is still exact.
+	if _, err := nativeops.TimeParse("2026-01-31", "dd/MM/yyyy"); err == nil {
+		t.Error("a layout that does not match passed")
+	}
+}

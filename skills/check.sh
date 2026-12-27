@@ -2,7 +2,8 @@
 # Keeps the skills honest: every ```mh block in a SKILL.md or reference file is
 # a complete program, so each one must pass `mhl lint`, and each one declaring a
 # `test` must pass `mhl test`. Every SKILL.md must also load through mhl's own
-# `skill Name from "..."` declaration.
+# `skill Name from "..."` declaration, and its frontmatter must be YAML a strict
+# parser reads: a plain value holding ": " or " #" is not.
 #
 # Excerpts that cannot stand alone (several files, a shell session) are fenced
 # as ```mh-fragment and are skipped here.
@@ -80,6 +81,14 @@ loader=$work/load.mh
 n=0
 for skill in "$root"/*/SKILL.md; do
     n=$((n + 1))
+    # Frontmatter is flat `key: value` lines, values unquoted: a ": " or " #"
+    # inside one is a nested mapping or a comment to a YAML parser, which
+    # then drops the skill (mhl's own reader is more lenient).
+    bad=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 { v = $0; sub(/^[A-Za-z_-]+: /, "", v); if (v == $0 || v ~ /: / || v ~ / #/ || v ~ /:$/) print NR ": " $0 }' "$skill")
+    if [ -n "$bad" ]; then
+        report "${skill#"$root"/} (frontmatter)" "not a flat YAML value (reword it without \": \" or \" #\"):
+$bad"
+    fi
     cp "$skill" "$work/skill$n.md"
     printf 'skill Skill%d from "skill%d.md"\n' "$n" "$n" >>"$loader"
 done

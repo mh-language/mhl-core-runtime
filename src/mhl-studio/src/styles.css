@@ -1539,24 +1539,6 @@ select {
   min-width: 0;
   text-overflow: ellipsis;
 }
-.info-row {
-  display: flex;
-  gap: 8px;
-  font-size: 12px;
-}
-.info-row > span:first-child {
-  color: var(--muted);
-  width: 50px;
-}
-.transition {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 0;
-}
-.transition .icon-btn {
-  margin-left: auto;
-}
 .pill {
   font-size: 10px;
   border-radius: 8px;
@@ -1578,7 +1560,6 @@ select {
   color: var(--bad);
   border-color: var(--bad);
 }
-.add-row,
 .add-input,
 .button-row {
   display: flex;
@@ -1587,89 +1568,690 @@ select {
   align-items: center;
   margin-top: 4px;
 }
-.add-row select {
-  flex: 1;
-}
 .add-input input {
   width: 90px;
   flex: 1;
 }
-/* Workflow loop toggle + max (inspector/Inspector.tsx LoopSection). */
-.loop-section {
+/* Workflow and step inspectors (inspector/WorkflowInspector.tsx,
+   StepInspector.tsx, parts.tsx): an identity header, collapsible sections,
+   and the file's problems docked under the panel. */
+.insp {
+  padding: 14px 12px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.insp p {
+  margin: 0;
+  line-height: 1.45;
+}
+.insp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.insp-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+}
+.insp-icon.choice {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.insp-icon.group {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.insp-id {
+  flex: 1;
+  min-width: 0;
+}
+.insp-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.insp-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+.insp-desc {
+  line-height: 1.5;
+}
+/* Text edited where it is (parts.tsx Inline): a field only on hover and focus. */
+.insp-inline {
+  border-radius: 6px;
+  padding: 3px 6px;
+  margin: 0 -6px;
+  outline: none;
+  cursor: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid transparent;
+}
+.insp-inline[contenteditable="false"] {
+  cursor: default;
+  opacity: 0.6;
+}
+.insp-inline:not([contenteditable="false"]):hover {
+  background: var(--panel-2);
+}
+.insp-inline:focus {
+  background: var(--panel);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.insp-inline:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+}
+.insp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+  max-width: 100%;
+  border: none;
+  background: none;
+  padding: 2px 6px 2px 2px;
+  margin: -4px 0 0 -4px;
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.insp-back span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.insp-back:hover {
+  background: var(--panel-2);
+  color: var(--accent);
+}
+.insp-tools {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.insp-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  border: none;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 12px;
+  cursor: pointer;
+}
+.insp-tools button:first-child {
+  border-left: none;
+}
+.insp-tools button:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.insp-tools button.danger {
+  color: var(--bad);
+}
+.insp-tools button.danger:hover:not(:disabled) {
+  background: var(--bad-soft);
+}
+.insp-note {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--warn-soft);
+  font-size: 12px;
+}
+.insp-section,
+.insp .choice-editor {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.insp-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+}
+.insp-section-toggle,
+.insp .choice-editor > h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.insp .choice-editor > h4 {
+  min-height: 24px;
+  padding-left: 19px;
+}
+.insp-section-toggle {
+  cursor: pointer;
+}
+.insp-section-toggle:hover {
+  color: var(--text);
+}
+.insp-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+}
+.insp-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.insp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 12px;
+  cursor: pointer;
+  flex: none;
+}
+.insp-btn:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.insp-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.insp-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.insp-btn.primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+.insp-btn.ghost,
+.insp-btn.danger {
+  border-color: transparent;
+  background: none;
+  padding: 0 6px;
+  height: 24px;
+}
+.insp-btn.ghost {
+  color: var(--accent);
+}
+.insp-btn.ghost:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.insp-btn.danger {
+  color: var(--bad);
+}
+.insp-btn.danger:hover:not(:disabled) {
+  background: var(--bad-soft);
+}
+.insp-start {
+  align-self: flex-start;
+  margin-left: -6px;
+}
+.insp-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  flex: none;
+}
+.insp-icon-btn:hover:not(:disabled) {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+/* An input: a card that opens into its form. */
+.insp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  cursor: pointer;
+}
+button.insp-card:hover:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.insp-card.open {
+  cursor: default;
+  border-color: var(--accent);
+  background: var(--panel-2);
+}
+.insp-card-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.insp-card-top b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.insp-card-doc {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.insp-type {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.insp-required {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: 4px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+.insp-default {
+  color: var(--muted);
+  font-size: 11px;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.insp-form {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.toggle-row {
+.insp-form label {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
-.toggle-row input {
-  accent-color: var(--accent);
-  margin: 0;
-}
-.field input.loop-max {
-  width: 96px;
-}
-
-/* Workflow inputs (inspector/Inspector.tsx WorkflowInspector): one row per
-   input, the add row in the footer, on the same columns. */
-.io-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: 12px;
-}
-.io-table col.io-name {
-  width: 30%;
-}
-.io-table col.io-type {
-  width: 30%;
-}
-.io-table col.io-action {
-  width: 26px;
-}
-.io-table th {
-  text-align: left;
+.insp-form label > span {
   font-size: 11px;
   font-weight: 600;
   color: var(--muted);
-  padding: 0 6px 4px;
-  border-bottom: 1px solid var(--border);
 }
-.io-table td {
-  padding: 5px 6px;
-  border-bottom: 1px solid var(--border);
+.insp-form input,
+.insp-form select,
+.insp-add input,
+.insp-add select,
+.insp-max input {
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 8px;
+  background: var(--panel);
+  min-width: 0;
+  width: 100%;
+}
+.insp-form input:focus,
+.insp-form select:focus,
+.insp-add input:focus,
+.insp-add select:focus,
+.insp-max input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.insp-form-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.insp-form-actions,
+.insp-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.insp-add {
+  margin-top: 2px;
+}
+.insp-add input,
+.insp-add select {
+  flex: 1;
+  background: var(--panel-2);
+}
+/* Source as written (a workflow's output): never wrapped, scrolled sideways. */
+.insp-code {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow: auto;
+  max-height: 180px;
+  tab-size: 4;
+}
+.insp-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 2px;
+}
+.insp-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.insp-seg button.on {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.insp-max {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.insp-max input {
+  width: 56px;
+  text-align: center;
+  color: var(--text);
+}
+.insp-switch {
+  width: 30px;
+  height: 18px;
+  border-radius: 9px;
+  border: none;
+  background: var(--node-border);
+  padding: 2px;
+  cursor: pointer;
+  flex: none;
+  transition: background 0.15s;
+}
+.insp-switch i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.insp-switch.on {
+  background: var(--accent);
+}
+.insp-switch.on i {
+  transform: translateX(12px);
+}
+/* A property or route: its name, what it holds, a click away from its code. */
+.insp-prop {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  text-align: left;
+  border: none;
+  background: none;
+  border-radius: 6px;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.insp-prop:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.insp-prop span:first-child {
+  color: var(--accent);
+}
+.insp-prop span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  vertical-align: middle;
 }
-.io-table td:last-child,
-.io-table th:last-child {
+/* Steps, branches, calls: one clickable row each. */
+.insp-list {
+  list-style: none;
+  margin: 0 -6px;
   padding: 0;
-  text-align: center;
 }
-.io-table td.io-empty {
-  white-space: normal;
+.insp-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
 }
-.io-table tbody tr:hover td {
+.insp-list button:hover:not(:disabled) {
   background: var(--panel-2);
 }
-.io-table .io-muted {
+.insp-list button > .mono:first-of-type {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.insp-list button > svg:last-child {
+  color: var(--muted);
+  flex: none;
+  margin-left: auto;
+}
+.insp-list-note {
+  color: var(--muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.insp-dot {
+  width: 7px;
+  height: 7px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+.insp-glyph {
+  color: var(--accent);
+  flex: none;
+}
+.insp-rot {
+  transform: rotate(90deg);
+}
+/* A transition, or a group var: what, an arrow, where. */
+.insp-edge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  min-width: 0;
+}
+.insp-edge .insp-icon-btn {
+  margin-left: auto;
+}
+.insp-edge-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
   color: var(--muted);
 }
-/* A staged workflow's inputs, one step at a time (Inspector InputJourney). */
-.io-heading-sub {
-  font-weight: normal;
-  text-transform: none;
-  letter-spacing: 0;
+.insp-edge-arrow {
+  color: var(--muted);
+  flex: none;
 }
-.io-note {
-  margin: 4px 0 6px;
+.insp-edge-to {
+  border: none;
+  background: none;
+  padding: 0;
+  font-weight: 600;
+  white-space: nowrap;
 }
+button.insp-edge-to {
+  color: var(--accent);
+  cursor: pointer;
+}
+button.insp-edge-to:hover {
+  text-decoration: underline;
+}
+.insp-edge-to.end {
+  color: var(--good);
+}
+.insp-edge-to.fail {
+  color: var(--bad);
+}
+/* The open file's problems, docked under the inspector (parts.tsx ProblemsBar). */
+.insp-problems {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 45%;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+.insp-problems-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+button.insp-problems-bar {
+  cursor: pointer;
+}
+button.insp-problems-bar:hover {
+  background: var(--panel-2);
+}
+.insp-problems-bar svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+.insp-problems.ok .insp-problems-bar {
+  color: var(--good);
+}
+.insp-problems.warn .insp-problems-bar {
+  color: var(--warn);
+}
+.insp-problems.bad .insp-problems-bar {
+  color: var(--bad);
+}
+.insp-problems ul {
+  list-style: none;
+  margin: 0;
+  padding: 8px 8px 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.insp-problems li {
+  border-radius: 8px;
+  background: var(--bad-soft);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.insp-problems li.warning {
+  background: var(--warn-soft);
+}
+.insp-problems li,
+.insp-problems li > button {
+  display: flex;
+  gap: 7px;
+}
+.insp-problems li:not(:has(> button)),
+.insp-problems li > button {
+  padding: 7px 9px;
+}
+.insp-problems li > button {
+  width: 100%;
+  border: none;
+  background: none;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.insp-problems li > button:hover {
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+.insp-problems li.warning > button:hover {
+  box-shadow: inset 0 0 0 1px var(--warn);
+}
+.insp-problems li svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--bad);
+}
+.insp-problems li.warning svg {
+  color: var(--warn);
+}
+.insp-problems em {
+  display: block;
+  font-style: normal;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* A staged workflow's inputs, one step at a time (WorkflowInspector InputJourney). */
 .io-journey {
   list-style: none;
   margin: 10px 0 0;
@@ -1725,44 +2307,6 @@ select {
 .mcp-stage-pill {
   margin-left: 6px;
   font-family: var(--sans, inherit);
-}
-.io-table .io-required {
-  color: var(--muted);
-  font-style: italic;
-  font-family: var(--sans, inherit);
-}
-.io-table tfoot td {
-  border-bottom: none;
-  padding: 6px 3px 0;
-}
-.io-table tfoot td:first-child {
-  padding-left: 0;
-}
-.io-table tfoot input,
-.io-table tfoot select {
-  width: 100%;
-  box-sizing: border-box;
-  height: 26px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0 6px;
-  background: var(--panel-2);
-  font-size: 12px;
-  min-width: 0;
-}
-.io-table tfoot input:focus,
-.io-table tfoot select:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-.io-table .io-add {
-  font-size: 16px;
-  color: var(--accent);
-}
-.io-table .io-add:disabled {
-  color: var(--muted);
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* Choice step: "branch on" + one rule per row (inspector/ChoiceEditor.tsx). */
@@ -2625,6 +3169,208 @@ select {
 .mcp-kv tr.invalid td:nth-child(2) {
   background: var(--bad-soft);
 }
+/* one control per kind of input (mcp/FieldInput.tsx) */
+.mcp-kv textarea.mcp-json-field {
+  display: block;
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 3px 0;
+  outline: none;
+  resize: vertical;
+  font-size: inherit;
+  color: inherit;
+}
+.mcp-bool {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.mcp-bool button {
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 1px 8px;
+  font-size: inherit;
+  cursor: pointer;
+}
+.mcp-bool button.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.mcp-bool button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.mcp-bool span {
+  margin-left: 4px;
+}
+/* a list: a row per item, then what adds one */
+.mcp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mcp-list-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.mcp-list-index {
+  flex: none;
+  min-width: 1.4em;
+  padding-top: 3px;
+  text-align: right;
+  font-size: 11px;
+}
+.mcp-list-item {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+}
+.mcp-list-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+.mcp-list-add .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+/* an object: its properties, name then control */
+.mcp-object {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mcp-object-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.mcp-object-key {
+  flex: none;
+  width: 34%;
+  max-width: 12em;
+  padding-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.mcp-object-value {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+}
+/* a list or an object inside another is set in by a rule, not a line under it */
+.mcp-list-item > .mcp-object,
+.mcp-list-item > .mcp-list,
+.mcp-object-value > .mcp-object,
+.mcp-object-value > .mcp-list {
+  padding-left: 6px;
+  border-left: 2px solid var(--border);
+}
+.mcp-list-item:has(> .mcp-object, > .mcp-list),
+.mcp-object-value:has(> .mcp-object, > .mcp-list) {
+  border-bottom: none;
+}
+/* a `path` input: the text, then a file and a folder picker */
+.mcp-path-field {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.mcp-path-field input {
+  flex: 1;
+  min-width: 0;
+}
+.mcp-path-pick {
+  display: inline-flex;
+  padding: 2px 3px;
+}
+/* the calendar a `date`/`datetime` input opens (mcp/FieldInput.tsx DatePick) */
+.mcp-calendar {
+  position: fixed;
+  z-index: 50;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+}
+.mcp-calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.mcp-calendar-head .icon-btn {
+  display: inline-flex;
+  padding: 2px;
+}
+.mcp-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+}
+.mcp-calendar-weekday {
+  text-align: center;
+  font-size: 10px;
+  padding-bottom: 2px;
+}
+.mcp-calendar-grid button {
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+  padding: 3px 0;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.mcp-calendar-grid button:hover {
+  background: var(--panel-2);
+}
+.mcp-calendar-grid button.out {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.mcp-calendar-grid button.today {
+  border-color: var(--border);
+}
+.mcp-calendar-grid button.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.mcp-calendar-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.mcp-calendar-foot input[type="time"] {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  padding: 2px 4px;
+}
+.mcp-calendar-foot .btn {
+  margin-left: auto;
+}
+.mcp-path-pick:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
 .mcp-req-mark {
   color: var(--bad);
   margin-left: 2px;
@@ -3173,20 +3919,30 @@ select {
   gap: 8px;
   margin: 4px 0;
 }
-.decision-form .decision-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 6px 0;
-  cursor: pointer;
+.decision-form .decision-field > .mono {
+  align-self: start;
+  padding-top: 4px;
 }
-.decision-form .decision-check input {
-  margin-top: 2px;
+.decision-form .decision-control {
+  min-width: 0;
 }
-.decision-form .decision-check > span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+/* The controls are the MCP form's (mcp/FieldInput.tsx); outside its table a text box needs its own edge. */
+.decision-form .decision-control input:not([type="date"]):not([type="datetime-local"]),
+.decision-form .decision-control textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  padding: 3px 6px;
+  outline: none;
+}
+.decision-form .decision-control input:focus,
+.decision-form .decision-control textarea:focus {
+  border-color: var(--accent);
+}
+.decision-form .mcp-list-item,
+.decision-form .mcp-object-value {
+  border-bottom: none;
 }
 .decision-form .decision-doc {
   margin: 0;
@@ -3442,18 +4198,6 @@ select {
 .inputs-popover .field-with-doc .field-doc {
   margin-left: 158px;
 }
-.io-table tr.io-has-doc td {
-  border-bottom: none;
-}
-.io-table tr.io-doc-row td,
-.io-table tr.io-doc-row td:last-child {
-  padding: 0 6px 5px;
-  font-size: 11px;
-  color: var(--muted);
-  white-space: normal;
-  line-height: 1.35;
-  text-align: left;
-}
 
 /* A failed run's way out (run/RunPanel.tsx): start over, or fix the inputs first. */
 .failure .failure-actions {
@@ -3471,4 +4215,327 @@ select {
 }
 .field-with-doc .field-problem .link {
   font-size: inherit;
+}
+
+/* MCP bench: the workflow's diagram while a tool runs, and after */
+.mcp-res.running {
+  padding: 0;
+}
+.mcp-flow {
+  position: relative;
+  flex: 1;
+  min-height: 180px;
+}
+.mcp-res > .mcp-flow {
+  margin: 0 -20px;
+}
+.mcp-res.running > .mcp-flow {
+  margin: 0;
+}
+.mcp-flow .react-flow__node {
+  cursor: default;
+}
+.mcp-flow-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.mcp-flow-status .spacer {
+  flex: 1;
+}
+
+/* a package the open file needs and the project lacks */
+.pkg-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--warn-soft);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.pkg-bar > svg {
+  flex: none;
+  color: var(--warn);
+}
+.pkg-text {
+  flex: 1;
+  min-width: 180px;
+}
+
+/* Packages dialog */
+.pkg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.32);
+}
+.pkg-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(980px, calc(100vw - 48px));
+  height: min(680px, calc(100vh - 64px));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.pkg-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.pkg-head h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.pkg-head .spacer,
+.pkg-actions .spacer,
+.pkg-kind-head .spacer {
+  flex: 1;
+}
+.pkg-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+.pkg-list {
+  overflow-y: auto;
+  padding: 8px;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+}
+.pkg-group {
+  padding: 8px 8px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pkg-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  text-align: left;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.pkg-row:hover {
+  background: var(--panel-2);
+}
+.pkg-row.active {
+  background: var(--accent-soft);
+}
+.pkg-row-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pkg-ok {
+  color: var(--good);
+}
+.pkg-warn {
+  color: var(--warn);
+}
+.pkg-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pkg-chip,
+.pkg-badge,
+.pkg-secret {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.pkg-badge.ok {
+  border-color: var(--good);
+  color: var(--good);
+}
+.pkg-secret {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.pkg-detail {
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+}
+.pkg-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pkg-detail-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.pkg-summary {
+  margin: 8px 0 12px;
+}
+.pkg-problem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warn-soft);
+  font-size: 12.5px;
+}
+.pkg-kind {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.pkg-kind-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.pkg-methods {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+}
+.pkg-methods li {
+  margin: 3px 0;
+}
+.pkg-form {
+  margin-top: 10px;
+}
+.pkg-form-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.pkg-field {
+  margin-bottom: 10px;
+}
+.pkg-field > label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-size: 12.5px;
+}
+.pkg-type {
+  font-size: 11px;
+  color: var(--muted);
+}
+.pkg-req {
+  color: var(--bad);
+}
+.pkg-control {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.pkg-control input,
+.pkg-control textarea,
+.pkg-control select {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12.5px;
+  outline: none;
+}
+.pkg-control textarea {
+  resize: vertical;
+}
+.pkg-control .pkg-mode {
+  flex: none;
+  width: 150px;
+  background: var(--panel-2);
+}
+.pkg-control input:focus,
+.pkg-control textarea:focus,
+.pkg-control select:focus {
+  border-color: var(--accent);
+}
+.pkg-field.bad .pkg-control input,
+.pkg-field.bad .pkg-control textarea,
+.pkg-field.bad .pkg-control select:first-child {
+  border-color: var(--bad);
+}
+.pkg-doc,
+.pkg-error {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.pkg-error {
+  color: var(--bad);
+}
+.pkg-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  font-size: 12.5px;
+}
+.pkg-preview {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.pkg-preview-head {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-2);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.pkg-preview pre {
+  margin: 0;
+  padding: 10px;
+  font-size: 12px;
+  overflow-x: auto;
+}
+.pkg-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pkg-actions .pkg-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+}
+.pkg-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted);
 }

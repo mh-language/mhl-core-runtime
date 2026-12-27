@@ -13,3 +13,5 @@ Arithmetic on mhl's single `number` type, over both integral and fractional valu
   numbers
 - [integer_division_operations.mh](integer_division_operations.mh) — `/` on whole numbers
 - [module_integer_operations.mh](module_integer_operations.mh) — `%` (modulo)
+- [rounding_operations.mh](rounding_operations.mh) — `.floor()`, `.ceil()`, `.trunc()`,
+  `.round()` and `.round(digits)` on a number

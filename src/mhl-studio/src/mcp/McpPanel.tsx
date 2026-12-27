@@ -48,10 +48,13 @@ import {
   type RunState,
   type RunStatus,
 } from "./model";
-import { buildArguments, fieldsFor, journeyOf, pausesFor, placeholder, schemaFields, valuesFor, type JourneyStep, type SchemaField } from "./schema";
+import { buildArguments, fieldsFor, journeyOf, pausesFor, schemaFields, valuesFor, type JourneyStep, type SchemaField } from "./schema";
 import { rawParams, type Traffic } from "./rpc";
 import { asTable, byteSize, cellText, decodeEmbedded, formatBytes, parseEmbedded } from "./json";
 import { JsonView } from "./JsonView";
+import { FieldInput } from "./FieldInput";
+import { FlowProgressView } from "./FlowProgressView";
+import { currentStep, emptyProgress, progressOfRun, type FlowProgress } from "./progress";
 import { DecisionForm } from "../run/DecisionForm";
 
 const set = useMcp.setState;
@@ -385,18 +388,7 @@ function Fields({
                 )}
               </td>
               <td>
-                {f.kind === "boolean" || f.kind === "enum" ? (
-                  <select className="mono" disabled={disabled} value={v} onChange={(e) => onChange(f.name, e.target.value)}>
-                    <option value="">{placeholder(f) || "—"}</option>
-                    {(f.kind === "boolean" ? ["true", "false"] : (f.variants ?? [])).map((x) => (
-                      <option key={x} value={x}>
-                        {x}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input className="mono" disabled={disabled} placeholder={placeholder(f)} value={v} onChange={(e) => onChange(f.name, e.target.value)} />
-                )}
+                <FieldInput field={f} value={v} onChange={(x) => onChange(f.name, x)} disabled={disabled} />
                 {err && <div className="mcp-err small">{err}</div>}
               </td>
               <td className="mono muted">{f.type}</td>
@@ -934,27 +926,35 @@ function Response({ call, kind, tool }: { call?: Call; kind: Kind; tool?: string
   const tab = useMcp((s) => s.resTab);
   // Nothing sent yet: no response pane at all — the request gets the whole height.
   if (!call) return null;
-  if (call.pending)
+  if (call.pending) {
+    const wait = (
+      <>
+        Waiting for <span className="mono">{call.method}</span>… <Elapsed since={call.started} />
+      </>
+    );
+    // A tools/call runs a workflow: its diagram, with the step it is in.
+    if (kind === "tool" && tool) return <RunningFlow tool={tool} call={call} wait={wait} />;
     return (
       <div className="mcp-res empty">
         <Loader {...ICON} size={24} className="spin" />
-        <p>
-          Waiting for <span className="mono">{call.method}</span>… <Elapsed since={call.started} />
-        </p>
+        <p>{wait}</p>
       </div>
     );
+  }
   const st = statusOf(call, kind);
   const r = call.reply;
   const paused = kind === "tool" && r?.ok ? pausedCall(r.result) : null;
   const content = r?.ok && kind === "tool" ? ((r.result as CallToolResult)?.content ?? []) : [];
   const message = r ? (r.ok ? { jsonrpc: "2.0", result: r.result } : { jsonrpc: "2.0", error: r.error }) : undefined;
   const size = message ? byteSize(message) : 0;
-  const shown: ResTab = tab === "content" && content.length === 0 ? "body" : tab === "message" && !message ? "body" : tab;
+  // The path the call took, when the server reported its steps.
+  const flow = kind === "tool" && tool && call.progress?.visits.length ? call.progress : null;
+  const shown: ResTab = (tab === "content" && content.length === 0) || (tab === "message" && !message) || (tab === "flow" && !flow) ? "body" : tab;
   return (
     <div className="mcp-res">
       <div className="mcp-res-head">
         <Tabs<ResTab>
-          tabs={[["body", "Body"], ...(content.length ? ([["content", `Content (${content.length})`]] as [ResTab, string][]) : []), ...(message ? ([["message", "Message"]] as [ResTab, string][]) : [])]}
+          tabs={[["body", "Body"], ...(content.length ? ([["content", `Content (${content.length})`]] as [ResTab, string][]) : []), ...(message ? ([["message", "Message"]] as [ResTab, string][]) : []), ...(flow ? ([["flow", "Flow"]] as [ResTab, string][]) : [])]}
           value={shown}
           onChange={(t) => set({ resTab: t })}
         />
@@ -974,12 +974,56 @@ function Response({ call, kind, tool }: { call?: Call; kind: Kind; tool?: string
         <div className="mcp-res-scroll">
           <JsonView value={message} />
         </div>
+      ) : shown === "flow" && flow ? (
+        <ToolFlow tool={tool!} progress={flow} />
       ) : (
         <Body value={r!.ok ? bodyOf(r!.result, kind) : r!.error} />
       )}
     </div>
   );
 }
+
+/** A tool's workflow with a run's progress on it; `fallback` when the workflow is not in the open folder. */
+function ToolFlow({ tool, progress, fallback }: { tool: string; progress: FlowProgress; fallback?: React.ReactNode }) {
+  const tools = useMcp((s) => s.tools);
+  const [found, setFound] = useState(true);
+  // The server reloaded its files: the workflow may be there now.
+  useEffect(() => setFound(true), [tools, tool]);
+  if (!found) return <>{fallback ?? <p className="muted small mcp-pad">No file in the open folder declares {tool}: there is no diagram to draw.</p>}</>;
+  return <FlowProgressView tool={tool} progress={progress} version={tools} onMissing={() => setFound(false)} />;
+}
+
+/** While a tools/call waits: the workflow's diagram, and under it what the server last said. */
+function RunningFlow({ tool, call, wait }: { tool: string; call: Call; wait: React.ReactNode }) {
+  const stdio = useMcp((s) => s.transport === "stdio");
+  const progress = call.progress ?? NO_PROGRESS;
+  const step = currentStep(progress);
+  const spinner = (
+    <div className="mcp-res empty">
+      <Loader {...ICON} size={24} className="spin" />
+      <p>{wait}</p>
+    </div>
+  );
+  return (
+    <div className="mcp-res running">
+      <ToolFlow tool={tool} progress={progress} fallback={spinner} />
+      <div className="mcp-flow-status">
+        <Loader {...ICON} size={14} className="spin" />
+        {step ? (
+          <span>
+            Running step <span className="mono">{step}</span>
+          </span>
+        ) : (
+          <span>{stdio ? "Starting…" : "A tools/call over HTTP reports no steps: use run/start to follow one."}</span>
+        )}
+        <span className="spacer" />
+        <span className="muted">{wait}</span>
+      </div>
+    </div>
+  );
+}
+
+const NO_PROGRESS = emptyProgress();
 
 // ------------------------------------------------------------------ runs
 
@@ -1034,7 +1078,7 @@ function RunDetail({ id }: { id: string }) {
   const run = useMcp((s) => s.runs[id]);
   const tool = useMcp((s) => s.tools.find((t) => t.name === run?.status.tool));
   const values = useMcp((s) => s.resumeForms[id]) ?? {};
-  const [tab, setTab] = useState<"vars" | "logs" | "status">("vars");
+  const [tab, setTab] = useState<"flow" | "vars" | "logs" | "status">("flow");
   const scrollRef = useRef<HTMLDivElement>(null);
   const waiting = run?.status.state === "paused" ? run.status.awaiting_inputs : undefined;
   // A typed gate (`pause(..., decision: T)`): run/resume answers it with a decision, not arguments.
@@ -1049,6 +1093,7 @@ function RunDetail({ id }: { id: string }) {
   const { errors } = buildArguments(fields, values);
   const resumable = st.state === "paused" || (st.resumable && !isActive(st.state));
   const pct = runProgress(st);
+  const runFlow = progressOfRun(st);
   const reachedCount = new Set(st.reached ?? []).size;
   return (
     <div className="mcp-split">
@@ -1127,8 +1172,9 @@ function RunDetail({ id }: { id: string }) {
       </div>
       <div className="mcp-res">
         <div className="mcp-res-head">
-          <Tabs<"vars" | "logs" | "status">
+          <Tabs<"flow" | "vars" | "logs" | "status">
             tabs={[
+              ["flow", "Flow"],
               ["vars", "Vars", !!st.vars],
               ["logs", "Logs", !!run.logs],
               ["status", "Status"],
@@ -1143,7 +1189,8 @@ function RunDetail({ id }: { id: string }) {
             </span>
           )}
         </div>
-        <div className="mcp-res-scroll" ref={scrollRef}>
+        {tab === "flow" && <ToolFlow tool={st.tool} progress={runFlow} />}
+        <div className="mcp-res-scroll" ref={scrollRef} hidden={tab === "flow"}>
           {tab === "vars" && (st.vars ? <JsonView value={decodeEmbedded(st.vars)} /> : <p className="muted small mcp-pad">The variables appear when the run completes or pauses.</p>)}
           {tab === "logs" && <pre className="mcp-text">{run.logs || "No output yet."}</pre>}
           {tab === "status" && <JsonView value={st} />}

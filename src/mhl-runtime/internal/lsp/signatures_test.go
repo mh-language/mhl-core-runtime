@@ -35,6 +35,7 @@ func TestSignatureCatalogueMatchesSymbolTables(t *testing.T) {
 	checkValueKind(t, "string", stringMethods, stringMethodSigs)
 	checkValueKind(t, "array", arrayMethods, arrayMethodSigs)
 	checkValueKind(t, "object", objectMethods, objectMethodSigs)
+	checkValueKind(t, "number", numberMethods, numberMethodSigs)
 
 	// every built-in extension kind: names and signatures come from the
 	// same DeclarationSpec, so they must agree.
@@ -135,7 +136,7 @@ func checkExact(t *testing.T, name string, want []string, got map[string]sig) {
 // actually taking arguments.
 func TestSignatureLabelsNonEmpty(t *testing.T) {
 	all := []map[string]sig{
-		nativeSigs, commonMethodSigs, stringMethodSigs, arrayMethodSigs,
+		nativeSigs, commonMethodSigs, stringMethodSigs, arrayMethodSigs, numberMethodSigs,
 		objectMethodSigs, memoryMethodSigs, agentMethodSigs, pipelineMethodSigs, globalSigs, assertionSigs,
 	}
 	for _, spec := range extension.BuiltinSpecs() {

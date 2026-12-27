@@ -46,6 +46,20 @@ export function declarePrompt(doc: Doc, base: string, params: string[], spec: st
 }
 
 /**
+ * `start` (the start of a line) moved up over the comment lines right above
+ * it: a declaration's `///` description is not in its span, and what is
+ * inserted before the declaration must not come between the two.
+ */
+export function aboveComments(src: string, start: number): number {
+  for (;;) {
+    if (start === 0) return 0;
+    const prev = src.lastIndexOf("\n", start - 2) + 1;
+    if (!src.slice(prev, start - 1).trimStart().startsWith("//")) return start;
+    start = prev;
+  }
+}
+
+/**
  * Inserts a one-line top-level declaration of `kind`: after the file's last
  * one of that kind, else before its first workflow, else at the end.
  */
@@ -58,7 +72,7 @@ export function insertDeclaration(doc: Doc, kind: Declaration["kind"], line: str
   }
   const firstWf = [...doc.graph.workflows].sort((a, b) => a.span[0] - b.span[0])[0];
   if (firstWf) {
-    const start = doc.lineStart(doc.at(firstWf.span[0]));
+    const start = aboveComments(doc.src, doc.lineStart(doc.at(firstWf.span[0])));
     return { edits: [{ start, end: start, text: `${line}\n\n` }] };
   }
   const sep = doc.src.length === 0 ? "" : doc.src.endsWith("\n\n") ? "" : doc.src.endsWith("\n") ? "\n" : "\n\n";

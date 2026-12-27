@@ -1,0 +1,54 @@
+type Source = { repo: path, docs?: url }
+
+tool Links {
+    // `path` and `url` are strings: a plain string is accepted where one is
+    // declared, and the value has every string method.
+    name(file: path): string -> file.split("/").get_index(file.split("/").size() - 1)
+
+    // A `url` must be absolute, with a scheme and a host.
+    host(site: url): string -> site.split("/").get_index(2)
+
+    describe(s: Source): string {
+        var docs = s?.docs ?? "no docs"
+        return "${s.repo} (${docs})"
+    }
+}
+
+test path_and_url {
+    describe a_path_is_any_string {
+        var plain = "out/report.md"
+        are_equal(Links.name(plain), "report.md")
+
+        // Never checked: the file need not exist, and it may be empty.
+        are_equal(Links.name(""), "")
+    }
+
+    describe a_url_is_checked_at_the_boundary {
+        are_equal(Links.host("https://example.com/x"), "example.com")
+
+        var result = ""
+        try {
+            var ignored = Links.host("example.com")
+            result = "no error"
+        } catch (e) {
+            result = "${e}"
+        }
+        is_true(result.contains("parameter \"site\" must be a url with a scheme and a host"))
+    }
+
+    describe both_work_as_fields_of_a_type {
+        are_equal(Links.describe({ repo: "./app" }), "./app (no docs)")
+        are_equal(Links.describe({ repo: "./app", docs: "https://example.com" }), "./app (https://example.com)")
+    }
+
+    describe a_wrong_kind_is_still_refused {
+        var result = ""
+        try {
+            var ignored = Links.name(42)
+            result = "no error"
+        } catch (e) {
+            result = "${e}"
+        }
+        is_true(result.contains("parameter \"file\" must be path, got number"))
+    }
+}

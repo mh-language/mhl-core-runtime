@@ -9,8 +9,11 @@ package types
 
 import (
 	"fmt"
+	"math"
+	"net/url"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Kind is the closed tag of what shape of Type this is — mirroring
@@ -61,7 +64,41 @@ type Type struct {
 	// (interpreter.resolveEnumAccess); this vocabulary only needs to answer
 	// "is this a value of enum X".
 	Name string
+	// Format refines a string (`path`, `url`, `datetime`, `date`) or a
+	// number (`int`): one of the Format* names, "" for a plain `string` or
+	// `number`. A refinement is still its base type: it never separates two
+	// types statically (Equal and CheckType ignore it, so a `string` flows
+	// into a `path` and back, a `number` into an `int`), and its value is
+	// validated only where a value is checked (Check; a `path` not even
+	// there, since an output path does not exist yet). What it adds is what
+	// a screen needs: String and JSONSchema carry it, so a form can offer a
+	// file picker or a calendar, step a whole number, or check an address.
+	Format string
 }
+
+// The string refinements a Type's Format may name.
+const (
+	FormatPath     = "path"
+	FormatURL      = "url"
+	FormatDatetime = "datetime"
+	FormatDate     = "date"
+	FormatInt      = "int"
+)
+
+// The refined strings: `path` is a file or directory path, `url` an absolute
+// URL (scheme and host), `datetime` an RFC 3339 instant (what `time.now()`
+// and `time.parse()` return), `date` a calendar day, `YYYY-MM-DD`.
+var (
+	Path     = Type{Kind: StringKind, Format: FormatPath}
+	URL      = Type{Kind: StringKind, Format: FormatURL}
+	Datetime = Type{Kind: StringKind, Format: FormatDatetime}
+	Date     = Type{Kind: StringKind, Format: FormatDate}
+)
+
+// Int is the refined number: a whole one (`3`, `-2`, never `2.5`). mhl still
+// has one numeric representation, float64; an `int` is a number checked to
+// have no fraction.
+var Int = Type{Kind: NumberKind, Format: FormatInt}
 
 // EnumType builds a Type describing a value of the named declared enum.
 func EnumType(name string) Type { return Type{Kind: EnumKind, Name: name} }
@@ -114,7 +151,9 @@ func (t Type) IsOptional(name string) bool { return t.Optional[name] }
 // structurally — the == replacement now that Type may hold a map. An
 // unshaped Array/Object (Elem/Fields nil) is never Equal to a shaped one:
 // that asymmetry is deliberate, see mergeVarType's use of Equal for the
-// monotonic-downgrade-to-Any inference rule this backs.
+// monotonic-downgrade-to-Any inference rule this backs. A string's Format
+// or a number's Format is not part of its shape: `path`, `url`, `datetime`,
+// `date` and `string` are Equal, and so are `int` and `number`.
 func (t Type) Equal(other Type) bool {
 	if t.Kind != other.Kind {
 		return false
@@ -152,15 +191,21 @@ func (t Type) Equal(other Type) bool {
 // String renders t's resolved/canonical spelling for error messages —
 // "string", "string[]", "string[][]", "{age: number, name: string}" (field
 // names sorted for deterministic output, since Go map iteration order is
-// randomized). This is the resolved/canonical rendering (aliases like "int"
-// always print as "number"); see ast.TypeExpr.String() for the surface-
+// randomized). This is the resolved/canonical rendering (aliases like
+// "integer" always print as "int", "float" as "number"); see ast.TypeExpr.String() for the surface-
 // syntax renderer used when a diagnostic must quote back exactly what the
 // user typed (e.g. an unrecognized-type typo).
 func (t Type) String() string {
 	switch t.Kind {
 	case StringKind:
+		if t.Format != "" {
+			return t.Format
+		}
 		return "string"
 	case NumberKind:
+		if t.Format != "" {
+			return t.Format
+		}
 		return "number"
 	case BoolKind:
 		return "bool"
@@ -195,21 +240,24 @@ func (t Type) String() string {
 }
 
 // aliases maps every bare-keyword spelling a `: Ident` annotation may use to
-// its canonical Type. "int"/"integer"/"float" and "boolean" are accepted
-// because they're already in use today — docs/language-design.md's own
-// examples use them — even though mhl has exactly one numeric runtime
-// representation (float64) and one bool spelling.
+// its canonical Type. "integer" spells `int`, "float" spells `number` and
+// "boolean" spells `bool`: mhl has exactly one numeric runtime
+// representation (float64), of which `int` is the whole numbers (Int).
 var aliases = map[string]Type{
-	"string":  String,
-	"number":  Number,
-	"int":     Number,
-	"integer": Number,
-	"float":   Number,
-	"bool":    Bool,
-	"boolean": Bool,
-	"array":   Array,
-	"object":  Object,
-	"any":     Any,
+	"string":   String,
+	"path":     Path,
+	"url":      URL,
+	"datetime": Datetime,
+	"date":     Date,
+	"number":   Number,
+	"int":      Int,
+	"integer":  Int,
+	"float":    Number,
+	"bool":     Bool,
+	"boolean":  Bool,
+	"array":    Array,
+	"object":   Object,
+	"any":      Any,
 
 	// SessionContext/StepContext/FailureContext are the three builtin object
 	// shapes a pipeline/workflow's five lifecycle hooks
@@ -326,7 +374,8 @@ func Of(v any) (Type, bool) {
 // JSON response routinely carries more fields than a caller declared
 // interest in, and rejecting those would make the contract needlessly
 // brittle. An Optional field may be absent; when present it is checked like
-// any other.
+// any other. A refined string must also be what its Format says (see
+// checkFormat); a `path` is any string.
 func Check(label string, declared Type, v any) error {
 	if declared.Kind == AnyKind || v == nil {
 		return nil
@@ -340,6 +389,12 @@ func Check(label string, declared Type, v any) error {
 		return fmt.Errorf("%s must be %s, got %s", label, declared, name)
 	}
 	switch declared.Kind {
+	case StringKind:
+		return checkFormat(label, declared.Format, v.(string))
+	case NumberKind:
+		if n := v.(float64); declared.Format == FormatInt && (n != math.Trunc(n) || math.IsInf(n, 0)) {
+			return fmt.Errorf("%s must be int (a whole number), got %v", label, n)
+		}
 	case EnumKind:
 		if actual.Name != declared.Name {
 			return fmt.Errorf("%s must be %s, got %s", label, declared, actual.String())
@@ -379,6 +434,41 @@ func Check(label string, declared Type, v any) error {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// checkFormat reports whether s is what a refined string of that format
+// accepts. A plain string and a `path` accept everything.
+//
+//   - `datetime`: an RFC 3339 instant, offset included
+//     (`2026-01-31T09:30:00Z`, `2026-01-31T09:30:00.5-03:00`), which is what
+//     `time.now()`, `time.parse()` and `time.add()` return.
+//   - `date`: a calendar day, `2026-01-31`, with no time and no offset.
+func checkFormat(label, format, s string) error {
+	switch format {
+	case FormatURL:
+		return checkURL(label, s)
+	case FormatDatetime:
+		if _, err := time.Parse(time.RFC3339, s); err != nil {
+			return fmt.Errorf("%s must be a datetime in RFC 3339 with its offset (like 2026-01-31T09:30:00Z), got %q", label, s)
+		}
+	case FormatDate:
+		if _, err := time.Parse(time.DateOnly, s); err != nil {
+			return fmt.Errorf("%s must be a date written YYYY-MM-DD (like 2026-01-31), got %q", label, s)
+		}
+	}
+	return nil
+}
+
+// checkURL reports whether s is what a `url` accepts: an absolute URL, with a
+// scheme and a host (`https://example.com/x`, `ws://localhost:8080`). A
+// relative reference, a bare host or an empty string is refused. The value
+// is never echoed whole: a URL may carry credentials.
+func checkURL(label, s string) error {
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return fmt.Errorf("%s must be a url with a scheme and a host (like https://example.com/path)", label)
 	}
 	return nil
 }

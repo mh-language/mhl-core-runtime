@@ -128,12 +128,12 @@ var nativeSigs = map[string]sig{
 	"log.info":         {Label: "log.info(...values: any) -> null", Params: []string{"values"}, Doc: "Writes `[INFO] ` + the space-joined values."},
 	"log.warn":         {Label: "log.warn(...values: any) -> null", Params: []string{"values"}, Doc: "Writes `[WARN] ` + the space-joined values."},
 	"log.error":        {Label: "log.error(...values: any) -> null", Params: []string{"values"}, Doc: "Writes `[ERROR] ` + the space-joined values. Does not raise or change the exit code."},
-	"time.now":         {Label: "time.now() -> string", Params: nil, Doc: "Current instant as an RFC3339 UTC string."},
-	"time.parse":       {Label: "time.parse(text: string, layout?: string, zone?: string) -> string", Params: []string{"text", "layout", "zone"}, Doc: "Normalizes `text` to RFC3339 UTC. `layout` is a Go reference layout or friendly tokens (`dd/MM/yyyy`). With `zone:` (an IANA name such as `\"America/Sao_Paulo\"`), a text without an offset is read as that zone's wall clock. Unparseable input or an unknown zone raises."},
-	"time.format":      {Label: "time.format(value: string, layout?: string, zone?: string) -> string", Params: []string{"value", "layout", "zone"}, Doc: "Formats an RFC3339 string with `layout`. With `zone:` (an IANA name such as `\"America/Sao_Paulo\"`), renders that zone's wall clock, daylight saving included; with no layout, RFC3339 with the zone's offset. An unknown zone raises."},
-	"time.add":         {Label: "time.add(value: string, duration: duration) -> string", Params: []string{"value", "duration"}, Doc: "Returns `value + duration` as an RFC3339 UTC string. `duration` is a duration literal (`7d`), a duration string (`\"7d\"`) or a number of seconds (negative subtracts)."},
-	"time.diff":        {Label: "time.diff(a: string, b: string) -> number", Params: []string{"a", "b"}, Doc: "Seconds in `a - b` (negative when `a` is earlier)."},
-	"time.compare":     {Label: "time.compare(a: string, b: string) -> number", Params: []string{"a", "b"}, Doc: "`-1` if `a < b`, `0` if equal, `1` if `a > b`."},
+	"time.now":         {Label: "time.now() -> datetime", Params: nil, Doc: "Current instant as a `datetime`: an RFC3339 UTC string."},
+	"time.parse":       {Label: "time.parse(text: string, layout?: string, zone?: string) -> datetime", Params: []string{"text", "layout", "zone"}, Doc: "Normalizes `text` to a `datetime` (RFC3339 UTC). With no `layout`, `text` is RFC3339 or a `date` (`2026-01-31`), read as that day's midnight: in UTC, or in `zone:` when given. `layout` is a Go reference layout or friendly tokens (`dd/MM/yyyy`). With `zone:` (an IANA name such as `\"America/Sao_Paulo\"`), a text without an offset is read as that zone's wall clock. Unparseable input or an unknown zone raises."},
+	"time.format":      {Label: "time.format(value: datetime, layout?: string, zone?: string) -> string", Params: []string{"value", "layout", "zone"}, Doc: "Formats a `datetime` (an RFC3339 string) with `layout`; `\"yyyy-MM-dd\"` gives its `date`. A `date` is accepted as that day's midnight UTC. With `zone:` (an IANA name such as `\"America/Sao_Paulo\"`), renders that zone's wall clock, daylight saving included; with no layout, RFC3339 with the zone's offset. An unknown zone raises."},
+	"time.add":         {Label: "time.add(value: datetime, duration: duration) -> datetime", Params: []string{"value", "duration"}, Doc: "Returns `value + duration` as a `datetime` (RFC3339 UTC). A `date` is accepted as that day's midnight UTC. `duration` is a duration literal (`7d`), a duration string (`\"7d\"`) or a number of seconds (negative subtracts)."},
+	"time.diff":        {Label: "time.diff(a: datetime, b: datetime) -> number", Params: []string{"a", "b"}, Doc: "Seconds in `a - b` (negative when `a` is earlier). A `date` is accepted as that day's midnight UTC."},
+	"time.compare":     {Label: "time.compare(a: datetime, b: datetime) -> number", Params: []string{"a", "b"}, Doc: "`-1` if `a < b`, `0` if equal, `1` if `a > b`. A `date` is accepted as that day's midnight UTC."},
 	"time.sleep":       {Label: "time.sleep(duration: duration) -> null", Params: []string{"duration"}, Doc: "Blocks for `duration` (e.g. `500ms`, `2s`, or a duration string / number of seconds). Cancellation-aware: a run-level cancel or the step's `timeout` firing interrupts it and fails the step. A non-positive value is a no-op."},
 	"uuid.v4":          {Label: "uuid.v4() -> string", Params: nil, Doc: "Random (version 4) UUID as a canonical 36-char lowercase string. Raises on entropy failure."},
 	"uuid.v7":          {Label: "uuid.v7() -> string", Params: nil, Doc: "Time-ordered (version 7) UUID as a canonical 36-char lowercase string: 48-bit ms timestamp + random. Sorts in creation order. Raises on entropy failure."},
@@ -262,6 +262,13 @@ var commonMethodSigs = map[string]sig{
 	"is_empty":   {Label: "is_empty() -> bool", Params: nil, Doc: "Equivalent to `size() == 0`."},
 	"equals":     {Label: "equals(other: any) -> bool", Params: []string{"other"}, Doc: "Type-aware, order-sensitive deep comparison — the same equality `==` and `are_equal` use. Alias: `deep_equal`."},
 	"deep_equal": {Label: "deep_equal(other: any) -> bool", Params: []string{"other"}, Doc: "Alias of `equals`."},
+}
+
+var numberMethodSigs = map[string]sig{
+	"floor": {Label: "floor() -> int", Params: nil, Doc: "The whole number at or below this one: `2.7` → `2`, `-2.1` → `-3`."},
+	"ceil":  {Label: "ceil() -> int", Params: nil, Doc: "The whole number at or above this one: `2.1` → `3`, `-2.7` → `-2`."},
+	"trunc": {Label: "trunc() -> int", Params: nil, Doc: "This number with its fraction dropped, toward zero: `2.7` → `2`, `-2.7` → `-2`."},
+	"round": {Label: "round(digits?: int) -> number", Params: []string{"digits"}, Doc: "The nearest whole number, a half going away from zero (`2.5` → `3`, `-2.5` → `-3`). With `digits` (0 to 15), keeps that many decimal places instead: `3.14159.round(2)` → `3.14`."},
 }
 
 var stringMethodSigs = map[string]sig{
@@ -405,6 +412,8 @@ func signatureForMethod(path, text string, s symbol, method string) (sig, bool) 
 		return lookupValueMethod(arrayMethodSigs, method)
 	case symObject:
 		return lookupValueMethod(objectMethodSigs, method)
+	case symNumber:
+		return lookupValueMethod(numberMethodSigs, method)
 	case symMemory:
 		return memorySig(path, text, s.Name, method)
 	case symExtension:

@@ -84,7 +84,7 @@ function Reply({ msg }: { msg: Message }) {
       {msg.problems && (
         <details className="msg-problems">
           <summary>
-            <CircleAlert {...ICON} size={14} /> mhl lint still reports problems
+            <CircleAlert {...ICON} size={14} /> The folder still has problems
           </summary>
           <pre className="mono">{msg.problems}</pre>
         </details>

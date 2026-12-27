@@ -8,10 +8,34 @@ section here, and the release workflow uses that section as the release notes.
 
 ### Added
 
+- **Each input of an MCP tool is drawn as what it holds.** The form used to be text boxes, with
+  JSON typed by hand for anything that was not a scalar. Now:
+  - a number steps and takes only digits; a boolean is a pair of buttons (pressing the chosen
+    one again leaves it blank, so the default applies); an enum is a menu;
+  - a list (`string[]`, `path[]`, `Booking[]`, …) is one row per item, each drawn as the item's
+    own kind, with a button to add one and one to remove each; a list of paths can also take
+    several files at once from the system dialog;
+  - an object with declared fields shows each field with its own control, nested as deep as
+    the type goes; a wrong value says where it is (`bookings: [2]: day: not a date`);
+  - only a value the schema says nothing about (`object`, `any`, an untyped array) is still
+    typed as JSON.
+- **A gate's decision form has the same controls.** The form a paused run is resumed from
+  (`pause(..., decision: T)`) is drawn and checked like a tool's arguments: pickers for a
+  `path`, a calendar for a `date`, rows for a list, a field's own controls for a nested object,
+  and each field's `///` line beside it. A boolean is the pair of buttons, no longer a checkbox.
+- **A `path` input is chosen, not typed.** In the MCP mode's form, an input declared `path`
+  has two buttons beside its text box, one to choose a file and one to choose a folder (the
+  system dialog picks one kind or the other). An input declared `url` is checked before the
+  request is sent.
+- **A `datetime` or `date` input has a calendar.** A button beside the text box opens a month
+  to pick the day from, with the time under it for a datetime; a click outside or Escape closes
+  it. A picked datetime is written in UTC, and an offset can still be typed.
+  Both are checked before the request is sent. These need a runtime that has the types.
+
 - **Chat.** The studio now opens on a conversation with an agent that writes mhl for you:
   describe a workflow, and it writes the `.mh` files in your folder while the flow is drawn
-  beside the conversation, redrawn whenever a file changes. The preview has the diagram, the
-  code and Run.
+  beside the conversation, redrawn whenever a file changes. The preview has the diagram and
+  the code.
   - The agent is itself an mhl program (`agent/chat.mh`), run by the bundled runtime. Each
     message is one run: a coding CLI carries it out, then the folder must pass `mhl lint`;
     what lint reports goes back to the same CLI, twice at most.
@@ -21,17 +45,66 @@ section here, and the release workflow uses that section as the release notes.
     CLIs that take one, and how much of the account's quota is used (Codex, and Claude
     after its first turn). The choice is kept per agent. An agent in use that is no longer installed is
     never swapped for another: the picker asks you to choose.
-  - It works from the skills bundled in the runtime (`mhl-language`, `mhl-workflows`, …),
+  - It works from the skills bundled in the runtime, starting with `mhl-guidelines`, whose
+    good-practice checklists it walks before replying (then `mhl-language`, `mhl-workflows`, …),
     and lints and tests with the bundled `mhl`, never one on `PATH`.
+  - A shell command Claude Code leaves waiting (a `cat` with no input) no longer keeps a
+    finished turn open: it is killed at its timeout.
+  - It lays a project out in several files, as the style guide asks: the workflow in one,
+    each tool in its own under `tools/`, agents and prompts in `agents.mh`, shared types in
+    `types.mh`. The preview opens the file that declares the workflow, not the last one written.
   - What the CLI does (files read and written, commands run) is listed live under the
     reply. A turn can be stopped.
   - Sessions are kept per folder in the left column. Claude and Codex continue their own
     CLI session; Devin, Antigravity and Copilot are told the last 20 messages each turn.
 
+- **Packages.** A new toolbar button lists the packages a project can use and the ones it
+  has. An official package is installed with one click, and an installed one is configured
+  in a form built from the properties it declares (with their descriptions, closed sets as
+  lists, credentials read from the environment), which writes the `extension` declaration
+  into the file you choose.
+- **Install a missing package from the diagram.** A file that declares an `extension` whose package
+  the project lacks (`mhl.mcp`, `mhl.a2a`, a model or state package) now shows a bar over
+  the diagram with an **Install** button, which runs `mhl extension install <id>` in the
+  folder with the bundled runtime. It used to take a terminal and a separately installed
+  `mhl`. The chat's agent installs the package a workflow it writes needs.
+- **The MCP screen shows the workflow while a tool runs.** Instead of a spinner and a
+  counter, the diagram of the workflow is drawn with each step coloured as it starts and
+  ends, the path taken highlighted and the current step named. Over stdio the steps come
+  from the server's progress notifications (needs the bundled runtime of this version);
+  an async run over HTTP shows the same diagram in its **Flow** tab. A `tools/call` over
+  HTTP reports no steps. After a call, the **Flow** tab keeps the path it took.
+
+### Removed
+
+- **The Run button and the run panel.** A workflow is no longer executed from the chat or
+  the Designer: it is executed from the **MCP** screen, as the tool it will be served as.
+  With them go the inputs form, the live step status on the diagram, the "redo stage"
+  button and the ⌘J shortcut. The tool builder's **Run method** stays.
+
 ### Changed
 
+- **The chat keeps to the skills' project layout through a long conversation.** The brief
+  (read the skills, one tool per file under `tools/`, kebab-case names) was sent once, when
+  the session started, and nothing checked it: hours later a new tool could land beside
+  `main.mh` as `repositoryDb.mh`. Now every later message carries a short reminder of those
+  rules, and the turn's check holds the `.mh` files that turn created to the layout, sending
+  what it finds back to the CLI together with lint's findings. Files the folder already had
+  are never asked to move.
 - The former main view is the **Designer** mode (diagram, inspector, files), next to
   **Chat** and **MCP** in the toolbar. Nothing was removed from it.
+- **The inspector was redesigned**, for the workflow and for a step.
+  - *Workflow.* The name and description are edited where they are shown. Each input is a
+    card with its type, its default or **required**, and its `///` doc; a click opens it to
+    change the name, type or default (before, an input could only be removed and added
+    again). The `output` is shown as written, and the steps are listed: a click selects one.
+    **Run once / Loop** replaces the loop checkbox.
+  - *Step.* A link at the top goes back to the workflow (a branch goes back to its group).
+    Under the name: **Earlier**, **Later**, **Code**, **Delete**; then the calls the step
+    makes (a click shows the call in the code), where the run goes next, and the timeout. A
+    parallel group lists its branches, vars and merge.
+  - *Problems* are a bar docked under the inspector, whatever is selected: **No problems**, or
+    a count that opens the list. A problem of the open file puts the cursor on it.
 
 ## 0.12.0
 

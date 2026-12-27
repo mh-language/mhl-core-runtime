@@ -296,8 +296,9 @@ func plainTextItems(items []completionItem) []completionItem {
 // shapes the pipeline lifecycle hooks bind their lambda parameter to
 // (types.go's `aliases` table) — real global types, usable in any `: Type`
 // position, not just inferred for a hook's own parameter (see
-// hookcontext.go for that inference).
-var typeKeywords = []string{"string", "number", "bool", "array", "object", "any", "SessionContext", "StepContext", "FailureContext"}
+// hookcontext.go for that inference). `path`, `url`, `datetime` and `date`
+// are the refined strings (types.Path, …), `int` the refined number.
+var typeKeywords = []string{"string", "path", "url", "datetime", "date", "number", "int", "bool", "array", "object", "any", "SessionContext", "StepContext", "FailureContext"}
 
 // isTypeAnnotationPosition is a pragmatic heuristic, not a real parse —
 // consistent with blockStack/classifyHeader's own best-effort approach

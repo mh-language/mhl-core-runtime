@@ -1,8 +1,9 @@
 // Typed wrappers over the Tauri commands in src-tauri/src.
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { Graph, Inspection, RunEvent, RunResult } from "./types";
+import type { Graph, RunEvent, RunResult } from "./types";
 import type { CliModel } from "../chat/agents";
 import type { AgentLimits } from "../chat/limits";
+import type { Catalog } from "../packages/model";
 
 export const api = {
   /** The workspace's `.mh`/`.md` files and its folders (src-tauri/src/workspace.rs). */
@@ -19,32 +20,12 @@ export const api = {
   /** `merged` shows each partial workflow whole (`mhl graph --merged`), from `root`'s fragments when given. */
   graph: (path: string, source: string, opts?: { merged?: boolean; root?: string | null }) =>
     invoke<Graph>("graph", { path, source, merged: opts?.merged ?? false, root: opts?.root ?? null }),
-  inspect: (cwd: string, path: string, workflow: string | null, inputs: [string, string][]) =>
-    invoke<Inspection>("inspect", { cwd, path, workflow, inputs }),
+  /** The installed extensions with what they declare, and the official packages (`mhl extension list --format json`). */
+  extensionCatalog: (cwd: string) => invoke<Catalog>("extension_catalog", { cwd }),
+  /** Installs an official package into the project at `cwd` with the bundled runtime (`mhl extension install <id>`). */
+  extensionInstall: (cwd: string, id: string) => invoke<string>("extension_install", { cwd, id }),
   /** Evaluates an expression against a saved file's declarations (src-tauri/src/mhl.rs `evaluate`). */
   evaluate: (cwd: string, path: string, expr: string) => invoke<RunResult>("evaluate", { cwd, path, expr }),
-  runStart: (
-    request: {
-      cwd: string;
-      path: string;
-      workflow: string | null;
-      inputs: [string, string][];
-      resume: boolean;
-      force: boolean;
-      session?: string;
-      /** With resume: the JSON answer to the gate the run paused at. */
-      decision?: string;
-      /** With resume: a stage of the stopped run to redo, from its first step. */
-      from?: string;
-      /** Call every agent again instead of reusing a cached reply (`--no-cache`). */
-      noCache?: boolean;
-    },
-    onEvent: (ev: RunEvent) => void,
-  ) => {
-    const channel = new Channel<RunEvent>();
-    channel.onmessage = onEvent;
-    return invoke<number>("run_start", { request, onEvent: channel });
-  },
   /**
    * One turn of the conversation: runs the studio's chat agent (agent/chat.mh)
    * on the vendored runtime, in `cwd` (src-tauri/src/chat.rs). Cancel it with

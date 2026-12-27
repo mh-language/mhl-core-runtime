@@ -8,7 +8,8 @@ matches the task.
 
 | Skill | Teaches |
 |---|---|
-| [mhl-language](mhl-language/SKILL.md) | Syntax, types, scope, the verification loop, and the habits that break. Start here |
+| [mhl-guidelines](mhl-guidelines/SKILL.md) | The entry point: which skill to read for each part of a task, and the good-practice checklists a finished change has to pass. Start here |
+| [mhl-language](mhl-language/SKILL.md) | Syntax, types, scope, the verification loop, and the habits that break |
 | [mhl-style](mhl-style/SKILL.md) | The style guide: naming, file and module layout, spacing, method and step size, constants, comments |
 | [mhl-workflows](mhl-workflows/SKILL.md) | Pipelines and workflows: steps, branching, loops, concurrency, pause, resume |
 | [mhl-agents](mhl-agents/SKILL.md) | Agents, prompts, routers, skills, structured output, resilience |
@@ -35,7 +36,7 @@ cp -R skills/mhl-* /path/to/project/.claude/skills/   # one project
 
 Install them together: they refer to each other by name. For an agent without skill
 support, point its instructions file (such as `AGENTS.md`) at
-`mhl-language/SKILL.md` and tell it to read the sibling skills as needed.
+`mhl-guidelines/SKILL.md` and tell it to read the sibling skills as that file directs.
 
 An mhl program can load them too, since each `SKILL.md` is valid input for
 `skill MhlLanguage from "skills/mhl-language/SKILL.md"`.
@@ -52,4 +53,5 @@ MHL=src/mhl-runtime/dist/mhl skills/check.sh
 
 `check.sh` lints every block, runs the ones declaring a `test`, and loads every `SKILL.md`
 through mhl's own `skill` declaration. Run it when the language changes, and keep
-frontmatter to flat single-line keys so both agents and mhl can read it.
+frontmatter to flat single-line keys so both agents and mhl can read it. A value must not
+hold `: ` or ` #`: a YAML parser then rejects the whole skill, and `check.sh` fails on it.

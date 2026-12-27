@@ -1,0 +1,67 @@
+type Booking = { day: date, starts_at: datetime, ends_at?: datetime }
+
+tool Calendar {
+    // `datetime` and `date` are strings: what `time.*` returns is accepted
+    // where one is declared, and the value has every string method.
+    year(date: date): string -> date.split("-").get_index(0)
+
+    later(at: datetime): datetime -> time.add(at, 1h)
+
+    day_of(b: Booking): date -> b.day
+
+    // `time.*` reads a `date` as that day's midnight UTC and returns a
+    // `datetime`; formatting gives the day back.
+    next_day(day: date): date -> time.format(time.add(day, 1d), "yyyy-MM-dd")
+}
+
+test datetime_and_date {
+    describe a_datetime_is_rfc_3339_with_its_offset {
+        are_equal(Calendar.later("2026-01-31T09:30:00Z"), "2026-01-31T10:30:00Z")
+        are_equal(Calendar.later("2026-01-31T09:30:00-03:00"), "2026-01-31T13:30:00Z")
+        is_true(Calendar.later(time.now()).size() > 0)
+
+        var result = ""
+        try {
+            var ignored = Calendar.later("2026-01-31 09:30")
+            result = "no error"
+        } catch (e) {
+            result = "${e}"
+        }
+        is_true(result.contains("parameter \"at\" must be a datetime in RFC 3339 with its offset"))
+    }
+
+    describe a_date_is_a_calendar_day {
+        are_equal(Calendar.year("2026-01-31"), "2026")
+
+        var result = ""
+        try {
+            var ignored = Calendar.year("31/01/2026")
+            result = "no error"
+        } catch (e) {
+            result = "${e}"
+        }
+        is_true(result.contains("parameter \"date\" must be a date written YYYY-MM-DD"))
+    }
+
+    describe time_reads_a_date_as_its_midnight {
+        are_equal(time.add("2026-01-31", 12h), "2026-01-31T12:00:00Z")
+        are_equal(time.parse("2026-01-31"), "2026-01-31T00:00:00Z")
+        are_equal(time.parse("2026-01-31", zone: "America/Sao_Paulo"), "2026-01-31T03:00:00Z")
+        are_equal(time.compare("2026-01-31", "2026-01-31T00:00:00Z"), 0)
+        are_equal(time.diff("2026-02-01", "2026-01-31"), 86400)
+        are_equal(Calendar.next_day("2026-01-31"), "2026-02-01")
+    }
+
+    describe both_work_as_fields_of_a_type {
+        are_equal(Calendar.day_of({ day: "2026-01-31", starts_at: "2026-01-31T09:30:00Z" }), "2026-01-31")
+
+        var result = ""
+        try {
+            var ignored = Calendar.day_of({ day: "2026-02-30", starts_at: "2026-01-31T09:30:00Z" })
+            result = "no error"
+        } catch (e) {
+            result = "${e}"
+        }
+        is_true(result.contains("must be a date written YYYY-MM-DD"))
+    }
+}

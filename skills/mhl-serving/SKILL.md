@@ -54,6 +54,8 @@ test triage_issue {
 | typed signature or `input x: T` | `inputSchema`, unknown inputs rejected |
 | `x?:` field, or `input x: T = default` | optional in `inputSchema` |
 | `enum` type | `"enum": [...]` list, so callers see legal values |
+| `int` type | `"type": "integer"`, and a value with a fraction is refused |
+| `path`, `url`, `datetime` or `date` type | `"format"`: `"path"`, `"uri"`, `"date-time"` or `"date"`, so a client offers a file picker or a calendar, or checks the value |
 | `: Out` result type | `outputSchema`; a successful result is `structuredContent` checked against it |
 | `output:` | exactly the keys returned; without it, every var is returned |
 
@@ -107,6 +109,11 @@ Client configuration, with an absolute path:
 
 The `mhl_run_*` tools (`start`, `status`, `resume`, `cancel`, `list`, `logs`) exist on the
 HTTP transport only, and any MCP client can call them as ordinary tools.
+
+Over stdio a `tools/call` can still be followed: a request that carries
+`_meta.progressToken` gets one `notifications/progress` as each step starts and one as it
+ends, before the response. `_meta["mhl.run"]` in it names the step (`step_start`, or
+`step_end` with its `status`). An HTTP `tools/call` reports no steps.
 
 For a typed gate (`pause(reason, decision: T)`), `run/status` shows `awaiting` — the
 step and `T` as JSON Schema — and `mhl_run_resume {runId, decision}` answers it

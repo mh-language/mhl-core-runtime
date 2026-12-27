@@ -9,7 +9,13 @@ import "sort"
 //
 //   - Any        → {}                       (an empty schema accepts anything)
 //   - string     → {"type": "string"}
+//   - path       → {"type": "string", "format": "path"}   (not a standard
+//     format: a client that does not know it ignores it)
+//   - url        → {"type": "string", "format": "uri"}
+//   - datetime   → {"type": "string", "format": "date-time"}
+//   - date       → {"type": "string", "format": "date"}
 //   - number     → {"type": "number"}
+//   - int        → {"type": "integer"}
 //   - bool       → {"type": "boolean"}
 //   - T[]        → {"type": "array", "items": <schema(T)>}   (items omitted when Elem is nil)
 //   - {a: T, …}  → {"type": "object", "properties": {a: <schema(T)>, …},
@@ -24,8 +30,21 @@ import "sort"
 func (t Type) JSONSchema() map[string]any {
 	switch t.Kind {
 	case StringKind:
+		switch t.Format {
+		case FormatPath:
+			return map[string]any{"type": "string", "format": "path"}
+		case FormatURL:
+			return map[string]any{"type": "string", "format": "uri"}
+		case FormatDatetime:
+			return map[string]any{"type": "string", "format": "date-time"}
+		case FormatDate:
+			return map[string]any{"type": "string", "format": "date"}
+		}
 		return map[string]any{"type": "string"}
 	case NumberKind:
+		if t.Format == FormatInt {
+			return map[string]any{"type": "integer"}
+		}
 		return map[string]any{"type": "number"}
 	case BoolKind:
 		return map[string]any{"type": "boolean"}

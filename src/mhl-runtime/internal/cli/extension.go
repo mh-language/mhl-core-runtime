@@ -50,6 +50,13 @@ func runExtension(args []string, out io.Writer) error {
 	}
 	switch args[0] {
 	case "list":
+		asJSON, err := extensionListArgs(args[1:])
+		if err != nil {
+			return err
+		}
+		if asJSON {
+			return extensionListJSON(out)
+		}
 		return extensionList(out)
 	case "doctor":
 		return extensionDoctor(out)

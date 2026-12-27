@@ -15,6 +15,7 @@ import {
   renameNode,
   setBody,
   setDescription,
+  updateInput,
   setTimeoutClause,
   type EditResult,
 } from "./edits";
@@ -230,6 +231,17 @@ workflow Ship {
     const d = doc();
     const out = apply(d, moveNode(d, "Orders", "Ship", -1));
     expect(out.wf.nodes.map((n) => n.id)).toEqual(["Intake", "Ship", "Classify"]);
+  });
+
+  it("rewrites an input in place", () => {
+    const d = doc();
+    let out = apply(d, updateInput(d, "Orders", "kind", "size", "number", "3"));
+    expect(out.wf.inputs.map((i) => `${i.name}:${i.type}=${i.default}`)).toEqual(["size:number=3"]);
+    out = apply(out.doc, updateInput(out.doc, "Orders", "size", "size", "number", ""));
+    expect(out.wf.inputs[0].default).toBeUndefined();
+    expect(updateInput(out.doc, "Orders", "size", "size", "number", "").edits).toEqual([]);
+    expect(() => updateInput(out.doc, "Orders", "size", "1x", "number", "")).toThrow("not a valid input name");
+    expect(() => updateInput(out.doc, "Orders", "nope", "x", "number", "")).toThrow("not found");
   });
 
   it("edits inputs and the description", () => {

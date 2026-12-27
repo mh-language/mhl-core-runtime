@@ -3,6 +3,7 @@
 // resources/list), and drive it — tools/call, resources/read, the HTTP-only
 // run/* family (start, poll status + logs, resume a paused run, cancel), or
 // any raw request. Every message is kept in the traffic log.
+import { applyStepEvent, emptyProgress, finishProgress, stepEventOf, type FlowProgress } from "./progress";
 import { create } from "zustand";
 import { api, errorText, type McpEvent } from "../lib/api";
 import { useStore as useApp } from "../app/store";
@@ -14,7 +15,7 @@ import { buildArguments, fieldsFor, pausesFor, schemaFields } from "./schema";
 export type McpStatus = "stopped" | "starting" | "ready" | "failed";
 /** The request editor's tabs, the response pane's tabs, and how a body is shown. */
 export type ReqTab = "arguments" | "json" | "schema" | "docs";
-export type ResTab = "body" | "content" | "message";
+export type ResTab = "body" | "content" | "message" | "flow";
 export type BodyMode = "pretty" | "raw" | "table";
 export type ToolMethod = "tools/call" | "run/start";
 export type Selection = { kind: "tool" | "resource" | "run"; id: string } | { kind: "raw" };
@@ -28,6 +29,8 @@ export interface Call {
   reply?: RpcReply;
   /** A transport failure (no JSON-RPC reply at all). */
   error?: string;
+  /** A tools/call's steps so far, when the server reports them (stdio). */
+  progress?: FlowProgress;
 }
 
 export interface RunView {
@@ -237,14 +240,36 @@ export function setFormValue(tool: string, field: string, value: string) {
   set((s) => ({ forms: { ...s.forms, [tool]: { ...s.forms[tool], [field]: value } } }));
 }
 
+/** How a tools/call ended, for the diagram: no reply or an error result is a failure. */
+export function callOutcome(reply: RpcReply | undefined): "ok" | "failed" | "paused" {
+  if (!reply?.ok) return "failed";
+  const result = reply.result as { isError?: boolean; _meta?: Record<string, { state?: string } | undefined> } | null;
+  if (result?._meta?.["mhl.run"]?.state === "paused") return "paused";
+  return result?.isError ? "failed" : "ok";
+}
+
 /** tools/call: blocks until the workflow finishes. */
 export async function callTool(name: string): Promise<void> {
   const { args, errors } = toolArgs(name);
   if (Object.keys(errors).length) return;
   set((s) => ({ calls: { ...s.calls, [name]: { method: "tools/call", pending: true, started: Date.now() } } }));
-  const r = await withConn((c) => c.request("tools/call", { name, arguments: args }));
+  const g = gen;
+  // Each step the server reports moves the diagram shown while the call waits.
+  const onProgress = (params: unknown) => {
+    const ev = stepEventOf(params);
+    if (!ev || g !== gen) return;
+    set((s) => {
+      const call = s.calls[name];
+      return call?.pending ? { calls: { ...s.calls, [name]: { ...call, progress: applyStepEvent(call.progress ?? emptyProgress(), ev) } } } : {};
+    });
+  };
+  const r = await withConn((c) => c.request("tools/call", { name, arguments: args }, { onProgress }));
   if (r.stale) return;
-  set((s) => ({ calls: { ...s.calls, [name]: { ...s.calls[name], pending: false, started: s.calls[name]?.started ?? Date.now(), reply: r.value, error: r.error } } }));
+  set((s) => {
+    const call = s.calls[name];
+    const progress = call?.progress ? finishProgress(call.progress, callOutcome(r.value)) : undefined;
+    return { calls: { ...s.calls, [name]: { ...call, pending: false, started: call?.started ?? Date.now(), reply: r.value, error: r.error, progress } } };
+  });
   // A control tool that returned a run status: follow that run like a run/start.
   const sc = r.value?.ok ? (r.value.result as { structuredContent?: Partial<RunStatus> }).structuredContent : undefined;
   if (name.startsWith("mhl_run_") && sc?.runId && sc.state) trackRun(sc as RunStatus);

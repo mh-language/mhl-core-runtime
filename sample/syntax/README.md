@@ -36,6 +36,8 @@ run it with `mhl test sample/syntax/<topic>/<file>.mh`, or a whole topic with
   `prompt` parameters (`greeting: string = "Hello"`)
 - [pipeline_vs_workflow/](pipeline_vs_workflow/README.md) — `pipeline` (linear) vs `workflow`
   (`goto`-capable), including `goto match` for static step dispatch
+- [refined_strings/](refined_strings/README.md) — `path`, `url`, `datetime` and `date`, strings
+  that say what they hold, and `int`, a whole number
 - [shorthand/](shorthand/README.md) — `{artifact, path}` object fields and `f(name:)`
   named arguments
 - [source_extension/](source_extension/README.md) — `.mh` is the source extension; `.mhl` is

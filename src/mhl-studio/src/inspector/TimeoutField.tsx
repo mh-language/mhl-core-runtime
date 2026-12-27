@@ -6,7 +6,8 @@
 import { useEffect, useState } from "react";
 import { cleanAmount, formatDuration, parseDuration, UNITS, type Unit } from "../sync/duration";
 
-export function TimeoutField(props: { value?: string; onCommit: (v: string) => void }) {
+/** `bare`: without its own "Timeout" label, under a heading that already says it. */
+export function TimeoutField(props: { value?: string; bare?: boolean; onCommit: (v: string) => void }) {
   const parsed = parseDuration(props.value);
   const [amount, setAmount] = useState(parsed?.amount ?? "");
   const [unit, setUnit] = useState<Unit>(parsed?.unit ?? "s");
@@ -26,7 +27,7 @@ export function TimeoutField(props: { value?: string; onCommit: (v: string) => v
   if (props.value && !parsed) {
     return (
       <div className="field">
-        <span>Timeout</span>
+        {!props.bare && <span>Timeout</span>}
         <div className="timeout-field">
           <code className="mono" title="A timeout named in a limits declaration — edit its value there">
             {props.value}
@@ -41,7 +42,7 @@ export function TimeoutField(props: { value?: string; onCommit: (v: string) => v
 
   return (
     <div className="field">
-      <span>Timeout</span>
+      {!props.bare && <span>Timeout</span>}
       <div className="timeout-field">
         <div className="timeout-control">
           <input

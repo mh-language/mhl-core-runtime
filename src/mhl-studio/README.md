@@ -14,8 +14,8 @@ The toolbar switches between three modes: **Chat** (the default), **Designer** a
   agent did (files read and written, commands run), live while it works. Enter sends,
   Shift+Enter breaks the line, the stop button cancels the turn.
 - **Preview:** the right half shows the flow of the file the agent last wrote, redrawn as
-  the files change, with the code one click away and **Run** above it. The run panel
-  below is the designer's.
+  the files change, with the code one click away. A workflow is executed from the **MCP**
+  screen only.
 - **Composer:** the folder the agent works in, and the agent chip, which opens a panel
   with one row per question; the choices are kept per agent:
   - **Agent:** Codex, Claude, Devin, Antigravity or Copilot. Only those whose CLI is on
@@ -47,9 +47,9 @@ into the app and each message is one run of its `Chat` workflow
 
 | Step | What it does |
 |---|---|
-| `Write` | Hands the message to the chosen coding CLI, working in your folder. The first message of a session (every message, for a CLI that keeps no session) is preceded by a brief: write `.mh` here, read the bundled skills first, call the bundled `mhl` by its full path, lint and test after every change, never `mhl run` for real. |
-| `Check` | Runs `mhl lint .` on the folder. Clean, or after two repairs, the turn ends. |
-| `Repair` | Sends lint's findings back to the same CLI session, then checks again. |
+| `Write` | Hands the message to the chosen coding CLI, working in your folder. The first message of a session (every message, for a CLI that keeps no session) is preceded by a brief: write `.mh` here, read the bundled skills first, call the bundled `mhl` by its full path, lint and test after every change, never `mhl run` for real. A later message of a session the CLI continues is preceded by a short reminder of those rules. |
+| `Check` | Runs `mhl lint .` on the folder, and holds the `.mh` files this turn created to the skills' project layout: a kebab-case name, and a tool under `tools/` (`Layout` in `chat.mh`; files the folder already had are left alone). Clean, or after two repairs, the turn ends. |
+| `Repair` | Sends those findings back to the same CLI session, then checks again. |
 
 - **Vendored runtime.** The CLI is told the path of the studio's own `mhl` (the sidecar),
   and `Check` runs that same binary.
@@ -74,6 +74,12 @@ into the app and each message is one run of its `Chat` workflow
   Codex in its `workspace-write` sandbox with network; Devin with `accept-edits` and a
   per-turn config that allows exec; Antigravity with `accept-edits` and inline rules;
   Copilot with `--sandbox`, shell and write allowed.
+- **A command the CLI leaves running.** Claude Code moves a shell command that outlives
+  its timeout to the background and then waits for it, so one stray `cat` kept a finished
+  turn open until the agent's 40-minute timeout. `ClaudeCoder` sets
+  `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`: the command is killed at its timeout (two
+  minutes by default) and the turn ends. The other CLIs were not seen doing this, and
+  have no such guard.
 - **Known limit: Copilot cannot run `mhl` itself.** Its path check asks before a command
   names a path outside the folder, and with nobody to answer it refuses. Its work is
   still checked by the `Check` step. `--allow-all-paths` would lift it; it is left off.
@@ -112,10 +118,35 @@ into the app and each message is one run of its `Chat` workflow
   Dragging a method onto the diagram adds a step that calls it.
 - **Code:** a Monaco editor with mhl highlighting (mhl-vscode's TextMate grammar) and the
   `mhl lsp` language server (diagnostics, completion, hover, signature help, go-to-definition).
-- **Run:** an inputs form built from the workflow's declared inputs. While a run executes,
-  each step's status is drawn live on the diagram and the path taken is highlighted. Below
-  the diagram are an event history, logs and the final variables. A run that hits
-  `pause(...)` can be approved and resumed, and a run in flight can be cancelled.
+- **Packages:** the toolbar's package button opens the project's packages, as the bundled
+  runtime reports them (`mhl extension list --format json`).
+  - **Install:** every package of the runtime's official list is there with what it is
+    for; **Install** adds it to the folder.
+  - **Find:** the list is searchable by name, kind and purpose, with the project's packages
+    first. A package not installed has an install button on its row.
+  - **An installed package** shows where your files already declare it (a click opens the
+    file) and what it can do: each method as your steps would call it.
+  - **Set it up:** the form takes the whole dialog. A name and a file, then one card per
+    property the package declares. A card is a line until you open it: then its full
+    description and its editor. A closed set is a row of choices, a list takes one item
+    per line, a map takes `Key = value` lines, and a text can be read from an environment
+    variable instead (the default for a credential); any property can be a raw mhl
+    expression. A package whose descriptions label its properties (`stdio:`, `http:`)
+    shows one setting at a time. Beside the form is the declaration as it will be written,
+    which is added to the file you choose, or to a new `extensions.mh` (the default). It
+    always names its package (`from "<id>"`). Files a package unpacks under `.mhl/` are
+    not offered.
+  - A package of kind `telemetry` is not declared in a file: the dialog says how it is
+    turned on.
+  - **Missing package:** when the open file declares an `extension` whose package the
+    project does not have, a bar over the diagram names it and **Install** runs `mhl extension install
+  <id>` in the folder with the bundled runtime: the archive the runtime's official list
+  pins, checked against its hash, unpacked under `.mhl/extensions` and recorded in
+  `.mhl/extensions.lock`. It needs the network. Only an id the runtime's own warning names
+  is installed. The chat's agent does the same when the workflow it writes needs one.
+- **No Run button.** The chat and the Designer write and draw workflows; executing one is
+  the **MCP** screen's job (below), where it runs as the tool it will be served as. The
+  tool builder's **Run method** still calls one tool method.
 - **MCP test bench:** the toolbar's **MCP** mode swaps the editor for a bench that
   serves the open folder with `mhl serve mcp`, the way Claude Desktop or VS Code would see
   it: one tool per workflow, and a manifest resource for each. It is laid out like an API
@@ -128,11 +159,19 @@ into the app and each message is one run of its `Chat` workflow
     **Pretty** (highlighted, foldable JSON), **Raw** or as a **Table**. A string that
     holds JSON, such as an agent CLI's raw output, is shown decoded, marked
     `JSON string`; clicking the mark shows the original string.
+  - **While a tool runs:** the workflow's diagram takes the response's place, each step
+    coloured as it starts and ends and the path taken highlighted, with the current step
+    named under it. Over stdio the bench sends a `progressToken` and the server reports each
+    step (`notifications/progress`). An HTTP `tools/call` reports none, so the diagram stays
+    plain there. After the call, the **Flow** tab keeps the path it took. The diagram is
+    drawn from the saved file that declares the workflow; a tool with none (an alias, a
+    control tool) keeps the plain spinner.
   - **Transport:** stdio, or Streamable HTTP on a free loopback port with a random bearer
     token. The URL, token and a ready-made `curl` command can be copied, to point another
     client at the same server.
   - **Async runs (HTTP only):** `run/start` returns at once, and the run is followed under
-    **Runs**: progress, steps reached, vars, `run/logs`. A paused run can be resumed with
+    **Runs**: the same diagram (the **Flow** tab, from `run/status`), steps reached, vars,
+    `run/logs`. A paused run can be resumed with
     new arguments (`run/resume`) and a running one cancelled.
   - **Raw request:** any method with any params.
   - **Console** (bottom): every JSON-RPC message, with status polls hidden by default, and
@@ -164,8 +203,6 @@ runtime it ships. That copy is used for:
 | Feature | `mhl` command |
 |---|---|
 | Diagram | `mhl graph <file> --stdin` |
-| Input form, validation | `mhl run <file> --dry-run --format json [--workflow W]` |
-| Execution | `mhl run <file> --format jsonl [--workflow W] [--resume --session S]`: streams `run_start` / `step_start` / `step_end` / `log` / `result` events. Cancel sends SIGINT, which saves a resumable checkpoint. |
 | Chat | `mhl run <cache>/agent/chat.mh --workflow Chat --format jsonl --state-dir <cache>/state --input …`, plus `mhl init <cache>/skills/…` once per runtime build for the skills (`src-tauri/src/chat.rs`) |
 | Editor intelligence | `mhl lsp`, bridged over stdio by `src-tauri/src/lsp.rs` |
 | MCP test bench | `mhl serve mcp .` (stdio) or `mhl serve mcp --http --addr 127.0.0.1:<free port> .` with `MHL_SERVE_TOKEN` in its environment, managed by `src-tauri/src/mcp.rs`. HTTP requests go through the backend (`mcp_http`, a minimal loopback HTTP/1.1 client), not the webview's `fetch`: the server refuses a non-loopback `Origin`, and a `tauri://` page always sends one. The JSON-RPC client is `src/mcp/` (`rpc.ts`, `connection.ts`). |
@@ -270,8 +307,8 @@ of adding the secrets `tauri-action` reads.
 
 ```
 scripts/build-sidecar.mjs   vendor src/mhl-runtime into src-tauri/binaries/
-src-tauri/src/              sidecar.rs (locate/spawn mhl), mhl.rs (graph, dry-run, evaluate),
-                            run.rs (jsonl streaming, cancel), lsp.rs (LSP framing),
+src-tauri/src/              sidecar.rs (locate/spawn mhl), mhl.rs (graph, evaluate),
+                            run.rs (running processes, cancel), lsp.rs (LSP framing),
                             workspace.rs (folder, .mh files)
 src/sync/                   offsets.ts (UTF-8 bytes ↔ UTF-16), edits.ts (diagram edit →
                             text edit), tools.ts (tool builder edits), imports.ts (import /

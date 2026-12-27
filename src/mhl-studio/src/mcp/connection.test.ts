@@ -29,6 +29,8 @@ vi.mock("../lib/api", () => ({
 }));
 const { HttpConnection, StdioConnection } = await import("./connection");
 const { pausedCall } = await import("./model");
+const { applyStepEvent, emptyProgress, finishProgress, stepEventOf } = await import("./progress");
+const { callOutcome } = await import("./store");
 
 const PROGRAM = `workflow Greet {
   description: "Says hello"
@@ -101,6 +103,15 @@ describe.skipIf(!bin)("against the vendored mhl serve mcp", () => {
     const gate = await conn.request("tools/call", { name: "Gate", arguments: {} });
     expect(gate).toMatchObject({ ok: true, result: { isError: false } });
     expect(gate.ok && pausedCall(gate.result)).toMatchObject({ reason: "awaiting approval", step: "Ask" });
+
+    // Asked for progress, the server reports each step before it replies.
+    let flow = emptyProgress();
+    const followed = await conn.request("tools/call", { name: "Gate", arguments: {} }, { onProgress: (p) => (flow = applyStepEvent(flow, stepEventOf(p)!)) });
+    expect(flow).toEqual({ statuses: { Ask: "paused" }, visits: ["Ask"], ended: null });
+    expect(finishProgress(flow, callOutcome(followed)).statuses).toEqual({ Ask: "paused" });
+    flow = emptyProgress();
+    const greeted = await conn.request("tools/call", { name: "Greet", arguments: {} }, { onProgress: (p) => (flow = applyStepEvent(flow, stepEventOf(p)!)) });
+    expect(finishProgress(flow, callOutcome(greeted))).toEqual({ statuses: { Hello: "succeeded" }, visits: ["Hello"], ended: "end" });
   });
 
   it("speaks Streamable HTTP: session, run/start → paused → run/resume → completed", async () => {

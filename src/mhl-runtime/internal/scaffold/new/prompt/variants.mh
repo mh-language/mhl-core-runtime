@@ -9,7 +9,7 @@
 // The agents below are stand-ins (`sh -c cat` echoes what it receives): swap
 // command/args for a real CLI and keep the `prompt.target(...)` part.
 
-prompt ReviewRequest(file: string) {
+prompt ReviewRequest(file: path) {
     default            { "Review ${file} and list the problems." }
     for "claude/*"     { "<task>Review ${file}</task><format>one problem per line</format>" }
     for "codex/gpt-5*" { "Review ${file}. Reply with a bullet list only." }

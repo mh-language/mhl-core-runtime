@@ -11,7 +11,7 @@
 
 tool Check {
     /// Runs the check command in the repository and reports {ok, output}.
-    verify(repo: string): any {
+    verify(repo: path): any {
         var result = cmd.exec(env("CHECK_CMD", "true"), cwd: repo, timeout: 10m)
 
         return {
@@ -43,7 +43,7 @@ tool Check {
 
 agent Coder {
     /// The repository the agent works in, an absolute path.
-    input repo: string
+    input repo: path
 
     engine: "cli/codex"
     command: env("CODER_CMD", "codex")
@@ -73,7 +73,7 @@ agent Coder {
 /// Edits files in the repository; never commits or pushes.
 workflow Implement {
     /// The repository to change, an absolute path.
-    input repo: string
+    input repo: path
     /// What to do, in plain text.
     input task: string
 

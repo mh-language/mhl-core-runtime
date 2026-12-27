@@ -518,6 +518,24 @@ export function addInput(doc: Doc, wfName: string, name: string, type: string, d
   return { edits: [insertMember(doc, wf, line, last?.span ?? desc?.span)] };
 }
 
+/**
+ * Rewrites input `old`'s declaration in place — a new name, type or default
+ * (empty: none, so the input is required). Its `///` lines above stay; a
+ * rename does not follow the name into the steps that read it.
+ */
+export function updateInput(doc: Doc, wfName: string, old: string, name: string, type: string, def: string): EditResult {
+  const wf = doc.workflow(wfName);
+  const input = wf.inputs.find((i) => i.name === old);
+  if (!input) throw new EditError(`input ${old} not found`);
+  if (input.file) throw new EditError(`input ${old} is declared in another fragment — edit it there`);
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new EditError(`"${name}" is not a valid input name`);
+  if (name !== old && wf.inputs.some((i) => i.name === name)) throw new EditError(`input ${name} already exists`);
+  const text = `input ${name}: ${type || "string"}${def.trim() ? ` = ${def.trim()}` : ""}`;
+  const [start, end] = doc.span(input.span);
+  if (doc.src.slice(start, end) === text) return { edits: [] };
+  return { edits: [{ start, end, text }] };
+}
+
 export function removeInput(doc: Doc, wfName: string, name: string): EditResult {
   const wf = doc.workflow(wfName);
   const input = wf.inputs.find((i) => i.name === name);

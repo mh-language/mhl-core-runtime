@@ -293,7 +293,7 @@ agent Checker {
 }
 
 pipeline FanOut {
-    input files: string[] = ["a.go", "b.go"]
+    input files: path[] = ["a.go", "b.go"]
 
     var results = []
     var left = ""

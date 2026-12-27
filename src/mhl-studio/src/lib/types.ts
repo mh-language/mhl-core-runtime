@@ -269,21 +269,6 @@ export const START = "$start";
 export const END = "$end";
 export const FAIL = "$fail";
 
-// `mhl run --dry-run --format json` (execsvc.Inspection + cli wrapper).
-export interface Inspection {
-  ok: boolean;
-  dry_run: true;
-  error?: string;
-  warnings?: string[];
-  pipeline?: string;
-  kind?: string;
-  steps?: string[];
-  inputs?: { name: string; type: string; supplied: boolean; stage?: string; doc?: string }[];
-  missing_inputs?: string[];
-  unknown_inputs?: string[];
-  invalid_inputs?: string[];
-}
-
 // `mhl run --format jsonl` events (internal/cli/run_events.go), plus the
 // studio backend's own stdout/stderr/exit wrappers (src-tauri/src/run.rs).
 export type RunEvent =

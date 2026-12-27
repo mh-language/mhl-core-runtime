@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Declaration, Graph, Inspection, RunEvent, RunResult } from "../lib/types";
+import type { Declaration, Graph, RunEvent, RunResult } from "../lib/types";
 import { isMhPath } from "../lib/mhfile";
 import { isEnvName } from "../sync/templates";
 
@@ -46,9 +46,6 @@ export const emptyRun = (): RunState => ({
   result: null,
   exitCode: undefined,
 });
-
-/** The run panel's tabs. */
-export type RunTab = "execution" | "events" | "logs" | "variables";
 
 export interface Toast {
   kind: "error" | "info";
@@ -110,20 +107,15 @@ export interface State {
   mode: Mode;
   toast: Toast | null;
   mhlVersion: string;
-  inspection: Inspection | null;
   run: RunState;
-  /** Values typed into the run panel's input form, by input name. */
-  runInputs: Record<string, string>;
-  runTab: RunTab;
-  bottomOpen: boolean;
+  /** The Packages dialog is open. */
+  packagesOpen: boolean;
   /** The left side bar (the files) is shown. */
   leftOpen: boolean;
   /** The right side bar (inspector) is shown. */
   rightOpen: boolean;
   /** Agent CLIs found on PATH, by command (null until looked up). */
   clis: Record<string, string> | null;
-  /** The run inputs popover (under the Run button's ▾) is open. */
-  inputsOpen: boolean;
   theme: ThemePref;
   /** `theme` resolved against the OS. */
   scheme: Scheme;
@@ -155,14 +147,10 @@ export const useStore = create<State>(() => ({
   mode: "chat",
   toast: null,
   mhlVersion: "",
-  inspection: null,
   run: emptyRun(),
-  runInputs: {},
-  runTab: "execution",
-  bottomOpen: true,
+  packagesOpen: false,
   leftOpen: true,
   rightOpen: true,
-  inputsOpen: false,
   clis: null,
   theme: "system",
   scheme: "light",
@@ -187,66 +175,9 @@ export function selectTool(name: string, method: string | null = null) {
   useStore.setState({ tool: { name, method }, selection: null });
 }
 
-/** A run input the form shows: name, type, declared default and — for a stage input — its stage. */
-export interface InputField {
-  name: string;
-  type: string;
-  def?: string;
-  /** The run asks for it on entering this stage, not at the start. */
-  stage?: string;
-  /** Its `///` documentation. */
-  doc?: string;
-}
-
-/**
- * The run form's inputs: the dry-run's view when there is one (it also
- * covers a typed signature's fields), else the graph's.
- */
-export function inputFields(s: State): InputField[] {
-  const wf = currentWorkflow(s);
-  if (s.inspection?.inputs?.length) {
-    return s.inspection.inputs.map((i) => {
-      const g = wf?.inputs.find((x) => x.name === i.name);
-      return { name: i.name, type: i.type, def: g?.default, stage: i.stage ?? g?.stage, doc: i.doc ?? g?.doc };
-    });
-  }
-  return (wf?.inputs ?? []).map((i) => ({ name: i.name, type: i.type, def: i.default, stage: i.stage, doc: i.doc }));
-}
-
-/**
- * The variants an input of `type` can take, when that type is an enum this
- * file declares or imports (`decls`); null for any other type. An optional
- * `T?` counts as `T`. The form sends the bare variant name (`All`); the
- * runtime also takes it qualified (`AgentModel.All`).
- */
-export function enumVariants(type: string, decls: Declaration[]): string[] | null {
-  const name = type.endsWith("?") ? type.slice(0, -1) : type;
-  const d = decls.find((x) => x.kind === "enum" && x.name === name);
-  return d?.variants?.length ? d.variants : null;
-}
-
-/** The filled-in inputs, as `--input` pairs (blank ones fall back to their defaults). */
-export function runInputPairs(s: State = useStore.getState()): [string, string][] {
-  return inputFields(s)
-    .filter((f) => s.runInputs[f.name] !== undefined && s.runInputs[f.name] !== "")
-    .map((f) => [f.name, s.runInputs[f.name]]);
-}
-
-/**
- * The filled-in inputs of one stage, as `--input` pairs — what a resume of a
- * run paused on entering it passes, and nothing else. `names` narrows them to
- * the ones the run waits for (`awaiting_inputs.inputs`).
- */
-export function stageInputPairs(stage: string, names?: string[], s: State = useStore.getState()): [string, string][] {
-  return runInputPairs(s).filter(([name]) => {
-    const f = inputFields(s).find((x) => x.name === name);
-    return f?.stage === stage && (!names || names.includes(name));
-  });
-}
-
 /**
  * The open file declares no workflow or pipeline: there is nothing to draw
- * or run, so the diagram, the states bar and the run panel are hidden and
+ * or run, so the diagram and the states bar are hidden and
  * the code editor takes their place. Unknown (false) until the file is graphed.
  * A Markdown or JSON file never has one.
  */

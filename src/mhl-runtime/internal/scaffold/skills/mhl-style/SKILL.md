@@ -1,6 +1,6 @@
 ---
 name: mhl-style
-description: House style for mhl (.mh) code: naming, file and module layout, spacing, method and step size, constants, comments. Load with mhl-language whenever writing, editing, refactoring or reviewing .mh code.
+description: House style for mhl (.mh) code, covering naming, file and module layout, spacing, method and step size, constants, comments. Load with mhl-language whenever writing, editing, refactoring or reviewing .mh code.
 ---
 
 # mhl style guide
@@ -48,7 +48,10 @@ enough to check by eye.
 ## Files and modules
 
 Isolate each concern in its own file, named in kebab-case after its main declaration
-(`tool ReviewVerdict` → `review-verdict.mh`) or after the concern (`agents.mh`):
+(`tool ReviewVerdict` → `review-verdict.mh`) or after the concern (`agents.mh`). This
+layout is the default for anything you create, a first draft included. Decide the files
+before writing the first line, and write each declaration straight into its file: do not
+write one file and plan to split it later.
 
 ```text
 review-bot/
@@ -64,6 +67,10 @@ review-bot/
 - **Workflows orchestrate; tools compute.** A workflow file holds the workflow, the types
   only it uses, and its tests. The logic its steps call lives in tools under `tools/`, one
   tool per file, each with its own tests.
+- **An `extension` or `memory` belongs to the tool that wraps it.** Declare it in that
+  tool's file, above the tool (`tools/report-store.mh` holds `extension data Reports` and
+  `tool ReportStore`). One that several files use goes in `extensions.mh`, with `export`,
+  and is imported by name. Never a file of its own beside `main.mh` for one tool's store.
 - **Agents and prompts** share `agents.mh` until they grow, then get one file each. A
   prompt body longer than a few lines moves to `prompts/<prompt-name>.md`:
   `prompt ReviewRequest(diff: string) from "prompts/review-request.md"`.
@@ -75,8 +82,10 @@ review-bot/
 - **A workflow split by stage** keeps its base fragment (the `entry step` and the
   shared state) in `story.mh`, beside a `story/` folder holding one fragment per stage,
   named after it: `story/implementation.mh`. See the `mhl-workflows` skill, *Stages*.
-- **A program that fits in a screen or two** may stay in one file, in the declaration
-  order below.
+- **One file is the exception.** A program stays in one file only when it is under about
+  80 lines with at most one tool, or when the user asks for a single file. A second tool,
+  a second agent or a prompt body longer than a few lines is the signal to use the layout
+  above. A file that has outgrown this is split when you next touch it.
 
 ```mh-fragment
 // tools/review-verdict.mh
@@ -90,6 +99,9 @@ import {ReviewVerdict} from "tools/review-verdict.mh"
 ```
 
 ### Declaration order
+
+The example below is one file only to show the order: a program of this size follows the
+layout above (`types.mh`, `agents.mh`, `tools/review-verdict.mh`, `main.mh`).
 
 In a file: imports; types and enums; agents, routers, prompts, skills and schemas;
 memory and extensions; tools; workflows; tests last. In a tool: `const`s, `var`s,
@@ -247,6 +259,15 @@ signal to split, not as a target.
   snake_case `var`, even when it is assigned once.
 - **A closed set of strings is an `enum`.** Branch on it with `match`, which lint checks
   for exhaustiveness.
+- **A file or directory path is a `path`, and an address is a `url`**, never a plain
+  `string`. Type every input, parameter, return and field that holds one, above all an
+  input a person fills in by choosing a file or a folder: the type is what lets a form
+  offer a picker. Say in the `///` line whether it is a file or a directory.
+- **A number that is always whole is an `int`**: a count, an index, a size, a limit, a
+  line number. A measure, a score or a ratio stays a `number`.
+- **An instant is a `datetime` and a calendar day is a `date`**, never a plain `string`.
+  Keep instants in RFC 3339, as `time.now()` returns them, and format one for people
+  only where it is shown (`time.format`).
 - **Name an agent with `nameof(Reviewer)`**, which lint checks, rather than the string
   `"Reviewer"`.
 - **A literal repeated, or whose meaning is not obvious, becomes a `const`.** A literal
@@ -281,8 +302,14 @@ Before finishing, confirm each item:
 - Every name follows the naming table, and says what it holds.
 - Every file and folder name is kebab-case, and each file holds one concern: workflows,
   tools, agents and prompts, shared types.
+- The program is not one file, unless it is under about 80 lines with at most one tool:
+  tools are under `tools/`, one per file with its tests; agents and prompts are in
+  `agents.mh`; shared types are in `types.mh`; the workflow file imports them by name.
 - Every `const` is CONSTANT_CASE with a fixed value; no closed set of strings is left
   as free text.
+- Every file or directory path is typed `path`, every address `url`, every instant
+  `datetime` and every calendar day `date`; none is left as `string`. Every whole number
+  is an `int`.
 - Every method does one job, every step only orchestrates, and every lambda is one
   expression.
 - Phases are separated by one blank line, signatures sit on one line, and statement

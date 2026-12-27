@@ -70,6 +70,7 @@ from pathlib import Path
 
 RUNTIME = Path(__file__).resolve().parents[2]
 REPO = RUNTIME.parents[1]
+WORK = RUNTIME / "dist/regress"
 MODULE = "github.com/mh-language/mhl-core-runtime"
 LDFLAGS = "-s -w -X %s/internal/cli.Version=regress" % MODULE
 TIMEOUT = 60
@@ -151,11 +152,47 @@ def _router_event(v, side):
     return v
 
 
+# The generated cases of natives.mh that hand a calendar day to a time.*
+# operation, by their number: read once from the corpus.
+DATE_CASE = re.compile(r'log\.info\("(\d+) " \+ json\.stringify\(time\.\w+\([^\n]*"\d{4}-\d{2}-\d{2}"')
+_date_cases = None
+
+
+def date_cases():
+    global _date_cases
+    if _date_cases is None:
+        f = WORK / "corpus/blocks/generated/natives.mh"
+        nums = DATE_CASE.findall(f.read_text()) if f.exists() else []
+        _date_cases = re.compile(r'(\[INFO\] (?:%s) )(?:(?!\\n).)*' % "|".join(nums)) if nums else False
+    return _date_cases
+
+
+def _time_reads_a_date(v, side, top=True):
+    """Added, "`time.*` reads a calendar day": time.add("2024-02-29", 1h)
+    and the like raised in the base and answer in the head. The log line of
+    each generated case that gives a time.* operation a calendar day is
+    blanked on both sides, so those cases are not compared until the base
+    reads a day too (the unit tests cover them). Only in the output of
+    natives.mh, known by the message of its `time.add()` case."""
+    if top:
+        cases = date_cases()
+        if not cases or "time.add requires a string value" not in json.dumps(v, ensure_ascii=False, default=str):
+            return v
+    if isinstance(v, str):
+        return date_cases().sub(lambda m: m.group(1) + "<a calendar day in time.*>", v) if "[INFO] " in v else v
+    if isinstance(v, list):
+        return [_time_reads_a_date(x, side, False) for x in v]
+    if isinstance(v, dict):
+        return {k: _time_reads_a_date(x, side, False) for k, x in v.items()}
+    return v
+
+
 INTENDED = [
     ("lexer-error-position", _lexer_position),
     ("html-attribute-order", _html_attribute_order),
     ("router-body-expected", _router_body_expected),
     ("router-event", _router_event),
+    ("time-reads-a-date", _time_reads_a_date),
 ]
 
 # Syntax the base does not have: (name, the parse error the base gives a source
@@ -166,6 +203,17 @@ INTENDED = [
 NEW_SYNTAX = [
     # Added, "A router's select hook is written `on select(prompt) { ... }`".
     ("router-on-select", 'unexpected token "select" (expected ":" Expr)'),
+    # Added, "Two types for strings that say what they hold: `path` and `url`".
+    # Not a parse error: the base reads the name and does not know the type.
+    ("type-path", 'unrecognized type "path'),
+    ("type-path", 'unrecognized return type "path'),
+    ("type-path", 'unrecognized type "{ file: path'),
+    ("type-path", 'unrecognized type "{ repo: path'),
+    ("type-date", 'unrecognized type "{ day: date'),
+    # Added, "A number rounds: `n.floor()`, `n.ceil()`, `n.round()`". Not a
+    # parse error either: the base's number has no method at all.
+    ("number-rounds", 'number value has no method'),
+    ("type-url", 'unrecognized type "url'),
 ]
 
 
@@ -175,6 +223,36 @@ def new_syntax(base):
     text = json.dumps(base, ensure_ascii=False, default=str)
     for name, error in NEW_SYNTAX:
         if json.dumps(error, ensure_ascii=False)[1:-1] in text:
+            return name
+    return None
+
+
+# What the base's probe says of each source, by corpus path: the NEW_SYNTAX
+# entry it carries. Such a source is one the base cannot read as written, so
+# no key of it compares, whatever shape the failure takes further on (a test
+# that fails, a schema left out). Filled by main() before anything is judged.
+NEW_SOURCES = {}
+
+# Sources written to show a behaviour this tree changes on purpose, which the
+# base therefore runs differently with no error of its own to tell by: corpus
+# path → the name they are reported under. Drop an entry once the base has
+# the change.
+CHANGED_SOURCES = {
+    # Changed, "`int` is a whole number": the base takes 2.5 as an int, so
+    # the sample's "is refused" cases fail there.
+    "repo/sample/syntax/refined_strings/int.mh": "int-whole-number",
+}
+
+
+def new_source(key):
+    """The NEW_SYNTAX entry of the source a key belongs to, or None. The key
+    is a corpus path, or a directory of the corpus or of the repository, whose
+    sources then all count."""
+    if key in NEW_SOURCES:
+        return NEW_SOURCES[key]
+    d = key.rstrip("/") + "/"
+    for f, name in NEW_SOURCES.items():
+        if f.startswith(d) or f.startswith("repo/" + d):
             return name
     return None
 
@@ -581,6 +659,8 @@ def compare_probe(a, b, ordered=True):
         x, y = a.get(f, {}), b.get(f, {})
         for field in sorted(set(x) | set(y)):
             v = judge(x.get(field), y.get(field), ordered, base=x)
+            if v == "differs":
+                v = new_source(f) or v
             if v != "same":
                 path, p, q = first_difference(x.get(field), y.get(field))
                 res.setdefault(v, []).append((f, field, path, p, q))
@@ -827,6 +907,8 @@ def compare_cli(passes, results, by_key):
                 a, b = base.get(k), head.get(k)
             else:
                 v = judge(a, b, ordered=False, base=base.get(k))
+                if v == "differs":
+                    v = new_source(k.split("::")[0]) or v
                 if v == "differs" and k in by_key and rerun < CONFIRM:
                     rerun += 1
                     if not reproduces(named["base"], named[name], k, by_key[k], m):
@@ -891,7 +973,7 @@ def report(title, verdicts, limit):
 
 
 def main():
-    global BUNDLED
+    global BUNDLED, WORK
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--base", help="the release to compare with (default: the latest v* tag before HEAD)")
     ap.add_argument("--work", default=str(RUNTIME / "dist/regress"))
@@ -902,6 +984,7 @@ def main():
     ap.add_argument("--show", type=int, default=15, help="differences shown per stage")
     args = ap.parse_args()
     BUNDLED = args.bundled
+    WORK = Path(args.work).resolve()
     base = args.base or run(["git", "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*"], cwd=REPO).strip()
     work = Path(args.work).resolve()
     stages = set(args.stages.split(","))
@@ -922,6 +1005,11 @@ def main():
     for f in gen:
         if "error" in probed.get(f, {}):
             sys.exit("regress: generated %s does not parse: %s" % (f, probed[f]["error"]))
+    NEW_SOURCES.update(CHANGED_SOURCES)
+    for f, r in probed.items():
+        name = new_syntax(r)
+        if name:
+            NEW_SOURCES[f] = name
     if "probe" in stages:
         head = probe(head_bin / "probe", root, files, "full", work / "probe-home")
         parsed = sum("ast" in r for r in probed.values())

@@ -155,13 +155,14 @@ pipeline P {
 }
 
 // TestHoverOutsideAnyResolvableTokenIsNil proves an ordinary local variable
-// (nothing static to say about it) yields no hover, rather than something
+// (nothing static to say about it: a computed value, not a literal, whose
+// kind is known) yields no hover, rather than something
 // misleading.
 func TestHoverOutsideAnyResolvableTokenIsNil(t *testing.T) {
 	src, pos := posAtMarker(t, `
 pipeline P {
     step S {
-        var my_local_thing = 1
+        var my_local_thing = 1 + 1
         log.info(my_local_th§ing)
     }
 }

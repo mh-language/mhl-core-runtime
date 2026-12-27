@@ -248,7 +248,7 @@ workflow Summarize {
             <p>Check the files with <code>mhl lint ./workflows</code>. <code>Summarize</code> uses the local <code>echo</code> command to show its prompt.</p>
           </section>
 
-          <section class="doc-section" id="mcp-stdio" data-title="stdio stdin stdout stderr subprocess initialize notifications initialized stateless server/discover">
+          <section class="doc-section" id="mcp-stdio" data-title="progress progressToken notifications steps stdio stdin stdout stderr subprocess initialize notifications initialized stateless server/discover">
             <h2>MCP over stdio</h2>
             <p class="feature-lede">The client starts <code>mhl serve mcp ./workflows</code> and speaks newline-delimited JSON-RPC on stdin and stdout. Server diagnostics go to stderr.</p>
             <p>Try <code>Triage</code> with either protocol mode. A successful <code>tools/call</code> returns <code>priority: "urgent"</code> for these inputs.</p>
@@ -270,6 +270,16 @@ workflow Summarize {
   | mhl serve mcp ./workflows</code></pre>
               </div>
             </div>
+            <h3 id="stdio-progress">Follow a call's steps</h3>
+            <p>A <code>tools/call</code> blocks until the workflow ends. To see where it is meanwhile, send a <code>progressToken</code> in the request's <code>_meta</code>: the server then writes one <code>notifications/progress</code> line as each step starts and one as it ends, before the response. Without a token it writes nothing but the response.</p>
+            <pre><code class="language-json">{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"Triage","arguments":{"title":"API outage","body":"it is down"},"_meta":{"progressToken":"triage-1"}}}</code></pre>
+            <pre><code class="language-json">{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"triage-1","progress":1,"total":2,"message":"step Classify started","_meta":{"mhl.run":{"type":"step_start","step":"Classify","index":1,"total":1}}}}
+{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"triage-1","progress":2,"total":2,"message":"step Classify: ok","_meta":{"mhl.run":{"type":"step_end","step":"Classify","index":1,"status":"ok","ms":3}}}}</code></pre>
+            <ul>
+              <li><code>progress</code> counts the notifications sent, so it only grows even when a <code>goto</code> or a loop revisits a step. <code>total</code> is two per declared step, and is left out once the count passes it.</li>
+              <li><code>_meta["mhl.run"]</code> is the event for a program: <code>step_start</code>, or <code>step_end</code> with <code>status</code> (<code>ok</code>, <code>goto</code> with its <code>target</code>, <code>pause</code>, <code>break</code>, <code>complete</code> or <code>failed</code>) and <code>ms</code>. A step inside a stage carries <code>stage</code>. The error text of a failed step is only in the call's result.</li>
+              <li>This is stdio only. An HTTP <code>tools/call</code> answers with one JSON body and reports no steps: follow a run there with <a href="#async"><code>run/start</code> and <code>run/status</code></a>.</li>
+            </ul>
             <details class="doc-note">
               <summary id="mcp-versions">Protocol revisions and metadata</summary>
               <p>The runtime accepts handshake revisions <code>2025-11-25</code>, <code>2025-06-18</code>, and <code>2025-03-26</code>. The stateless revision <code>2026-07-28</code> uses <code>server/discover</code> and requires protocol version and client capabilities in <code>params._meta</code> on each tool request. Missing required metadata returns <code>-32602</code>.</p>

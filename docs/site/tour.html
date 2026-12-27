@@ -120,7 +120,7 @@ created hello/main.mh
 created hello/mhlproj.json
 created hello/AGENTS.md
 created hello/.gitignore
-created hello/.mhl/skills: mhl-agents, mhl-language, mhl-serving, mhl-style, mhl-testing, mhl-tools, mhl-workflows
+created hello/.mhl/skills: mhl-agents, mhl-guidelines, mhl-language, mhl-serving, mhl-style, mhl-testing, mhl-tools, mhl-workflows
 $ cd hello
 $ mhl run main.mh --input name=World
 session: 176bd1928b641dc3943a2bcf3bb11fff
@@ -338,6 +338,8 @@ test types {
     <thead><tr><th>Type</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>string</code>, <code>number</code>, <code>bool</code></td><td>Primitives. There is no implicit conversion between them.</td></tr>
+      <tr><td><code>int</code></td><td>A number with no fraction: <code>2.5</code> is refused.</td></tr>
+      <tr><td><code>path</code>, <code>url</code>, <code>datetime</code>, <code>date</code></td><td>Strings that say what they hold: a file or directory path, an absolute URL, an RFC 3339 instant, a <code>YYYY-MM-DD</code> day. A form can then offer a file picker or a calendar, or check the value.</td></tr>
       <tr><td><code>any</code>, <code>object</code></td><td>Anything; any object.</td></tr>
       <tr><td><code>T[]</code></td><td>An array of <code>T</code>; <code>string[][]</code> nests.</td></tr>
       <tr><td><code>{a: T, b?: U}</code></td><td>An object shape. <code>b?</code> is optional; extra fields are allowed.</td></tr>

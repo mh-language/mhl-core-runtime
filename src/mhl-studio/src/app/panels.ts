@@ -1,14 +1,14 @@
-// Showing and hiding the side bars and the bottom run panel, like VS Code:
-// ⌘B toggles the left side bar (the files), ⌥⌘B the right one
-// (inspector), ⌘J the run panel — Ctrl instead of ⌘ off macOS. Which ones
+// Showing and hiding the side bars, like VS Code: ⌘B toggles the left side
+// bar (the files), ⌥⌘B the right one (inspector) — Ctrl instead of ⌘ off
+// macOS. Which ones
 // are open is remembered across launches.
 import { get, set, useStore } from "./store";
 
 const KEY = "mhl-studio.panels";
 
-export type Panel = "left" | "right" | "bottom";
+export type Panel = "left" | "right";
 
-const FIELD = { left: "leftOpen", right: "rightOpen", bottom: "bottomOpen" } as const;
+const FIELD = { left: "leftOpen", right: "rightOpen" } as const;
 
 /** Which panel a key event asks to toggle, if any. */
 export function panelAction(e: Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">, isMac: boolean): Panel | null {
@@ -17,7 +17,6 @@ export function panelAction(e: Pick<KeyboardEvent, "key" | "code" | "metaKey" | 
   // With ⌥ held, macOS turns `key` into a symbol ("∫"), so match `code` too.
   const is = (letter: string) => e.key.toLowerCase() === letter || e.code === `Key${letter.toUpperCase()}`;
   if (is("b")) return e.altKey ? "right" : "left";
-  if (is("j") && !e.altKey) return "bottom";
   return null;
 }
 
@@ -37,9 +36,9 @@ export function installPanels() {
     /* storage unavailable or corrupt: keep the defaults */
   }
   useStore.subscribe((s, prev) => {
-    if (s.leftOpen === prev.leftOpen && s.rightOpen === prev.rightOpen && s.bottomOpen === prev.bottomOpen) return;
+    if (s.leftOpen === prev.leftOpen && s.rightOpen === prev.rightOpen) return;
     try {
-      localStorage.setItem(KEY, JSON.stringify({ left: s.leftOpen, right: s.rightOpen, bottom: s.bottomOpen }));
+      localStorage.setItem(KEY, JSON.stringify({ left: s.leftOpen, right: s.rightOpen }));
     } catch {
       /* storage unavailable */
     }

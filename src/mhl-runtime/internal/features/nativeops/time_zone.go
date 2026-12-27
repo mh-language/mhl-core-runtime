@@ -49,7 +49,8 @@ func TimeFormatIn(value, layout, zone string) (string, error) {
 // clock of zone (an IANA name, see LoadZone), so "2026-12-03 08:00" in
 // "America/Sao_Paulo" is "2026-12-03T11:00:00Z". A text with its own offset
 // keeps it. A wall clock skipped or repeated by a daylight-saving change
-// resolves as Go's time.Date does. zone "" is TimeParse unchanged (UTC).
+// resolves as Go's time.Date does. A calendar day with no layout is that
+// zone's midnight. zone "" is TimeParse unchanged (UTC).
 func TimeParseIn(text, layout, zone string) (string, error) {
 	if zone == "" {
 		return TimeParse(text, layout)
@@ -58,7 +59,7 @@ func TimeParseIn(text, layout, zone string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("time.parse: %w", err)
 	}
-	t, err := time.ParseInLocation(friendlyLayoutToGo(layout), text, loc)
+	t, err := parseWith(text, layout, loc)
 	if err != nil {
 		return "", fmt.Errorf("time.parse %q: %w", text, err)
 	}

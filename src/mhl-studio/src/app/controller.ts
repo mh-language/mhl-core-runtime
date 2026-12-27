@@ -7,9 +7,10 @@
 // onto the model as one undoable step, and regraphs immediately.
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import { api, errorText, fileUri, joinPath } from "../lib/api";
-import type { Declaration, Graph, RunEvent, RunResult, Span, StepStatus } from "../lib/types";
+import type { Declaration, Graph, RunResult, Span } from "../lib/types";
 import { applyEdits, Doc, type EditResult, type TextEdit } from "../sync/edits";
 import { exportDeclaration, resolveImport } from "../sync/imports";
+import { insertDeclaration } from "../sync/prompts";
 import { moverFor, relinkEdits } from "../sync/relink";
 import { declNameFor, newFilePath, newFileSource, type NewFileKind } from "../sync/templates";
 import { ignoreLine, withEnvIgnored } from "../sync/gitignore";
@@ -17,7 +18,8 @@ import { BACKENDS, renderAgent, type Backend, type Companion, type Role } from "
 import { LspClient } from "../editor/lsp";
 import { DOTENV_LANG, JSON_LANG, LANG, MD_LANG, monaco, setupMonaco } from "../editor/monaco";
 import { languageOf } from "../lib/languages";
-import { currentWorkflow, emptyRun, get, isEnv, isJson, isMarkdown, isMh, selectTool, set, type LibraryFile, type NodeRunStatus, type Toast } from "./store";
+import { pickFlowFile } from "../lib/flowfile";
+import { currentWorkflow, emptyRun, get, isEnv, isJson, isMarkdown, isMh, selectTool, set, type LibraryFile, type Toast } from "./store";
 import { installZoom } from "./zoom";
 import { installPanels } from "./panels";
 import { installTheme } from "./theme";
@@ -71,7 +73,7 @@ export async function loadFolder(root: string) {
   models.clear();
   await lsp?.dispose();
   lsp = null;
-  set({ root, files, dirs, unlisted, truncated, activePath: null, dirty: {}, graph: null, graphSource: "", stale: false, diagnostics: [], workflow: null, selection: null, tool: null, library: [], run: emptyRun(), inspection: null });
+  set({ root, files, dirs, unlisted, truncated, activePath: null, dirty: {}, graph: null, graphSource: "", stale: false, diagnostics: [], workflow: null, selection: null, tool: null, library: [], run: emptyRun() });
   try {
     localStorage.setItem(LAST_FOLDER, root);
   } catch {
@@ -101,20 +103,22 @@ let syncing = false;
  * Catches up with files changed outside the studio — by the chat's agent,
  * which edits the folder directly: lists the folder again, reloads every
  * open buffer without unsaved edits whose file changed, and redraws the
- * diagram. Then shows `show` (an absolute path of an mhl file) when given,
- * else an mhl file that has just appeared, or the folder's first one when
- * nothing is open yet.
+ * diagram. Then shows one of `written` (absolute paths of the mhl files the
+ * agent wrote, in order), or of the mhl files that have just appeared: the
+ * one declaring a workflow (pickFlowFile). With nothing open yet and
+ * nothing written, the folder's first one.
  */
-export async function syncFromDisk(show: string | null = null): Promise<void> {
+export async function syncFromDisk(written: string[] = []): Promise<void> {
   const root = get().root;
   if (!root) return;
   const before = new Set(get().files);
   await refreshFiles();
   // A file that was not there before is what the agent just wrote (Codex
   // writes through its shell, so no event names the file).
-  if (!show) {
-    const added = get().files.filter((f) => isMh(f) && !before.has(f));
-    if (added.length && before.size) show = joinPath(root, added[added.length - 1]);
+  if (!written.length && before.size) {
+    written = get()
+      .files.filter((f) => isMh(f) && !before.has(f))
+      .map((f) => joinPath(root, f));
   }
   for (const [path, model] of [...models]) {
     if (get().dirty[path]) continue;
@@ -134,9 +138,65 @@ export async function syncFromDisk(show: string | null = null): Promise<void> {
   }
   const files = get().files.filter(isMh).map((f) => joinPath(root, f));
   const active = get().activePath;
+  const candidates = written.filter((f) => files.includes(f));
+  const show = await pickFlowFile(candidates, api.readFile, !!active && files.includes(active));
   if (show && show !== active && files.includes(show)) await openFile(show);
   else if (!active && files.length) await openFile(files.find((f) => !relPath(root, f).includes("/")) ?? files[0]);
   else await refreshGraph();
+}
+
+// ---------------------------------------------------------------- packages
+
+/**
+ * Installs official package `id` into the open folder (`mhl extension
+ * install`, run by the bundled runtime) and looks at the file again: the
+ * warning that asked for it goes away. A running MCP server loaded the
+ * project before: listing the files again flags it for a restart (mcp/store.ts).
+ */
+export async function installPackage(id: string): Promise<boolean> {
+  const root = get().root;
+  if (!root) return false;
+  try {
+    await api.extensionInstall(root, id);
+  } catch (e) {
+    toast("error", `Could not install ${id}: ${errorText(e)}`);
+    return false;
+  }
+  toast("info", `Installed ${id} in this project`);
+  await refreshFiles();
+  await refreshGraph();
+  return true;
+}
+
+/**
+ * Writes an `extension` declaration into the project: into workspace file
+ * `rel` (after its other extensions, else before its first workflow), or as
+ * new file `rel` when `create`. The file is then shown.
+ */
+export async function declareExtension(rel: string, create: boolean, text: string): Promise<boolean> {
+  const root = get().root;
+  if (!root) return false;
+  const path = joinPath(root, rel);
+  if (create) {
+    try {
+      await api.createFile(path, text + "\n");
+    } catch (e) {
+      toast("error", `Could not create ${rel}: ${errorText(e)}`);
+      return false;
+    }
+    await refreshFiles();
+    await refreshLibrary();
+  } else {
+    const file = get().library.find((l) => l.path === path);
+    if (!file) {
+      toast("error", `${rel} is not a file of this folder`);
+      return false;
+    }
+    if (!(await editLibraryFile(file, "the declaration is written to the saved file", (doc) => insertDeclaration(doc, "extension", text)))) return false;
+  }
+  await openFile(path);
+  toast("info", `Declared in ${rel}`);
+  return true;
 }
 
 // ---------------------------------------------------------------- library
@@ -292,7 +352,7 @@ export async function openFile(path: string) {
     }
     model = createModel(path, text);
   }
-  set({ activePath: path, selection: null, tool: null, graph: null, graphSource: "", stale: false, diagnostics: [], workflow: null, stageFocus: null, inspection: null, importFocus: null });
+  set({ activePath: path, selection: null, tool: null, graph: null, graphSource: "", stale: false, diagnostics: [], workflow: null, stageFocus: null, importFocus: null });
   // Markdown and JSON have no graph: the code view shows them, the diagram stays away.
   if (isMh(path)) await refreshGraph();
 }
@@ -442,6 +502,17 @@ export async function revealSpan(span: Span, file?: string) {
   if (get().view === "design") set({ view: "split" });
   editorInstance.setSelection(range);
   editorInstance.revealRangeInCenter(range);
+  editorInstance.focus();
+}
+
+/** Puts the cursor on a diagnostic's position (1-based line and column) in the code view. */
+export async function revealPosition(line: number, column: number, file?: string) {
+  if (file && file !== get().activePath) await openFile(file);
+  if (!activeModel() || !editorInstance) return;
+  if (get().view === "design") set({ view: "split" });
+  const at = { lineNumber: Math.max(1, line), column: Math.max(1, column) };
+  editorInstance.setPosition(at);
+  editorInstance.revealPositionInCenter(at);
   editorInstance.focus();
 }
 
@@ -695,13 +766,13 @@ export async function deletePath(rel: string, isDir: boolean): Promise<boolean> 
   if (active && within(active, abs)) {
     const next = get().files.filter(isMh)[0];
     if (next) await openFile(joinPath(root, next));
-    else set({ activePath: null, graph: null, graphSource: "", stale: false, diagnostics: [], workflow: null, selection: null, tool: null, inspection: null });
+    else set({ activePath: null, graph: null, graphSource: "", stale: false, diagnostics: [], workflow: null, selection: null, tool: null });
   }
   toast("info", `Moved ${rel} to the Trash`);
   return true;
 }
 
-// ---------------------------------------------------------------- runs
+// ---------------------------------------------------------------- tool methods
 
 /**
  * Saves the file and evaluates `expr` (a tool method call) against it — the
@@ -717,130 +788,4 @@ export async function evaluate(expr: string): Promise<RunResult | null> {
     toast("error", errorText(e));
     return null;
   }
-}
-
-export async function inspect(inputs: [string, string][]) {
-  const { root, workflow } = get();
-  const target = runTarget();
-  if (!root || !target) return;
-  await save();
-  try {
-    set({ inspection: await api.inspect(root, target, workflow, inputs) });
-  } catch (e) {
-    toast("error", errorText(e));
-  }
-}
-
-const STATUS: Record<StepStatus, NodeRunStatus> = {
-  ok: "succeeded",
-  goto: "succeeded",
-  break: "succeeded",
-  complete: "succeeded",
-  pause: "paused",
-  failed: "failed",
-};
-
-function onRunEvent(ev: RunEvent) {
-  set((s) => {
-    const run = { ...s.run, events: [...s.run.events, ev].slice(-5000) };
-    switch (ev.type) {
-      case "run_start":
-        run.session = ev.session;
-        break;
-      case "step_start":
-        run.statuses = { ...run.statuses, [ev.step]: "running" };
-        run.visits = [...run.visits, ev.step];
-        break;
-      case "step_end":
-        run.statuses = { ...run.statuses, [ev.step]: STATUS[ev.status] ?? "succeeded" };
-        break;
-      case "log":
-      case "stdout":
-      case "stderr":
-        run.logs = [...run.logs, ev.text].slice(-5000);
-        break;
-      case "result": {
-        const { type: _t, ...result } = ev;
-        void _t;
-        run.result = result;
-        if (result.session) run.session = result.session;
-        const statuses = { ...run.statuses };
-        for (const step of result.skipped ?? []) if (!statuses[step]) statuses[step] = "skipped";
-        if (!result.ok && result.step) statuses[result.step] = "failed";
-        // Paused before a stage's first unit, waiting for its inputs: that unit never started.
-        if (result.awaiting_inputs) statuses[result.awaiting_inputs.step] = "paused";
-        run.statuses = statuses;
-        break;
-      }
-      case "exit":
-        run.running = false;
-        run.id = null;
-        run.exitCode = ev.code;
-        break;
-    }
-    return { run };
-  });
-}
-
-/**
- * The file `mhl run` (and its dry-run) loads for the open workflow: the open
- * file, unless it is a fragment of a partial workflow another file starts —
- * then that file (app/fragments.ts), since a fragment alone has no `entry`
- * and only the file that starts the workflow imports all of its fragments.
- */
-export function runTarget(): string | null {
-  const s = get();
-  const wf = currentWorkflow(s);
-  if (!s.activePath || !wf?.partial) return s.activePath;
-  return mergeRoot(s.activePath, wf.name, s.library) ?? s.activePath;
-}
-
-export async function startRun(inputs: [string, string][], opts: { resume?: boolean; force?: boolean; decision?: unknown; from?: string; noCache?: boolean } = {}) {
-  const { root, activePath, workflow, run: prev } = get();
-  const target = runTarget();
-  if (!root || !activePath || !target || prev.running) return;
-  await save();
-  const session = opts.resume ? (prev.session ?? undefined) : undefined;
-  // A resume continues the same execution: keep what it already showed
-  // (statuses, path, history) instead of repainting finished steps "skipped".
-  const base =
-    opts.resume && prev.path === activePath
-      ? { ...prev, id: null, result: null, exitCode: undefined }
-      : { ...emptyRun(), path: activePath, session: session ?? null };
-  set({ run: { ...base, running: true }, bottomOpen: true });
-  try {
-    const id = await api.runStart(
-      {
-        cwd: root,
-        path: target,
-        workflow,
-        inputs,
-        resume: !!opts.resume,
-        force: !!opts.force,
-        session,
-        ...(opts.resume && opts.decision !== undefined ? { decision: JSON.stringify(opts.decision) } : {}),
-        ...(opts.resume && opts.from ? { from: opts.from } : {}),
-        ...(opts.noCache ? { noCache: true } : {}),
-      },
-      onRunEvent,
-    );
-    set((s) => ({ run: { ...s.run, id: s.run.running ? id : null } }));
-  } catch (e) {
-    set((s) => ({ run: { ...s.run, running: false } }));
-    toast("error", errorText(e));
-  }
-}
-
-export async function cancelRun(force = false) {
-  const { id } = get().run;
-  if (id == null) return;
-  try {
-    await api.runCancel(id, force);
-  } catch (e) {
-    toast("error", errorText(e));
-  }
-}
-
-export function clearRun() {
-  set({ run: emptyRun() });
 }

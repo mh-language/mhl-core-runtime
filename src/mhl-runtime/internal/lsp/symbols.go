@@ -30,6 +30,7 @@ const (
 	symString
 	symArray
 	symObject
+	symNumber
 	symType
 	symEnum
 	symExtensible
@@ -68,6 +69,8 @@ func (k symbolKind) label() string {
 		return "array"
 	case symObject:
 		return "object"
+	case symNumber:
+		return "number"
 	case symType:
 		return "type"
 	case symEnum:
@@ -395,7 +398,7 @@ func kindFromKeyword(kw string) (symbolKind, bool) {
 	return 0, false
 }
 
-// stringMethods/arrayMethods/objectMethods mirror the value-kind
+// stringMethods/arrayMethods/objectMethods/numberMethods mirror the value-kind
 // restrictions internal/engine/interpreter/eval.go's callValueMethod
 // switch actually enforces at runtime (each case's `receiver.(string)` /
 // `receiver.([]any)` / `receiver.(map[string]any)` type assertion) — kept
@@ -405,6 +408,7 @@ var (
 	stringMethods = []string{"size", "is_empty", "equals", "deep_equal", "contains", "split", "replace", "starts_with", "ends_with", "matches", "trim", "to_upper", "to_lower", "substring", "remove", "remove_content", "extract_content", "target"}
 	arrayMethods  = []string{"size", "is_empty", "equals", "deep_equal", "contains", "get_index", "index_of", "filter", "find", "sort_by", "map", "flat_map", "reduce", "any", "all", "append", "join", "unique", "enumerate"}
 	objectMethods = []string{"size", "is_empty", "equals", "deep_equal", "keys", "values", "get"}
+	numberMethods = []string{"equals", "deep_equal", "floor", "ceil", "trunc", "round"}
 )
 
 func methodsForKind(k symbolKind) []string {
@@ -415,6 +419,8 @@ func methodsForKind(k symbolKind) []string {
 		return arrayMethods
 	case symObject:
 		return objectMethods
+	case symNumber:
+		return numberMethods
 	default:
 		return nil
 	}
@@ -507,6 +513,9 @@ func inferLocalKind(value *ast.Expr) (symbolKind, bool) {
 	if ast.BareObject(value) != nil {
 		return symObject, true
 	}
+	if _, ok := ast.NumberValue(value); ok {
+		return symNumber, true
+	}
 	if isMemberCall(value, "run") || isMemberCall(value, "delegate") {
 		return symString, true
 	}
@@ -540,6 +549,10 @@ var varDeclLineRe = regexp.MustCompile(`(?m)^\s*var\s+([A-Za-z_][A-Za-z0-9_]*)\s
 // runCallSuffixRe recognizes an initializer text ending in a `.run(...)` or
 // `.delegate(...)` call, the text-scanning counterpart to isMemberCall —
 // both always return a string.
+// numberLiteralRe is a `var x = 3.5` initializer: a number literal and
+// nothing after it (a duration, `30s`, is not a value).
+var numberLiteralRe = regexp.MustCompile(`^-?\d+(\.\d+)?\s*$`)
+
 var runCallSuffixRe = regexp.MustCompile(`\.(?:run|delegate)\([^()]*\)\s*$`)
 
 // localVarSymbolsFromText is localVarSymbols' regex-based fallback for
@@ -566,6 +579,8 @@ func inferKindFromText(rhs string) (symbolKind, bool) {
 		return symArray, true
 	case strings.HasPrefix(rhs, "{"):
 		return symObject, true
+	case numberLiteralRe.MatchString(rhs):
+		return symNumber, true
 	case runCallSuffixRe.MatchString(rhs):
 		return symString, true
 	default:

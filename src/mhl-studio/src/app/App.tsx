@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ChevronDown, Code, Columns2, FolderOpen, MessageSquare, Monitor, Moon, PenLine, Plug, Plus, Redo2, Save, Sun, Undo2, Workflow, type LucideIcon } from "lucide-react";
+import { ChevronDown, Code, Columns2, FolderOpen, MessageSquare, Monitor, Moon, PenLine, Plug, Plus, Redo2, Save, Sun, Undo2, Workflow, type LucideIcon, Package } from "lucide-react";
 import { edit, openFolder, redo, save, undo } from "./controller";
 import { get, hasNoWorkflow, isMh, set, useStore, type Mode, type ThemePref, type View } from "./store";
 import { cycleTheme, nextTheme } from "./theme";
@@ -9,9 +9,9 @@ import { WorkflowCanvas } from "../canvas/WorkflowCanvas";
 import { CodeEditor } from "../editor/CodeEditor";
 import { StatesBar } from "../palette/StatesBar";
 import { Inspector } from "../inspector/Inspector";
-import { RunPanel } from "../run/RunPanel";
-import { RunControls } from "../run/RunControls";
 import { McpPanel } from "../mcp/McpPanel";
+import { MissingPackages } from "./MissingPackages";
+import { PackagesDialog } from "../packages/PackagesDialog";
 import { useMcp } from "../mcp/store";
 import { togglePanel, type Panel } from "./panels";
 import { FileTree } from "./FileTree";
@@ -52,18 +52,15 @@ function PanelToggle({ panel, open, label, keys }: { panel: Panel; open: boolean
 function LayoutToggles() {
   const root = useStore((s) => s.root);
   const view = useStore((s) => s.view);
-  const noFlow = useStore(hasNoWorkflow);
   const activePath = useStore((s) => s.activePath);
   const leftOpen = useStore((s) => s.leftOpen);
   const rightOpen = useStore((s) => s.rightOpen);
-  const bottomOpen = useStore((s) => s.bottomOpen);
   const editor = useStore((s) => s.mode === "editor");
   const chat = useStore((s) => s.mode === "chat");
   if (!root) return null;
   return (
     <span className="tb-group">
       {!chat && <PanelToggle panel="left" open={leftOpen} label="files" keys={`${MOD}B`} />}
-      {(editor || chat) && activePath && !noFlow && <PanelToggle panel="bottom" open={bottomOpen} label="run panel" keys={`${MOD}J`} />}
       {editor && isMh(activePath) && view !== "code" && <PanelToggle panel="right" open={rightOpen} label="inspector" keys={`${ALT}${MOD}B`} />}
     </span>
   );
@@ -163,7 +160,6 @@ function Toolbar() {
         </span>
       )}
       <span className="spacer" />
-      {editor && activePath && !noFlow && <RunControls />}
       {editor && root && !noFlow && (
         <div className="view-switch" role="group" aria-label="View">
           {views.map(([v, label, Icon]) => (
@@ -172,6 +168,11 @@ function Toolbar() {
             </button>
           ))}
         </div>
+      )}
+      {root && (
+        <button className="tb-btn" onClick={() => set({ packagesOpen: true })} title="Packages: install one and declare it in a file" aria-label="Packages">
+          <Package {...ICON} />
+        </button>
       )}
       <LayoutToggles />
       <ThemeToggle />
@@ -238,6 +239,7 @@ export function App() {
   const rightOpen = useStore((s) => s.rightOpen);
   const mcp = useStore((s) => s.mode === "mcp");
   const chat = useStore((s) => s.mode === "chat");
+  const packagesOpen = useStore((s) => s.packagesOpen);
   const previewOpen = useChat((s) => s.previewOpen);
   const previewView = useChat((s) => s.previewView);
   // The conversation needs no folder to start; its preview needs one.
@@ -271,6 +273,7 @@ export function App() {
   return (
     <div className="app">
       <Toolbar />
+      {packagesOpen && root && <PackagesDialog />}
       {!root && !chat ? (
         <Welcome />
       ) : (
@@ -290,6 +293,7 @@ export function App() {
               {mcp && <McpPanel />}
               {chat && <PreviewHead />}
               {blank && <PreviewEmpty />}
+              {!mcp && !blank && <MissingPackages />}
               <div className={`views view-${noFlow ? "code" : chat ? previewView : view} ${mcp || blank ? "hidden" : ""}`}>
                 <div className="design-pane">
                   {!chat && <StatesBar />}
@@ -301,7 +305,6 @@ export function App() {
                   <CodeEditor />
                 </div>
               </div>
-              {!noFlow && !mcp && !blank && <RunPanel />}
             </main>
           )}
           {!mcp && !chat && rightOpen && view !== "code" && isMh(activePath) && (

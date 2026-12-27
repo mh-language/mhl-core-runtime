@@ -128,7 +128,7 @@ test hung_agent {
 ```
 
 **Run the CLI directly, not through a wrapper script.** Declare what changes per call as
-inputs: `input repo: string`, `input model: string = "auto"`. A call fills them by name,
+inputs: `input repo: path`, `input model: string = "auto"`. A call fills them by name,
 `Coder.run(prompt: task, repo: "/abs")`. An input without a default is required, and a
 name the agent doesn't declare is an error. `args`, `cwd`, `stdin`, `log`, `timeout` and
 the hooks read inputs by name. The `prompt:` argument doesn't see them. A fallback gets the
@@ -147,9 +147,9 @@ same inputs, so it must declare them all.
 
 ```mh
 agent Coder {
-    input repo: string
+    input repo: path
     input effort: string = ""
-    input dirs: string[] = []
+    input dirs: path[] = []
     input live: string = ""
 
     command: "sh"
@@ -237,10 +237,10 @@ extension model Claude from "mhl.model.anthropic" {
 
 tool Repo {
     /// Reads a file of the repository.
-    read_file(path: string): string -> fs.read(path)
+    read_file(path: path): string -> fs.read(path)
 
     /// Lists the files under a directory, sorted.
-    list(path: string = "."): string[] -> fs.list(path)
+    list(path: path = "."): path[] -> fs.list(path)
 
     internal token(): string -> env("REPO_TOKEN")
 }
@@ -333,7 +333,7 @@ prompt Role() {
     "You are a security reviewer."
 }
 
-prompt Review(role: prompt, file: string, lang: string = "en") {
+prompt Review(role: prompt, file: path, lang: string = "en") {
     """
     ${role}
     Review ${file}. Answer in ${lang}.
@@ -352,7 +352,7 @@ test prompts {
 
 - Call with named arguments. Parameter defaults must be strings; an omitted parameter takes
   its default.
-- Move long prompts to Markdown: `prompt Review(file: string) from "review.prompt.md"`,
+- Move long prompts to Markdown: `prompt Review(file: path) from "review.prompt.md"`,
   resolved relative to the declaring file. Write `\${NAME}` for a literal placeholder.
 - Keep caller-supplied text clearly delimited as data inside the prompt, separate from the
   instruction.
@@ -364,7 +364,7 @@ and `for "<pattern>"` arms. The agent picks the arm in its own declaration, so c
 the same:
 
 ```mh
-prompt Review(file: string) {
+prompt Review(file: path) {
     default            { "Review ${file} and list the problems." }
     for "claude/*"     { "<task>Review ${file}</task>" }
     for "codex/gpt-5*" { "codex: review ${file}" }

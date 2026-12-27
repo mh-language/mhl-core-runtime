@@ -188,8 +188,7 @@ function scheduleSync(root: string, reply: Message | undefined) {
   syncTimer = setTimeout(() => {
     if (app().root !== root) return;
     const mh = reply ? editedPaths(reply).filter((p) => /\.mhl?$/i.test(p)) : [];
-    const last = mh[mh.length - 1];
-    void syncFromDisk(last ? absolute(root, last) : null);
+    void syncFromDisk(mh.map((p) => absolute(root, p)));
   }, 350);
 }
 

@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import type { Awaiting } from "../lib/types";
+import { FieldInput } from "../mcp/FieldInput";
 import { buildDecision, decisionFields, initialValue } from "./decision";
 
 /**
- * The form a run paused at a gate (`pause(..., decision: T)`) is resumed from: one field per part of T.
- * `submitLabel` names the button (the run panel's "Resume with decision", the MCP bench's run/resume).
+ * The form a run paused at a gate (`pause(..., decision: T)`) is resumed from: one field per part of T,
+ * each drawn by the MCP form's controls (mcp/FieldInput.tsx).
+ * `submitLabel` names the button (the MCP bench's run/resume).
  */
 export function DecisionForm({
   awaiting,
@@ -42,46 +44,20 @@ export function DecisionForm({
       {fields.map((f) => {
         // A scalar decision is labelled by the name the program binds it to (`var approved = pause(...)`).
         const label = f.name || awaiting.name || awaiting.type;
-        const doc = scalar && awaiting.description ? <span className="decision-doc muted small">{awaiting.description}</span> : null;
-        if (f.kind === "bool") {
-          return (
-            <label key={f.name || "value"} className="decision-check">
-              <input type="checkbox" checked={values[f.name] === "true"} onChange={(e) => setField(f.name, String(e.target.checked))} />
-              <span>
-                <span className="mono">
-                  {label}
-                  {f.required ? "" : "?"}
-                </span>
-                {doc}
-              </span>
-            </label>
-          );
-        }
+        const doc = scalar ? awaiting.description : f.description;
         return (
-          <label key={f.name || "value"} className="decision-field">
-            <span className="mono">
+          <div key={f.name || "value"} className="decision-field">
+            <span className="mono" title={f.type}>
               {label}
               {f.required ? "" : "?"}
             </span>
-            {f.kind === "enum" ? (
-              <select value={values[f.name]} onChange={(e) => setField(f.name, e.target.value)}>
-                {f.options?.map((o) => (
-                  <option key={o}>{o}</option>
-                ))}
-              </select>
-            ) : (
-              <input
-                className="mono"
-                type={f.kind === "number" ? "number" : "text"}
-                placeholder={f.kind === "json" ? "JSON" : f.required ? "required" : "optional"}
-                value={values[f.name]}
-                onChange={(e) => setField(f.name, e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && submit()}
-              />
-            )}
+            {/* Enter sends the form from a one-line control, not from a JSON box, where it is a new line. */}
+            <div className="decision-control" onKeyDown={(e) => e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement) && submit()}>
+              <FieldInput field={f} value={values[f.name] ?? ""} onChange={(v) => setField(f.name, v)} />
+            </div>
             {doc && <span />}
-            {doc}
-          </label>
+            {doc && <span className="decision-doc muted small">{doc}</span>}
+          </div>
         );
       })}
       {error && <p className="problem small">{error}</p>}

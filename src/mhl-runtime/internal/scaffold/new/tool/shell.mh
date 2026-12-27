@@ -28,7 +28,7 @@ tool Shell {
         cmd.exec(argv, cwd: cwd, timeout: 30s).exit_code == 0
 
     /// The files git reports as changed in a checkout, one path per entry.
-    changed_files(repo: string = "."): string[] ->
+    changed_files(repo: path = "."): string[] ->
         git.status(dir: repo).stdout
             .split("\n")
             .filter((line) -> !line.trim().is_empty())

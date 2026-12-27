@@ -10,6 +10,78 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **A number rounds: `n.floor()`, `n.ceil()`, `n.trunc()`, `n.round()`.** The whole number at
+  or below, at or above, toward zero (the fraction dropped: `(-2.7).trunc()` is `-2`) and
+  nearest (a half goes away from zero: `2.5.round()` is `3`, `(-2.5).round()` is `-3`). `n.round(2)` keeps that many decimal places instead, from 0 to 15. A number had no
+  methods of its own, so a division could not be made whole.
+
+- **Four types for strings that say what they hold: `path`, `url`, `datetime` and `date`.**
+  `input dir: path`, `fetch(site: url): string`, `type Booking = { day: date, starts_at:
+  datetime }`. All are strings: a `string` is accepted where one is declared and the reverse,
+  and every string method works. Three are checked where a wrong type would fail (`--input`, a
+  tool call, a typed result):
+  - `path` is a file or directory path and is never checked, since an output path does not
+    exist yet.
+  - `url` must be absolute, with a scheme and a host: a bare host or a relative reference fails.
+  - `datetime` must be RFC 3339 with its offset (`2026-01-31T09:30:00Z`), which is what
+    `time.now()`, `time.parse()` and `time.add()` return.
+  - `date` must be a calendar day, `2026-01-31`.
+
+  The editor's signatures of `time.*` now say `datetime` where they said `string`.
+- **`time.*` reads a calendar day.** `time.add("2026-01-31", 1d)`, `time.format`, `time.diff`,
+  `time.compare` and a `time.parse` with no layout take a `date` as that day's midnight, in UTC
+  (`time.parse(day, zone: "America/Sao_Paulo")`: that zone's midnight). They raised before. The
+  result is still a `datetime`.
+
+  What they add is for callers: an input schema says `"format"`: `"path"`, `"uri"`,
+  `"date-time"` or `"date"`, and `--dry-run` and `mhl graph` name the type, so a form can offer
+  a file picker or a calendar, or check the value. The skills now ask for them in place of
+  `string`, and the `mhl new` templates use `path`. A program that declared its own `type` alias
+  under one of the four names must rename it: they are now builtin.
+
+- **A skill to read first, `mhl-guidelines`.** It says which `mhl-*` skill covers each part of a
+  task and gathers their good-practice checklists in one short file: language traps, style,
+  workflows, agents, tools, testing and serving, plus what to confirm before a change is done.
+  `mhl init` writes it with the others, and the `AGENTS.md` it creates points at it first.
+
+- **`mhl extension list --format json`.** The list as JSON, for an editor or a script: each
+  installed or bundled extension with the kinds it serves, their properties and methods, and
+  every package of the official list with its kinds, a one-sentence summary and whether the
+  project has it. The text form is unchanged.
+- **A `tools/call` over stdio reports its steps.** A request that carries the standard
+  `_meta.progressToken` gets one `notifications/progress` as each step starts and one as it
+  ends, before the response: `message` says it for a person, `_meta["mhl.run"]` for a program
+  (`step_start`; `step_end` with `status`, `target`, `ms`; `stage` when the step is in one).
+  Without a token nothing changes. An HTTP `tools/call` answers with one JSON body and reports
+  no steps: `run/start` and `run/status` follow a run there.
+
+### Changed
+
+- **`int` is a whole number.** `int` and `integer` were other spellings of `number`, so `input
+  count: int` took `2.5`. An `int` is now a number checked to have no fraction: `2.5` fails where
+  a wrong type would (`--input`, a tool call, a typed result), and callers see `"type":
+  "integer"` in the input schema, so a form steps it by one. It is still a number everywhere
+  else: a `number` is accepted where an `int` is declared and the reverse, and arithmetic is
+  unchanged (`7 / 2` is `3.5`; `(7 / 2).floor()` is the `int` `3`). Messages, `--dry-run` and
+  `mhl graph` now say `int` where they said `number` for such a declaration. `float` still
+  spells `number`. **A program that declared `int` for a value with a fraction must declare
+  `number`.**
+
+- **The style skill makes the multi-file layout the default.** `mhl-style` used to let "a program
+  that fits in a screen or two" stay in one file, and agents put every workflow in one file. One
+  file is now the exception (under about 80 lines with at most one tool, or when asked): the
+  files are decided before the first line is written, and `mhl-guidelines` shows the layout.
+- **The skills say where an `extension` or a `memory` goes.** `mhl-style` and `mhl-guidelines`
+  gave every declaration a file but these: one that a single tool uses is declared in that
+  tool's file under `tools/`, one that several files use in `extensions.mh`, exported.
+
+### Fixed
+
+- **The `mhl-style` skill's frontmatter was not valid YAML** (a `: ` inside its description), so
+  a strict loader rejected the skill. `skills/check.sh` now fails on such a value.
+
 ## 3.14.0 — 2026-12-25
 
 ### Added

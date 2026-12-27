@@ -376,7 +376,10 @@ overrides it, empty turns it off). The project's lock wins over a bundled
 extension of the same id or kind.
 
 Subcommands:
-  list             Every locked and bundled extension and its status
+  list [--format json]
+                   Every locked and bundled extension and its status. As JSON:
+                   each with the kinds it serves, their properties and methods,
+                   plus the official packages and whether the project has them
   doctor           Validate each; non-zero exit if any is broken
   init <dir>       Scaffold an extension project (manifest + sidecar + README)
   test <dir>       Spawn the extension and smoke-test the protocol

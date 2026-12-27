@@ -1,0 +1,62 @@
+type Page = { number: int, size: int, ratio?: number }
+
+tool Pages {
+    // `int` is a number checked to have no fraction. A plain number is
+    // accepted where one is declared, when it is whole.
+    offset(page: int, size: int): int -> (page - 1) * size
+
+    // Arithmetic is unchanged: dividing two ints may leave a fraction, so
+    // it is made whole before it is returned as one.
+    full(total: int, size: int): int -> (total / size).floor()
+
+    count(total: int, size: int): int -> (total / size).ceil()
+
+    half(n: int): int -> n / 2
+
+    first(p: Page): int -> Pages.offset(p.number, p.size)
+}
+
+test int {
+    describe an_int_is_a_whole_number {
+        are_equal(Pages.offset(3, 20), 40)
+        are_equal(Pages.offset(3.0, 20), 40)
+        are_equal(Pages.full(41, 20), 2)
+        are_equal(Pages.count(41, 20), 3)
+        are_equal(Pages.count(40, 20), 2)
+
+        var result = ""
+        try {
+            var ignored = Pages.offset(2.5, 20)
+            result = "no error"
+        } catch (e) {
+            result = "${e}"
+        }
+        is_true(result.contains("parameter \"page\" must be int (a whole number), got 2.5"))
+    }
+
+    describe a_return_is_checked_too {
+        are_equal(Pages.half(8), 4)
+
+        var result = ""
+        try {
+            var ignored = Pages.half(7)
+            result = "no error"
+        } catch (e) {
+            result = "${e}"
+        }
+        is_true(result.contains("must be int (a whole number), got 3.5"))
+    }
+
+    describe it_works_as_a_field_of_a_type {
+        are_equal(Pages.first({ number: 2, size: 10, ratio: 0.5 }), 10)
+
+        var result = ""
+        try {
+            var ignored = Pages.first({ number: 2, size: 10.5 })
+            result = "no error"
+        } catch (e) {
+            result = "${e}"
+        }
+        is_true(result.contains("must be int (a whole number), got 10.5"))
+    }
+}

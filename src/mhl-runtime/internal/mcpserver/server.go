@@ -117,6 +117,12 @@ type session struct {
 	// TokenVerifier), refreshed on every request. "" when no verifier yields
 	// one — run ownership then falls back to the per-session hash.
 	principal string
+	// notify writes a server-to-client notification on this connection. Set
+	// only where the transport has a channel for one outside a response:
+	// stdio. nil over HTTP, whose replies are single JSON bodies — a
+	// tools/call's progress is then not reported (run/start + run/status is
+	// the HTTP way to follow a run).
+	notify func(*rpcMsg)
 }
 
 // setHandshake records a legacy `initialize` handshake: initialized and
@@ -166,7 +172,15 @@ func Serve(ctx context.Context, dir string, in io.Reader, out io.Writer, logw io
 	fmt.Fprintf(logw, "mhl serve mcp: %d tool(s) from %s\n", len(tools), dir)
 
 	s := &server{tools: tools, logw: logw}
-	sess := &session{}
+	// One writer at a time: a tool's progress notifications are written from
+	// the run's goroutines (a `parallel` group's branches included).
+	var wmu sync.Mutex
+	write := func(m *rpcMsg) {
+		wmu.Lock()
+		defer wmu.Unlock()
+		writeLine(out, m)
+	}
+	sess := &session{notify: write}
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 0, 64*1024), maxLine)
 	for sc.Scan() {
@@ -179,11 +193,11 @@ func Serve(ctx context.Context, dir string, in io.Reader, out io.Writer, logw io
 		}
 		var msg rpcMsg
 		if err := json.Unmarshal([]byte(line), &msg); err != nil {
-			writeLine(out, errMsg(nil, -32700, "parse error: "+err.Error()))
+			write(errMsg(nil, -32700, "parse error: "+err.Error()))
 			continue
 		}
 		if reply := s.dispatch(ctx, sess, msg); reply != nil {
-			writeLine(out, reply)
+			write(reply)
 		}
 	}
 	return sc.Err()
@@ -517,7 +531,7 @@ func (s *server) callTool(ctx context.Context, sess *session, id json.RawMessage
 	}
 	defer os.RemoveAll(base)
 
-	res, runErr := execsvc.Run(execsvc.Request{
+	req := execsvc.Request{
 		Context:   ctx,
 		Program:   w.Program,
 		File:      w.File,
@@ -530,7 +544,15 @@ func (s *server) callTool(ctx context.Context, sess *session, id json.RawMessage
 		// (stderr), never to the protocol stream. The deprecated Logging
 		// feature's own migration guidance for stdio is "log to stderr".
 		Out: s.logw,
-	})
+	}
+	// A caller that sent `_meta.progressToken` is told each step as it starts
+	// and ends (progress.go), where the transport can carry a notification.
+	if token := progressToken(params); token != nil && sess.notify != nil {
+		progress := newToolProgress(token, sess.notify, w.Pipeline)
+		req.OnStep = progress.stepStart
+		req.OnStepEnd = progress.stepEnd
+	}
+	res, runErr := execsvc.Run(req)
 	if runErr != nil {
 		// An error string can echo a resolved secret (a failed HTTP call
 		// quoting its Authorization header, a shell op's argv); mask it on

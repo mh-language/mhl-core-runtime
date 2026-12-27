@@ -63,46 +63,62 @@ pub async fn graph(
     serde_json::from_slice(&out.stdout).map_err(|e| format!("mhl graph: bad JSON: {e}"))
 }
 
-/// The static plan `mhl run --dry-run --format json` reports for the saved
-/// file at `path`, run from `cwd` with `inputs` — declared inputs with their
-/// types, missing/invalid ones, lint warnings. A non-zero exit (problems
-/// found) still carries the JSON document, so it is returned, not an error.
+/// An extension id as the runtime's official list writes them (`mhl.mcp`,
+/// `mhl.state.postgres`): what `extension_install` accepts, so nothing but an
+/// id reaches the command line.
+pub fn is_extension_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id.starts_with(|c: char| c.is_ascii_lowercase())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_'))
+}
+
+/// What the project at `cwd` can use and has: `mhl extension list --format
+/// json` of the vendored runtime — each installed extension with the kinds
+/// it serves, their properties and methods, and the runtime's official list.
 #[tauri::command]
-pub async fn inspect(
-    cwd: String,
-    path: String,
-    workflow: Option<String>,
-    inputs: Vec<(String, String)>,
-) -> Result<Value, String> {
-    let mut args = vec![
-        "run".to_string(),
-        path,
-        "--dry-run".into(),
-        "--format".into(),
-        "json".into(),
-    ];
-    if let Some(w) = workflow.filter(|w| !w.is_empty()) {
-        args.push("--workflow".into());
-        args.push(w);
+pub async fn extension_catalog(cwd: String) -> Result<Value, String> {
+    let mut cmd = sidecar::command(["extension", "list", "--format", "json"])?;
+    cmd.current_dir(&cwd).stdin(std::process::Stdio::null());
+    let out = cmd.output().await.map_err(|e| format!("mhl extension list: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "mhl extension list failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
     }
-    for (k, v) in inputs {
-        args.push("--input".into());
-        args.push(format!("{k}={v}"));
+    serde_json::from_slice(&out.stdout).map_err(|e| format!("mhl extension list: bad JSON: {e}"))
+}
+
+/// Installs package `id` into the project at `cwd` with the vendored runtime
+/// (`mhl extension install <id>`: the archive the runtime's official list
+/// pins, checked against its hash, unpacked under the project and recorded
+/// in its lock). Returns what the command printed; a failure is its message.
+#[tauri::command]
+pub async fn extension_install(cwd: String, id: String) -> Result<String, String> {
+    if !is_extension_id(&id) {
+        return Err(format!("\"{id}\" is not an extension id"));
     }
-    let mut cmd = sidecar::command(&args)?;
-    cmd.current_dir(&cwd);
-    let out = cmd
-        .output()
-        .await
-        .map_err(|e| format!("running mhl run --dry-run: {e}"))?;
-    serde_json::from_slice(&out.stdout).map_err(|_| {
-        format!(
-            "mhl run --dry-run: {}",
-            String::from_utf8_lossy(&out.stderr)
-                .trim()
-                .trim_start_matches("mhl: ")
-        )
-    })
+    let mut cmd = sidecar::command(["extension", "install", id.as_str()])?;
+    cmd.current_dir(&cwd).stdin(std::process::Stdio::null());
+    let run = tokio::time::timeout(std::time::Duration::from_secs(300), cmd.output());
+    let out = match run.await {
+        Err(_) => return Err(format!("installing {id}: timed out (5 min)")),
+        Ok(Err(e)) => return Err(format!("installing {id}: {e}")),
+        Ok(Ok(out)) => out,
+    };
+    let text = |b: &[u8]| String::from_utf8_lossy(b).trim().to_string();
+    if !out.status.success() {
+        let detail = text(&out.stderr);
+        return Err(if detail.is_empty() { format!("installing {id} failed ({})", out.status) } else { detail });
+    }
+    Ok([text(&out.stdout), text(&out.stderr)]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n"))
 }
 
 /// Evaluates `expr` — e.g. a tool method call, `Paths.root("a")` — against
@@ -297,5 +313,15 @@ mod tests {
         assert!(p.starts_with("import \"../dir \\\"q\\\"/a.mh\"\n"));
         assert!(p.contains("self.result = T.m(1)"));
         assert!(!p.contains("checkpoint"), "the block is deprecated and ignored");
+    }
+
+    #[test]
+    fn only_an_extension_id_is_installed() {
+        for id in ["mhl.mcp", "mhl.state.postgres", "mhl.rag.sqlite-vec", "acme_tools"] {
+            assert!(is_extension_id(id), "{id}");
+        }
+        for id in ["", "--force", "mhl.mcp --allow-unofficial", "https://x/y.tar.gz", "../x", "Mhl.mcp", "1abc"] {
+            assert!(!is_extension_id(id), "{id}");
+        }
     }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyEdits, Doc, insertState } from "./edits";
-import { agentRunWithPrompt, declarePrompt, promptCall, promptNameFor, promptParams, setPromptArg } from "./prompts";
+import { aboveComments, agentRunWithPrompt, declarePrompt, promptCall, promptNameFor, promptParams, setPromptArg } from "./prompts";
 import { graphOf, MHL } from "./testutil";
 
 describe("promptParams", () => {
@@ -62,5 +62,17 @@ describe.skipIf(!MHL)("dropping a prompt", () => {
   it("makes a new agent step running the prompt", () => {
     const out = applyEdits(SRC, insertState(doc(SRC), "W", "agent", { end: true }, undefined, "Ask", 'Review(code: "")').edits);
     expect(out).toContain('Ask.run(prompt: Review(code: ""))');
+  });
+});
+
+describe("aboveComments", () => {
+  it("moves an insertion point above the comment lines of the declaration under it", () => {
+    const src = 'agent A {\n}\n\n/// Does it.\n// note\nworkflow W {\n}\n';
+    const wf = src.indexOf("workflow");
+    expect(src.slice(aboveComments(src, wf))).toBe("/// Does it.\n// note\nworkflow W {\n}\n");
+    expect(aboveComments(src, src.indexOf("agent"))).toBe(0);
+    const bare = "agent A {\n}\n\nworkflow W {\n}\n";
+    expect(aboveComments(bare, bare.indexOf("workflow"))).toBe(bare.indexOf("workflow"));
+    expect(aboveComments("/// d\nworkflow W {}", 6)).toBe(0);
   });
 });

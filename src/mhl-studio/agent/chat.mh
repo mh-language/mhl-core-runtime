@@ -27,29 +27,70 @@ prompt Brief(repo: string, mhl: string, skills: string) {
     Rules:
     - Write and edit `.mh` files in that folder. Reply in the user's language.
     - Before writing any mhl, read the skills in ${skills}: every folder there
-      holds a SKILL.md. Start with mhl-language/SKILL.md, then the ones the
-      task needs (mhl-workflows, mhl-agents, mhl-tools, mhl-testing,
-      mhl-style, mhl-serving). They match the runtime exactly; prefer them to
-      what you remember of the language.
+      holds a SKILL.md. Start with mhl-guidelines/SKILL.md: it says which
+      skill covers each part of a task and lists the checks a finished change
+      has to pass. Then read mhl-language/SKILL.md and the ones the task
+      needs. They match the runtime exactly; prefer them to what you remember
+      of the language.
+    - Before you reply, walk the checklists of mhl-guidelines that apply to
+      what you changed, and fix what fails.
     - The mhl runtime is the binary ${mhl}. Always call it by that full path,
       never a bare `mhl`. Start new files from its templates
       (`new list`, `new <type> <template> -o <file>`).
     - After every change run `lint .` until it prints `No problems found.`,
       then `test .` until it exits 0. Never run a plain `run`: it launches
       real agents. `run <file> --dry-run` is safe.
+    - An `extension` declaration needs its package in this folder. When
+      `lint .` warns that no installed extension serves it, run the command
+      the warning names with the runtime's full path
+      (`extension install <id>`, for example `extension install mhl.mcp`),
+      then lint again. Install only an id such a warning names: never a URL,
+      never `--allow-unofficial`. If the install fails (no network), say so
+      in your answer: the user can install it with the button the app shows
+      over the diagram.
     - Prefer a `workflow` or `pipeline` with small named steps, so the
       diagram reads well. Give each one a `///` description and a `test`.
+    - Do not put everything in one file. Follow the project layout of
+      mhl-guidelines: the workflow and its tests in `main.mh` (or a file
+      named after it), each tool in its own file under `tools/` with its
+      tests, agents and prompts in `agents.mh`, shared types in `types.mh`,
+      joined by named imports. One file is only for a program under about 80
+      lines with at most one tool, or when the user asks for one. Keep the
+      layout a folder already has.
     - Finish with a short answer: what you wrote, in which files, and what
-      the user can do next. Do not paste whole files.
+      the user can do next. Do not paste whole files. To execute a workflow
+      the user opens the app's MCP screen, which serves this folder and
+      calls the workflow as a tool: point there, not at a Run button.
     """
 }
 
-/// Sent back to the same session when the folder does not lint.
+/// Sent with every later message of a session the CLI continues: the brief
+/// was told once, and a long conversation leaves it far behind.
+prompt Reminder(mhl: string, skills: string) {
+    """
+    Standing rules of mhl studio, told when this conversation started. They
+    still apply to this request:
+    - The skills in ${skills} are the reference for mhl. Read again the
+      SKILL.md the change needs when it is no longer in front of you,
+      mhl-guidelines/SKILL.md first, and walk its checklists before you
+      reply.
+    - Follow the project layout of mhl-guidelines: each tool in its own file
+      under `tools/` with its tests (and the `extension` only it uses),
+      agents and prompts in `agents.mh`, shared types in `types.mh`, file
+      names in kebab-case. Keep the layout the folder already has.
+    - Call the runtime as ${mhl}. Run `lint .` until it prints
+      `No problems found.`, then `test .`, before you reply. Never a plain
+      `run`.
+    """
+}
+
+/// Sent back to the same session when the folder fails the check.
 prompt Fix(mhl: string, problems: string) {
     """
-    `${mhl} lint .` still reports problems in this folder. Fix them, run lint
-    again until it prints `No problems found.`, then say in one or two
-    sentences what you changed.
+    This folder still has the problems below. Fix them, run `${mhl} lint .`
+    until it prints `No problems found.`, then say in one or two sentences
+    what you changed. When you move or rename a file, update every import of
+    it.
 
     ${problems}
     """
@@ -87,6 +128,11 @@ agent ClaudeCoder {
         "--allowed-tools", "Bash"
     ]
     stdin: "${prompt}"
+    // Without this a shell command that outlives its timeout (a `cat` left
+    // waiting for input) is moved to the background instead of killed, and
+    // `claude -p` then stays up until it ends: the answer is in, the turn
+    // never finishes. With it the command is killed at its timeout.
+    env: { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" }
     cwd: repo
     log: live
     timeout: 40m
@@ -381,8 +427,14 @@ tool Stream {
 }
 
 tool Folder {
+    /// What is wrong with the folder, empty when nothing is: what `mhl lint`
+    /// reports, then what the files this turn created (those not in
+    /// `known`) owe the project layout.
+    problems(mhl: string, repo: string, known: string[]): string ->
+        [self.lint(mhl, repo), Layout.problems(mhl, repo, known)].filter((text) -> !text.is_empty()).join("\n\n")
+
     /// What `mhl lint` reports for the folder; empty when it is clean.
-    problems(mhl: string, repo: string): string {
+    internal lint(mhl: string, repo: string): string {
         var result = cmd.exec([mhl, "lint", "."], cwd: repo, timeout: 2m)
 
         if (result.exit_code == 0) {
@@ -393,6 +445,98 @@ tool Folder {
 
         return if (text.is_empty()) "mhl lint failed with exit code ${result.exit_code}" else text
     }
+}
+
+// The project layout of the mhl-guidelines skill, as far as a file's name and
+// place show it. Only the files a turn created are held to it: what the user
+// already had keeps its layout.
+tool Layout {
+    /// The `.mh` files of the folder and of its direct subfolders, relative
+    /// to it. Hidden folders (`.mhl`, `.git`) are not read.
+    sources(repo: string): string[] {
+        var found = []
+
+        for (var entry in dir.list(repo)) {
+            var name = self.relative(repo, entry)
+
+            if (name.ends_with(".mh")) {
+                found = found.append(name)
+            }
+
+            if (!name.starts_with(".") && dir.exists(entry)) {
+                var inside = dir.list(entry).map((file) -> self.relative(repo, file)).filter((file) -> file.ends_with(".mh"))
+
+                found = [...found, ...inside]
+            }
+        }
+
+        return found
+    }
+
+    /// What the files not in `known` owe the layout, one line each; empty
+    /// when nothing.
+    problems(mhl: string, repo: string, known: string[]): string {
+        var created = self.sources(repo).filter((file) -> !known.contains(file))
+        var found = created.flat_map((file) -> self.of_file(file, self.tools_of(mhl, repo, file)))
+
+        return if (found.is_empty()) "" else "Project layout (mhl-guidelines, *Project layout*):\n${found.join("\n")}"
+    }
+
+    /// What one new file owes: a kebab-case name, and a place under `tools/`
+    /// when it is a root file with `tools`, the tools it must move.
+    of_file(file: string, tools: string[]): string[] {
+        var found = []
+
+        if (!self.is_kebab(self.base(file))) {
+            found = found.append("- ${file}: a file name is kebab-case, after its main declaration (`tool ReviewVerdict` -> `review-verdict.mh`). Rename it.")
+        }
+
+        if (!file.contains("/") && !tools.is_empty()) {
+            found = found.append("- ${file}: declares tool ${tools.join(", ")} outside `tools/`. Move each tool to its own kebab-case file under `tools/`, with its tests and the `extension` only it uses.")
+        }
+
+        return found
+    }
+
+    /// The tools a root file must move: all it declares when the folder has
+    /// `tools/` or the file holds no workflow, else none (one file holding a
+    /// workflow and its tool is the layout's exception). A file that does
+    /// not parse is lint's to report.
+    internal tools_of(mhl: string, repo: string, file: string): string[] {
+        if (file.contains("/")) {
+            return []
+        }
+
+        var result = cmd.exec([mhl, "graph", file], cwd: repo, timeout: 1m)
+
+        if (result.exit_code != 0) {
+            return []
+        }
+
+        var graph = {}
+
+        try {
+            graph = json.parse(result.stdout)
+        } catch (e) {
+            return []
+        }
+
+        var tools = (graph?.declarations ?? []).filter((d) -> d?.kind == "tool").map((d) -> "${d?.name}")
+        var workflows = graph?.workflows ?? []
+
+        return if (workflows.is_empty() || dir.exists("${repo}/tools")) tools else []
+    }
+
+    internal relative(repo: string, entry: string): string -> entry.replace("${fs.join(repo)}/", "")
+
+    /// The file's name without its folder and its `.mh`.
+    internal base(file: string): string {
+        var parts = file.split("/")
+
+        return parts[parts.size() - 1].replace(".mh", "")
+    }
+
+    internal is_kebab(name: string): bool -> name.matches("[a-z0-9]+(-[a-z0-9]+)*")
 }
 
 tool History {
@@ -493,6 +637,8 @@ workflow Chat {
     var session = ""
     var problems = ""
     var repairs = 0
+    /// The `.mh` files the folder held when the turn started.
+    var known = []
 
     output: {
         reply: reply
@@ -502,14 +648,16 @@ workflow Chat {
     }
 
     step Write timeout 45m {
-        var turn = Coder.call({agent: agent, model: model, effort: effort}, Request.first(agent, thread, Brief(repo: repo, mhl: mhl, skills: skills), History.text(history), message), thread, repo, skills, scratch, live)
+        self.known = Layout.sources(repo)
+
+        var turn = Coder.call({agent: agent, model: model, effort: effort}, Request.first(agent, thread, Brief(repo: repo, mhl: mhl, skills: skills), Reminder(mhl: mhl, skills: skills), History.text(history), message), thread, repo, skills, scratch, live)
 
         self.reply = turn.text
         self.session = turn.thread
     }
 
     step Check {
-        self.problems = Folder.problems(mhl, repo)
+        self.problems = Folder.problems(mhl, repo, known)
 
         if (self.problems.is_empty() || repairs >= 2) {
             complete()
@@ -534,9 +682,9 @@ tool Request {
     /// The text of a turn's first call. A CLI that continues its session
     /// was told the brief when the session started; the others get it every
     /// time, with the conversation so far.
-    first(agent: string, thread: string, brief: string, history: string, message: string): string {
+    first(agent: string, thread: string, brief: string, reminder: string, history: string, message: string): string {
         if (CoderSelector.resumes(agent) && !thread.is_empty()) {
-            return message
+            return "${reminder}\n\n# Request\n\n${message}"
         }
 
         var past = if (CoderSelector.resumes(agent) || history.is_empty()) "" else "\n\n# Conversation so far\n\n${history}"
@@ -659,17 +807,58 @@ test selection {
 
 test request {
     describe a_resumed_session_gets_only_the_message {
-        are_equal(Request.first("claude", "s-1", "BRIEF", "", "hi"), "hi")
-        are_equal(Request.first("codex", "", "BRIEF", "", "hi"), "BRIEF\n\n# Request\n\nhi")
+        are_equal(Request.first("claude", "s-1", "BRIEF", "RULES", "", "hi"), "RULES\n\n# Request\n\nhi")
+        are_equal(Request.first("codex", "", "BRIEF", "RULES", "", "hi"), "BRIEF\n\n# Request\n\nhi")
     }
 
     describe the_others_get_the_brief_and_the_conversation_every_time {
         var history = History.text("[{\"role\":\"user\",\"text\":\"a\"},{\"role\":\"assistant\",\"text\":\"b\"}]")
 
         are_equal(history, "**User:** a\n\n**Assistant:** b")
-        are_equal(Request.first("devin", "", "BRIEF", history, "hi"), "BRIEF\n\n# Conversation so far\n\n**User:** a\n\n**Assistant:** b\n\n# Request\n\nhi")
+        are_equal(Request.first("devin", "", "BRIEF", "RULES", history, "hi"), "BRIEF\n\n# Conversation so far\n\n**User:** a\n\n**Assistant:** b\n\n# Request\n\nhi")
         are_equal(History.text(""), "")
         are_equal(History.text("{broken"), "")
+    }
+}
+
+test layout {
+    describe a_new_tool_file_belongs_under_tools_in_kebab_case {
+        var found = Layout.of_file("repositoryDb.mh", ["RepositoryDb"])
+
+        are_equal(found.size(), 2)
+        is_true(found[0].contains("kebab-case"))
+        is_true(found[1].contains("declares tool RepositoryDb outside `tools/`"))
+    }
+
+    describe a_file_of_the_layout_owes_nothing {
+        are_equal(Layout.of_file("tools/repository-db.mh", []), [])
+        are_equal(Layout.of_file("main.mh", []), [])
+        are_equal(Layout.of_file("story/implementation.mh", []), [])
+    }
+
+    describe only_the_files_a_turn_created_are_checked {
+        var repo = "${env("CHAT_TEST_REPO", ".")}/layout"
+
+        dir.create("${repo}/tools")
+        dir.create("${repo}/.mhl")
+        fs.write("${repo}/oldFile.mh", "tool Old {\n    one(): number -> 1\n}\n")
+        fs.write("${repo}/.mhl/hidden.mh", "")
+
+        var known = Layout.sources(repo)
+
+        are_equal(known, ["oldFile.mh"])
+        are_equal(Layout.problems(env("CHAT_TEST_MHL", "mhl"), repo, known), "")
+
+        fs.write("${repo}/tools/report-store.mh", "export tool ReportStore {\n    one(): number -> 1\n}\n")
+        fs.write("${repo}/reportDb.mh", "export tool ReportDb {\n    one(): number -> 1\n}\n")
+
+        var problems = Layout.problems(env("CHAT_TEST_MHL", "mhl"), repo, known)
+
+        is_true(problems.starts_with("Project layout"))
+        is_true(problems.contains("- reportDb.mh: a file name is kebab-case"))
+        is_true(problems.contains("- reportDb.mh: declares tool ReportDb outside `tools/`"))
+        is_false(problems.contains("oldFile.mh"))
+        is_false(problems.contains("report-store.mh"))
     }
 }
 

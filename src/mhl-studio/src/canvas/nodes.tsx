@@ -1,8 +1,8 @@
-import { memo, useMemo } from "react";
+import { createContext, memo, useContext, useMemo } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import { Merge, Timer } from "lucide-react";
-import { importedDeclarations, openFile, revealSpan, startRun } from "../app/controller";
-import { stageInputPairs, useStore } from "../app/store";
+import { importedDeclarations, openFile, revealSpan } from "../app/controller";
+import { useStore, type NodeRunStatus } from "../app/store";
 import { CALL_ICON, CALL_ICON_FALLBACK, EXIT_BADGE, StateBadge, type BadgeKind } from "../lib/icons";
 import type { CallSite, Declaration } from "../lib/types";
 import { stripMhExt } from "../lib/mhfile";
@@ -96,8 +96,21 @@ function TimeoutBadge({ timeout }: { timeout: string }) {
   );
 }
 
+/**
+ * Each step's run state for a diagram drawn outside the Designer (the MCP
+ * bench's progress view), which follows a run of its own. Without it the
+ * nodes read the app's run.
+ */
+export const RunStatusContext = createContext<Record<string, NodeRunStatus> | null>(null);
+
+function useStatuses(): Record<string, NodeRunStatus> {
+  const own = useContext(RunStatusContext);
+  const app = useStore((s) => s.run.statuses);
+  return own ?? app;
+}
+
 function useStatus(id: string) {
-  return useStore((s) => s.run.statuses[id]);
+  return useStatuses()[id];
 }
 
 export const StepNode = memo(function StepNode({ id, data, selected }: NodeProps<Node<StepNodeData>>) {
@@ -157,7 +170,7 @@ export const StepNode = memo(function StepNode({ id, data, selected }: NodeProps
 });
 
 export const ParallelNode = memo(function ParallelNode({ id, data, selected }: NodeProps<Node<StepNodeData>>) {
-  const statuses = useStore((s) => s.run.statuses);
+  const statuses = useStatuses();
   const merge = data.node.merge;
   // The merge runs as one more step of the group, after every branch.
   const kids = [...(data.node.children ?? []), ...(merge ? [merge.stepName] : [])];
@@ -281,12 +294,7 @@ export const RouteNode = memo(function RouteNode({ data }: NodeProps<Node<RouteN
  * double-click shows it in the code. A `goto Name` edge lands on it.
  */
 export const StageNode = memo(function StageNode({ data }: NodeProps<Node<StageNodeData>>) {
-  const statuses = useStore((s) => s.run.statuses);
-  // A stopped run (paused or failed) of this file can redo the stage: `--resume --from`.
-  const canRedo = useStore((s) => {
-    const r = s.run;
-    return !r.running && !!r.session && r.path === s.activePath && !!r.result && (!!r.result.paused || !r.result.ok);
-  });
+  const statuses = useStatuses();
   // The inputs this stage declares: the run asks for them on entering it.
   const wfInputs = useStore((s) => s.graph?.workflows.find((w) => w.name === data.workflow)?.inputs);
   const needs = useMemo(() => (wfInputs ?? []).filter((i) => i.stage === data.stage.name), [wfInputs, data.stage.name]);
@@ -302,19 +310,6 @@ export const StageNode = memo(function StageNode({ data }: NodeProps<Node<StageN
           ? "succeeded"
           : undefined;
   const s = data.stage;
-  const redo = canRedo && (
-    <button
-      className="call-origin stage-redo"
-      title={`Redo stage ${s.name}: resume the stopped run at ${s.members[0]}, with its variables as of the stop (mhl run --resume --from ${s.name})`}
-      onClick={(e) => {
-        e.stopPropagation();
-        // The stage's own inputs, as set in the form: a redo may change them.
-        void startRun(stageInputPairs(s.name), { resume: true, from: s.name });
-      }}
-    >
-      ↻ redo
-    </button>
-  );
   if (data.collapsed) {
     // One card for the whole stage: its steps listed, a click opens them (WorkflowCanvas).
     const more = s.members.length - MAX_BOXES;
@@ -327,7 +322,6 @@ export const StageNode = memo(function StageNode({ data }: NodeProps<Node<StageN
         <Handle type="target" position={Position.Top} />
         <div className="stage-title">
           <span className="node-name">{s.name}</span>
-          {redo}
           <span className="stage-open" aria-hidden="true">
             ›
           </span>
@@ -366,7 +360,6 @@ export const StageNode = memo(function StageNode({ data }: NodeProps<Node<StageN
       <div className="stage-title">
         <span className="node-kind">Stage</span>
         <span className="node-name">{s.name}</span>
-        {redo}
         {needs.length > 0 && <StageNeeds needs={needs.map((i) => i.name)} waiting={waiting} />}
         {s.file && <FragmentChip file={s.file} />}
       </div>

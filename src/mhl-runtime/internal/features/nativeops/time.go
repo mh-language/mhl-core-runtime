@@ -9,9 +9,33 @@ import (
 // parseRFC3339 parses s as the UTC RFC3339 timestamp every Time* function
 // here reads and produces (TimeNow's own output, and anything TimeParse
 // already normalized) — the shared boundary Format/Add/Diff/Compare all
-// start from.
+// start from. A calendar day alone (`2026-01-31`, mhl's `date`) is read as
+// that day's first instant in UTC.
 func parseRFC3339(s string) (time.Time, error) {
-	return time.Parse(time.RFC3339, s)
+	return parseInstant(s, time.UTC)
+}
+
+// parseInstant is the reading of a value given with no layout: RFC3339, or
+// a calendar day (`2026-01-31`), which is midnight of that day in loc. The
+// error of a text that is neither is the RFC3339 one, as it always was.
+func parseInstant(s string, loc *time.Location) (time.Time, error) {
+	t, err := time.Parse(time.RFC3339, s)
+	if err == nil {
+		return t, nil
+	}
+	if d, derr := time.ParseInLocation(time.DateOnly, s, loc); derr == nil {
+		return d, nil
+	}
+	return time.Time{}, err
+}
+
+// parseWith parses text with layout in loc; with no layout it is
+// parseInstant, so a calendar day needs none.
+func parseWith(text, layout string, loc *time.Location) (time.Time, error) {
+	if layout == "" {
+		return parseInstant(text, loc)
+	}
+	return time.ParseInLocation(friendlyLayoutToGo(layout), text, loc)
 }
 
 // TimeNow returns the current instant as a UTC RFC3339 string — the same
@@ -27,9 +51,10 @@ func TimeNow() string {
 // whatever format an external source hands it and store/compare it in
 // mhl's single canonical shape from then on. layout accepts either a
 // friendly token pattern (e.g. "dd/MM/yyyy", see friendlyLayoutToGo) or a
-// raw Go reference-time layout; empty means time.RFC3339.
+// raw Go reference-time layout; empty means time.RFC3339, or a calendar day
+// (`2026-01-31`), read as its first instant in UTC.
 func TimeParse(text, layout string) (string, error) {
-	t, err := time.Parse(friendlyLayoutToGo(layout), text)
+	t, err := parseWith(text, layout, time.UTC)
 	if err != nil {
 		return "", fmt.Errorf("time.parse %q: %w", text, err)
 	}

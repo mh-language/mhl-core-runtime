@@ -17,16 +17,15 @@ prompts, and the pipelines that wire them together. It has seven tracked parts:
   `src-tauri/src/chat.rs`), whose `Write` step hands it to the coding CLI the user picked (codex | claude | devin |
   antigravity | copilot: one `agent` each, `CoderSelector`/`Coder.call`, modelled on the senpai
   project; `src-tauri/src/agents.rs` lists the installed ones and each CLI's models, `limits.rs` the account's usage limits,
-  `src/chat/agents.ts` what the picker offers) in the user's folder and whose `Check`/`Repair` steps require `mhl lint` to pass; the CLI is given
+  `src/chat/agents.ts` what the picker offers) in the user's folder and whose `Check`/`Repair` steps require `mhl lint` to pass and the `.mh` files the turn created to follow the skills' project layout (`Layout` in `chat.mh`: kebab-case name, tools under `tools/`; change it with the layout of `mhl-guidelines`); the CLI is given
   the sidecar's path and the skills that sidecar embeds (unpacked with `mhl init` into the app
   cache), and its events (`log: live`) feed the activity list (`src/chat/model.ts`). Checked by
   `npm run agent-check` (lint + tests with a stand-in CLI). A flag of either CLI changes in
   `chat.mh`, and a language change that breaks it is fixed there like a skill's example. Beside
   the chat is a preview of what it wrote, the same components as the Designer mode: a Step Functions-style workflow
-  designer (React Flow) synced both ways with a Monaco editor, running workflows live. It
+  designer (React Flow) synced both ways with a Monaco editor. The toolbar's Packages dialog (`src/packages/`) lists the official and installed packages from `mhl extension list --format json`, installs one, and writes an `extension` declaration from a form built on the package's properties (`renderDeclaration`; inserted by `sync/prompts.ts` `insertDeclaration`). A file whose `extension` has no package gets an Install bar (`src/app/MissingPackages.tsx`): it reads the id out of the lint warning's `mhl extension install <id>` (`src/lib/packages.ts`, so a change to `official.InstallHint`'s wording must keep that command) and runs it with the sidecar (`mhl.rs` `extension_install`). Neither runs a workflow: that is the MCP mode only (`src/mcp/`, `mhl serve mcp`), which draws the workflow with the run on it (`FlowProgressView.tsx`, fed by `progress.ts`: a stdio `tools/call`'s `notifications/progress` — `internal/mcpserver/progress.go`, sent when the request carries `_meta.progressToken`; change its `_meta["mhl.run"]` event and `stepEventOf` together — or an HTTP run's `run/status`). It
   vendors the runtime as a sidecar (`npm run sidecar` → `src-tauri/binaries/mhl-<triple>`) and
-  never parses `.mh` itself: the diagram is `mhl graph --stdin`, runs are `mhl run --format
-  jsonl [--workflow W]`, the editor talks to `mhl lsp`. The text is the source of truth —
+  never parses `.mh` itself: the diagram is `mhl graph --stdin`, the editor talks to `mhl lsp`. The text is the source of truth —
   diagram edits become span-based text edits (`src/sync/edits.ts`), so a change to `mhl
   graph`'s JSON (`internal/lang/flow`) must be mirrored in `src/lib/types.ts`. Checks: `npm
   run sidecar && npm run agent-check && npm run typecheck && npm test && npx vite build`, then `cargo clippy
@@ -91,9 +90,9 @@ All Go commands run from `src/mhl-runtime`:
 make build            # builds dist/mhl and sample/mhl
 make test             # go test ./... with the official packages (MHL_BUNDLED_EXTENSIONS=dist/official-extensions), then third_party/participle's tests
 make functional-test  # runs `mhl test` against sample/syntax and sample/features, then `mhl eval` on sample/features/evals, same packages
-make regress [BASE=vX.Y.Z]  # this tree's language against a release's (default: the latest v* tag), local only: tools/regress/regress.py builds mhl + tools/regress/probe from both (the release via git archive into dist/regress) and diffs, over every .mh git knows, the skills' and site's blocks and generated edge cases (every operator × value kind, every value method and pure json/time/html op of the base's `lsp/signatures.go`, each logging its value or error), the parsed program, parse errors of broken copies, lint, graph, digests and FindPipeline in process, then run/resume/dry-run/test/eval/serve mcp through the CLI in five passes side by side (the release twice, whose disagreeing lines are masked; this tree with the parse cache off, cold and primed); a difference counts only if two side-by-side reruns repeat it. Exit 1 on any difference not named by an INTENDED entry in regress.py (a deliberate change of output adds one there, beside its CHANGELOG line) or by a NEW_SYNTAX one (the parse error the base gives sources written in syntax added since; dropped once the base has it)
+make regress [BASE=vX.Y.Z]  # this tree's language against a release's (default: the latest v* tag), local only: tools/regress/regress.py builds mhl + tools/regress/probe from both (the release via git archive into dist/regress) and diffs, over every .mh git knows, the skills' and site's blocks and generated edge cases (every operator × value kind, every value method and pure json/time/html op of the base's `lsp/signatures.go`, each logging its value or error), the parsed program, parse errors of broken copies, lint, graph, digests and FindPipeline in process, then run/resume/dry-run/test/eval/serve mcp through the CLI in five passes side by side (the release twice, whose disagreeing lines are masked; this tree with the parse cache off, cold and primed); a difference counts only if two side-by-side reruns repeat it. Exit 1 on any difference not named by an INTENDED entry in regress.py (a deliberate change of output adds one there, beside its CHANGELOG line) or by a NEW_SYNTAX one (the error the base gives sources written in syntax or types added since — a source whose base probe carries it explains every key of that source; dropped once the base has it)
 make official-extensions  # downloads the official list's mhl.mcp/mhl.a2a (OFFICIAL_TEST_IDS) into dist/official-extensions (once; kept while the list is unchanged)
-make official-list TAG=packages-vX.Y.Z  # repoints the official list at that release, every package of it (tools/official-list)
+make official-list TAG=packages-vX.Y.Z  # repoints the official list at that release, every package of it (tools/official-list); a package it adds or drops also takes or loses its entry in internal/extension/official/about.json (kinds + one-sentence summary, written by hand: TestAboutCoversTheList), which `mhl extension list --format json` (cli/extension_catalog.go, shape pinned by catalogVersion and mirrored in src/mhl-studio/src/packages/model.ts) shows for a package not yet installed
 go vet ./...
 make release          # cross-compiles linux-amd64, darwin-arm64, windows-amd64
 make verify-release   # release + asserts each binary is non-empty
@@ -272,7 +271,15 @@ as one object by `Pipeline.BindInputs`; `Out` requires an explicit `output:` (li
 `Pipeline.OutputSchema()` feeds MCP `outputSchema` (enum variants filled in at any depth from
 `Pipeline.Enums`). The param is read-only: `interpreter.pipelineConstNames` and
 `lint.checkConstReassign` seed it as a const. Shape fields may be optional (`base?: T`,
-`types.Type.Optional`). New AST fields are tagged `digest:"omitzero"` so unused ones don't change
+`types.Type.Optional`). `path`, `url`, `datetime` and `date` are refined strings and `int` (spelled `integer` too; `float` is `number`) a refined number (`types.Type.Format`, `types.Path`/`URL`/`Datetime`/`Date`/`Int`):
+`Equal`/`CheckType` ignore the format, so they never separate two types statically; `Check`
+(and `Coerce`) validate through `checkFormat` — a `url` (scheme + host, value never echoed), a
+`datetime` (RFC 3339 with offset), a `date` (`YYYY-MM-DD`), an `int` (no fraction), never a `path`; `String` and
+`JSONSchema` (`"format"`: `"path"`/`"uri"`/`"date-time"`/`"date"`) carry it to `--dry-run`,
+`mhl graph` and `inputSchema`, where the studio's `src/mcp/schema.ts` (`SchemaField.format`; a field is a scalar, a `list`
+with its `item`, an `object` with its `fields`, else `json`) feeds `src/mcp/FieldInput.tsx`, one
+control per kind: a `path` gets file/folder pickers, a `datetime`/`date` a calendar. The form
+keeps one string per field (a list's or object's is the JSON of its draft); `coerce` types it. New AST fields are tagged `digest:"omitzero"` so unused ones don't change
 `DefinitionDigest` (pinned by `TestDefinitionDigestUnchangedByOmitzeroFields`). Its encoding is
 the checkpoint contract: `digest_oracle_test.go` keeps the reflective implementation it
 replaced (a per-type field plan, `digestFieldsOf`, plus a buffered writer) and demands the same

@@ -18,10 +18,10 @@ tool Workspace {
     const MAX_CHARS = 20000
 
     /// Lists the files and folders directly under a directory of the project, sorted.
-    list(path: string = "."): string[] -> dir.list(self.inside(path))
+    list(path: path = "."): path[] -> dir.list(self.inside(path))
 
     /// Returns the text of one file of the project, cut to the first 20000 characters.
-    read_file(path: string): string {
+    read_file(path: path): string {
         var text = fs.read(self.inside(path))
 
         if (text.size() > MAX_CHARS) {
@@ -32,7 +32,7 @@ tool Workspace {
     }
 
     // Not offered to the model: `internal` methods never are.
-    internal inside(path: string): string {
+    internal inside(path: path): path {
         if (path.starts_with("/") || path.contains("..")) {
             fail("inside: ${path} is outside the project")
         }
