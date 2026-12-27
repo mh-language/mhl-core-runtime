@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.15.0 — 2026-12-27
+
 ### Added
 
 - **A number rounds: `n.floor()`, `n.ceil()`, `n.trunc()`, `n.round()`.** The whole number at
