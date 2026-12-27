@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mhl studio — describe a workflow, see it drawn, call it as a tool</title>
+  <meta name="description" content="mhl studio is the desktop app for MHL: a chat that writes the workflow with the coding agent you already use, a diagram and a code editor kept in sync, and a test bench that serves the folder over MCP with a form for every input.">
+  <link rel="canonical" href="https://mh-language.github.io/mhl-core-runtime/studio.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MHL — Meta-Harness Language">
+  <meta property="og:title" content="mhl studio — describe a workflow, see it drawn, call it as a tool">
+  <meta property="og:description" content="The desktop app for MHL: a chat that writes the workflow, a diagram and a code editor kept in sync, and an MCP test bench with a form for every input.">
+  <meta property="og:url" content="https://mh-language.github.io/mhl-core-runtime/studio.html">
+  <meta property="og:image" content="https://mh-language.github.io/mhl-core-runtime/assets/mhl-studio.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://mh-language.github.io/mhl-core-runtime/assets/mhl-studio.png">
+  <link rel="icon" href="assets/mhl-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>try{var t=localStorage.getItem('mhl-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="studio.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html" aria-label="MHL home">
+      <img src="assets/mhl-logo.png" alt="" width="30" height="30">
+      <div><b>MHL</b><span>Meta-Harness Language</span></div>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="why-mhl.html">Why MHL</a>
+      <a href="tour.html">Tour</a>
+      <a href="concepts.html">Concepts</a>
+      <a href="examples.html">Examples</a>
+      <a href="ecosystem.html">Ecosystem</a>
+      <a href="reference.html">Reference</a>
+      <a href="playground-en.html">Playground</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
+      <a class="icon-btn gh" href="https://github.com/mh-language/mhl-core-runtime" aria-label="GitHub">↗</a>
+      <a class="btn btn-primary btn-sm" href="ecosystem.html#install">Install</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ============ HERO ============ -->
+<section class="studio-hero">
+  <div class="wrap">
+    <a class="studio-badge" href="#new"><i></i>mhl studio 0.13 · macOS, Windows and Linux →</a>
+    <h1>Describe a workflow. <em>See&nbsp;it&nbsp;drawn.</em> Call it as a tool.</h1>
+    <p class="lead">mhl studio is the desktop app for MHL. A chat writes the workflow with the coding agent you already use, a diagram and a code editor stay in sync while you refine it, and a test bench serves the folder over MCP, with a form for every input.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="download.html#studio">Download mhl studio →</a>
+      <a class="btn btn-ghost" href="Docs-Studio.dc.html">Read the guide</a>
+    </div>
+    <div class="hero-meta">
+      <span>The <code>mhl</code> runtime is inside: nothing else to install</span>
+      <span>No account</span>
+      <span>MIT licensed</span>
+    </div>
+    <figure class="shot studio-stage">
+      <img src="assets/studio/designer.webp" width="3200" height="2000" alt="mhl studio in the Designer mode: the project's files, the SupportTriage workflow drawn as a diagram, its .mh source, and the inspector listing its typed inputs.">
+      <figcaption>The <b>Designer</b>: files, the workflow as a diagram, its <code>.mh</code> source and the inspector, for one workflow.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ FLOW ============ -->
+<section class="section alt" id="flow">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">The flow</span>
+      <h2>From a sentence to a served tool.</h2>
+      <p class="lead">Three modes sit side by side in the toolbar, and a workflow goes through them in order. The text of the <code>.mh</code> files is the source of truth in all three: the diagram is drawn from it, and every edit on the diagram is an edit of the text.</p>
+    </div>
+    <ol class="studio-flow">
+      <li><a href="#chat"><h3>Chat</h3><p>Say what the workflow should do. An agent writes the <code>.mh</code> files in your folder and the flow appears beside the conversation.</p></a></li>
+      <li><a href="#designer"><h3>Designer</h3><p>Refine it on the diagram or in the code. Each change on one side shows on the other.</p></a></li>
+      <li><a href="#packages"><h3>Packages</h3><p>Add what it talks to: an MCP server, a remote agent, a model, a database. One click installs the package.</p></a></li>
+      <li><a href="#mcp"><h3>MCP</h3><p>Serve the folder and call the workflow as the tool it will be, with a form for its inputs and the run drawn on the diagram.</p></a></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ FEATURES ============ -->
+<section class="section" id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">What it does</span>
+      <h2>Everything in the app, and where it is.</h2>
+      <p class="lead">Every screen below is the app itself, on the support-desk example of the guide.</p>
+    </div>
+
+    <div class="studio-grid">
+
+      <article class="studio-card wide" id="chat">
+        <div>
+          <span class="kicker">Chat</span>
+          <h3>An agent that writes mhl, and checks it</h3>
+          <p>The agent is itself an mhl program, run by the runtime inside the app. Each message is one run: a coding CLI writes the files, then the folder must pass <code>mhl lint</code>. What lint reports goes back to the same CLI, twice at most.</p>
+          <ul>
+            <li>It works from the skills bundled in the runtime, and lays the project out in several files.</li>
+            <li>What it reads, writes and runs is listed live under the reply. A turn can be stopped.</li>
+            <li>The preview redraws the flow whenever a file changes, and shows the code too.</li>
+          </ul>
+        </div>
+        <figure class="studio-shot"><a href="assets/studio/chat.webp" target="_blank" rel="noreferrer" title="Open full size"><img src="assets/studio/chat.webp" width="3200" height="2000" loading="lazy" alt="The Chat mode: a request to triage support tickets, the agent's reply listing the four files it wrote, and the resulting workflow drawn beside the conversation."></a></figure>
+      </article>
+
+      <article class="studio-card">
+        <span class="kicker">Chat</span>
+        <h3>The agent you already use</h3>
+        <p>Codex, Claude, Devin, Antigravity or Copilot, through the CLI installed on your computer. The picker lists the models that CLI offers, an effort scale where it takes one, and how much of the account's quota is used.</p>
+      </article>
+      <article class="studio-card">
+        <span class="kicker">Chat</span>
+        <h3>Sessions per folder</h3>
+        <p>Each conversation is kept with the folder it works in. Claude and Codex continue their own CLI session; the others are told the last messages on each turn.</p>
+      </article>
+      <article class="studio-card">
+        <span class="kicker">Runtime</span>
+        <h3>The runtime is inside</h3>
+        <p>The app carries its own <code>mhl</code>. Lint, tests, the diagram, the editor's diagnostics and the MCP server all come from it, never from another one on your <code>PATH</code>.</p>
+      </article>
+
+      <article class="studio-card wide flip" id="designer">
+        <div>
+          <span class="kicker">Designer</span>
+          <h3>A diagram and its code, in sync both ways</h3>
+          <p>Drag a state onto the diagram, drop an agent or a tool method onto a step, connect two steps: each of these is written into the file as text. Type in the editor, and the diagram is redrawn from what you wrote.</p>
+          <ul>
+            <li>States: Pass, Choice, Parallel, Human approval, Succeed and Fail.</li>
+            <li>The inspector edits what is selected: a workflow's inputs and output, a step's calls, where the run goes next and its timeout.</li>
+            <li>The editor has diagnostics, completion, hover and go-to-definition from <code>mhl lsp</code>.</li>
+          </ul>
+          <a class="link more" href="Docs-Studio.dc.html#editing">How editing works →</a>
+        </div>
+        <figure class="studio-shot"><a href="assets/studio/choice.webp" target="_blank" rel="noreferrer" title="Open full size"><img src="assets/studio/choice.webp" width="3200" height="2000" loading="lazy" alt="The Designer with the Classify step selected: the diagram, the step's source highlighted in the editor, and the inspector listing the rules of its choice."></a></figure>
+      </article>
+
+      <article class="studio-card">
+        <span class="kicker">Designer</span>
+        <h3>Parallel work, drawn as a box</h3>
+        <p>A <code>parallel</code> group shows its branches, the variables they share and the <code>merge</code> that joins them. The inspector lists each one.</p>
+      </article>
+      <article class="studio-card">
+        <span class="kicker">Designer</span>
+        <h3>Tools you can call</h3>
+        <p>Build a <code>tool</code> method by method and run one from the inspector with the arguments you type, before any workflow uses it.</p>
+      </article>
+      <article class="studio-card" id="packages">
+        <span class="kicker">Packages</span>
+        <h3>One click to connect</h3>
+        <p>The Packages dialog lists the official packages and the ones the project has. An installed one is set up in a form built from the properties it declares, which writes the <code>extension</code> declaration for you.</p>
+      </article>
+
+      <article class="studio-card wide" id="mcp">
+        <div>
+          <span class="kicker">MCP</span>
+          <h3>Every input drawn as what it holds</h3>
+          <p>The MCP mode serves the open folder with <code>mhl serve mcp</code> and shows it as a client sees it. A tool's form comes from the workflow's declared inputs, and each field looks like its type.</p>
+          <ul>
+            <li>A <code>path</code> has a file and a folder picker; a <code>date</code> or a <code>datetime</code> has a calendar.</li>
+            <li>A list is one row per item; an object shows each of its fields, nested as deep as the type goes.</li>
+            <li>A number steps, a boolean is a pair of buttons, an enum is a menu, and a <code>url</code> is checked before the request leaves.</li>
+          </ul>
+        </div>
+        <figure class="studio-shot"><a href="assets/studio/mcp-form.webp" target="_blank" rel="noreferrer" title="Open full size"><img src="assets/studio/mcp-form.webp" width="3200" height="2000" loading="lazy" alt="The MCP mode's form for the SupportTriage tool: a list of attached file paths, a boolean as two buttons, an enum menu, a nested customer object, and a calendar open on a datetime input."></a></figure>
+      </article>
+
+      <article class="studio-card wide flip" id="approval">
+        <div>
+          <span class="kicker">MCP</span>
+          <h3>A paused run asks for a typed decision</h3>
+          <p>Over HTTP a workflow runs as an async run. When it reaches a gate it parks, and the app shows the form of the decision that gate declared, with the same controls as a tool's inputs. The answer is checked before the run goes on, and the diagram shows the steps taken so far.</p>
+          <a class="link more" href="Docs-Servers.dc.html">How runs, pauses and resumes are served →</a>
+        </div>
+        <figure class="studio-shot"><a href="assets/studio/mcp-run.webp" target="_blank" rel="noreferrer" title="Open full size"><img src="assets/studio/mcp-run.webp" width="3200" height="2000" loading="lazy" alt="A run of SupportTriage paused at the Approve step: the decision form with an action menu, a note and a send time, above the workflow diagram with the completed steps in green."></a></figure>
+      </article>
+
+      <article class="studio-card">
+        <span class="kicker">MCP</span>
+        <h3>The run, drawn on the workflow</h3>
+        <p>While a tool runs, each step is coloured as it starts and ends, and the path taken is highlighted. After the call, the <b>Flow</b> tab keeps it.</p>
+      </article>
+      <article class="studio-card">
+        <span class="kicker">MCP</span>
+        <h3>stdio or HTTP</h3>
+        <p>Start the server on either transport. HTTP adds the run controls a stock client reaches as tools: start, status, resume, cancel, list and logs.</p>
+      </article>
+      <article class="studio-card">
+        <span class="kicker">MCP</span>
+        <h3>Resources and raw traffic</h3>
+        <p>Read a workflow's manifest as a resource, send a request you wrote by hand, and see every JSON-RPC message in the console.</p>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============ NEW ============ -->
+<section class="section alt" id="new">
+  <div class="wrap studio-news">
+    <div>
+      <span class="eyebrow">New in 0.13</span>
+      <h2>A chat to start from, and forms that know their types.</h2>
+      <p class="lead">0.13 opens on a conversation, moves running a workflow to the MCP mode, and bundles the runtime of mhl 3.15, whose new types the forms draw.</p>
+      <p><a class="btn btn-ghost" href="https://github.com/mh-language/mhl-core-runtime/blob/main/src/mhl-studio/CHANGELOG.md">The full changelog ↗</a></p>
+    </div>
+    <ul>
+      <li><h3>Chat</h3><p>The app opens on a conversation with an agent that writes the workflow in your folder, with the flow drawn beside it.</p></li>
+      <li><h3>Inputs drawn by type</h3><p>Pickers for a <code>path</code>, a calendar for a <code>date</code>, rows for a list and fields for an object, in a tool's form and in a gate's decision.</p></li>
+      <li><h3>Packages</h3><p>Install an official package and write its <code>extension</code> declaration from a form. A file that needs a missing package offers to install it.</p></li>
+      <li><h3>The run on the diagram</h3><p>The MCP mode draws the workflow with each step coloured as it runs, in place of a spinner.</p></li>
+      <li><h3>Running moved to MCP</h3><p>The Run button and the run panel are gone: a workflow is executed from the MCP mode, as the tool it will be served as.</p></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ DOWNLOAD ============ -->
+<section class="section" id="download">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Download</span>
+      <h2>One installer per computer.</h2>
+      <p class="lead">Each installer carries its own <code>mhl</code> runtime. The download page picks the right one for your system.</p>
+    </div>
+    <div class="studio-os">
+      <a href="download.html#studio"><b>macOS</b><span>Apple Silicon and Intel</span><code>.dmg</code></a>
+      <a href="download.html#studio"><b>Windows</b><span>x64 and ARM</span><code>-setup.exe</code> <code>.msi</code></a>
+      <a href="download.html#studio"><b>Linux</b><span>x64 and ARM</span><code>.AppImage</code> <code>.deb</code> <code>.rpm</code></a>
+    </div>
+    <div class="note warn" style="margin-top:24px"><strong>Before you install</strong><p>The installers are not code-signed yet, and the app does not update itself. The <a class="link" href="Docs-Studio.dc.html#unsigned-installers">guide</a> shows how to open it the first time on macOS and Windows. The chat needs the CLI of at least one coding agent on your computer; the Designer and the MCP mode need nothing else.</p></div>
+  </div>
+</section>
+
+<!-- ============ CTA ============ -->
+<section class="section cta">
+  <div class="wrap">
+    <h2>Ready for the first workflow?</h2>
+    <p class="lead" style="margin:0 auto 26px">Open a folder, say what it should do, and call it as a tool a few minutes later.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="download.html#studio">Download mhl studio →</a>
+      <a class="btn btn-ghost" href="Docs-Studio.dc.html#tour">Tour the window</a>
+      <a class="btn btn-ghost" href="tour.html">Learn the language</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div><a class="brand" href="index.html"><img src="assets/mhl-logo.png" alt="" width="30" height="30"><div><b>MHL</b><span>Meta-Harness Language</span></div></a><p style="margin-top:14px">A typed language and runtime for AI agent workflows. MIT licensed.</p></div>
+      <div><h4>Learn</h4><ul><li><a href="tour.html">Language tour</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="examples.html">Examples</a></li><li><a href="playground-en.html">Playground</a></li></ul></div>
+      <div><h4>Reference</h4><ul><li><a href="reference.html">Language at a glance</a></li><li><a href="reference.html#stdlib">Standard library</a></li><li><a href="reference.html#cli">CLI</a></li><li><a href="Docs-Reference.dc.html">Full specification</a></li></ul></div>
+      <div><h4>Guides</h4><ul><li><a href="Docs-Servers.dc.html">Serving workflows</a></li><li><a href="Docs-Studio.dc.html">mhl studio</a></li><li><a href="Docs-Extensions.dc.html">Writing extensions</a></li><li><a href="why-mhl.html">Why MHL</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/mh-language/mhl-core-runtime">GitHub ↗</a></li><li><a href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">Changelog ↗</a></li><li><a href="benchmark-en.html">Benchmark</a></li><li><a href="download.html">Downloads</a></li></ul></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

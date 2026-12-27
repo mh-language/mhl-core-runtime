@@ -1,0 +1,36 @@
+// Deterministic helpers the support workflow calls.
+export tool Tickets {
+    normalize(text: string): string -> text.trim().to_lower()
+
+    /// How urgent a ticket reads, from 1 up. `boost` raises it by hand.
+    urgency(text: string, boost: int = 0): int {
+        var score = 1 + boost
+        if (text.contains("urgent")) {
+            score += 2
+        }
+        if (text.contains("refund") || text.contains("charged")) {
+            score += 1
+        }
+        return score
+    }
+
+    priority(score: int, threshold: int = 3): string {
+        if (score >= threshold) {
+            return "high"
+        }
+        return "low"
+    }
+}
+
+test tickets {
+    describe urgency_counts_the_signals {
+        are_equal(Tickets.urgency("hello"), 1)
+        are_equal(Tickets.urgency("urgent: charged twice"), 4)
+        are_equal(Tickets.urgency("hello", 2), 3)
+    }
+
+    describe priority_splits_at_the_threshold {
+        are_equal(Tickets.priority(3), "high")
+        are_equal(Tickets.priority(2), "low")
+    }
+}

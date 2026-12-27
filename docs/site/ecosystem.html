@@ -54,7 +54,7 @@
     <span class="eyebrow">Ecosystem</span>
     <h1>Everything around the language</h1>
     <p class="lead">One CLI runs, tests, measures and serves your workflows. A desktop studio draws them, an editor extension checks them as you type, a browser playground teaches them, and thirteen official packages connect them to models, protocols, databases, vector search and tracing.</p>
-    <div class="pills"><span class="pill accent">mhl 3.5</span><span class="pill">studio 0.11</span><span class="pill">VS Code extension 0.23</span><span class="pill">packages 1.4</span></div>
+    <div class="pills"><span class="pill accent">mhl 3.15</span><span class="pill">studio 0.13</span><span class="pill">VS Code extension 0.27</span><span class="pill">packages 1.6</span></div>
   </div>
 </section>
 
@@ -148,18 +148,18 @@ $ mhl test hello/main.mh</code></pre></figure>
 <!-- ================= STUDIO ================= -->
 <section id="studio">
   <h2>mhl studio</h2>
-  <p>A desktop IDE for designing and running workflows, in the spirit of a state-machine designer. The diagram and the <code>.mh</code> code stay in sync in both directions, and the code stays the single source of truth: the diagram is drawn from <code>mhl graph</code>, and a diagram edit becomes a text edit.</p>
+  <p>The desktop app for MHL. A chat writes the workflow with the coding agent you already use, a diagram and the <code>.mh</code> code stay in sync in both directions, and a test bench serves the folder over MCP. The code stays the single source of truth: the diagram is drawn from <code>mhl graph</code>, and a diagram edit becomes a text edit.</p>
   <figure class="shot"><img src="assets/mhl-studio.png" alt="mhl studio: file explorer, workflow diagram, code editor and inspector side by side" loading="lazy" width="3200" height="2000"><figcaption>Explorer, diagram, code and inspector for one workflow.</figcaption></figure>
   <div class="grid grid-2" style="margin-top:20px">
-    <div class="card"><h3>Design</h3><p class="muted small">Drag flow states onto the diagram (Pass, Choice, Parallel, Human approval, Succeed, Fail). Drop a tool method or an agent onto a step to add the call. New files start from templates that lint clean. The toolbox imports declarations from other files for you.</p></div>
-    <div class="card"><h3>Run</h3><p class="muted small">An inputs form built from the declared inputs. Each step's status is drawn live, with the path taken highlighted, plus events, logs and final variables. A paused run can be approved and resumed; a running one cancelled.</p></div>
+    <div class="card"><h3>Chat</h3><p class="muted small">Describe a workflow and an agent writes the <code>.mh</code> files in your folder, through the CLI of Codex, Claude, Devin, Antigravity or Copilot. Each turn must pass <code>mhl lint</code>, and the flow is drawn beside the conversation.</p></div>
+    <div class="card"><h3>Designer</h3><p class="muted small">Drag flow states onto the diagram (Pass, Choice, Parallel, Human approval, Succeed, Fail). Drop a tool method or an agent onto a step to add the call. The inspector edits inputs, calls, transitions and timeouts, and the Packages dialog installs an official package and writes its declaration.</p></div>
     <div class="card"><h3>Code</h3><p class="muted small">Monaco with MHL highlighting and <code>mhl lsp</code>: diagnostics, completion, hover, signature help, go-to-definition. Build and call <code>tool</code> methods from the inspector.</p></div>
-    <div class="card"><h3>MCP test bench</h3><p class="muted small">Serves the open folder with <code>mhl serve mcp</code> the way an MCP client sees it: tools, resources and async runs, a request form generated from each <code>inputSchema</code>, and a console of every JSON-RPC message.</p></div>
+    <div class="card"><h3>MCP test bench</h3><p class="muted small">Serves the open folder with <code>mhl serve mcp</code> the way an MCP client sees it: tools, resources and async runs. Each input of a tool is drawn as its type (a file picker for a <code>path</code>, a calendar for a <code>date</code>, rows for a list), the run is drawn on the workflow, and a paused run asks for its decision in a form.</p></div>
   </div>
-  <figure class="shot" style="margin-top:20px;max-width:560px"><img src="assets/studio/parallel.webp" alt="A parallel group with two branches and a merge, drawn as a box in the studio diagram" loading="lazy" width="1472" height="1432"><figcaption>A <code>parallel</code> group with its branches and <code>merge</code>.</figcaption></figure>
+  <figure class="shot" style="margin-top:20px"><img src="assets/studio/mcp-form.webp" alt="The MCP mode's form for a tool: a list of file paths, a boolean as two buttons, an enum menu, a nested object and a calendar open on a datetime input" loading="lazy" width="3200" height="2000"><figcaption>A tool's form in the MCP mode: each input is drawn as what it holds.</figcaption></figure>
   <p style="margin-top:18px">Installers: macOS (<code>.dmg</code>, Apple Silicon and Intel), Windows (<code>.msi</code> and <code>-setup.exe</code> on x64, <code>-setup.exe</code> on ARM), Linux (<code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code>, x64 and ARM). Each bundles its own <code>mhl</code> runtime.</p>
   <div class="note warn"><strong>Known limits</strong><p>Installers are not code-signed yet (macOS needs <code>xattr -dr com.apple.quarantine "/Applications/mhl studio.app"</code> once; Windows SmartScreen needs <b>More info → Run anyway</b>), and there is no auto-update. On Windows, cancel terminates the process tree, so a resume re-runs the interrupted step. Some transitions can only be removed in the code view.</p></div>
-  <p class="small"><a class="link" href="Docs-Studio.dc.html">Studio guide: tour, editing, runs and the MCP bench</a></p>
+  <p class="small"><a class="link" href="studio.html">What mhl studio does, screen by screen</a> · <a class="link" href="Docs-Studio.dc.html">Studio guide: tour, editing and the MCP bench</a></p>
 </section>
 
 <!-- ================= EDITOR ================= -->

@@ -1,0 +1,11 @@
+// The two drafters. Each runs a local command, so the example works offline.
+
+export agent Drafter {
+    command: "sh"
+    args: ["-c", "sleep 0.6; echo 'We are sorry about the double charge - a refund is on its way.'"]
+}
+
+export agent Reviewer {
+    command: "sh"
+    args: ["-c", "sleep 0.9; echo 'Refund issued. You will see it in 3-5 business days.'"]
+}

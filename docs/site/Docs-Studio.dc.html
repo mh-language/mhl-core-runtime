@@ -109,7 +109,7 @@
         <ol class="trace-frames">
           <li data-active="classify"><span>Classify selects a path based on urgency.</span></li>
           <li data-path="urgent" data-active="draft" data-done="classify" data-skip="auto"><span>Draft runs two branches in parallel and merges their replies before approval.</span></li>
-          <li data-path="urgent" data-active="approve" data-done="classify draft" data-skip="auto" data-hold><span>Approve pauses. In Studio, set approved to true and resume the run.</span></li>
+          <li data-path="urgent" data-active="approve" data-done="classify draft" data-skip="auto" data-hold><span>Approve pauses. In Studio, the run asks for a decision: approve it to resume.</span></li>
           <li data-path="urgent" data-active="send" data-done="classify draft approve" data-skip="auto"><span>Approve re-enters and lets Send run. Draft has already finished.</span></li>
           <li data-path="normal" data-active="auto" data-done="classify" data-skip="draft approve"><span>AutoReply supplies the default reply and goes straight to Send.</span></li>
           <li data-path="normal" data-active="send" data-done="classify auto" data-skip="draft approve"><span>Send finishes with the automatic reply.</span></li>
@@ -135,6 +135,7 @@
               <p>Get started</p>
               <a href="#install" data-toc>Install</a>
               <a href="#tour" data-toc>Tour the window</a>
+              <a href="#chat" data-toc>Start in the Chat</a>
               <a href="#model" data-toc>Diagram and code</a>
               <a href="#example" data-toc>SupportTriage example</a>
             </div>
@@ -151,6 +152,7 @@
               <p>Run and test</p>
               <a href="#running" data-toc>Run a workflow</a>
               <a href="#studio-resume" data-toc>Pause and resume</a>
+              <a href="#packages" data-toc>Packages</a>
               <a href="#mcp" data-toc>MCP test bench</a>
               <a href="#limits" data-toc>Known limits</a>
             </div>
@@ -201,19 +203,19 @@ npm run tauri build</code></pre>
 
           <section class="doc-section" id="tour" data-title="tour window split design code explorer files states bar palette inspector shortcuts viewport diagram">
             <h2>Tour the window</h2>
-            <p class="feature-lede">Open a folder and select a <code>.mh</code> file. In <strong>Split</strong>, the diagram and the code are visible together.</p>
+            <p class="feature-lede">Open a folder, choose <strong>Designer</strong> in the toolbar and select a <code>.mh</code> file. In <strong>Split</strong>, the diagram and the code are visible together.</p>
             <figure class="studio-figure studio-shot">
               <div class="studio-shot-frame">
                 <a href="assets/mhl-studio.png" target="_blank" rel="noreferrer" title="Open full size"><img src="assets/mhl-studio.png" width="3200" height="2000" loading="lazy" alt="Studio in Split view, with files, the SupportTriage diagram, its MHL code, and the workflow inspector." /></a>
-                <a class="studio-pin" href="#tour-explorer" style="--pin-x:9%;--pin-y:34%" aria-label="1: explorer">1</a>
-                <a class="studio-pin" href="#tour-states" style="--pin-x:30.5%;--pin-y:10%" aria-label="2: states bar">2</a>
-                <a class="studio-pin" href="#tour-diagram" style="--pin-x:44%;--pin-y:56%" aria-label="3: diagram">3</a>
-                <a class="studio-pin" href="#tour-imports" style="--pin-x:23%;--pin-y:13.4%" aria-label="4: imports card">4</a>
-                <a class="studio-pin" href="#tour-code" style="--pin-x:72.5%;--pin-y:31%" aria-label="5: code editor">5</a>
-                <a class="studio-pin" href="#tour-inspector" style="--pin-x:95%;--pin-y:45%" aria-label="6: inspector">6</a>
-                <a class="studio-pin" href="#tour-run" style="--pin-x:46%;--pin-y:96.4%" aria-label="7: run panel">7</a>
-                <a class="studio-pin" href="#tour-toolbar" style="--pin-x:78%;--pin-y:4.6%" aria-label="8: run and view toolbar">8</a>
-                <a class="studio-pin" href="#tour-mode" style="--pin-x:18.4%;--pin-y:4.6%" aria-label="9: Editor | MCP switch">9</a>
+                <a class="studio-pin" href="#tour-explorer" style="--pin-x:7.5%;--pin-y:30%" aria-label="1: explorer">1</a>
+                <a class="studio-pin" href="#tour-states" style="--pin-x:31%;--pin-y:10%" aria-label="2: states bar">2</a>
+                <a class="studio-pin" href="#tour-diagram" style="--pin-x:20%;--pin-y:55%" aria-label="3: diagram">3</a>
+                <a class="studio-pin" href="#tour-imports" style="--pin-x:27%;--pin-y:14.6%" aria-label="4: imports card">4</a>
+                <a class="studio-pin" href="#tour-code" style="--pin-x:72%;--pin-y:50%" aria-label="5: code editor">5</a>
+                <a class="studio-pin" href="#tour-inspector" style="--pin-x:90%;--pin-y:5.9%" aria-label="6: inspector">6</a>
+                <a class="studio-pin" href="#tour-run" style="--pin-x:88%;--pin-y:98.3%" aria-label="7: problems bar">7</a>
+                <a class="studio-pin" href="#tour-toolbar" style="--pin-x:43%;--pin-y:2.1%" aria-label="8: workflow and view toolbar">8</a>
+                <a class="studio-pin" href="#tour-mode" style="--pin-x:22.8%;--pin-y:2.1%" aria-label="9: Chat | Designer | MCP switch">9</a>
               </div>
               <figcaption><strong>Split view.</strong> Select a marker to jump to its control, or <a href="assets/mhl-studio.png" target="_blank" rel="noreferrer">open the full-size image</a>.</figcaption>
             </figure>
@@ -223,16 +225,33 @@ npm run tauri build</code></pre>
               <li id="tour-diagram"><strong>Diagram.</strong> Follow the workflow from Start to End, with one box per agent or tool call inside its step. <kbd>Shift+1</kbd> fits the diagram and <kbd>Shift+2</kbd> centers it.</li>
               <li id="tour-imports"><strong>Imports card.</strong> Click a name to highlight the steps that use it, or use ↗ to open its source. Drop a <code>.mh</code> file on the card to import it.</li>
               <li id="tour-code"><strong>Code.</strong> Edit the same <code>.mh</code> file. The diagram redraws as the code changes.</li>
-              <li id="tour-inspector"><strong>Inspector.</strong> Edit the selected workflow, step, Choice, parallel group or tool.</li>
-              <li id="tour-run"><strong>Run panel.</strong> Inspect the execution summary, events, logs, and variables.</li>
-              <li id="tour-toolbar"><strong>Run and view controls.</strong> The arrow beside <strong>Run</strong> opens the inputs. Choose <strong>Design</strong>, <strong>Split</strong>, or <strong>Code</strong>. Pick a workflow in a multi-workflow file or use <strong>+</strong> to add one.</li>
-              <li id="tour-mode"><strong>Editor | MCP.</strong> Open the test bench. Its green dot indicates that the server is running.</li>
+              <li id="tour-inspector"><strong>Inspector.</strong> Edit the selected workflow, step, Choice, parallel group or tool. For a workflow it lists each input with its type, its default and its <code>///</code> line.</li>
+              <li id="tour-run"><strong>Problems bar.</strong> <em>No problems</em>, or a count that opens the list. A problem of the open file puts the cursor on it.</li>
+              <li id="tour-toolbar"><strong>Workflow and view controls.</strong> Pick a workflow in a multi-workflow file or use <strong>+</strong> to add one. On the right, choose <strong>Design</strong>, <strong>Split</strong>, or <strong>Code</strong>, open <strong>Packages</strong>, and show or hide the side panels.</li>
+              <li id="tour-mode"><strong>Chat | Designer | MCP.</strong> The three modes. <strong>MCP</strong> opens the test bench, where a workflow is run; its green dot indicates that the server is running.</li>
             </ol>
             <details class="doc-note">
               <summary id="studio-shortcuts">Panel shortcuts and zoom</summary>
-              <p><kbd>⌘B</kbd> toggles files, <kbd>⌘J</kbd> the run panel and <kbd>⌥⌘B</kbd> the inspector. Use <kbd>⌘+</kbd>, <kbd>⌘−</kbd> and <kbd>⌘0</kbd> to zoom the whole window. Use Ctrl in place of Command outside macOS. Studio remembers the zoom level and open panels.</p>
+              <p><kbd>⌘B</kbd> toggles files and <kbd>⌥⌘B</kbd> the inspector. Use <kbd>⌘+</kbd>, <kbd>⌘−</kbd> and <kbd>⌘0</kbd> to zoom the whole window. Use Ctrl in place of Command outside macOS. Studio remembers the zoom level and open panels.</p>
             </details>
           </section>
+
+          <section class="doc-section" id="chat" data-title="chat agent conversation codex claude devin antigravity copilot session preview write describe skills lint">
+            <h2>Start in the Chat</h2>
+            <p class="feature-lede">Studio opens on <strong>Chat</strong>. Open a folder, describe the workflow you want, and an agent writes the <code>.mh</code> files in it. The flow is drawn beside the conversation and redrawn whenever a file changes.</p>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/chat.webp" target="_blank" rel="noreferrer"><img src="assets/studio/chat.webp" width="3200" height="2000" loading="lazy" alt="The Chat mode: a request to triage support tickets, the agent's reply listing the files it wrote, and the workflow drawn beside the conversation." /></a>
+              <figcaption>A finished turn: what the agent did is listed above its reply, and the preview shows the workflow it wrote.</figcaption>
+            </figure>
+            <ul>
+              <li>The composer picks the coding CLI: Codex, Claude, Devin, Antigravity or Copilot. Only the ones installed on your computer are offered. Its panel lists that CLI's models, an effort scale where the CLI takes one, and how much of the account's quota is used.</li>
+              <li>Each message is one run of an mhl program inside the app: the CLI writes the files, then the folder must pass <code>mhl lint</code>. What lint reports goes back to the same CLI, twice at most.</li>
+              <li>The agent works from the skills bundled in the runtime and lints and tests with the bundled <code>mhl</code>.</li>
+              <li>Sessions are kept per folder in the left column. A turn can be stopped while it runs.</li>
+            </ul>
+            <p>The preview has the diagram and the code. To edit either, switch to <strong>Designer</strong>.</p>
+          </section>
+
 
           <section class="doc-section" id="model" data-title="source of truth projection mhl graph spans edits undo sidecar runtime merged partial workflow stages">
             <h2>How the diagram and code stay in sync</h2>
@@ -416,14 +435,14 @@ npm run tauri build</code></pre>
             <h3 id="choice-inspector">Edit Choice rules</h3>
             <p>A step exposes its name, timeout, calls and transitions. A Choice also lets you edit the branch expression and each pattern and target. Use <strong>+ Rule</strong> to add a rule and ↗ to select a target.</p>
             <figure class="studio-figure">
-              <a class="studio-shot-frame" href="assets/studio/choice.webp" target="_blank" rel="noreferrer"><img src="assets/studio/choice.webp" width="1472" height="1160" loading="lazy" alt="The Classify inspector shows Tickets.priority(urgency) and three rules targeting Draft, AutoReply, and Fail." /></a>
+              <a class="studio-shot-frame" href="assets/studio/choice.webp" target="_blank" rel="noreferrer"><img src="assets/studio/choice.webp" width="3200" height="2000" loading="lazy" alt="The Classify step selected on the diagram: its source highlighted in the editor, and the inspector showing Tickets.priority(urgency) with three rules targeting Draft, AutoReply, and Fail." /></a>
               <figcaption>A <strong>Choice</strong>: the expression it branches on and one rule per arm, each with its target.</figcaption>
             </figure>
 
             <h3 id="parallel-inspector">Edit parallel branches, variables, and merge</h3>
             <p>Select the group for its timeout, branches, group variables, merge and transitions. Select an individual branch to edit its name, timeout and calls.</p>
             <figure class="studio-figure">
-              <a class="studio-shot-frame" href="assets/studio/parallel.webp" target="_blank" rel="noreferrer"><img src="assets/studio/parallel.webp" width="1472" height="1432" loading="lazy" alt="The Draft inspector shows a two-minute timeout, two branches, group variables and merge controls." /></a>
+              <a class="studio-shot-frame" href="assets/studio/parallel.webp" target="_blank" rel="noreferrer"><img src="assets/studio/parallel.webp" width="3200" height="2000" loading="lazy" alt="The Draft group selected on the diagram: its source highlighted in the editor, and the inspector listing two branches, group variables, the merge and a two-minute timeout." /></a>
               <figcaption>A <strong>parallel group</strong>: its timeout, branches, group vars, merge and transitions.</figcaption>
             </figure>
           </section>
@@ -474,47 +493,47 @@ test Greeting {
             </figure>
           </section>
 
-          <section class="doc-section" id="running" data-title="execute run live inputs validate diagnostics panel events logs vars variables">
+          <section class="doc-section" id="running" data-title="execute run live inputs flow steps path events logs vars variables status pause decision gate resume cancel">
             <h2>Run and follow a workflow</h2>
+            <p class="feature-lede">A workflow is run from the <strong>MCP</strong> mode, as the tool it will be served as. The Chat and the Designer do not run workflows.</p>
             <ol>
-              <li>Select the workflow and open the arrow beside <strong>Run</strong>.</li>
-              <li>Fill the typed inputs and click <strong>Validate</strong> to check them with a dry run.</li>
-              <li>Click <strong>Run</strong> to follow the actual steps and taken path on the diagram.</li>
+              <li>Open <strong>MCP</strong> and start the server over stdio or HTTP.</li>
+              <li>Pick the workflow under <strong>Tools</strong> and fill its form: each input is drawn as its type.</li>
+              <li>Click <strong>Send</strong>. The diagram of the workflow shows each step as it starts and ends, with the path taken highlighted.</li>
             </ol>
-            <figure class="studio-figure studio-figure-narrow">
-              <a class="studio-shot-frame" href="assets/studio/run-inputs.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-inputs.webp" width="884" height="416" loading="lazy" alt="The run inputs form shows a ticket field, an approved selector, and Validate and Run buttons." /></a>
-              <figcaption>The arrow next to <strong>Run</strong>: a form built from the declared inputs and their types. <strong>Validate</strong> checks them with a dry run.</figcaption>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/mcp-flow.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-flow.webp" width="3200" height="2000" loading="lazy" alt="After a call of SupportTriage, the Flow tab of the response draws the workflow with the steps that ran in green." /></a>
+              <figcaption>After a call, the <strong>Flow</strong> tab keeps the path the run took: here through <code>Draft</code>, <code>Approve</code> and <code>Send</code>.</figcaption>
             </figure>
-            <figure class="studio-figure studio-figure-portrait">
-              <a class="studio-shot-frame" href="assets/studio/run-live.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-live.webp" width="1100" height="1200" loading="lazy" alt="Normalize and Classify have succeeded while both Draft branches are running." /></a>
-              <figcaption>Live: finished steps and the path taken turn green; both branches of <code>Draft</code> are still <em>RUNNING</em>.</figcaption>
-            </figure>
+            <p>Over stdio the steps come from the server's progress notifications. A <code>tools/call</code> over HTTP reports no steps: use <code>run/start</code> there, whose <strong>Flow</strong> tab shows the same diagram.</p>
 
             <h3 id="studio-resume">Pause for approval and resume</h3>
-            <p>In <code>SupportTriage</code>, an urgent ticket stops at <code>Approve</code>. Click <strong>Set inputs and resume…</strong>, set <code>approved</code> to <code>true</code>, and resume. The gate runs again with the updated inputs.</p>
+            <p>In <code>SupportTriage</code>, an urgent ticket stops at <code>Approve</code>, which asks for a decision of type <code>Review</code>. A <code>tools/call</code> cannot answer a pause, so Studio starts such a workflow with <code>run/start</code> over HTTP. The paused run shows the gate's reason and a form for the decision. Fill it and click <strong>run/resume with decision</strong>.</p>
             <figure class="studio-figure">
-              <a class="studio-shot-frame" href="assets/studio/run-paused.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-paused.webp" width="3200" height="2000" loading="lazy" alt="The urgent run is paused at Approve. Its reason and Set inputs and resume button appear in the run panel." /></a>
-              <figcaption>Human in the loop: the run reached <code>pause("urgent reply needs a human: …")</code> in <code>Approve</code> and waits for a decision.</figcaption>
+              <a class="studio-shot-frame" href="assets/studio/mcp-run.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-run.webp" width="3200" height="2000" loading="lazy" alt="A run of SupportTriage paused at Approve: the decision form with an action menu, a note and a send time, above the diagram with the completed steps in green." /></a>
+              <figcaption>Human in the loop: the run reached <code>pause("urgent reply needs a human: …", decision: Review)</code> in <code>Approve</code> and waits for a decision.</figcaption>
             </figure>
             <details class="doc-note">
               <summary id="studio-typed-gates">Typed decisions, cancellation, and checkpoints</summary>
-              <p>For <code>pause(reason, decision: T)</code>, Studio labels the step <em>Gate · T</em> and builds a decision form from its schema. Submit it with <strong>Resume with decision</strong>. <strong>Cancel</strong> stops an active run. When a resumable checkpoint is available, <strong>Resume</strong> continues from it.</p>
+              <p>For <code>pause(reason, decision: T)</code>, the Designer labels the step <em>Gate · T</em>, and the paused run builds its form from T's schema with the same controls as a tool's inputs: a menu for an enum, a calendar for a <code>date</code> or a <code>datetime</code>, pickers for a <code>path</code>, rows for a list. The decision is checked before the run goes on, and it answers that gate only. <strong>run/cancel</strong> stops an active run. A run that stopped with a checkpoint can be resumed from it.</p>
             </details>
 
-            <h3 id="studio-run-panel">Read events, logs, and variables</h3>
-            <p><strong>Execution</strong> shows the session and steps taken. <strong>Events</strong> shows step entries and exits. <strong>Logs</strong> shows runtime output and <strong>Variables</strong> shows the result. <strong>Clear</strong> resets the execution view.</p>
-            <figure class="studio-figure">
-              <a class="studio-shot-frame" href="assets/studio/run-completed.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-completed.webp" width="2080" height="1536" loading="lazy" alt="The resumed run succeeded after Send. The Variables tab shows the reply and urgency 4." /></a>
-              <figcaption>Resumed with <code>approved = true</code>: the run succeeds and <em>Variables</em> shows its <code>output:</code>.</figcaption>
-            </figure>
+            <h3 id="studio-run-panel">Read the flow, variables, and logs</h3>
+            <p>A run under <strong>Runs</strong> has four tabs. <strong>Flow</strong> draws the workflow with the steps reached. <strong>Vars</strong> shows the variables so far, and the result when the run ends. <strong>Logs</strong> shows the runtime's output, and <strong>Status</strong> the run's state as the server reports it.</p>
             <details class="doc-note">
-              <summary id="studio-events-example">View the sample event stream</summary>
-              <p>The panel reads events from <code>mhl run --format jsonl</code>. Agent executables and credentials come from the login shell environment.</p>
-              <figure class="studio-figure">
-                <a class="studio-shot-frame" href="assets/studio/run-events.webp" target="_blank" rel="noreferrer"><img src="assets/studio/run-events.webp" width="2080" height="496" loading="lazy" alt="The Events tab records when Normalize and Classify ran and both parallel branches started." /></a>
-                <figcaption>The <em>Events</em> tab: the runtime's own event stream, step by step.</figcaption>
-              </figure>
+              <summary id="studio-events-example">Where the steps come from</summary>
+              <p>The bench reads a run's progress from the server it started: <code>notifications/progress</code> for a call over stdio, <code>run/status</code> for an async run over HTTP. Agent executables and credentials come from the login shell environment.</p>
             </details>
+          </section>
+
+          <section class="doc-section" id="packages" data-title="packages extension install official mcp a2a model state data declaration form missing">
+            <h2>Add a package</h2>
+            <p class="feature-lede">The <strong>Packages</strong> button in the toolbar lists the official packages and the ones the project has: MCP servers, remote agents, models, data and state.</p>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/packages.webp" target="_blank" rel="noreferrer"><img src="assets/studio/packages.webp" width="3200" height="2000" loading="lazy" alt="The Packages dialog lists the official packages; mhl.a2a is selected, with an Install button and what installing does." /></a>
+              <figcaption>The Packages dialog: what is available, what installing one does, and an <strong>Install</strong> button.</figcaption>
+            </figure>
+            <p>An official package is installed with one click, into the project and with the bundled runtime. An installed one is set up in a form built from the properties it declares, which writes the <code>extension</code> declaration into the file you choose. A file that declares an <code>extension</code> whose package the project lacks shows a bar over the diagram with an <strong>Install</strong> button.</p>
           </section>
 
           <section class="doc-section" id="mcp" data-title="mcp test bench stdio http streamable token curl tools call run start resume cancel resources manifest traffic server log saved files">
@@ -522,14 +541,19 @@ test Greeting {
             <p class="feature-lede">Open <strong>MCP</strong> in the top toolbar and serve the workspace over stdio or HTTP. Studio starts the bundled <code>mhl serve mcp</code>. For the protocol and CLI options, see the <a href="Docs-Servers.dc.html">server guide</a>.</p>
 
             <h3 id="bench-call">Call a tool</h3>
-            <p>Pick <code>SupportTriage</code> under <strong>Tools</strong>. Set <code>approved</code> to <code>true</code> for a complete synchronous call and click <strong>Send</strong>. Enter inputs in the form or as JSON.</p>
+            <p>Pick <code>SupportTriage</code> under <strong>Tools</strong>. Each input of the form is drawn as its type: file and folder pickers for a <code>path</code>, a calendar for a <code>date</code> or a <code>datetime</code>, a pair of buttons for a <code>bool</code>, a menu for an enum, one row per item of a list, and the fields of an object. A blank input is left out, so its default applies.</p>
+            <figure class="studio-figure">
+              <a class="studio-shot-frame" href="assets/studio/mcp-form.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-form.webp" width="3200" height="2000" loading="lazy" alt="The form of SupportTriage: a list of attached file paths, auto_send as two buttons, an enum menu, a nested customer object, and a calendar open on the due input." /></a>
+              <figcaption>The form built from the tool's <code>inputSchema</code>, with the calendar of a <code>datetime</code> input open.</figcaption>
+            </figure>
+            <p>Set <code>auto_send</code> to <code>true</code> for a complete synchronous call and click <strong>Send</strong>. The <strong>JSON</strong> tab takes the same arguments as text.</p>
             <pre><code class="language-json">{
-  "ticket": "URGENT: I was charged twice, please refund",
-  "approved": true
+  "ticket": "URGENT: I was charged twice for order 1042",
+  "auto_send": true
 }</code></pre>
             <figure class="studio-figure">
-              <a class="studio-shot-frame" href="assets/studio/mcp-call.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-call.webp" width="3200" height="2000" loading="lazy" alt="The MCP bench calls SupportTriage with a ticket and approved set to true. The result shows reply and urgency." /></a>
-              <figcaption>A <code>tools/call</code> of the <code>SupportTriage</code> workflow over Streamable HTTP, with its arguments generated from the tool's <code>inputSchema</code>.</figcaption>
+              <a class="studio-shot-frame" href="assets/studio/mcp-call.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-call.webp" width="3200" height="2000" loading="lazy" alt="The MCP bench calls SupportTriage with auto_send set to true. The result shows reply, sent and urgency." /></a>
+              <figcaption>A <code>tools/call</code> of the <code>SupportTriage</code> workflow over stdio, with its result.</figcaption>
             </figure>
             <details class="doc-note">
               <summary id="bench-transport">Transport and saved files</summary>
@@ -537,17 +561,17 @@ test Greeting {
             </details>
 
             <h3 id="bench-run">Follow an async run over HTTP</h3>
-            <p>Choose HTTP and use <code>run/start</code> to start the workflow without waiting for completion. Under <strong>Runs</strong>, inspect the steps reached, variables and logs. Use <code>run/resume</code> after a pause or <code>run/cancel</code> while work is in progress.</p>
+            <p>Choose HTTP and use <code>run/start</code> to start the workflow without waiting for completion. Under <strong>Runs</strong>, inspect the steps reached, variables and logs. Answer a pause with <code>run/resume</code>, or use <code>run/cancel</code> while work is in progress. A workflow that may pause is offered <code>run/start</code> only.</p>
             <figure class="studio-figure">
-              <a class="studio-shot-frame" href="assets/studio/mcp-run.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-run.webp" width="2176" height="1216" loading="lazy" alt="The MCP Runs view shows a paused SupportTriage run, its progress and the resume inputs." /></a>
-              <figcaption>An async run from <code>run/start</code>: paused at the gate, with <code>run/resume</code> and <code>run/cancel</code> one click away.</figcaption>
+              <a class="studio-shot-frame" href="assets/studio/mcp-run.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-run.webp" width="3200" height="2000" loading="lazy" alt="The MCP Runs view shows a paused SupportTriage run, its progress, the decision form and the flow." /></a>
+              <figcaption>An async run from <code>run/start</code>: paused at the gate, with its decision form and <code>run/cancel</code> one click away.</figcaption>
             </figure>
 
             <h3 id="bench-traffic">Inspect resources and JSON-RPC traffic</h3>
             <p>Under <strong>Resources</strong>, read <code>mhl://workflow/SupportTriage</code> for the manifest. <strong>Raw request</strong> accepts a custom method and params. The console shows JSON-RPC traffic and server logs, with status polls hidden by default.</p>
             <figure class="studio-figure">
-              <a class="studio-shot-frame" href="assets/studio/mcp-resource.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-resource.webp" width="2720" height="1904" loading="lazy" alt="The MCP bench displays the SupportTriage workflow manifest and a log of JSON-RPC requests." /></a>
-              <figcaption>The workflow's manifest resource, and the <em>Traffic</em> console with every JSON-RPC message.</figcaption>
+              <a class="studio-shot-frame" href="assets/studio/mcp-resource.webp" target="_blank" rel="noreferrer"><img src="assets/studio/mcp-resource.webp" width="3200" height="2000" loading="lazy" alt="The MCP bench displays the SupportTriage workflow manifest, read as a resource." /></a>
+              <figcaption>The workflow's manifest resource. The <em>Traffic</em> console at the bottom lists every JSON-RPC message.</figcaption>
             </figure>
             <details class="doc-note">
               <summary id="bench-response">Response views</summary>
@@ -558,39 +582,56 @@ test Greeting {
           <section class="doc-section" id="example" data-title="example support desk support_triage reproduce screenshots agents tools checkpoint approval urgent route">
             <h2>Try the SupportTriage example</h2>
             <p class="feature-lede">Create a <code>support-desk/</code> folder and save each file at the path on its tab. Open the folder in Studio, then open <code>support_triage.mh</code> in Split view.</p>
-            <p>The two demo agents use local <code>sh</code> commands to draft replies offline. Run with the defaults to pause at <code>Approve</code>, or enter <code>hello</code> as the ticket to take the <code>AutoReply</code> path.</p>
+            <p>The two demo agents use local <code>sh</code> commands to draft replies offline. Run with the defaults to pause at <code>Approve</code>, set <code>auto_send</code> to send without asking, or enter <code>hello</code> as the ticket to take the <code>AutoReply</code> path. The inputs use most of the types a form draws: a <code>path[]</code>, a <code>url</code>, a <code>datetime</code>, an <code>int</code>, a <code>bool</code>, an enum and an object.</p>
             <div class="code-examples" data-label="Support desk project files">
               <div>
                 <span>support_triage.mh</span>
                 <pre><code class="language-mhl" data-example="support_triage.mh">import { Drafter, Reviewer } from "./agents/assistants.mh"
 import { Tickets } from "./tools/tickets.mh"
+import { Action, Channel, Customer, Outcome, Plan, Review } from "./types.mh"
 
 /// Triages a support ticket, drafts replies with two agents and asks a human before sending urgent ones.
 workflow SupportTriage {
+    /// The customer's message.
     input ticket: string = "URGENT: my invoice was charged twice, please refund"
-    input approved: bool = false
+    /// Where the ticket came in.
+    input channel: Channel = Channel.Email
+    /// Who wrote it.
+    input customer: Customer = { name: "Ada Lovelace", plan: Plan.Team }
+    /// Files the customer attached.
+    input attachments: path[] = []
+    /// The order the ticket is about.
+    input order: url = "https://shop.example.com/orders/1042"
+    /// Answer by this time.
+    input due: datetime = "2026-01-31T18:00:00Z"
+    /// Raises the urgency by hand.
+    input boost: int = 0
+    /// Send without asking a human.
+    input auto_send: bool = false
 
     var text = ""
     var urgency = 0
     var drafts = []
     var reply = ""
+    var sent = false
 
     output: {
         reply: reply,
-        urgency: urgency
+        urgency: urgency,
+        sent: sent
     }
 
     step Normalize {
-        text = Tickets.normalize(ticket)
-        urgency = Tickets.urgency(text)
-        log("urgency ${urgency} for: ${text}")
+        self.text = Tickets.normalize(ticket)
+        self.urgency = Tickets.urgency(text, boost)
+        log("urgency ${urgency} for ${customer.name} on ${channel}: ${text}")
     }
 
     step Classify {
         goto match Tickets.priority(urgency) {
-            "high" -> Draft
-            "low" -> AutoReply
-            _ -> fail("unknown priority")
+            "high" -&gt; Draft
+            "low" -&gt; AutoReply
+            _ -&gt; fail("unknown priority")
         }
     }
 
@@ -611,25 +652,86 @@ workflow SupportTriage {
     }
 
     step AutoReply {
-        reply = "Thanks! We received your ticket and will get back to you soon."
+        self.reply = "Thanks! We received your ticket and will get back to you soon."
         goto Send
     }
 
     step Approve {
-        if (!approved) {
-            pause("urgent reply needs a human: ${reply}")
+        if (!auto_send) {
+            /// Read the draft, then send it, correct it or drop it.
+            var review = pause("urgent reply needs a human: ${reply}", decision: Review)
+            if (review.action == Action.Reject) {
+                complete()
+            }
+            if (review.action == Action.Revise) {
+                self.reply = review?.note ?? reply
+            }
         }
     }
 
     step Send {
-        log("sending: ${reply}")
+        log("sending by ${due}: ${reply}")
+        self.sent = true
         complete()
+    }
+}
+
+test support_triage {
+    describe an_urgent_ticket_waits_for_a_human {
+        var run = SupportTriage.run(decisions: [{ action: "Approve" }])
+
+        are_equal(run.state, "completed")
+        are_equal(run.vars.urgency, 4)
+        is_true(run.vars.sent)
+    }
+
+    describe a_calm_ticket_is_answered_at_once {
+        var run = SupportTriage.run(inputs: { ticket: "hello" })
+
+        are_equal(run.executed, ["Normalize", "Classify", "AutoReply", "Send"])
     }
 }</code></pre>
               </div>
               <div>
+                <span>types.mh</span>
+                <pre><code class="language-mhl" data-example="types.mh">// The shapes the support workflow takes and returns.
+
+/// Where a ticket came in.
+export enum Channel { Email, Chat, Phone }
+
+/// The customer's plan.
+export enum Plan { Free, Team, Enterprise }
+
+/// What the human decides about an urgent reply.
+export enum Action { Approve, Revise, Reject }
+
+/// Who wrote the ticket.
+export type Customer = {
+    /// The customer's name.
+    name: string,
+    /// The plan they are on.
+    plan: Plan,
+    /// The day they signed up.
+    since?: date
+}
+
+/// The human's decision on an urgent reply.
+export type Review = {
+    /// Send it, send a corrected one, or drop it.
+    action: Action,
+    /// The corrected reply, for Revise.
+    note?: string,
+    /// Hold the reply until this time.
+    send_at?: datetime
+}
+
+export type Outcome = { reply: string, urgency: int, sent: bool }</code></pre>
+              </div>
+              <div>
                 <span>agents/assistants.mh</span>
-                <pre><code class="language-mhl" data-example="agents/assistants.mh">export agent Drafter {
+                <pre><code class="language-mhl" data-example="agents/assistants.mh">// The two drafters. Each runs a local command, so the example works offline.
+
+export agent Drafter {
     command: "sh"
     args: ["-c", "sleep 0.6; echo 'We are sorry about the double charge - a refund is on its way.'"]
 }
@@ -643,10 +745,11 @@ export agent Reviewer {
                 <span>tools/tickets.mh</span>
                 <pre><code class="language-mhl" data-example="tools/tickets.mh">// Deterministic helpers the support workflow calls.
 export tool Tickets {
-    normalize(text: string): string -> text.trim().to_lower()
+    normalize(text: string): string -&gt; text.trim().to_lower()
 
-    urgency(text: string): number {
-        var score = 1
+    /// How urgent a ticket reads, from 1 up. `boost` raises it by hand.
+    urgency(text: string, boost: int = 0): int {
+        var score = 1 + boost
         if (text.contains("urgent")) {
             score += 2
         }
@@ -656,19 +759,33 @@ export tool Tickets {
         return score
     }
 
-    priority(score: number, threshold: number = 3): string {
-        if (score >= threshold) {
+    priority(score: int, threshold: int = 3): string {
+        if (score &gt;= threshold) {
             return "high"
         }
         return "low"
+    }
+}
+
+test tickets {
+    describe urgency_counts_the_signals {
+        are_equal(Tickets.urgency("hello"), 1)
+        are_equal(Tickets.urgency("urgent: charged twice"), 4)
+        are_equal(Tickets.urgency("hello", 2), 3)
+    }
+
+    describe priority_splits_at_the_threshold {
+        are_equal(Tickets.priority(3), "high")
+        are_equal(Tickets.priority(2), "low")
     }
 }</code></pre>
               </div>
               <div>
                 <span>Run in the terminal</span>
                 <pre><code class="language-sh">mhl lint .
+mhl test .
 mhl run support_triage.mh --session support-demo
-mhl run support_triage.mh --session support-demo --resume --input approved=true
+mhl run support_triage.mh --session support-demo --resume --decision '{"action": "Approve"}'
 mhl run support_triage.mh --input ticket=hello</code></pre>
               </div>
             </div>

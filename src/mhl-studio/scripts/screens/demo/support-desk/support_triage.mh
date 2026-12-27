@@ -1,0 +1,105 @@
+import { Drafter, Reviewer } from "./agents/assistants.mh"
+import { Tickets } from "./tools/tickets.mh"
+import { Action, Channel, Customer, Outcome, Plan, Review } from "./types.mh"
+
+/// Triages a support ticket, drafts replies with two agents and asks a human before sending urgent ones.
+workflow SupportTriage {
+    /// The customer's message.
+    input ticket: string = "URGENT: my invoice was charged twice, please refund"
+    /// Where the ticket came in.
+    input channel: Channel = Channel.Email
+    /// Who wrote it.
+    input customer: Customer = { name: "Ada Lovelace", plan: Plan.Team }
+    /// Files the customer attached.
+    input attachments: path[] = []
+    /// The order the ticket is about.
+    input order: url = "https://shop.example.com/orders/1042"
+    /// Answer by this time.
+    input due: datetime = "2026-01-31T18:00:00Z"
+    /// Raises the urgency by hand.
+    input boost: int = 0
+    /// Send without asking a human.
+    input auto_send: bool = false
+
+    var text = ""
+    var urgency = 0
+    var drafts = []
+    var reply = ""
+    var sent = false
+
+    output: {
+        reply: reply,
+        urgency: urgency,
+        sent: sent
+    }
+
+    step Normalize {
+        self.text = Tickets.normalize(ticket)
+        self.urgency = Tickets.urgency(text, boost)
+        log("urgency ${urgency} for ${customer.name} on ${channel}: ${text}")
+    }
+
+    step Classify {
+        goto match Tickets.priority(urgency) {
+            "high" -> Draft
+            "low" -> AutoReply
+            _ -> fail("unknown priority")
+        }
+    }
+
+    parallel Draft timeout 2m {
+        step DraftEmpathetic {
+            self.drafts.append(Drafter.run(prompt: "Empathetic reply to: ${text}"))
+        }
+
+        step DraftConcise {
+            self.drafts.append(Reviewer.run(prompt: "Concise reply to: ${text}"))
+        }
+
+        merge (branches) {
+            self.drafts = [...branches.DraftEmpathetic.drafts, ...branches.DraftConcise.drafts]
+            self.reply = self.drafts[0].trim()
+            goto Approve
+        }
+    }
+
+    step AutoReply {
+        self.reply = "Thanks! We received your ticket and will get back to you soon."
+        goto Send
+    }
+
+    step Approve {
+        if (!auto_send) {
+            /// Read the draft, then send it, correct it or drop it.
+            var review = pause("urgent reply needs a human: ${reply}", decision: Review)
+            if (review.action == Action.Reject) {
+                complete()
+            }
+            if (review.action == Action.Revise) {
+                self.reply = review?.note ?? reply
+            }
+        }
+    }
+
+    step Send {
+        log("sending by ${due}: ${reply}")
+        self.sent = true
+        complete()
+    }
+}
+
+test support_triage {
+    describe an_urgent_ticket_waits_for_a_human {
+        var run = SupportTriage.run(decisions: [{ action: "Approve" }])
+
+        are_equal(run.state, "completed")
+        are_equal(run.vars.urgency, 4)
+        is_true(run.vars.sent)
+    }
+
+    describe a_calm_ticket_is_answered_at_once {
+        var run = SupportTriage.run(inputs: { ticket: "hello" })
+
+        are_equal(run.executed, ["Normalize", "Classify", "AutoReply", "Send"])
+    }
+}

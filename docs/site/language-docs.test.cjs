@@ -193,9 +193,11 @@ test('Studio code tabs lint and the support example branches and resumes as show
         assert.equal(paused.paused, true);
         assert.equal(paused.executed.at(-1), 'Approve');
         assert.ok(paused.executed.includes('DraftEmpathetic') && paused.executed.includes('DraftConcise'));
-        const resumed = run('support_triage.mh', ...session, '--resume', '--input', 'approved=true');
+        assert.equal(paused.awaiting.type, 'Review');
+        const resumed = run('support_triage.mh', ...session, '--resume', '--decision', '{"action": "Approve"}');
         assert.deepEqual(resumed.executed, ['Approve', 'Send']);
         assert.equal(resumed.vars.urgency, 4);
+        assert.equal(resumed.vars.sent, true);
       }
     } finally {
       fs.rmSync(cwd, { recursive: true, force: true });

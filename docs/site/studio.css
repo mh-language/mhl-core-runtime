@@ -1,0 +1,67 @@
+/* mhl studio's product page (studio.html), on top of site.css: the hero's screen, the numbered flow,
+   the feature grid whose large cards carry a screenshot, the "new in this version" list and the installers. */
+
+.studio-hero { padding-block: 64px 56px; text-align: center; }
+.studio-hero h1 { font-size: clamp(38px, 5vw, 62px); letter-spacing: -.055em; margin: 18px auto 20px; max-width: 21ch; }
+.studio-hero h1 em { font-style: normal; color: var(--accent); }
+.studio-hero .lead { margin: 0 auto 28px; }
+.studio-hero .hero-actions { justify-content: center; margin-bottom: 14px; }
+.studio-hero .hero-meta { justify-content: center; margin-top: 0; }
+.studio-badge { display: inline-flex; align-items: center; gap: 8px; font: 12px/1 var(--mono); padding: 7px 12px; border-radius: 99px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+.studio-badge:hover { border-color: var(--accent); }
+.studio-badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.studio-stage { margin: 44px auto 0; max-width: 1180px; }
+.studio-stage img, .studio-card img, .studio-shot img { display: block; width: 100%; height: auto; }
+
+/* the four modes, in the order a workflow goes through them */
+.studio-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 0; margin: 0; list-style: none; counter-reset: flow; }
+.studio-flow a { display: block; height: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; text-decoration: none; transition: border-color .15s, transform .15s; }
+.section.alt .studio-flow a { background: var(--bg); }
+.studio-flow a:hover { border-color: var(--accent); transform: translateY(-2px); }
+.studio-flow a::before { counter-increment: flow; content: counter(flow, decimal-leading-zero); font: 12px var(--mono); color: var(--accent); display: block; margin-bottom: 14px; }
+.studio-flow h3 { margin-bottom: 6px; }
+.studio-flow p { margin: 0; font-size: 15px; color: var(--muted); line-height: 1.6; }
+
+/* features: text cards, and wide ones with the screen beside the text */
+.studio-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.studio-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; display: flex; flex-direction: column; }
+.studio-card h3 { margin-bottom: 8px; }
+.studio-card p { color: var(--muted); font-size: 15px; line-height: 1.65; margin-bottom: 0; }
+.studio-card .kicker { font: 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-bottom: 10px; display: block; }
+.studio-card .more { margin-top: 14px; font-size: 14px; }
+.studio-card.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 32px; align-items: center; padding: 28px; }
+.studio-card.wide.flip > :first-child { order: 2; }
+.studio-card.wide.flip { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
+.studio-card.wide h3 { font-size: 24px; letter-spacing: -.03em; }
+.studio-card ul { padding-left: 18px; margin: 12px 0 0; color: var(--muted); font-size: 15px; line-height: 1.65; }
+.studio-card li { margin-bottom: 4px; }
+.studio-shot { margin: 0; border-radius: 8px; border: 1px solid var(--line); overflow: hidden; background: var(--code); box-shadow: var(--shadow); }
+.studio-shot a { display: block; }
+
+/* new in this version */
+.studio-news { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 48px; align-items: start; }
+.studio-news ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.studio-news li { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px 18px 44px; position: relative; }
+.studio-news li::before { content: ""; position: absolute; left: 20px; top: 26px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.studio-news h3 { font-size: 17px; margin-bottom: 4px; }
+.studio-news li p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; }
+
+/* installers */
+.studio-os { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.studio-os a { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; text-decoration: none; transition: border-color .15s, transform .15s; }
+.studio-os a:hover { border-color: var(--accent); transform: translateY(-2px); }
+.studio-os b { display: block; font-size: 18px; margin-bottom: 4px; }
+.studio-os span { display: block; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.studio-os code { display: inline-block; margin-top: 10px; font-size: 12px; }
+
+@media (max-width: 960px) {
+  .studio-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio-card.wide, .studio-card.wide.flip, .studio-news { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .studio-card.wide.flip > :first-child { order: 0; }
+  .studio-os { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .studio-flow, .studio-grid { grid-template-columns: minmax(0, 1fr); }
+  .studio-hero { padding-block: 44px 40px; }
+}

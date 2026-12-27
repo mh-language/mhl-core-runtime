@@ -19,6 +19,7 @@ header and footer.
 | `tour.html` | The language tour: every construct, chapter by chapter, with checked programs and links to playground lessons and the full reference. Its first program is the `main.mh` that `mhl init` writes. |
 | `examples.html` | Complete, realistic programs, each with the commands to run it and real output. |
 | `reference.html` | Language at a glance: declarations, types, operators, statements, every agent property, the standard library, the CLI, environment variables and limits. `mhl help` links here. A fragment this page does not have is forwarded to `Docs-Reference.dc.html` (the page used to be only that redirect). |
+| `studio.html`, `studio.css` | mhl studio as a product: what the app is, the four places a workflow goes through (Chat, Designer, Packages, MCP), every feature with a screen of the app, what is new in the current version, and the installers. Its screens are `assets/studio/*.webp`, written by `src/mhl-studio/scripts/screens/shots.mjs` from the app itself. A studio release updates the version in its hero badge and its *New in* section. |
 | `ecosystem.html` | Install, CLI, mhl studio, VS Code, playground, skills for coding agents, the official packages, the container recipe, release channels. |
 | `site.css`, `site.js` | Shared styles (light and dark) and behavior for every page: theme (the `mhl-theme` preference), menu, MHL/shell/JSON highlighting with wrapped lines, copy buttons, tabs, table-of-contents tracking. |
 | `redirects.js` | Fragments of the previous home and examples pages (`#start`, `#panel-approval`, …) open the place their content moved to. |
@@ -48,7 +49,7 @@ and footer as the main pages.
 | `language-docs.css`, `language-docs.js` | Shared documentation layout, search, code tabs, tables, and traces. |
 | `language-docs.test.cjs` | Checks anchors and trace frames, and optionally runs the copyable examples with the MHL CLI. |
 | `Docs-Servers.dc.html` | Serve example workflows over MCP stdio, Streamable HTTP, or A2A. Includes tabbed calls and traces for async progress, cancellation, and approval. Covers resources, caller ownership, state, and deployment options. |
-| `Docs-Studio.dc.html` | Install Studio, explore the annotated window, and edit, run, or serve the tabbed SupportTriage example. Includes screenshots of the actual app and interactive diagrams for approval and drag-and-drop. |
+| `Docs-Studio.dc.html` | Install Studio, explore the annotated window, start in the Chat, edit on the diagram, add a package, and run the tabbed SupportTriage example from the MCP mode. Includes screenshots of the actual app (`src/mhl-studio/scripts/screens`) and interactive diagrams for approval and drag-and-drop. The example's files are those of `src/mhl-studio/scripts/screens/demo/support-desk`. |
 | `Docs-Extensions.dc.html` | Install and call an extension, look up manifest and JSON-RPC examples, and trace provider selection and cancellation. Covers permissions, locks, and distribution bundles. |
 | `mhl-one-page.html` | A pt-BR one-page pitch, not linked from the site. |
 | `review-types.mh` | Shared type module retained for existing review examples. |

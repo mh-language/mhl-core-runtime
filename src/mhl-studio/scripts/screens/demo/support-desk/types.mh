@@ -1,0 +1,32 @@
+// The shapes the support workflow takes and returns.
+
+/// Where a ticket came in.
+export enum Channel { Email, Chat, Phone }
+
+/// The customer's plan.
+export enum Plan { Free, Team, Enterprise }
+
+/// What the human decides about an urgent reply.
+export enum Action { Approve, Revise, Reject }
+
+/// Who wrote the ticket.
+export type Customer = {
+    /// The customer's name.
+    name: string,
+    /// The plan they are on.
+    plan: Plan,
+    /// The day they signed up.
+    since?: date
+}
+
+/// The human's decision on an urgent reply.
+export type Review = {
+    /// Send it, send a corrected one, or drop it.
+    action: Action,
+    /// The corrected reply, for Revise.
+    note?: string,
+    /// Hold the reply until this time.
+    send_at?: datetime
+}
+
+export type Outcome = { reply: string, urgency: int, sent: bool }

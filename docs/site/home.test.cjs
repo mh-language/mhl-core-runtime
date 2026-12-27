@@ -11,7 +11,7 @@ const concurrencyPages = ['benchmark-concurrency-en.html', 'benchmark-concurrenc
 const mainPages = ['index.html', 'why-mhl.html', 'concepts.html', 'tour.html', 'examples.html', 'reference.html', 'ecosystem.html'];
 const playgroundPages = ['playground.html', 'playground-en.html'];
 // Every page sits on site.css/site.js and its header; the guides, download, benchmark and playground add their own styles.
-const shellPages = [...mainPages, 'download.html', ...benchmarkPages, ...concurrencyPages, ...playgroundPages,
+const shellPages = [...mainPages, 'download.html', 'studio.html', ...benchmarkPages, ...concurrencyPages, ...playgroundPages,
   ...['Reference', 'Extensions', 'Servers', 'Studio'].map(name => 'Docs-' + name + '.dc.html')];
 const redirectPages = ['start.html', 'docs.html'];
 const navigation = ['why-mhl.html', 'tour.html', 'concepts.html', 'examples.html', 'ecosystem.html', 'reference.html'];
@@ -22,7 +22,7 @@ const decode = text => text.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#3
 
 test('page links, copy targets and anchors point to existing content', () => {
   const lessonIds = lessons.map(lesson => lesson.id);
-  for (const page of [...mainPages, 'download.html', ...benchmarkPages, ...concurrencyPages, ...playgroundPages,
+  for (const page of [...mainPages, 'download.html', 'studio.html', ...benchmarkPages, ...concurrencyPages, ...playgroundPages,
     ...redirectPages]) {
     const html = read(page);
     const ids = idsIn(html);

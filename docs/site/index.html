@@ -478,7 +478,7 @@ resumed pipeline "Release"; skipped 1 completed step(s)</code></pre>
         <span class="pill">pause(reason, decision: T) · awaiting · --decision</span>
         <h3 style="margin-top:14px">People decide through typed gates</h3>
         <p class="muted">A gate parks the run and asks for a decision of a declared type. The run reports what it is waiting for as JSON Schema, so a CLI, an MCP client or mhl studio can render the form. The answer is validated before anything runs, and it answers that one gate only. An old approval can never approve a later round.</p>
-        <figure class="shot" style="margin-top:18px"><img src="assets/studio/run-paused.webp" alt="mhl studio showing a workflow paused at a human-approval step, with the diagram, the source and the decision panel" loading="lazy" width="3200" height="2000"><figcaption>mhl studio: the run is paused at <b>Approve</b>; the diagram and the code are the same program.</figcaption></figure>
+        <figure class="shot" style="margin-top:18px"><img src="assets/studio/mcp-run.webp" alt="mhl studio showing a run paused at a human-approval step: the form of the decision the gate declared, above the workflow diagram with the steps taken so far" loading="lazy" width="3200" height="2000"><figcaption>mhl studio: the run is paused at <b>Approve</b>, and the form is drawn from the type the gate declared.</figcaption></figure>
       </div>
       <div>
         <figure class="code">
@@ -761,7 +761,7 @@ eval RoutingQuality {
     </div>
     <div class="grid grid-3">
       <a class="card" href="ecosystem.html#cli"><span class="kicker">CLI</span><h3>mhl</h3><p class="muted small">Run, lint, test, eval, graph, serve, pack and manage extensions. A language server for any editor.</p><span class="more">Commands →</span></a>
-      <a class="card" href="ecosystem.html#studio"><span class="kicker">Desktop</span><h3>mhl studio</h3><p class="muted small">A workflow diagram and a code editor kept in sync both ways, with live runs, approvals and an MCP inspector.</p><span class="more">See the studio →</span></a>
+      <a class="card" href="studio.html"><span class="kicker">Desktop</span><h3>mhl studio</h3><p class="muted small">A chat that writes the workflow, a diagram and a code editor kept in sync both ways, and an MCP test bench with a form for every input.</p><span class="more">See the studio →</span></a>
       <a class="card" href="ecosystem.html#editor"><span class="kicker">Editor</span><h3>VS Code extension</h3><p class="muted small">Diagnostics, completion, hover and signature help from <code>mhl lsp</code>, with the runtime bundled.</p><span class="more">Install →</span></a>
       <a class="card" href="playground-en.html"><span class="kicker">Browser</span><h3>Playground</h3><p class="muted small">18 lessons running the real runtime compiled to WebAssembly. Nothing to install.</p><span class="more">Open the playground ↗</span></a>
       <a class="card" href="ecosystem.html#skills"><span class="kicker">AI-native</span><h3>Skills for coding agents</h3><p class="muted small"><code>mhl init</code> ships six tested skills and an <code>AGENTS.md</code>, so Claude Code or Codex write correct <code>.mh</code> from day one.</p><span class="more">How it works →</span></a>
