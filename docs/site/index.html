@@ -192,27 +192,59 @@ executed 1 step(s)</code></pre>
       <p class="lead">A <strong>harness</strong> runs one agent: Claude Code, Codex, or an SDK loop around a model API. It owns the conversation, the context window and the tools the model calls. MHL works one level up. It decides <em>which</em> agent runs <em>when</em>, with what context and limits, what happens when a step fails, when a person has to decide, and how the result reaches other systems.</p>
     </div>
 
-    <div class="stack" aria-label="Where MHL sits">
-      <div class="layer">
-        <div class="name">Who starts a run<small>callers</small></div>
-        <div class="items"><span class="pill">mhl run (terminal, CI)</span><span class="pill">any MCP client</span><span class="pill">A2A agents</span><span class="pill">mhl studio</span><span class="pill">mhl test · mhl eval</span></div>
+    <figure class="arch" aria-label="Where MHL sits: callers start a run of the MHL runtime, which calls engines and reaches the world">
+      <div class="arch-row arch-callers">
+        <div class="arch-title"><b>Who starts a run</b><span>callers</span></div>
+        <ul class="arch-cards">
+          <li><b>Terminal and CI</b><code>mhl run</code></li>
+          <li><b>MCP clients</b><code>mhl serve mcp</code></li>
+          <li><b>A2A agents</b><code>mhl serve a2a</code></li>
+          <li><b>mhl studio</b><code>desktop app</code></li>
+          <li><b>Tests and evals</b><code>mhl test · mhl eval</code></li>
+        </ul>
       </div>
-      <div class="layer-arrow">▼ inputs, decisions · ▲ typed outputs, events</div>
-      <div class="layer core">
-        <div class="name">MHL runtime<small>your .mh program</small></div>
-        <div class="items"><span class="pill">steps &amp; routing</span><span class="pill">checkpoints &amp; resume</span><span class="pill">human gates</span><span class="pill">parallel · spawn · wait</span><span class="pill">typed contracts</span><span class="pill">retries · timeouts · cache</span><span class="pill">guardrails</span><span class="pill">tracing</span></div>
+
+      <div class="arch-link" aria-hidden="true">
+        <span class="down">inputs · decisions</span>
+        <span class="up">typed outputs · events</span>
       </div>
-      <div class="layer-arrow">▼ prompts and limits · ▲ replies</div>
-      <div class="layer">
-        <div class="name">Engines<small>the harnesses</small></div>
-        <div class="items"><span class="pill accent">Claude Code CLI</span><span class="pill accent">Codex CLI</span><span class="pill accent">any CLI</span><span class="pill accent">Ollama</span><span class="pill accent">Claude API</span><span class="pill accent">OpenAI API</span><span class="pill accent">Gemini API</span></div>
+
+      <div class="arch-core">
+        <div class="arch-title"><b>MHL runtime</b><span>your <code>.mh</code> program</span><em>deterministic code</em></div>
+        <dl class="arch-groups">
+          <div><dt>Flow</dt><dd>steps and routing</dd><dd>parallel · spawn · wait</dd><dd>human gates</dd></div>
+          <div><dt>Recovery</dt><dd>checkpoints and resume</dd><dd>retries · timeouts</dd><dd>cache</dd></div>
+          <div><dt>Contracts</dt><dd>typed inputs and outputs</dd><dd>guardrails</dd></div>
+          <div><dt>Visibility</dt><dd>events</dd><dd>tracing</dd></div>
+        </dl>
       </div>
-      <div class="layer">
-        <div class="name">The world<small>what steps can touch</small></div>
-        <div class="items"><span class="pill green">cmd · fs · git · http</span><span class="pill green">MCP servers</span><span class="pill green">A2A agents</span><span class="pill green">SQLite · Postgres · Redis</span><span class="pill green">memory stores</span><span class="pill green">containers</span></div>
+
+      <div class="arch-fork" aria-hidden="true">
+        <div class="arch-link"><span class="down">prompts · limits</span><span class="up">replies</span></div>
+        <div class="arch-link"><span class="down">calls</span><span class="up">results</span></div>
       </div>
-    </div>
-    <p class="small muted" style="margin-top:18px">The flow is deterministic code; only the model replies vary. That split is the whole design: everything around the model can be read, checked, tested and replayed. <a class="link" href="concepts.html">Read the mental model →</a></p>
+
+      <div class="arch-below">
+        <div class="arch-box arch-engines">
+          <div class="arch-title"><b>Engines</b><span>the harnesses: each runs one agent</span><em>the only part that varies</em></div>
+          <dl class="arch-list">
+            <div><dt>CLIs</dt><dd><span class="pill accent">Claude Code</span><span class="pill accent">Codex</span><span class="pill accent">any CLI</span></dd></div>
+            <div><dt>APIs</dt><dd><span class="pill accent">Claude</span><span class="pill accent">OpenAI</span><span class="pill accent">Gemini</span></dd></div>
+            <div><dt>Local</dt><dd><span class="pill accent">Ollama</span></dd></div>
+          </dl>
+        </div>
+        <div class="arch-box arch-world">
+          <div class="arch-title"><b>The world</b><span>what steps can touch</span></div>
+          <dl class="arch-list">
+            <div><dt>Native</dt><dd><span class="pill green">cmd</span><span class="pill green">fs</span><span class="pill green">git</span><span class="pill green">http</span></dd></div>
+            <div><dt>Protocols</dt><dd><span class="pill green">MCP servers</span><span class="pill green">A2A agents</span></dd></div>
+            <div><dt>Data</dt><dd><span class="pill green">SQLite</span><span class="pill green">Postgres</span><span class="pill green">Redis</span><span class="pill green">memory stores</span></dd></div>
+            <div><dt>Isolation</dt><dd><span class="pill green">containers</span></dd></div>
+          </dl>
+        </div>
+      </div>
+    </figure>
+    <p class="small muted" style="margin-top:22px">The flow is deterministic code; only the model replies vary. That split is the whole design: everything around the model can be read, checked, tested and replayed. <a class="link" href="concepts.html">Read the mental model →</a></p>
   </div>
 </section>
 

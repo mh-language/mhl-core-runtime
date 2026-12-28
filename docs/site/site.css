@@ -231,16 +231,49 @@ td.nowrap, th.nowrap { white-space: nowrap; }
 
 .logos { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 
-/* layered "meta-harness" diagram */
-.stack { display: grid; gap: 10px; }
-.layer { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; background: var(--panel); display: grid; grid-template-columns: 170px 1fr; gap: 18px; align-items: center; }
-.layer .name { font-weight: 800; letter-spacing: -.02em; }
-.layer .name small { display: block; font: 11px/1.4 var(--mono); color: var(--faint); font-weight: 400; letter-spacing: .03em; margin-top: 2px; }
-.layer .items { display: flex; flex-wrap: wrap; gap: 8px; }
-.layer.core { background: var(--code); border-color: var(--code-line); color: var(--code-ink); }
-.layer.core .name small { color: var(--code-muted); }
-.layer.core .pill { background: var(--code-2); border-color: var(--code-line); color: var(--code-ink); }
-.layer-arrow { text-align: center; color: var(--faint); font: 12px var(--mono); line-height: 1; }
+/* "meta-harness" diagram: callers, the runtime between them, and the two things it reaches */
+.arch { margin: 0; display: grid; gap: 0; }
+.arch-title { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.arch-title b { font-size: 17px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; }
+.arch-title span { font: 11px/1.5 var(--mono); color: var(--faint); letter-spacing: .03em; }
+.arch-title span code { background: none; border: 0; padding: 0; font-size: inherit; color: inherit; }
+.arch-title em { font: normal 500 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; margin-top: 8px; padding: 5px 8px; border-radius: 99px; align-self: flex-start; white-space: nowrap; }
+
+.arch-row, .arch-box { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 18px 20px; }
+.section.alt .arch-row, .section.alt .arch-box { background: var(--bg); }
+.arch-row { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; align-items: center; }
+.arch-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.arch-cards li { border: 1px solid var(--line); border-radius: 8px; background: var(--soft); padding: 10px 12px; min-width: 0; }
+.arch-cards b { display: block; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.arch-cards code { display: block; margin-top: 3px; background: none; border: 0; padding: 0; font-size: 11px; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
+
+/* a link between two levels: what goes down on the left of the line, what comes back on its right */
+.arch-link { position: relative; height: 54px; display: grid; grid-template-columns: 1fr 1fr; align-items: center; column-gap: 34px; font: 12px/1.3 var(--mono); color: var(--muted); }
+.arch-link::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px solid var(--line); transform: translateX(-1px); }
+.arch-link .down { text-align: right; }
+.arch-link .down::after { content: " ↓"; color: var(--accent); font-weight: 700; }
+.arch-link .up::before { content: "↑ "; color: var(--green); font-weight: 700; }
+
+.arch-core { border-radius: var(--radius); background: var(--code); border: 1px solid var(--code-line); color: var(--code-ink); padding: 22px 24px; display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; align-items: center; box-shadow: var(--shadow); }
+.arch-core .arch-title b { font-size: 20px; }
+.arch-core .arch-title span { color: var(--code-muted); }
+.arch-core .arch-title em { background: rgba(132, 211, 165, .14); color: #9fdcb8; }
+.arch-groups { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.arch-groups > div { border: 1px solid var(--code-line); border-radius: 8px; background: var(--code-2); padding: 12px 14px; min-width: 0; }
+.arch-groups dt { font: 500 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--code-muted); margin-bottom: 9px; }
+.arch-groups dd { margin: 0; font-size: 14px; line-height: 1.55; color: var(--code-ink); }
+
+/* below the runtime: one link to each of the two boxes */
+.arch-fork, .arch-below { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.arch-box { display: flex; flex-direction: column; gap: 16px; }
+.arch-box .arch-title { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.arch-box .arch-title em { margin: 0 0 0 auto; align-self: center; }
+.arch-engines { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); }
+.arch-engines .arch-title em { background: var(--accent-soft); color: var(--accent); }
+.arch-list { margin: 0; display: grid; gap: 9px; }
+.arch-list > div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.arch-list dt { font: 500 10px/1.9 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.arch-list dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* anatomy */
 .anatomy { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 36px; align-items: start; }
@@ -376,10 +409,18 @@ td.nowrap, th.nowrap { white-space: nowrap; }
   .doc { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .toc { position: static; max-height: none; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 36px; background: var(--panel); }
   .lifecycle { grid-template-columns: minmax(0, 1fr); }
-  .layer { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .arch-row, .arch-core { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .arch-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .arch-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
+  .arch-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arch-fork, .arch-below { grid-template-columns: minmax(0, 1fr); }
+  .arch-fork .arch-link + .arch-link { display: none; }
+  .arch-below { gap: 12px; }
+  .arch-link { column-gap: 26px; font-size: 11px; }
+  .arch-list > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .wrap { width: calc(100% - 32px); }
   .section { padding-block: 64px; }
   .grid-3, .grid-4, .stats, .loop, .cmap, .states { grid-template-columns: minmax(0, 1fr); }
