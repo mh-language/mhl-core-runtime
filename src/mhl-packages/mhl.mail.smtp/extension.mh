@@ -1,0 +1,48 @@
+/**
+Send e-mail from a workflow through an SMTP server: a relay of your network, or
+a provider's submission endpoint. Sending only: it reads no mailbox. Every
+recipient must match allowed_recipients, so a declaration states who its
+workflow may write to. The connection is encrypted unless the declaration says
+tls: "none", and a password is never sent in the clear to a host that is not
+this machine. One connection per call. send is not idempotent: a retried or
+resumed step sends again.
+**/
+extensible mail {
+    manifest: {
+        id: "mhl.mail.smtp",
+        version: "0.1.0",
+        api_version: "1",
+        executable: "bin/mhl-mail-smtp",
+        permissions: {
+            network: ["*"],
+            secrets: [],
+            environment: ["SSL_CERT_FILE", "SSL_CERT_DIR"]
+        }
+    }
+
+    properties: {
+        host: string /// Required. The SMTP server's name or address. Its certificate must be valid for this name.
+        port: number /// Default 587 with tls "starttls", 465 with "implicit", 25 with "none".
+        tls: string in ["starttls", "implicit", "none"] /// "starttls" (default): upgrade the connection before anything else, and fail when the server does not offer it. "implicit": TLS from the first byte (port 465). "none": no encryption, for a relay of a trusted network.
+        username: string /// Account to authenticate as (AUTH PLAIN, else LOGIN). Omit, with password, for a relay that takes none.
+        password: string sensitive /// The account's password or app password. Use env("SMTP_PASSWORD"); the host resolves and redacts it. Refused over tls "none" unless host is this machine.
+        from: string /// Default sender: "builds@example.com" or "Builds <builds@example.com>". send's from: replaces it for one message.
+        allowed_recipients: string[] /// Required. Who a message may be addressed to (to, cc and bcc): an address, "*@example.com", "*@*.example.com" (any subdomain), or "*" for anyone. A recipient outside the list fails the call before anything is sent.
+        timeout: duration /// Limit of one send or verify as a whole: connecting, TLS, authentication and the transfer. A literal (30s) or a string ("30s"). Default 30s.
+        helo: string /// The name this client gives the server in EHLO. Default: the machine's host name.
+    }
+
+    send( /// Sends one message and returns {message_id, recipients, response}: the Message-ID header, every address the server accepted it for, and the server's reply to the message. If the server refuses any recipient, nothing is sent.
+        to: string[], /// Recipients shown in To. An address, or "Name <address>".
+        subject: string, /// The subject line. One line: a line break is an error.
+        text: string = "", /// The plain-text body. At least one of text and html is required; with both, the message carries the two as alternatives.
+        html: string = "", /// By name. The HTML body.
+        cc: string[] = [], /// By name. Recipients shown in Cc.
+        bcc: string[] = [], /// By name. Recipients that get the message without being named in it.
+        reply_to: string = "", /// By name. Where a reply goes, when not to the sender.
+        from: string = "", /// By name. The sender of this message, instead of the declaration's from:.
+        attachments: string[] = [], /// By name. Paths of files to attach, relative to the directory mhl runs in. The message, attachments encoded, carries at most 25 MiB.
+        message_id: string = "" /// By name. The Message-ID, instead of a random one: a stable id per run and step lets the receiving side recognise a message sent twice. "run-42" becomes <run-42@the sender's domain>.
+    ): object
+    verify(): object /// Connects, upgrades to TLS and authenticates as a send would, without sending: {ok, host, port, tls, auth, max_size}. tls is the negotiated version or "none", auth the mechanism used or "none", max_size the server's message limit in bytes or null.
+}

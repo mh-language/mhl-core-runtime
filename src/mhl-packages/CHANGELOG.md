@@ -7,6 +7,21 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+### Added
+
+- **`mhl.mail.smtp` 0.1.0: send e-mail through an SMTP server.** A new package of the new
+  `mail` kind (`extension mail Notify from "mhl.mail.smtp" { host: "smtp.example.com" ... }`).
+  `send(to, subject, text, html:, cc:, bcc:, reply_to:, from:, attachments:, message_id:)`
+  sends one message and returns its `Message-ID`, the recipients and the server's reply.
+  `verify()` connects and logs in without sending. Every recipient must match the
+  declaration's required `allowed_recipients` (`"ana@example.com"`, `"*@example.com"`,
+  `"*@*.example.com"` or `"*"`), checked before the package connects. The connection uses
+  STARTTLS by default and fails when the server does not offer it; `tls: "implicit"` is TLS
+  from the first byte and `tls: "none"` no encryption, which a declaration with a password
+  may only use with a server on the same machine. It logs in with `AUTH PLAIN`, else
+  `LOGIN`; OAuth 2 is not supported. A line break in a subject or an address is an error.
+  `send` is not idempotent: pass a stable `message_id` when a step may run twice.
+
 ## 1.6.1 — 2026-12-24
 
 ### Fixed

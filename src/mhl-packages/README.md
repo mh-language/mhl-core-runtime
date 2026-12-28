@@ -11,6 +11,7 @@ studio (`src/mhl-studio`), and are released on their own `packages-vX.Y.Z` tags.
 | [mhl.data.postgres](mhl.data.postgres/) | data | `mhl-sql-postgres` | Go | PostgreSQL data queries (DQL, read-only by default) |
 | [mhl.data.redis](mhl.data.redis/) | data | `mhl-cache-redis` | Go | Redis cache with TTL |
 | [mhl.data.sqlite](mhl.data.sqlite/) | data | `mhl-sql-sqlite` | Rust | SQLite data queries (DQL, read-only by default) |
+| [mhl.mail.smtp](mhl.mail.smtp/) | mail | `mhl-mail-smtp` | Go | Sends e-mail through an SMTP server (STARTTLS or implicit TLS, `AUTH PLAIN`/`LOGIN`), with attachments; every recipient must match the declaration's `allowed_recipients` |
 | [mhl.mcp](mhl.mcp/) | mcp | `mhl-mcp` | Go | Model Context Protocol client (stdio, HTTP; 2026-07-28 and the 2025 handshake); the only one: the runtime has none built in |
 | [mhl.model.anthropic](mhl.model.anthropic/) | model | `mhl-model-anthropic` | Go | Claude through the Claude API, as an agent's engine (`engine: Claude`): runs the tool-use loop over the agent's `tools:`, each tool run by the runtime |
 | [mhl.model.google](mhl.model.google/) | model | `mhl-model-google` | Go | Gemini through the Gemini API, as an agent's engine (`engine: Gemini`): runs the function-calling loop over the agent's `tools:`, each tool run by the runtime; `embed` returns a text's embedding |
