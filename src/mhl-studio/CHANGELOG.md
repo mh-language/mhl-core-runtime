@@ -6,6 +6,12 @@ section here, and the release workflow uses that section as the release notes.
 
 ## Unreleased
 
+## 0.14.0
+
+### Changed
+
+- Bundles the mhl runtime v3.16.0.
+
 ## 0.13.0
 
 ### Added
