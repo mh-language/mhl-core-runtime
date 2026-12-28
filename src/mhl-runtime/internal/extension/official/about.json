@@ -15,6 +15,10 @@
     "kinds": ["data"],
     "summary": "Query a local SQLite file and get rows back as objects. Read-only by default."
   },
+  "mhl.mail.smtp": {
+    "kinds": ["mail"],
+    "summary": "Send e-mail through an SMTP server, to the recipients the declaration allows."
+  },
   "mhl.mcp": {
     "kinds": ["mcp"],
     "summary": "Call the tools of a Model Context Protocol (MCP) server, over stdio or HTTP."

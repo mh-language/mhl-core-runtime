@@ -10,6 +10,14 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Changed
+
+- `mhl extension install` installs the official packages of `packages-v1.7.0`: `mhl.mail.smtp`
+  0.1.0. It is a new package of a new kind, `mail`: `send(to, subject, text, ...)` sends e-mail
+  through an SMTP server, to the recipients the declaration's `allowed_recipients` allows.
+  `mhl extension install mhl.mail.smtp` installs it, and an `extension mail` declaration with
+  no package installed is told to.
+
 ## 3.15.0 — 2026-12-27
 
 ### Added

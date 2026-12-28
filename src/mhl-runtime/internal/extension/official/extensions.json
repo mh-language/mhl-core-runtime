@@ -1,21 +1,23 @@
 {
   "extensions": {
-    "mhl.a2a": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-a2a.tar.gz#sha256=19856d610d1cb1e9555c1099dd861c223133a8e31f616d37a8094762626e15d2",
-    "mhl.data.postgres": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-sql-postgres.tar.gz#sha256=779173afdf98018d059642b6820c5dbca14d846bb55a8b8189b2d5edbcedb804",
-    "mhl.data.redis": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-cache-redis.tar.gz#sha256=4a89727beb0d14ab1ea7ee62885c193d0e25409eb6ea29e65191dd9011555922",
-    "mhl.data.sqlite": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-sql-sqlite.tar.gz#sha256=11533dd505ef921cd80da27975f4ab813e0d6e8ce684da9705303f5564e8ffd0",
-    "mhl.mcp": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-mcp.tar.gz#sha256=e1d73687c07b22e86508ae1c5fea5750631b8ef826fa9d88ff93e4a20348ced7",
-    "mhl.model.anthropic": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-model-anthropic.tar.gz#sha256=1e22af8204aaa8b52cadacf5ac8745f17ef5178e891a12c807f9b177f98389fd",
-    "mhl.model.google": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-model-google.tar.gz#sha256=f6acd3ed449f0e86ba4909c6b23c1bbfbddfaa31894ae3f53d676646823d2603",
-    "mhl.model.openai": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-model-openai.tar.gz#sha256=1dc52206df8cfd56fc524fbd1e8e5f165e8b40a0a2832bba45832dc46c3780f4",
-    "mhl.otel": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-otel.tar.gz#sha256=5ff952a074b6be5945e9d56bac1bc2cddbc0dc2cdd0e051dd1571e12a514142a",
-    "mhl.rag.sqlite-vec": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-rag-sqlite-vec.tar.gz#sha256=19159173b4e4d92055581cf2cd5abab3719aec166eaad5ec68a440cc611cb866",
-    "mhl.state.postgres": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-store-postgres.tar.gz#sha256=f404d435cdc030402a52f2e31c180ca24b6e8dba1803f1adc46947bab9ab8f62",
-    "mhl.state.redis": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-store-redis.tar.gz#sha256=461dfecbf575c8b91b6beefd21bd34e65db6bdcb9c8cc0d00ad84e2672bf1fe0",
-    "mhl.state.sqlite": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.6.1/mhl-store-sqlite.tar.gz#sha256=1a06ce443163fff393199545804188f27807d4b297c9c58171bdc3f1346ded2c"
+    "mhl.a2a": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-a2a.tar.gz#sha256=842b78ac1e1b4e357d1dbc880c4f0add900d0e8cf579290e865d5a0a023c1ddd",
+    "mhl.data.postgres": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-sql-postgres.tar.gz#sha256=d46c4abdc7ea28b41581a9a96ba8421063c25856416861c2b4328ff214e31341",
+    "mhl.data.redis": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-cache-redis.tar.gz#sha256=8500754a3bafa91c272b304b5bf885746d8f6b85408f3da374ded0b25d87feb2",
+    "mhl.data.sqlite": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-sql-sqlite.tar.gz#sha256=db902970f395f5e4ccd455cba2f9e1b88ff589b42de7ff4fee5ba50b77872cfc",
+    "mhl.mail.smtp": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-mail-smtp.tar.gz#sha256=36d984e31f67262b9623fe0061ab23765f5c2abea9767a087855d3575e4fcbba",
+    "mhl.mcp": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-mcp.tar.gz#sha256=8342e9a65d6d47e65ac2f46eace2c51462f01444250f53ddcddb207a3140f830",
+    "mhl.model.anthropic": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-model-anthropic.tar.gz#sha256=9a3936549389ff3a614c07c3392e9ba3385977bd83b6f0de0d4b88582c77b8b9",
+    "mhl.model.google": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-model-google.tar.gz#sha256=46ff5168df4f87ff2078a74c448776f1a638887d73eac659e78bd80218b5d907",
+    "mhl.model.openai": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-model-openai.tar.gz#sha256=fa81d7c0227cd8c1c6a542d6e93b17deadbcc4f0d58cd5c46341a1872ef242f1",
+    "mhl.otel": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-otel.tar.gz#sha256=cba7e3f6dd2503e37e7defe6343b3ddf66d25164dbc892561563ab5e5162efc5",
+    "mhl.rag.sqlite-vec": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-rag-sqlite-vec.tar.gz#sha256=6f2e8e9f350fc26a65b3c928d188d6ce50d146e8ba7a5901b12df4fe173dd0f9",
+    "mhl.state.postgres": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-store-postgres.tar.gz#sha256=3743951585eca07d8cff47fe2169fcfd8c733a36fa5b611e334516b1d0e3f7f1",
+    "mhl.state.redis": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-store-redis.tar.gz#sha256=f7f403a32b92933e29284807b283d41917899729dfb3cc23b0c2c19d50ee0586",
+    "mhl.state.sqlite": "https://github.com/mh-language/mhl-core-runtime/releases/download/packages-v1.7.0/mhl-store-sqlite.tar.gz#sha256=ba0b004e1d5829bc80264ac2cab237b0b7779389674994912c2946c8aaffd8ac"
   },
   "kinds": {
     "a2a": "mhl.a2a",
+    "mail": "mhl.mail.smtp",
     "mcp": "mhl.mcp",
     "rag": "mhl.rag.sqlite-vec"
   }
