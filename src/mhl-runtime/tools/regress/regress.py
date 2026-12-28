@@ -187,12 +187,44 @@ def _time_reads_a_date(v, side, top=True):
     return v
 
 
+# The warning the head gives an `extension mail` declaration whose package is
+# not installed, known by the command it names.
+MAIL_HINT = "mhl extension install mhl.mail.smtp"
+
+
+def _mail_install_hint(v, side, top=True):
+    """Changed, "`mhl extension install` installs the official packages of
+    `packages-v1.7.0`": the list has `mhl.mail.smtp`, so a declaration that
+    names it with no package installed gets a warning with the install
+    command, where the base, which does not know the id, says nothing. The
+    warning is dropped: a diagnostic, lint's whole answer when it was the
+    only finding (the base's is null), and in --dry-run the one-warning block
+    around it."""
+    if isinstance(v, list):
+        hit = lambda x: (isinstance(x, str) and MAIL_HINT in x) or (
+            isinstance(x, dict) and MAIL_HINT in str(x.get("message") or x.get("Message") or ""))
+        if not any(hit(x) for x in v):
+            return [_mail_install_hint(x, side, False) for x in v]
+        out = []
+        for i, x in enumerate(v):
+            if hit(x) or x in ("  lint (1):", '  "warnings": ['):
+                continue
+            if x == "  ]," and i and hit(v[i - 1]):
+                continue
+            out.append(_mail_install_hint(x, side, False))
+        return None if top and not out else out
+    if isinstance(v, dict):
+        return {k: _mail_install_hint(x, side, False) for k, x in v.items()}
+    return v
+
+
 INTENDED = [
     ("lexer-error-position", _lexer_position),
     ("html-attribute-order", _html_attribute_order),
     ("router-body-expected", _router_body_expected),
     ("router-event", _router_event),
     ("time-reads-a-date", _time_reads_a_date),
+    ("mail-install-hint", _mail_install_hint),
 ]
 
 # Syntax the base does not have: (name, the parse error the base gives a source
