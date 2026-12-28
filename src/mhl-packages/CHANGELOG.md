@@ -7,6 +7,8 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.7.0 — 2026-12-28
+
 ### Added
 
 - **`mhl.mail.smtp` 0.1.0: send e-mail through an SMTP server.** A new package of the new
