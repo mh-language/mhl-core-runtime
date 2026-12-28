@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.16.0 — 2026-12-28
+
 ### Changed
 
 - `mhl extension install` installs the official packages of `packages-v1.7.0`: `mhl.mail.smtp`
