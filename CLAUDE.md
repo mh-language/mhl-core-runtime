@@ -36,9 +36,11 @@ prompts, and the pipelines that wire them together. It has seven tracked parts:
   `tauri.conf.json`, `package.json`, `package-lock.json` and `Cargo.toml` — `release.sh --bump`
   sets all four. `release.yml` drops `studio-v*` refs before GoReleaser. See its README.
 - **`src/mhl-packages/`** — the official external extension packages (`mhl.a2a`, `mhl.mcp`, `mhl.state.*`,
-  `mhl.data.*`), one Go module or Cargo crate each, consumed by the runtime only
+  `mhl.data.*`, `mhl.model.*`, `mhl.rag.sqlite-vec`, `mhl.otel`, `mhl.mail.smtp`), one Go module or Cargo crate each, consumed by the runtime only
   through `mhl extension install` (or `mhl extension bundle`) of a `<name>.tar.gz`. `mhl.a2a`
-  and `mhl.mcp` are the only MCP/A2A clients — the runtime's built-ins were removed. Every package installs by id (`mhl extension install mhl.mcp`) from
+  and `mhl.mcp` are the only MCP/A2A clients — the runtime's built-ins were removed. `mhl.mail.smtp`
+  (kind `mail`, send-only: `send`/`verify`) refuses every recipient its declaration's required
+  `allowed_recipients` does not match, before it connects. Every package installs by id (`mhl extension install mhl.mcp`) from
   the runtime's official list; `make test`/`functional-test` in `src/mhl-runtime` run the
   runtime's MCP/A2A tests and samples against the listed release of them. The root `Makefile` (`EXTENSIONS` is the
   distribution list) and `scripts/package_release.py` build the six-platform archives,
@@ -92,7 +94,7 @@ make test             # go test ./... with the official packages (MHL_BUNDLED_EX
 make functional-test  # runs `mhl test` against sample/syntax and sample/features, then `mhl eval` on sample/features/evals, same packages
 make regress [BASE=vX.Y.Z]  # this tree's language against a release's (default: the latest v* tag), local only: tools/regress/regress.py builds mhl + tools/regress/probe from both (the release via git archive into dist/regress) and diffs, over every .mh git knows, the skills' and site's blocks and generated edge cases (every operator × value kind, every value method and pure json/time/html op of the base's `lsp/signatures.go`, each logging its value or error), the parsed program, parse errors of broken copies, lint, graph, digests and FindPipeline in process, then run/resume/dry-run/test/eval/serve mcp through the CLI in five passes side by side (the release twice, whose disagreeing lines are masked; this tree with the parse cache off, cold and primed); a difference counts only if two side-by-side reruns repeat it. Exit 1 on any difference not named by an INTENDED entry in regress.py (a deliberate change of output adds one there, beside its CHANGELOG line) or by a NEW_SYNTAX one (the error the base gives sources written in syntax or types added since — a source whose base probe carries it explains every key of that source; dropped once the base has it)
 make official-extensions  # downloads the official list's mhl.mcp/mhl.a2a (OFFICIAL_TEST_IDS) into dist/official-extensions (once; kept while the list is unchanged)
-make official-list TAG=packages-vX.Y.Z  # repoints the official list at that release, every package of it (tools/official-list); a package it adds or drops also takes or loses its entry in internal/extension/official/about.json (kinds + one-sentence summary, written by hand: TestAboutCoversTheList), which `mhl extension list --format json` (cli/extension_catalog.go, shape pinned by catalogVersion and mirrored in src/mhl-studio/src/packages/model.ts) shows for a package not yet installed
+make official-list TAG=packages-vX.Y.Z  # repoints the official list at that release, every package of it (tools/official-list); a package it adds or drops also takes or loses its entry in internal/extension/official/about.json (kinds + one-sentence summary, written by hand: TestAboutCoversTheList), which `mhl extension list --format json` (cli/extension_catalog.go, shape pinned by catalogVersion and mirrored in src/mhl-studio/src/packages/model.ts) shows for a package not yet installed; a package it adds that a site or skill example declares also takes an INTENDED entry in tools/regress/regress.py, for the install warning the last release does not give (`make regress` fails without it)
 go vet ./...
 make release          # cross-compiles linux-amd64, darwin-arm64, windows-amd64
 make verify-release   # release + asserts each binary is non-empty
@@ -512,7 +514,7 @@ Key packages:
   feeds the install hint appended to `Registry.Lookup`'s `unknown-extension-kind` /
   `unknown-extension-provider` errors and lint's warning on an unserved declaration
   (`missingOfficialPackage` in `lint/checks.go`; `lint.SetExtensionProviders` tells an absent
-  `from` id from one of another kind): a listed `from` id, else the `kinds` map (`mcp` → `mhl.mcp`;
+  `from` id from one of another kind): a listed `from` id, else the `kinds` map (`mcp` → `mhl.mcp`, `mail` → `mhl.mail.smtp`;
   only kinds exactly one official package serves — `state`/`data` have three and none). `make
   test`/`functional-test` bundle the list's `OFFICIAL_TEST_IDS` (mhl.mcp, mhl.a2a: `mhl extension
   bundle --only`) into `dist/official-extensions` and set `MHL_BUNDLED_EXTENSIONS` (the gate caches the dir by the
