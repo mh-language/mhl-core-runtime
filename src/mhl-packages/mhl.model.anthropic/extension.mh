@@ -10,7 +10,7 @@ variable but the proxy and certificate ones: the key is the declaration's.
 extensible model {
     manifest: {
         id: "mhl.model.anthropic",
-        version: "0.1.0",
+        version: "0.1.1",
         api_version: "1",
         executable: "bin/mhl-model-anthropic",
         permissions: {

@@ -39,7 +39,7 @@ import (
 
 const (
 	extID      = "mhl.mcp"
-	extVersion = "1.1.1"
+	extVersion = "1.1.2"
 	apiVersion = "1"
 
 	// maxLine is the longest line the host reads from an extension (8 MiB,

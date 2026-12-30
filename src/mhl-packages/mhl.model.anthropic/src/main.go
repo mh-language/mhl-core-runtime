@@ -39,7 +39,7 @@ import (
 
 const (
 	extID      = "mhl.model.anthropic"
-	extVersion = "0.1.0"
+	extVersion = "0.1.1"
 	apiVersion = "1"
 
 	// maxLine is the longest line the host reads from an extension (8 MiB,

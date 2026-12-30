@@ -26,13 +26,13 @@ vet:
 smoke: build
 	./smoke.sh
 
-# Metadata-only package under dist/$(NAME): extension.mh and README.md.
+# Metadata-only package under dist/$(NAME): extension.mh, README.md and the licenses.
 DIST_OSARCH ?= linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64 windows/arm64
 
 dist:
 	rm -rf $(DIST)
 	mkdir -p $(DIST)
-	cp extension.mh README.md $(DIST)/
+	cp extension.mh README.md THIRD_PARTY_NOTICES.md ../../../LICENSE.md $(DIST)/
 	@echo "packaged $(NAME) metadata -> $(DIST)"
 
 # Install-ready archive: the dist metadata plus bin/$(NAME)-<goos>-<goarch>

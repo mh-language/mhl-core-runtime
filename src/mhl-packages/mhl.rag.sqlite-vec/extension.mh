@@ -9,7 +9,7 @@ sqlite-vec statically linked — no server, no system library, no network.
 extensible rag {
     manifest: {
         id: "mhl.rag.sqlite-vec",
-        version: "0.1.0",
+        version: "0.1.1",
         api_version: "1",
         executable: "bin/mhl-rag-sqlite-vec",
         permissions: {

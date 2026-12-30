@@ -13,7 +13,7 @@ declaration's.
 extensible model {
     manifest: {
         id: "mhl.model.openai",
-        version: "0.2.0",
+        version: "0.2.1",
         api_version: "1",
         executable: "bin/mhl-model-openai",
         permissions: {

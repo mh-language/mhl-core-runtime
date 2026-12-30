@@ -122,6 +122,14 @@ def check_versions(root=ROOT):
     return {name: package_metadata(root, name)[0]["version"] for name in make_list("list", root)}
 
 
+def metadata_files(source):
+    """What every archive holds besides its binaries, by name: the package's own
+    files, and the repository's license (this directory is src/mhl-packages)."""
+    files = {name: source / name for name in ("extension.mh", "README.md", "THIRD_PARTY_NOTICES.md")}
+    files["LICENSE.md"] = source.parents[2] / "LICENSE.md"
+    return files
+
+
 def inspect_archive(root, dirname, platforms):
     metadata, name = package_metadata(root, dirname)
     source = root / dirname
@@ -131,7 +139,8 @@ def inspect_archive(root, dirname, platforms):
         (".exe" if platform.startswith("windows/") else "")
         for platform in platforms
     }
-    expected = binaries | {f"{name}/extension.mh", f"{name}/README.md"}
+    metadata_sources = metadata_files(source)
+    expected = binaries | {f"{name}/{filename}" for filename in metadata_sources}
     archive = root / "dist/release" / f"{name}.tar.gz"
     if archive.stat().st_size > 256 * 1024 * 1024:
         raise ValueError(f"{name}: archive exceeds runtime download limit")
@@ -149,8 +158,8 @@ def inspect_archive(root, dirname, platforms):
             files[member.name] = member
         if files.keys() != expected:
             raise ValueError(f"{name}: incomplete archive; missing {sorted(expected - files.keys())}")
-        for filename in ("extension.mh", "README.md"):
-            if tar.extractfile(files[f"{name}/{filename}"]).read() != (source / filename).read_bytes():
+        for filename, path in metadata_sources.items():
+            if tar.extractfile(files[f"{name}/{filename}"]).read() != path.read_bytes():
                 raise ValueError(f"{name}: packaged {filename} differs from source")
     return {"name": name, "dir": dirname, **metadata, "archive": archive.name, "sha256": sha256(archive)}
 

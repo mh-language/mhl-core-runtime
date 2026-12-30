@@ -25,7 +25,7 @@ import (
 
 const (
 	extID      = "mhl.otel"
-	extVersion = "0.1.1"
+	extVersion = "0.1.2"
 	apiVersion = "1"
 )
 

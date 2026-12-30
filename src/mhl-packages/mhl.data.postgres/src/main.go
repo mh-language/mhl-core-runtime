@@ -51,7 +51,7 @@ import (
 
 const (
 	extID      = "mhl.data.postgres"
-	extVersion = "1.0.2"
+	extVersion = "1.0.3"
 	apiVersion = "1"
 )
 

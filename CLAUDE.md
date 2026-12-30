@@ -53,7 +53,7 @@ prompts, and the pipelines that wire them together. It has seven tracked parts:
   `packages-vX.Y.Z` tags (`src/mhl-packages/release.sh` → `packages-release.yml`, never
   "Latest"); the bundle version is only the tag + its `CHANGELOG.md` section, while each
   package's own version lives in `extension.mh` and `src/main.go`/`Cargo.toml`, which must agree
-  (`package_release.py check-versions`). `release.yml` drops `packages-v*` refs before
+  (`package_release.py check-versions`). Every archive carries the repository's `LICENSE.md` and the package's generated `THIRD_PARTY_NOTICES.md`: `make notices` after a dependency change (`scripts/third_party_notices.py`, `--check` in CI and `release.sh`); the runtime keeps both on install (`cli.isLicenseFile`). `release.yml` drops `packages-v*` refs before
   GoReleaser. See its README.
 - **`docs/site/`** — the public site, deployed as-is to GitHub Pages by
   `.github/workflows/page.yml`. Every page loads `site.css`/`site.js` (tokens, theme, header,

@@ -41,7 +41,7 @@ import (
 
 const (
 	extID      = "mhl.model.google"
-	extVersion = "0.2.0"
+	extVersion = "0.2.1"
 	apiVersion = "1"
 
 	// maxLine is the longest line the host reads from an extension (8 MiB,

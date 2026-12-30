@@ -1,13 +1,14 @@
 # Package every official mhl extension.
 #
-#   make dist     # dist/<name>/ per extension — metadata only (manifest + README), no binaries
+#   make dist     # dist/<name>/ per extension — metadata only (manifest, README, licenses), no binaries
 #   make release  # dist/release/<name>.tar.gz per extension (metadata + all-platform bin/) + SHA256SUMS
+#   make notices  # rewrite every THIRD_PARTY_NOTICES.md, after a dependency changes
 #   make test     # each extension's tests (go test / cargo test)
 #   make integration MHL=…  # Docker-backed: live databases + every package's smoke (local only)
 #   make clean    # drop every extension's bin/ + dist/, and this dist/
 #
-# `make dist` is the lightweight tree — extension.mh and
-# README.md — for `mhl lint`, the LSP and review, not installable on its own.
+# `make dist` is the lightweight tree — extension.mh, README.md
+# and the licenses — for `mhl lint`, the LSP and review, not installable on its own.
 # `make release` adds bin/<name>-<goos>-<goarch> for linux/amd64, linux/arm64,
 # darwin/arm64, darwin/amd64, windows/amd64 and windows/arm64 (Go packages: CGO off — every
 # dependency is pure Go; the Rust packages cross-compile with cargo-zigbuild) and tars
@@ -26,7 +27,7 @@ PYTHON ?= python3
 # Packages whose tests and smoke need a docker-compose service.
 SERVICES := $(foreach e,$(EXTENSIONS),$(if $(wildcard $(e)/docker-compose.yml),$(e)))
 
-.PHONY: dist release test vet list platforms verify-release smoke-release smoke-hermetic \
+.PHONY: dist release notices test vet list platforms verify-release smoke-release smoke-hermetic \
 	integration services-up services-down clean $(EXTENSIONS)
 
 list:
@@ -54,6 +55,9 @@ release:
 	done
 	@cd $(DIST)/release && { command -v sha256sum >/dev/null && sha256sum *.tar.gz || shasum -a 256 *.tar.gz; } > SHA256SUMS
 	@echo "all extension release archives (+ SHA256SUMS) -> $(DIST)/release/"
+
+notices:
+	$(PYTHON) scripts/third_party_notices.py
 
 test vet:
 	@set -e; for e in $(EXTENSIONS); do echo "== $$e =="; $(MAKE) -C $$e $@; done

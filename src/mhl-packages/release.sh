@@ -136,6 +136,7 @@ info "release tooling tests"
 python3 -m unittest discover -s scripts -p 'test_*.py'
 info "package versions (extension.mh vs src/main.go / Cargo.toml)"
 python3 scripts/package_release.py check-versions
+python3 scripts/third_party_notices.py --check
 info "make vet test"
 make vet test
 

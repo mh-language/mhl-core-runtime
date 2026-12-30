@@ -13,7 +13,10 @@ class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        # The layout of the repository: LICENSE.md two levels above the packages.
+        self.root = Path(self.tmp.name) / "src/mhl-packages"
+        self.root.mkdir(parents=True)
+        (Path(self.tmp.name) / "LICENSE.md").write_text("Example license\n")
         self.name = "mhl-store-example"
         self.platforms = ["linux/amd64", "windows/arm64"]
         source = self.root / self.name
@@ -29,6 +32,7 @@ class ReleaseTests(unittest.TestCase):
             'const (\n extID = "dev.mhl.example"\n extVersion = "1.2.3"\n apiVersion = "1"\n)\n'
         )
         (source / "README.md").write_text("Example package\n")
+        (source / "THIRD_PARTY_NOTICES.md").write_text("Example notices\n")
         self.dest = self.root / "dist/release"
         self.dest.mkdir(parents=True)
         self.write_archive()
@@ -44,8 +48,8 @@ class ReleaseTests(unittest.TestCase):
 
     def write_archive(self, missing=None, extra=None, mode=0o755):
         files = {
-            f"{self.name}/{filename}": ((self.root / self.name / filename).read_bytes(), 0o644)
-            for filename in ("extension.mh", "README.md")
+            f"{self.name}/{filename}": (path.read_bytes(), 0o644)
+            for filename, path in release.metadata_files(self.root / self.name).items()
         }
         for platform in self.platforms:
             filename = f"{self.name}/bin/{self.name}-{platform.replace('/', '-')}"
@@ -90,6 +94,18 @@ class ReleaseTests(unittest.TestCase):
     def test_missing_platform_is_rejected(self):
         self.write_archive(missing=f"{self.name}/bin/{self.name}-windows-arm64.exe")
         with self.assertRaisesRegex(ValueError, "incomplete archive"):
+            self.verify()
+
+    def test_missing_license_is_rejected(self):
+        for filename in ("LICENSE.md", "THIRD_PARTY_NOTICES.md"):
+            with self.subTest(filename=filename):
+                self.write_archive(missing=f"{self.name}/{filename}")
+                with self.assertRaisesRegex(ValueError, "incomplete archive"):
+                    self.verify()
+
+    def test_stale_notices_are_rejected(self):
+        (self.root / self.name / "THIRD_PARTY_NOTICES.md").write_text("Changed\n")
+        with self.assertRaisesRegex(ValueError, "differs from source"):
             self.verify()
 
     def test_extra_archive_entry_is_rejected(self):

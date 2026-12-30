@@ -7,6 +7,19 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+### Fixed
+
+- **Every package carries its licenses.** Each archive now holds `LICENSE.md`, the package's
+  own, and `THIRD_PARTY_NOTICES.md`, the license of every dependency its binaries link. The
+  runtimes up to v3.17.0 leave both files out when they install a package; read them in the
+  archive. Every package has a new version: `mhl.a2a` 1.2.1, `mhl.data.postgres` 1.0.3, `mhl.data.redis` 1.0.2, `mhl.data.sqlite` 1.0.2, `mhl.mail.smtp` 0.1.1, `mhl.mcp` 1.1.2, `mhl.model.anthropic` 0.1.1, `mhl.model.google` 0.2.1, `mhl.model.openai` 0.2.1, `mhl.otel` 0.1.2, `mhl.rag.sqlite-vec` 0.1.1, `mhl.state.postgres` 1.0.3, `mhl.state.redis` 1.0.2, `mhl.state.sqlite` 1.0.2.
+
+### Security
+
+- `mhl.otel` and `mhl.model.google` use OpenTelemetry for Go 1.48.0, which fixes the
+  medium-severity vulnerabilities a scan reports for 1.47.0. `mhl.otel` also moves to
+  gRPC 1.85.0.
+
 ## 1.7.0 — 2026-12-28
 
 ### Added
