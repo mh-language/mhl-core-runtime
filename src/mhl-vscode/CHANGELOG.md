@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Security
+
+- Updates the bundled `minimatch` to 11.0.31, which fixes a moderate denial-of-service advisory (GHSA-p9q2-3w37-w9wr).
+
 ## 0.27.3
 
 ### Changed
