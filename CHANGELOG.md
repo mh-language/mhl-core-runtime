@@ -15,6 +15,14 @@ Per-tag release notes are also generated automatically on the
 - `mhl extension install` and `mhl extension bundle` keep a package's license and notice files
   (`LICENSE*`, `COPYING*`, `NOTICE*`, `THIRD_PARTY_NOTICES*`) beside its binary. They were left
   out for a package with one binary per platform, which every official one is.
+- `mhl extension install` installs the official packages of `packages-v1.7.1`, which carry their
+  licenses and those of their dependencies. `mhl.otel` and `mhl.model.google` move to
+  OpenTelemetry 1.48.0, which fixes medium-severity vulnerabilities. Every package has a new
+  version: `mhl.a2a` 1.2.1, `mhl.data.postgres` 1.0.3, `mhl.data.redis` 1.0.2,
+  `mhl.data.sqlite` 1.0.2, `mhl.mail.smtp` 0.1.1, `mhl.mcp` 1.1.2, `mhl.model.anthropic` 0.1.1,
+  `mhl.model.google` 0.2.1, `mhl.model.openai` 0.2.1, `mhl.otel` 0.1.2,
+  `mhl.rag.sqlite-vec` 0.1.1, `mhl.state.postgres` 1.0.3, `mhl.state.redis` 1.0.2 and
+  `mhl.state.sqlite` 1.0.2.
 
 ## 3.17.0 — 2026-12-30
 
