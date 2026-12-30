@@ -172,6 +172,19 @@ included:
 
 ## Kubernetes
 
+[kubernetes.yaml](kubernetes.yaml) deploys the published image, MCP and A2A, with the settings
+below except the `NetworkPolicy`. It needs a ConfigMap with the workflows and a Secret with the
+token:
+
+```sh
+kubectl create configmap mhl-workflows --from-file=workflows/ --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic mhl --from-literal=token="$(openssl rand -hex 32)"
+kubectl apply -f kubernetes.yaml
+```
+
+After changing a workflow, run the first command again, then
+`kubectl rollout restart deployment/mhl-mcp deployment/mhl-a2a`.
+
 The same settings map to a pod's `securityContext` (`runAsNonRoot`,
 `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`,
 `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`), `emptyDir`

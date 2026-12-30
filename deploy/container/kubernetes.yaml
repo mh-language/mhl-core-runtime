@@ -1,0 +1,144 @@
+# mhl on Kubernetes: the workflows of the ConfigMap `mhl-workflows`, served over
+# MCP (Service mhl-mcp, port 8711) and A2A (Service mhl-a2a, port 8710). Create
+# the ConfigMap and the Secret first, as README.md shows. Only one protocol?
+# Delete the other's Deployment and Service.
+#
+# Nothing here limits where a workflow connects: add a NetworkPolicy for that.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mhl-state
+  labels: { app.kubernetes.io/name: mhl }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mhl-mcp
+  labels: { app.kubernetes.io/name: mhl, app.kubernetes.io/component: mcp }
+spec:
+  # One replica: run state is on a ReadWriteOnce volume. Several need an
+  # `extension state` that supports `cas` (see the serving guide).
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: mhl, app.kubernetes.io/component: mcp }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: mhl, app.kubernetes.io/component: mcp }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 45 # above MHL_SERVE_DRAIN_TIMEOUT
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mhl
+          image: ghcr.io/mh-language/mhl:3.17.0 # 3.17.0-full adds the official packages
+          ports: [{ name: http, containerPort: 8711 }]
+          env:
+            - name: MHL_SERVE_TOKEN
+              valueFrom: { secretKeyRef: { name: mhl, key: token } }
+            - name: MHL_SERVE_DRAIN_TIMEOUT # let running work finish on shutdown
+              value: 30s
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /healthz, port: http } }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: workflows, mountPath: /workflows, readOnly: true }
+            - { name: state, mountPath: /state }
+            - { name: work, mountPath: /work }
+            - { name: home, mountPath: /home/mhl }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: workflows, configMap: { name: mhl-workflows } }
+        - { name: state, persistentVolumeClaim: { claimName: mhl-state } }
+        - { name: work, emptyDir: {} }
+        - { name: home, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mhl-mcp
+  labels: { app.kubernetes.io/name: mhl, app.kubernetes.io/component: mcp }
+spec:
+  selector: { app.kubernetes.io/name: mhl, app.kubernetes.io/component: mcp }
+  ports: [{ name: http, port: 8711, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mhl-a2a
+  labels: { app.kubernetes.io/name: mhl, app.kubernetes.io/component: a2a }
+spec:
+  # Keep one replica: tasks live in memory, and a restart loses them.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: mhl, app.kubernetes.io/component: a2a }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: mhl, app.kubernetes.io/component: a2a }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mhl
+          image: ghcr.io/mh-language/mhl:3.17.0
+          args: [serve, a2a, --addr, "0.0.0.0:8710", /workflows]
+          ports: [{ name: http, containerPort: 8710 }]
+          env:
+            - name: MHL_SERVE_TOKEN
+              valueFrom: { secretKeyRef: { name: mhl, key: token } }
+            - name: MHL_SERVE_DRAIN_TIMEOUT # let running work finish on shutdown
+              value: 30s
+            - name: MHL_SERVE_PUBLIC_URL # what the Agent Card tells clients to call
+              value: http://mhl-a2a:8710/
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /healthz, port: http } }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: workflows, mountPath: /workflows, readOnly: true }
+            - { name: work, mountPath: /work }
+            - { name: home, mountPath: /home/mhl }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: workflows, configMap: { name: mhl-workflows } }
+        - { name: work, emptyDir: {} }
+        - { name: home, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mhl-a2a
+  labels: { app.kubernetes.io/name: mhl, app.kubernetes.io/component: a2a }
+spec:
+  selector: { app.kubernetes.io/name: mhl, app.kubernetes.io/component: a2a }
+  ports: [{ name: http, port: 8710, targetPort: http }]

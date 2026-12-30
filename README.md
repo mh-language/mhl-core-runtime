@@ -4,7 +4,7 @@
 
 # Meta-Harness Language (mhl)
 
-**mhl** is a declarative language for describing AI agent pipelines: agents, tools, memory, MCP servers, prompts, and the pipelines that wire them together. **[Run your first MHL workflow](https://mh-language.github.io/mhl-core-runtime/tour.html)**.
+**mhl** is a declarative language for describing AI agent pipelines: agents, tools, memory, MCP servers, prompts, and the pipelines that wire them together. **[Run your first MHL workflow](https://mh-language.github.io/mhl-core-runtime/tour.html)**, or **[deploy workflows with Docker or Kubernetes](#deploy-with-the-container-image)**.
 
 ## Install
 
@@ -28,6 +28,102 @@ irm https://raw.githubusercontent.com/mh-language/mhl-core-runtime/main/install.
 This installs `mhl` to `~/.mhl/bin` (`%LOCALAPPDATA%\mhl\bin` on Windows) and adds it to your
 PATH. Supported platforms today: `linux-amd64`, `linux-arm64`, `darwin-arm64` (Apple Silicon),
 `windows-amd64`, `windows-arm64`. Intel Mac (`darwin-amd64`) has no published binary.
+
+## Deploy with the container image
+
+`ghcr.io/mh-language/mhl` serves a directory of `.mh` workflows to AI clients, as MCP tools
+(port 8711) or A2A skills (port 8710). It runs on linux/amd64 and linux/arm64, unprivileged.
+
+| Tag | Content |
+| --- | --- |
+| `X.Y.Z` | The runtime of that release, from 3.17.0 on. Use it in production, not `latest`. |
+| `X.Y.Z-full` | The runtime and every official extension package. |
+| `X.Y`, `X`, `latest` | The newest stable release each one covers; also with `-full`. |
+
+Put your workflows in `./workflows`. To try it, save this as `workflows/hello.mh`:
+
+```text
+/// Greet someone.
+workflow Hello {
+    input name: string = "world"
+    var greeting = ""
+    step Greet {
+        greeting = "hello, ${name}"
+    }
+}
+```
+
+Clients send a token of your choice as `Authorization: Bearer <token>`:
+
+```bash
+export MHL_SERVE_TOKEN=$(openssl rand -hex 32)
+```
+
+### Docker
+
+```bash
+# MCP, at http://127.0.0.1:8711/mcp
+docker run --rm -p 127.0.0.1:8711:8711 -e MHL_SERVE_TOKEN \
+  -v "$PWD/workflows:/workflows:ro" \
+  ghcr.io/mh-language/mhl:3.17.0
+
+# A2A, at http://127.0.0.1:8710/
+docker run --rm -p 127.0.0.1:8710:8710 -e MHL_SERVE_TOKEN \
+  -e MHL_SERVE_PUBLIC_URL=http://127.0.0.1:8710/ \
+  -v "$PWD/workflows:/workflows:ro" \
+  ghcr.io/mh-language/mhl:3.17.0 serve a2a --addr 0.0.0.0:8710 /workflows
+```
+
+### Kubernetes
+
+The workflows go in a ConfigMap and the token in a Secret.
+[`kubernetes.yaml`](deploy/container/kubernetes.yaml) runs MCP and A2A, each with its own
+Deployment and Service:
+
+```bash
+kubectl create configmap mhl-workflows --from-file=workflows/ --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic mhl --from-literal=token="$MHL_SERVE_TOKEN"
+kubectl apply -f https://raw.githubusercontent.com/mh-language/mhl-core-runtime/main/deploy/container/kubernetes.yaml
+kubectl rollout status deployment/mhl-mcp
+```
+
+Inside the cluster the servers are `http://mhl-mcp:8711/mcp` and `http://mhl-a2a:8710/`. To
+reach MCP from your machine, run `kubectl port-forward service/mhl-mcp 8711:8711`.
+
+After changing a workflow, run the first command again, then
+`kubectl rollout restart deployment/mhl-mcp deployment/mhl-a2a`: the server reads the files when
+it starts.
+
+### Check that it works
+
+```bash
+curl -sS http://127.0.0.1:8711/mcp \
+  -H "Authorization: Bearer $MHL_SERVE_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+    "name":"Hello","arguments":{"name":"container"},
+    "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",
+             "io.modelcontextprotocol/clientCapabilities":{}}}}'
+```
+
+### Configure
+
+| Setting | Use |
+| --- | --- |
+| `MHL_SERVE_TOKEN` | The token clients must send. |
+| `MHL_SERVE_PUBLIC_URL` | A2A only: the address its Agent Card gives to clients. |
+| `MHL_SERVE_DRAIN_TIMEOUT` | How long running work may take to finish on shutdown, e.g. `30s`. Unset, it is stopped at once. On Kubernetes, keep the pod's `terminationGracePeriodSeconds` above it. |
+| any variable your workflows read with `env("NAME")` | Pass it with `-e`, or from a Secret. |
+| `/workflows` | The served `.mh` files, read-only. |
+| `/state` | MCP sessions and run checkpoints. Mount a volume to keep them across restarts. |
+| `/work` | The working directory, where relative paths land. |
+
+The image holds no agent CLI (`claude`, `codex`): to add one, build your own image `FROM` it.
+The [container README](deploy/container/README.md) shows how, along with a Docker Compose recipe
+that limits the network. The
+[serving guide](https://mh-language.github.io/mhl-core-runtime/Docs-Servers.dc.html) covers
+clients, authentication and replicas.
+
+## More ways to install
 
 ### Install a specific version (alpha / beta)
 
@@ -95,10 +191,7 @@ Then install the `.vsix` in VS Code via **Extensions → ⋯ → Install from VS
 
 ## Documentation
 
-The v1.4 language profile is in release-candidate stabilization.
-
 Take the **[language tour](https://mh-language.github.io/mhl-core-runtime/tour.html)**, read the **[concepts](https://mh-language.github.io/mhl-core-runtime/concepts.html)**, or open the **[full language reference](https://mh-language.github.io/mhl-core-runtime/Docs-Reference.dc.html)**.
-
 
 ## Examples
 
@@ -118,10 +211,12 @@ feature — run any of them directly with `mhl test <file>`:
   completion), a thin wrapper around `mhl lsp`
 - [`src/mhl-studio/`](src/mhl-studio) — mhl studio, the optional desktop IDE: a workflow diagram
   kept in sync with the `.mh` code, with live runs
-- [`src/mhl-packages/`](src/mhl-packages) — the official extension packages (state and data
-  backends), installed with `mhl extension install`
+- [`src/mhl-packages/`](src/mhl-packages) — the official extension packages (protocol
+  clients, model engines, state and data backends), installed with `mhl extension install`
 - [`docs/site/`](docs/site) — the public site (tour, concepts, examples, guides and the canonical
   language reference), deployed to GitHub Pages
+- [`deploy/container/`](deploy/container) — the container image's Dockerfile, and a Docker
+  Compose recipe that also limits the network
 - [`skills/`](skills) — agent skills that teach models to write `.mh`
 - [`sample/`](sample) — worked `.mh` examples, doubling as the docs-facing test suite
 - [`tests_e2e/cloud/`](tests_e2e/cloud) — scenarios that aren't `go test`, exercising
@@ -129,16 +224,16 @@ feature — run any of them directly with `mhl test <file>`:
 
 ## Official extensions
 
-The official external extensions used by MHL (`mhl-cache-redis`, `mhl-sql-postgres`,
-`mhl-sql-sqlite`, `mhl-store-postgres`, `mhl-store-redis`, `mhl-store-sqlite`) live in [`src/mhl-packages/`](src/mhl-packages). They are released as one
-bundle on this repository's
-[`packages-vX.Y.Z` releases](https://github.com/mh-language/mhl-core-runtime/releases?q=packages-v&expanded=true),
-independent of the language. Their CI is not part of the language's release gate and runs no
-Docker: the service-backed integration is a local `make integration`. See
-[its README](src/mhl-packages/README.md) for building, releasing and `mhl extension install`
-usage.
+The runtime reaches protocols, models, databases and mail through separate packages: MCP and
+A2A clients, model engines (Anthropic, Google, OpenAI), PostgreSQL, Redis and SQLite, vector
+search, OpenTelemetry and SMTP. Install one by its id:
 
-`mhl.a2a` and `mhl.mcp` are the A2A and MCP clients. The runtime has no client of its own, so
-a project that declares `extension mcp` or `extension a2a` installs the package once:
-`mhl extension install mhl.mcp` installs the version this runtime lists, checked by sha256. The bundles once published in `mh-language/mhl-packages` are gone with that
-repository: reinstall from a `packages-v*` release.
+```bash
+mhl extension install mhl.mcp
+```
+
+This installs the version the runtime lists, checked by sha256. The packages live in
+[`src/mhl-packages/`](src/mhl-packages) and are released together on this repository's
+[`packages-vX.Y.Z` releases](https://github.com/mh-language/mhl-core-runtime/releases?q=packages-v&expanded=true),
+independently of the language. [Their README](src/mhl-packages/README.md) lists every package
+and covers building and releasing them.
