@@ -10,6 +10,12 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Fixed
+
+- `mhl extension install` and `mhl extension bundle` keep a package's license and notice files
+  (`LICENSE*`, `COPYING*`, `NOTICE*`, `THIRD_PARTY_NOTICES*`) beside its binary. They were left
+  out for a package with one binary per platform, which every official one is.
+
 ## 3.17.0 — 2026-12-30
 
 ### Added

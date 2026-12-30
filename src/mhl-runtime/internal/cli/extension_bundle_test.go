@@ -27,10 +27,12 @@ func multiPlatformArchive(t *testing.T, id string, platforms ...string) ([]byte,
 		mode int64
 	}
 	files := map[string]file{
-		"pkg/extension.json":    {[]byte(`{"id":"` + id + `","version":"1.2.3","api_version":"1","executable":"bin/x","declarations_file":"declarations.json"}`), 0o644},
-		"pkg/declarations.json": {[]byte(`[{"kind":"demo"}]`), 0o644},
-		"pkg/README.md":         {[]byte("demo\n"), 0o644},
-		"pkg/src/main.go":       {[]byte("package main\n"), 0o644}, // never bundled
+		"pkg/extension.json":         {[]byte(`{"id":"` + id + `","version":"1.2.3","api_version":"1","executable":"bin/x","declarations_file":"declarations.json"}`), 0o644},
+		"pkg/declarations.json":      {[]byte(`[{"kind":"demo"}]`), 0o644},
+		"pkg/README.md":              {[]byte("demo\n"), 0o644},
+		"pkg/LICENSE.md":             {[]byte("license\n"), 0o644},
+		"pkg/THIRD_PARTY_NOTICES.md": {[]byte("notices\n"), 0o644},
+		"pkg/src/main.go":            {[]byte("package main\n"), 0o644}, // never bundled
 	}
 	for _, p := range platforms {
 		name := "pkg/bin/x-" + strings.ReplaceAll(p, "/", "-")
@@ -90,7 +92,7 @@ func TestExtensionBundleVendorsOnePlatform(t *testing.T) {
 		t.Fatalf("bundle: %v\n%s", err, buf.String())
 	}
 	pkg := filepath.Join(out, "dev.demo.x")
-	for _, want := range []string{"extension.json", "declarations.json", "README.md", "bin/x-plan9-mips"} {
+	for _, want := range []string{"extension.json", "declarations.json", "README.md", "LICENSE.md", "THIRD_PARTY_NOTICES.md", "bin/x-plan9-mips"} {
 		if _, err := os.Stat(filepath.Join(pkg, want)); err != nil {
 			t.Errorf("bundle is missing %s: %v", want, err)
 		}

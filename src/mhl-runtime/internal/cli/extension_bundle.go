@@ -273,7 +273,7 @@ func bundleOne(id, source, pinDir, stage, goos, goarch string, allowUnofficial b
 		return external.LockEntry{}, err
 	}
 
-	// Only what a release archive holds (manifest, declarations, README) and
+	// Only what a release archive holds (manifest, declarations, README, licenses) and
 	// the one binary — never a package directory's sources or build files.
 	dest := filepath.Join(stage, id)
 	if err := installHostBinary(src, dest, m, exeRel); err != nil {

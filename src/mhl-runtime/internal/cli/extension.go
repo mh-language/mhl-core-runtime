@@ -447,7 +447,8 @@ func copyFile(src, dst string) error {
 
 // installHostBinary vendors a multi-platform package (bin/<name>-<goos>-<goarch>)
 // as a single-platform install: only the resolved host binary (exeRel) plus
-// the metadata files the runtime and `mhl extension doctor` read. The
+// the metadata files the runtime and `mhl extension doctor` read, and the
+// license files, which must accompany the binary they cover. The
 // extension.json is copied unchanged — its "executable" stem plus the
 // "<goos>-<goarch>" convention still resolves exeRel on this host.
 func installHostBinary(src, dst string, m *external.Manifest, exeRel string) error {
@@ -467,7 +468,34 @@ func installHostBinary(src, dst string, m *external.Manifest, exeRel string) err
 			return err
 		}
 	}
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if !e.Type().IsRegular() || !isLicenseFile(e.Name()) {
+			continue
+		}
+		if err := copyFile(filepath.Join(src, e.Name()), filepath.Join(dst, e.Name())); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// isLicenseFile reports whether name, at a package's root, is a license or
+// notice by the usual names: LICENSE, LICENSE-MIT, COPYING, NOTICE.txt,
+// THIRD_PARTY_NOTICES.md.
+func isLicenseFile(name string) bool {
+	stem := strings.ToUpper(name)
+	if i := strings.IndexAny(stem, ".-"); i >= 0 {
+		stem = stem[:i]
+	}
+	switch stem {
+	case "LICENSE", "LICENCE", "COPYING", "NOTICE", "THIRD_PARTY_NOTICES":
+		return true
+	}
+	return false
 }
 
 func extensionList(out io.Writer) error {
