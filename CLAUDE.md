@@ -78,7 +78,13 @@ prompts, and the pipelines that wire them together. It has seven tracked parts:
   `/work` and `/state` volumes) whose only egress is a tinyproxy allowlist
   (`egress-allow.txt`). The image installs a released binary by `MHL_VERSION`; its `mhl` and
   `official-list` stages can be swapped with `--build-context` (a source build). `./check.sh [--local]` asserts each limit against a
-  live stack. It is local only, because CI runs no Docker. Keep its README, the `#container`
+  live stack, local only. The same Dockerfile is the published image, `ghcr.io/mh-language/mhl`
+  (`X.Y.Z`, and `X.Y.Z-full` with `MHL_EXTENSIONS=all`; amd64 + arm64):
+  `.github/workflows/container.yml`, called by `release.yml` after GoReleaser or dispatched with a
+  tag (retry, rebuild), builds, runs `smoke.sh` (MCP + A2A from a ConfigMap-like mount, drain),
+  scans, pushes and attests; `tags.sh` (`tags_test.sh`) decides the tags. On a change to this
+  directory it only builds from source and smokes. It is the one workflow that runs Docker, and
+  is outside `gate.yml`. Keep its README, the `#container`
   section of `docs/site/Docs-Servers.dc.html` and the serving skill in step.
 
 A `dotnet/` directory may be present locally but is `.gitignore`d in its entirety — it is not

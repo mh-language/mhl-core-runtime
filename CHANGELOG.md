@@ -19,6 +19,10 @@ Per-tag release notes are also generated automatically on the
   advertises. Without it a server on `0.0.0.0` advertised `http://[::]:8710/`, which no client
   can reach; it now warns at startup.
 
+- **A container image, `ghcr.io/mh-language/mhl`,** for linux/amd64 and linux/arm64, published
+  with each release: `X.Y.Z` holds the runtime, `X.Y.Z-full` adds every official extension
+  package. It serves `/workflows` over MCP on 8711, or over A2A on 8710.
+
 ### Changed
 
 - `mhl serve` skips hidden subdirectories of the served directory, as `mhl pack` does. A `.mh`

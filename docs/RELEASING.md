@@ -4,7 +4,7 @@ This repository ships four products. Each has its own version, tag and `release.
 
 | Product | Tag | Script | Version lives in | Published by | Published to |
 |---|---|---|---|---|---|
-| Language (`mhl` CLI) | `vX.Y.Z` | `src/mhl-runtime/release.sh` | the tag only (`mhl version` reads `git describe`) | `.github/workflows/release.yml` | GitHub Release (binaries, archives, checksums, a universal VSIX for `install.sh`) |
+| Language (`mhl` CLI) | `vX.Y.Z` | `src/mhl-runtime/release.sh` | the tag only (`mhl version` reads `git describe`) | `.github/workflows/release.yml` | GitHub Release (binaries, archives, checksums, a universal VSIX for `install.sh`), then the image `ghcr.io/mh-language/mhl` (`container.yml`) |
 | VS Code extension | `extensions-vX.Y.Z` | `src/mhl-vscode/release.sh` | `package.json` and `package-lock.json` (`"mhlRuntime"` pins the bundled language release) | `.github/workflows/publish-extension.yml` | VS Marketplace and Open VSX |
 | mhl studio | `studio-vX.Y.Z` | `src/mhl-studio/release.sh` | `tauri.conf.json`, `package.json`, `package-lock.json`, `Cargo.toml` | `.github/workflows/studio-release.yml` | GitHub Release, never marked "Latest" (unsigned installers) |
 | Official extension packages | `packages-vX.Y.Z` | `src/mhl-packages/release.sh` | the tag only (each package's own version is in its `extension.mh`, `src/main.go` / `Cargo.toml`) | `.github/workflows/packages-release.yml` | GitHub Release, never marked "Latest" (one `.tar.gz` per package, `SHA256SUMS`, `release.json`) |
@@ -91,7 +91,14 @@ Then it runs CI's checks in order: `go vet`, `make build`, `make test` and `make
 gh release view v1.15.0                   # assets: archives per OS, checksums, VSIX
 curl -fsSL https://raw.githubusercontent.com/mh-language/mhl-core-runtime/main/install.sh | MHL_VERSION=1.15.0 sh
 mhl version                               # reports v1.15.0
+docker run --rm ghcr.io/mh-language/mhl:1.15.0 version        # and 1.15.0-full
 ```
+
+The workflow's last job, `image`, calls `container.yml` after the release is out. If it fails, the release stands: fix the cause on `main`, then retry on GitHub: Actions → "Container image" → "Run workflow", branch `main`, tag `v1.15.0` (or `gh workflow run container.yml -f tag=v1.15.0`). It takes the Dockerfile from `main` and the binary from the release. The same run rebuilds an old release on a patched Debian base; floating tags (`1.15`, `1`, `latest`) never move back to it. Releases up to v3.16.0 cannot be published this way: they fail its smoke.
+
+`python3 .agent/actions.py image 1.15.0` checks both variants on both platforms without Docker or a login, so it also fails while the package is private.
+
+The first time only: GHCR may create the package private. Make it public in the organization's package settings.
 
 ## 2. VS Code extension — `extensions-vX.Y.Z`
 
@@ -152,7 +159,7 @@ git push
 
 ## 4. Official extension packages — `packages-vX.Y.Z`
 
-CI runs no Docker, so first run the service integration locally. It needs Docker and an `mhl` binary, ideally the latest released one, which is what CI tests against:
+The packages' CI runs no Docker, so first run the service integration locally. It needs Docker and an `mhl` binary, ideally the latest released one, which is what CI tests against:
 
 ```sh
 cd src/mhl-packages
@@ -215,7 +222,7 @@ A project that wants a version before that installs it by URL.
 | packages workflow: `Release already exists` | That version is taken. Bump to the next one. |
 | `tag … already exists` | That version is taken. Bump to the next one. |
 
-If the workflow fails **after the tag was pushed**:
+If the workflow fails **after the tag was pushed** (when only the language's `image` job failed, keep the tag and retry the image: section 1):
 
 - **Nothing was published yet** (the release has no assets, or the studio's is still a draft):
   1. Fix the problem on `main`.

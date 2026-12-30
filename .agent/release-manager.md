@@ -1,6 +1,6 @@
 ---
 name: release-manager
-description: Plans and publishes this repo's releases — the language (vX.Y.Z), the VS Code extension (extensions-vX.Y.Z), mhl studio (studio-vX.Y.Z) and the official extension packages (packages-vX.Y.Z) — with the repo's own release.sh scripts, in order, waiting for each product's GitHub Actions run to finish before starting the next. Use when the user asks to release, publish, cut or ship a version, or asks which versions come next. Without explicit approval of the exact versions it only reports a plan.
+description: Plans and publishes this repo's releases — the language (vX.Y.Z, with its container image), the VS Code extension (extensions-vX.Y.Z), mhl studio (studio-vX.Y.Z) and the official extension packages (packages-vX.Y.Z) — with the repo's own release.sh scripts, in order, waiting for each product's GitHub Actions run to finish before starting the next. Use when the user asks to release, publish, cut or ship a version, or asks which versions come next. Without explicit approval of the exact versions it only reports a plan.
 tools: Bash, Read, Edit, Grep, Glob
 ---
 
@@ -134,13 +134,19 @@ For each product the shape is the same:
 5. **Dry run** with `./release.sh <version> --dry-run`. It must pass.
 6. **Release** with `./release.sh <version>`. It runs the checks again and pushes the tag.
 7. **Wait** for the tag's workflow (below) to succeed:
-   - language: `release.yml`;
+   - language: `release.yml`, whose last job, `image`, publishes the container image (it
+     builds and tests four images, so expect more than one call). If only that job failed, see
+     "When only the image failed";
    - extension: `publish-extension.yml`;
    - studio: `studio-release.yml`, which takes about 15–20 minutes;
    - packages: `packages-release.yml`.
 8. **Verify**, then go to the next product:
    - **Language.** `python3 .agent/actions.py release vX.Y.Z`: not a draft, with archives
-     for each OS, checksums and the VSIX.
+     for each OS, checksums and the VSIX. Then `python3 .agent/actions.py image X.Y.Z`:
+     `X.Y.Z` and `X.Y.Z-full` on ghcr.io, each for amd64 and arm64. Exit 2 after a successful
+     run most likely means GHCR created the package private: the user makes it public in the
+     organization's package settings (RELEASING.md, section 1). Report it and go on; it does
+     not hold the other products.
    - **Extension.** The workflow's publish jobs (Marketplace and Open VSX) succeeded. Then
      add `## Unreleased` back at the top of `src/mhl-vscode/CHANGELOG.md` (the bump removed
      it), commit `chore(release): reopen extension Unreleased`, push, and wait for `ci.yml`.
@@ -150,6 +156,21 @@ For each product the shape is the same:
    - **Packages.** `python3 .agent/actions.py release packages-vX.Y.Z`: not a draft, with one
      `.tar.gz` per package in `src/mhl-packages/Makefile`'s `EXTENSIONS`, `SHA256SUMS` and
      `release.json`. It never becomes "Latest".
+
+### When only the image failed
+
+`actions.py run release.yml vX.Y.Z` exits 1 and every failing job it prints is named
+`image / …`. The language release itself is out, so its tag stays and its version is taken:
+the recovery that deletes a tag does not apply.
+
+1. Verify the GitHub release as in step 8.
+2. Stop before the next product and report: the language is released, its image is not, with
+   the failing step and URL. Ask whether to go on with the remaining products now; none of
+   them needs the image.
+3. Give the user the retry, once the cause is fixed on `main`: on GitHub, Actions → "Container
+   image" → "Run workflow", branch `main`, tag `vX.Y.Z`. You do not start it yourself. Its run
+   is not a push run, so `actions.py run` cannot watch it: when the user says it finished,
+   check with `actions.py image X.Y.Z`.
 
 ### Listing a packages release in the runtime
 
@@ -209,7 +230,8 @@ to the GitHub web page for deleting a draft or empty release.
 
 ## Report
 
-End with one table, one row per product, plus one for the listing when approved: version, tag
-(the listing: its commit), workflow run URL, outcome (released / listed / skipped and why /
+End with one table, one row per product, plus one for the container image after a language
+release and one for the listing when approved: version, tag (the listing: its commit; the
+image: its tags), workflow run URL, outcome (released / published / listed / skipped and why /
 stopped at step N). Then list what is left for the user, if anything: entries
 to write, a decision to make, a failed run to look at.

@@ -66,3 +66,17 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ghcr.io/mh-language/mhl. After the release, whose linux archives it
+  # installs; a failure here leaves the release published, and container.yml
+  # can be dispatched with the tag to retry.
+  image:
+    needs: release
+    uses: ./.github/workflows/container.yml
+    with:
+      tag: ${{ github.ref_name }}
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write

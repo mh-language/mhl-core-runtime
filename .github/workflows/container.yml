@@ -1,0 +1,191 @@
+name: Container image
+
+# ghcr.io/mh-language/mhl: `mhl serve` (MCP on 8711, A2A on 8710) for Kubernetes
+# and Docker, built from deploy/container/Dockerfile for linux/amd64 and
+# linux/arm64. Each release gets two variants: X.Y.Z, the runtime alone, and
+# X.Y.Z-full, with every official extension package bundled.
+#
+# publish: release.yml calls this once GoReleaser has published the binaries,
+#   which the image downloads; a workflow on the same tag would race it.
+#   Dispatch it by hand to retry, or to rebuild a release on a patched Debian
+#   base. A rebuild replaces X.Y.Z, so pin a digest where that matters.
+# check: a source build of the image on a change to its files. Not part of
+#   gate.yml: a registry or base-image problem never blocks the language. These
+#   are the only jobs in this repository that run Docker.
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "deploy/container/**"
+      - ".github/workflows/container.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "deploy/container/**"
+      - ".github/workflows/container.yml"
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release to publish, e.g. v3.17.0"
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release to publish or rebuild, e.g. v3.17.0"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# Never cancel a publish: it would leave the two variants out of step.
+concurrency:
+  group: container-${{ inputs.tag && 'publish' || github.ref }}
+  cancel-in-progress: ${{ !inputs.tag }}
+
+defaults:
+  run:
+    shell: bash # -eo pipefail
+
+jobs:
+  check:
+    name: Check (source build)
+    # Under workflow_call github.event_name is the caller's, so the input is
+    # what tells the two jobs apart.
+    if: ${{ !inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/mhl-runtime/go.mod
+          cache-dependency-path: src/mhl-runtime/go.sum
+      - name: Tag rules
+        run: deploy/container/tags_test.sh
+      - name: Build mhl
+        run: |
+          mkdir -p "$RUNNER_TEMP/mhl"
+          cp LICENSE.md THIRD_PARTY_NOTICES.md "$RUNNER_TEMP/mhl/"
+          cd src/mhl-runtime
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/mh-language/mhl-core-runtime/internal/cli.Version=dev" \
+            -o "$RUNNER_TEMP/mhl/mhl" ./cmd/mhl
+      - name: Build the image
+        run: |
+          docker build -t mhl:check \
+            --build-context mhl="$RUNNER_TEMP/mhl" \
+            --build-context official-list=src/mhl-runtime/internal/extension/official \
+            --build-arg MHL_EXTENSIONS=mhl.mcp \
+            deploy/container
+      - name: Smoke
+        run: deploy/container/smoke.sh mhl:check --version dev --extensions 1
+
+  publish:
+    name: Publish ${{ inputs.tag }}
+    if: ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless signing of the attestations
+      attestations: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/mhl
+      TAG: ${{ inputs.tag }}
+      GRYPE: anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags.sh compares every release tag
+          persist-credentials: false
+
+      - name: Resolve the release
+        run: |
+          [[ $TAG == v* ]] || { echo "::error::$TAG is not a vX.Y.Z tag"; exit 1; }
+          git rev-parse --verify --quiet "refs/tags/$TAG^{commit}" >/dev/null || { echo "::error::no tag $TAG"; exit 1; }
+          git tag -l 'v*' | deploy/container/tags.sh "$TAG" > "$RUNNER_TEMP/tags"
+          cat "$RUNNER_TEMP/tags"
+          packages=$(git show "$TAG:src/mhl-runtime/internal/extension/official/extensions.json" | jq '.extensions | length')
+          {
+            echo "VERSION=${TAG#v}"
+            echo "REVISION=$(git rev-parse "$TAG^{commit}")"
+            echo "PACKAGES=$packages"
+          } >> "$GITHUB_ENV"
+
+      # Pinned by commit: this job can write packages and sign attestations.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # The push below reuses these layers from the builder's cache, so what is
+      # published is what was checked.
+      - name: Build and smoke each variant on each platform
+        run: |
+          for variant in base full; do
+            extensions=""; count=0
+            if [ "$variant" = full ]; then extensions=all; count=$PACKAGES; fi
+            for arch in amd64 arm64; do
+              echo "::group::$variant $arch"
+              docker buildx build --load --platform "linux/$arch" -t "mhl:$variant-$arch" \
+                --build-arg MHL_VERSION="$VERSION" --build-arg MHL_EXTENSIONS="$extensions" \
+                --label org.opencontainers.image.version="$VERSION" \
+                --label org.opencontainers.image.revision="$REVISION" \
+                deploy/container
+              deploy/container/smoke.sh "mhl:$variant-$arch" --platform "linux/$arch" \
+                --version "$VERSION" --extensions "$count"
+              echo "::endgroup::"
+            done
+          done
+
+      # Fails only on a critical vulnerability that has a fix; the rest is
+      # listed. `full` holds everything `base` does.
+      - name: Scan for vulnerabilities
+        run: |
+          docker save mhl:full-amd64 -o "$RUNNER_TEMP/image.tar"
+          chmod a+r "$RUNNER_TEMP/image.tar"
+          docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" "$GRYPE" \
+            docker-archive:/image.tar --only-fixed --fail-on critical
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push
+        id: push
+        run: |
+          for variant in base full; do
+            extensions=""; suffix=""
+            if [ "$variant" = full ]; then extensions=all; suffix=-full; fi
+            tags=()
+            while IFS= read -r t; do tags+=(-t "$IMAGE:$t$suffix"); done < "$RUNNER_TEMP/tags"
+            docker buildx build --push --platform linux/amd64,linux/arm64 "${tags[@]}" \
+              --build-arg MHL_VERSION="$VERSION" --build-arg MHL_EXTENSIONS="$extensions" \
+              --label org.opencontainers.image.version="$VERSION" \
+              --label org.opencontainers.image.revision="$REVISION" \
+              --annotation "index:org.opencontainers.image.description=mhl serve: MHL workflows as MCP tools and A2A skills" \
+              --annotation "index:org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+              --sbom=true --provenance=mode=max \
+              --metadata-file "$RUNNER_TEMP/$variant.json" \
+              deploy/container
+            digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/$variant.json")
+            echo "$variant=$digest" >> "$GITHUB_OUTPUT"
+            echo "- \`$IMAGE:$VERSION$suffix@$digest\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Attest the runtime image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.base }}
+          push-to-registry: true
+      - name: Attest the full image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.full }}
+          push-to-registry: true

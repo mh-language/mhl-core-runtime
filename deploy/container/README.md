@@ -13,6 +13,44 @@ container of its own per call. That needs Docker or Podman beside mhl, which thi
 recipe does not have. Do not mount the Docker socket into it for that: the socket
 controls the host's Docker, which is root on the host.
 
+## Published image
+
+From the first release after 3.16.0, each release of the language publishes this
+directory's [Dockerfile](Dockerfile) for linux/amd64 and linux/arm64:
+
+| Tag | Content |
+| --- | --- |
+| `ghcr.io/mh-language/mhl:X.Y.Z` | The runtime. |
+| `ghcr.io/mh-language/mhl:X.Y.Z-full` | The runtime and every official extension package. |
+
+`X.Y`, `X` and `latest` (with `-full` too) follow the newest stable release. A
+release can be rebuilt on a patched Debian base, which replaces its tag: pin a
+digest where that matters. The image holds no agent CLI; add one as shown
+[below](#add-agents-and-extensions). Check where an image came from with:
+
+```sh
+gh attestation verify oci://ghcr.io/mh-language/mhl:X.Y.Z --repo mh-language/mhl-core-runtime
+```
+
+It serves MCP on 8711 by default, and A2A on 8710 with another command:
+
+```sh
+docker run --rm -p 127.0.0.1:8711:8711 -e MHL_SERVE_TOKEN -v "$PWD/workflows:/workflows:ro" \
+  ghcr.io/mh-language/mhl:X.Y.Z
+docker run --rm -p 127.0.0.1:8710:8710 -e MHL_SERVE_TOKEN -v "$PWD/workflows:/workflows:ro" \
+  -e MHL_SERVE_PUBLIC_URL=http://127.0.0.1:8710/ \
+  ghcr.io/mh-language/mhl:X.Y.Z serve a2a --addr 0.0.0.0:8710 /workflows
+```
+
+To ship workflows inside an image of your own:
+
+```dockerfile
+FROM ghcr.io/mh-language/mhl:X.Y.Z-full
+COPY workflows/ /workflows/
+```
+
+The compose recipe below builds its own image, and adds the network limits.
+
 ## Start
 
 ```sh
@@ -83,7 +121,7 @@ allowing a host allows all of it.
 Set these in `.env` and run `docker compose up -d --build`:
 
 - `MHL_APT_PACKAGES`: Debian packages, such as `git` or `nodejs npm`.
-- `MHL_EXTENSIONS`: official packages such as `mhl.mcp`, at the versions the
+- `MHL_EXTENSIONS`: official packages such as `mhl.mcp`, or `all`, at the versions the
   runtime's official list pins. They go into the bundle next to the binary,
   where `mhl` finds them without an `.mhl` directory.
 
@@ -137,8 +175,12 @@ included:
 The same settings map to a pod's `securityContext` (`runAsNonRoot`,
 `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`,
 `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`), `emptyDir`
-volumes for `/tmp` and `/home/mhl`, and a `NetworkPolicy` whose only egress
-rule is to the proxy.
+volumes for `/tmp`, `/home/mhl` and `/work`, a volume for `/state`, and a
+`NetworkPolicy` whose only egress rule is to the proxy. Set `fsGroup: 65532` so
+mhl can write to the volumes. A ConfigMap of `.mh` files can be mounted at
+`/workflows`. Probe `/healthz` and `/readyz`, and keep
+`terminationGracePeriodSeconds` above `MHL_SERVE_DRAIN_TIMEOUT`. Run MCP and A2A
+as separate Deployments, A2A with one replica: its tasks live in memory.
 
 ## Check it
 
@@ -150,8 +192,11 @@ rule is to the proxy.
 It starts a separate compose project with two stand-in hosts for the internet
 and checks each row of the tables above: user, capabilities, read-only paths,
 routes, DNS, the allowlist, the token, and a clean stop. It needs Docker,
-curl, python3, and network access to pull images. It is not part of CI, which
-runs no Docker.
+curl, python3, and network access to pull images. It is not part of CI.
+
+CI runs `./smoke.sh <image>` instead (`.github/workflows/container.yml`), on a
+change to this directory and on every image before it is published: MCP and A2A
+served from a ConfigMap-like mount, read-only and unprivileged, and a clean drain.
 
 ## Limits
 

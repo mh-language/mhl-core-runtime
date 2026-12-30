@@ -23,8 +23,14 @@ one poll a minute; a long run (the studio's) then takes several calls (exit 3).
     actions.py release <tag>
         Show a published release: draft/prerelease flags and asset names.
 
-Exit codes: 0 success (run succeeded / release found), 1 the run did not
-succeed, 2 no run or release found, 3 still running, not found yet or waiting
+    actions.py image <version>
+        Check the container image of a language release on ghcr.io: X.Y.Z and
+        X.Y.Z-full, each for linux/amd64 and linux/arm64. It reads the registry
+        anonymously, as a user's `docker pull` does, so a package still private
+        counts as not found. It uses none of the API quota above.
+
+Exit codes: 0 success (run succeeded / release or image found), 1 the run did
+not succeed or the image lacks a platform, 2 no run, release or image found, 3 still running, not found yet or waiting
 for the quota when --max-wait elapsed (call again), 4 API error (rate limit,
 network).
 """
@@ -233,6 +239,61 @@ def cmd_release(args):
     return 0
 
 
+REGISTRY = "https://ghcr.io"
+PLATFORMS = ("linux/amd64", "linux/arm64")
+INDEX_TYPES = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"
+
+
+def registry_get(path, headers):
+    """GET from the registry; returns (headers, json), or None when it says the
+    package or tag is absent or not public (it does not tell the two apart)."""
+    req = urllib.request.Request(REGISTRY + path, headers={"User-Agent": "release-manager-agent", **headers})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.headers, json.load(resp)
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403, 404):
+            return None
+        print(f"registry error {e.code} on {path}", file=sys.stderr)
+        sys.exit(4)
+    except urllib.error.URLError as e:
+        print(f"network error on {path}: {e.reason}", file=sys.stderr)
+        sys.exit(4)
+
+
+def image_index(name, tag):
+    """(digest, platforms) of a public multi-platform image, or None."""
+    # Never GITHUB_TOKEN: the point is what an anonymous pull sees.
+    auth = registry_get(f"/token?service=ghcr.io&scope=repository:{name}:pull", {})
+    if auth is None:
+        return None
+    found = registry_get(f"/v2/{name}/manifests/{tag}",
+                         {"Accept": INDEX_TYPES, "Authorization": f"Bearer {auth[1]['token']}"})
+    if found is None:
+        return None
+    headers, index = found
+    platforms = [f"{p.get('os')}/{p.get('architecture')}" for p in (m.get("platform", {}) for m in index.get("manifests", []))]
+    return headers.get("Docker-Content-Digest"), platforms
+
+
+def cmd_image(args):
+    name = slug().split("/")[0].lower() + "/mhl"
+    version = args.version.removeprefix("v")
+    code = 0
+    for tag in (version, version + "-full"):
+        found = image_index(name, tag)
+        if found is None:
+            print(f"ghcr.io/{name}:{tag}: not found, or the package is private")
+            code = 2
+            continue
+        digest, platforms = found
+        missing = [p for p in PLATFORMS if p not in platforms]
+        print(f"ghcr.io/{name}:{tag}@{digest}: " + (f"missing {', '.join(missing)}" if missing else ", ".join(PLATFORMS)))
+        if missing:
+            code = code or 1
+    return code
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -245,6 +306,9 @@ def main():
     rel = sub.add_parser("release")
     rel.add_argument("tag")
     rel.set_defaults(fn=cmd_release)
+    img = sub.add_parser("image")
+    img.add_argument("version")
+    img.set_defaults(fn=cmd_image)
     args = p.parse_args()
     sys.exit(args.fn(args))
 
