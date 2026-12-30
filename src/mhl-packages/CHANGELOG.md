@@ -7,6 +7,8 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.7.1 — 2026-12-30
+
 ### Fixed
 
 - **Every package carries its licenses.** Each archive now holds `LICENSE.md`, the package's
