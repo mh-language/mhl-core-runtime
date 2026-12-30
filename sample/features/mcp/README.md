@@ -51,6 +51,15 @@ input) is rejected with a clear error, since this client can't gather and resubm
 - [github_mcp_calls_the_real_api.mh](github_mcp_calls_the_real_api.mh) — the real GitHub remote
   MCP server (`https://api.githubcopilot.com/mcp/`) over `http`, gated behind `GITHUB_TOKEN`
   being set to a real personal access token
+- [model_navigates_a_browser_through_playwright_mcp.mh](model_navigates_a_browser_through_playwright_mcp.mh)
+  — a model engine (`mhl.model.anthropic`) browses the web: its `tools:` wrap the Playwright MCP
+  server, run apart over `http` with a shared browser context so the page outlives each call. The
+  parts that need the browser or the model run only with `PLAYWRIGHT_MCP_URL` and
+  `ANTHROPIC_API_KEY` set
+- [cli_agent_navigates_a_browser_through_playwright_mcp.mh](cli_agent_navigates_a_browser_through_playwright_mcp.mh)
+  — the same with Claude Code as a CLI instead of a model API. A `cli/*` agent takes no `tools:`, so
+  the workflow loops: `mhl.mcp` reads the page, the CLI chooses one action, `mhl.mcp` performs it.
+  The part that needs the browser and the CLI runs only with `PLAYWRIGHT_MCP_URL` set
 - [serve_mcp_marks_a_paused_tools_call.mh](serve_mcp_marks_a_paused_tools_call.mh) — the other
   side: this binary *serving* a folder (`mhl serve mcp`, stdio). A `tools/call` whose workflow
   stops at `pause()` says so: `_meta["mhl.run"]` holds `state: "paused"`, `reason`, `step`,

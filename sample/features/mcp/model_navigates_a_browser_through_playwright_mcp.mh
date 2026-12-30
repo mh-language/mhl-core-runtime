@@ -1,0 +1,113 @@
+// A model engine drives a real browser: its `tools:` are the methods of `Web`,
+// and each one calls the Playwright MCP server through `mhl.mcp`.
+//
+// `mhl.mcp` opens a new MCP session for every call, so the server runs on its
+// own over HTTP and its flags keep the page open between calls (over stdio,
+// each call would start a new, empty browser):
+//
+//   npx -y @playwright/mcp@latest --port 8931 --headless \
+//     --shared-browser-context --user-data-dir /tmp/mhl-browser
+//
+//   mhl extension install mhl.mcp
+//   mhl extension install mhl.model.anthropic
+//   mhl run model_navigates_a_browser_through_playwright_mcp.mh --format json
+extension mcp Browser from "mhl.mcp" {
+    transport: "http"
+    url: env("PLAYWRIGHT_MCP_URL", "http://localhost:8931/mcp")
+    timeout: 90s
+}
+
+extension model Claude from "mhl.model.anthropic" {
+    model: "claude-sonnet-5-6"
+    api_key: env("ANTHROPIC_API_KEY")
+}
+
+// The model can use only the methods its agent lists, not everything the
+// server offers (browser_run_code_unsafe, browser_file_upload, ...).
+tool Web {
+    /// Opens a URL in the browser.
+    open(url: string): string {
+        return Web.act("browser_navigate", {url: url})
+    }
+
+    /// Returns the current page as text, with a ref for each element.
+    read(): string {
+        return Web.act("browser_snapshot", {})
+    }
+
+    /// Clicks an element, given its ref from read().
+    click(ref: string): string {
+        return Web.act("browser_click", {target: ref})
+    }
+
+    /// Types text into an element, given its ref, and presses Enter.
+    submit(ref: string, text: string): string {
+        return Web.act("browser_type", {target: ref, text: text, submit: true})
+    }
+
+    act(name: string, arguments: object): string {
+        return Web.text_of(name, Browser.call(name, arguments))
+    }
+
+    // A tool that fails still answers with a result, marked `isError`.
+    text_of(name: string, result: object): string {
+        var text = result.content[0].text
+
+        if (result.get("isError", false)) {
+            fail("${name}: ${text}")
+        }
+
+        return text
+    }
+}
+
+agent Navigator {
+    engine: Claude
+    tools: [Web.open, Web.read, Web.click, Web.submit]
+    timeout: 5m
+}
+
+workflow Explore {
+    input goal: string = "Open https://example.com and tell me the page title"
+    var answer = ""
+    output: {answer}
+
+    step Navigate {
+        self.answer = Navigator.run(prompt: goal)
+    }
+}
+
+test model_navigates_a_browser_through_playwright_mcp {
+    describe a_result_is_read_as_text {
+        are_equal(Web.text_of("browser_snapshot", {content: [{type: "text", text: "page"}]}), "page")
+    }
+
+    describe a_tool_error_fails_the_call {
+        var message = ""
+
+        try {
+            Web.text_of("browser_click", {isError: true, content: [{type: "text", text: "no such element"}]})
+        } catch (e) {
+            message = "${e}"
+        }
+
+        is_true(message.contains("browser_click: no such element"))
+    }
+
+    describe the_page_stays_open_between_calls {
+        if (env("PLAYWRIGHT_MCP_URL") != "") {
+            Web.open("https://example.com")
+            is_true(Web.read().contains("Example Domain"))
+        } else {
+            incomplete("start the Playwright MCP server and set PLAYWRIGHT_MCP_URL to run this against a real browser")
+        }
+    }
+
+    describe the_model_navigates {
+        if (env("PLAYWRIGHT_MCP_URL") != "" && env("ANTHROPIC_API_KEY") != "") {
+            is_true(Explore.run().output.answer.contains("Example Domain"))
+        } else {
+            incomplete("set PLAYWRIGHT_MCP_URL and ANTHROPIC_API_KEY, with mhl.model.anthropic installed, to let the model navigate")
+        }
+    }
+}
