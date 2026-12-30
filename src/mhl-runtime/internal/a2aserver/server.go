@@ -69,29 +69,43 @@ func Serve(ctx context.Context, addr, dir string, logw io.Writer) error {
 // "[<skill> task=<id>] ". The caller registers session extensions
 // (interpreter.SetSessionExtensions) beforehand.
 func ServeConfig(ctx context.Context, addr, dir string, cfg Config, logw io.Writer) error {
+	if cfg.PublicURL != "" {
+		if err := checkPublicURL(cfg.PublicURL); err != nil {
+			return err
+		}
+	}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
 	}
-	baseURL := "http://" + ln.Addr().String() + "/"
-	handler, s, err := buildConfig(dir, baseURL, cfg, logw)
+	listenURL := "http://" + ln.Addr().String() + "/"
+	handler, s, err := buildConfig(dir, listenURL, cfg, logw)
 	if err != nil {
+		_ = ln.Close()
 		return err
 	}
-	fmt.Fprintf(logw, "mhl serve a2a: %d skill(s) from %s on %s\n", len(s.workflows), dir, baseURL)
+	s.logf("mhl serve a2a: %d skill(s) from %s on %s\n", len(s.workflows), dir, listenURL)
+	if a, ok := ln.Addr().(*net.TCPAddr); ok && a.IP.IsUnspecified() && cfg.PublicURL == "" {
+		s.logf("mhl serve a2a: warning: the Agent Card advertises %s, which other hosts cannot reach — set --public-url / MHL_SERVE_PUBLIC_URL\n", listenURL)
+	}
 
 	httpSrv := &http.Server{Handler: handler}
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		<-ctx.Done()
+		s.drain(cfg.DrainTimeout)
 		sh, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = httpSrv.Shutdown(sh)
 	}()
-	err = httpSrv.Serve(ln)
-	if err == http.ErrServerClosed {
-		return nil
+	if err := httpSrv.Serve(ln); err != http.ErrServerClosed {
+		return err
 	}
-	return err
+	// Serve returns as soon as Shutdown begins; responses still being written
+	// finish only when Shutdown returns.
+	<-stopped
+	return nil
 }
 
 type server struct {
@@ -103,8 +117,15 @@ type server struct {
 	// outMu serializes every task's writes to logw (see taskLog).
 	outMu sync.Mutex
 
-	mu    sync.Mutex
-	tasks map[string]*task
+	// running counts task goroutines; drain waits on it. Add happens under mu
+	// with draining checked, so none starts once a drain has begun.
+	running sync.WaitGroup
+
+	mu       sync.Mutex
+	tasks    map[string]*task
+	draining bool
+	active   int            // task goroutines executing now
+	outcomes map[string]int // terminal state → tasks, for /metrics
 }
 
 // build loads dir and returns the HTTP handler plus the server (exposed for
@@ -119,8 +140,12 @@ func buildConfig(dir, baseURL string, cfg Config, logw io.Writer) (http.Handler,
 	if err != nil {
 		return nil, nil, err
 	}
-	s := &server{workflows: wf, baseURL: baseURL, logw: logw, tasks: map[string]*task{}, guard: newGuard(cfg)}
+	if cfg.PublicURL != "" {
+		baseURL = cfg.PublicURL
+	}
+	s := &server{workflows: wf, baseURL: baseURL, logw: logw, tasks: map[string]*task{}, outcomes: map[string]int{}, guard: newGuard(cfg)}
 	mux := http.NewServeMux()
+	s.registerOps(mux)
 	// Current convention is /.well-known/agent-card.json; earlier 0.2.x
 	// clients look for /.well-known/agent.json — serve both.
 	mux.HandleFunc("/.well-known/agent-card.json", s.handleCard)
@@ -147,6 +172,7 @@ func HandlerConfig(dir, baseURL string, cfg Config, logw io.Writer) (http.Handle
 type task struct {
 	id       string
 	skill    string
+	owner    string // the principal that sent the message; see findTask
 	state    string
 	created  time.Time
 	updated  time.Time
@@ -225,9 +251,9 @@ func (s *server) handleRPC(w http.ResponseWriter, r *http.Request) {
 	case "message/send":
 		s.rpcMessageSend(w, r, req, principal)
 	case "tasks/get":
-		s.rpcTasksGet(w, req)
+		s.rpcTasksGet(w, req, principal)
 	case "tasks/cancel":
-		s.rpcTasksCancel(w, req)
+		s.rpcTasksCancel(w, req, principal)
 	default:
 		writeJSON(w, http.StatusOK, rpcErrResp(req.ID, -32601, "method not found: "+req.Method))
 	}
@@ -296,6 +322,7 @@ func (s *server) rpcMessageSend(w http.ResponseWriter, r *http.Request, req rpcR
 	t := &task{
 		id:      runtime.NewSessionID(),
 		skill:   skill,
+		owner:   principal,
 		state:   "submitted",
 		created: time.Now(),
 		updated: time.Now(),
@@ -303,7 +330,15 @@ func (s *server) rpcMessageSend(w http.ResponseWriter, r *http.Request, req rpcR
 		done:    make(chan struct{}),
 	}
 	s.mu.Lock()
+	if s.draining {
+		s.mu.Unlock()
+		cancel()
+		writeJSON(w, http.StatusServiceUnavailable, rpcErrResp(req.ID, -32000, "server is draining — not accepting new tasks"))
+		return
+	}
 	s.tasks[t.id] = t
+	s.active++
+	s.running.Add(1)
 	s.mu.Unlock()
 
 	go s.runTask(runCtx, t, wf, inputs, principal)
@@ -323,7 +358,13 @@ func (s *server) rpcMessageSend(w http.ResponseWriter, r *http.Request, req rpcR
 }
 
 func (s *server) runTask(ctx context.Context, t *task, wf execsvc.Workflow, inputs map[string]any, principal string) {
-	defer t.cancel()
+	defer func() {
+		t.cancel()
+		s.mu.Lock()
+		s.active--
+		s.mu.Unlock()
+		s.running.Done()
+	}()
 	s.setState(t, "working", "")
 
 	base, err := os.MkdirTemp("", "mhl-a2a-run-")
@@ -361,6 +402,9 @@ func (s *server) setState(t *task, state, msg string) {
 	s.mu.Lock()
 	if t.state != "canceled" {
 		t.state, t.errMsg, t.updated = state, msg, time.Now()
+		if isTerminal(state) {
+			s.outcomes[state]++
+		}
 	}
 	terminal := isTerminal(t.state)
 	s.mu.Unlock()
@@ -378,6 +422,7 @@ func (s *server) finish(t *task, res *execsvc.Result, errMsg string) {
 		} else {
 			t.state = "completed"
 		}
+		s.outcomes[t.state]++
 	}
 	s.mu.Unlock()
 	t.markDone()
@@ -387,14 +432,25 @@ func isTerminal(state string) bool {
 	return state == "completed" || state == "failed" || state == "canceled" || state == "rejected"
 }
 
-func (s *server) rpcTasksGet(w http.ResponseWriter, req rpcReq) {
+// findTask returns the task id if principal sent the message that created it.
+// Another caller's task reads exactly like an unknown one. Without a principal
+// header every caller is "", so the shared token is the only boundary.
+func (s *server) findTask(id, principal string) (*task, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, ok := s.tasks[id]
+	if !ok || t.owner != principal {
+		return nil, false
+	}
+	return t, true
+}
+
+func (s *server) rpcTasksGet(w http.ResponseWriter, req rpcReq, principal string) {
 	var p struct {
 		ID string `json:"id"`
 	}
 	_ = json.Unmarshal(req.Params, &p)
-	s.mu.Lock()
-	t, ok := s.tasks[p.ID]
-	s.mu.Unlock()
+	t, ok := s.findTask(p.ID, principal)
 	if !ok {
 		writeJSON(w, http.StatusOK, rpcErrResp(req.ID, -32001, fmt.Sprintf("task %q not found", p.ID)))
 		return
@@ -402,14 +458,12 @@ func (s *server) rpcTasksGet(w http.ResponseWriter, req rpcReq) {
 	writeJSON(w, http.StatusOK, rpcOK(req.ID, s.taskView(t)))
 }
 
-func (s *server) rpcTasksCancel(w http.ResponseWriter, req rpcReq) {
+func (s *server) rpcTasksCancel(w http.ResponseWriter, req rpcReq, principal string) {
 	var p struct {
 		ID string `json:"id"`
 	}
 	_ = json.Unmarshal(req.Params, &p)
-	s.mu.Lock()
-	t, ok := s.tasks[p.ID]
-	s.mu.Unlock()
+	t, ok := s.findTask(p.ID, principal)
 	if !ok {
 		writeJSON(w, http.StatusOK, rpcErrResp(req.ID, -32001, fmt.Sprintf("task %q not found", p.ID)))
 		return
@@ -429,6 +483,7 @@ func (s *server) rpcTasksCancel(w http.ResponseWriter, req rpcReq) {
 	s.mu.Lock()
 	if !isTerminal(t.state) {
 		t.state, t.updated = "canceled", time.Now()
+		s.outcomes["canceled"]++
 	}
 	s.mu.Unlock()
 	t.markDone()

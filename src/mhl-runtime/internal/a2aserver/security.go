@@ -5,16 +5,17 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // DefaultMaxBodyBytes bounds a single A2A JSON-RPC request body when the
 // Config sets no MaxBodyBytes of its own.
 const DefaultMaxBodyBytes int64 = 1 << 20 // 1 MiB
 
-// Config is the operational hardening a served A2A endpoint applies —
-// deliberately the same surface as `mhl serve mcp --http`: a shared bearer
-// token, an optional trusted principal header (which requires the token, so a
-// client cannot spoof it), and a request-body cap. A zero Config is an
+// Config is the operational setup of a served A2A endpoint — deliberately the
+// same surface as `mhl serve mcp --http`: a shared bearer token, an optional
+// trusted principal header (which requires the token, so a client cannot spoof
+// it), a request-body cap, and a drain timeout, plus the advertised URL. A zero Config is an
 // unauthenticated endpoint with the default body cap, matching the previous
 // behaviour.
 type Config struct {
@@ -29,6 +30,13 @@ type Config struct {
 	PrincipalHeader string
 	// MaxBodyBytes caps a request body; DefaultMaxBodyBytes when zero.
 	MaxBodyBytes int64
+	// PublicURL is the endpoint the Agent Card advertises. Empty advertises
+	// the listen address, which clients on other hosts cannot use when it is
+	// a wildcard (0.0.0.0) or sits behind a proxy.
+	PublicURL string
+	// DrainTimeout is how long shutdown waits for running tasks before
+	// canceling them; 0 cancels at once.
+	DrainTimeout time.Duration
 }
 
 // guard applies Config to each request: DNS-rebinding Origin check, bearer

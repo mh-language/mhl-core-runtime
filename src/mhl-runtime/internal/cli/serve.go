@@ -27,7 +27,7 @@ const workflowsKeyEnv = "MHL_SERVE_WORKFLOWS_KEY"
 //
 //	mhl serve mcp [dir]
 //	mhl serve mcp --http [--addr host:port] [--token t] [--state-dir path] [--single-replica] [--workflows-pack file] [dir]
-//	mhl serve a2a [--addr host:port] [--token t] [--principal-header h] [dir]
+//	mhl serve a2a [--addr host:port] [--token t] [--principal-header h] [--public-url u] [--drain-timeout d] [dir]
 //
 // All expose every pipeline/workflow declared under dir (default ".") to
 // another agent: `mcp` as MCP tools over newline-delimited JSON-RPC on
@@ -305,6 +305,15 @@ func runServeA2A(args []string, out io.Writer) error {
 	addr := "127.0.0.1:8710"
 	token := os.Getenv("MHL_SERVE_TOKEN")
 	principalH := os.Getenv("MHL_SERVE_PRINCIPAL_HEADER")
+	publicURL := os.Getenv("MHL_SERVE_PUBLIC_URL")
+	var drainTimeout time.Duration
+	if v := os.Getenv("MHL_SERVE_DRAIN_TIMEOUT"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return fmt.Errorf("MHL_SERVE_DRAIN_TIMEOUT %q: %w", v, err)
+		}
+		drainTimeout = d
+	}
 	var dir string
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
@@ -326,6 +335,22 @@ func runServeA2A(args []string, out io.Writer) error {
 			}
 			i++
 			principalH = args[i]
+		case "--public-url":
+			if i+1 >= len(args) {
+				return fmt.Errorf("--public-url requires a URL argument")
+			}
+			i++
+			publicURL = args[i]
+		case "--drain-timeout":
+			if i+1 >= len(args) {
+				return fmt.Errorf("--drain-timeout requires a duration argument (e.g. 30s)")
+			}
+			i++
+			d, err := time.ParseDuration(args[i])
+			if err != nil {
+				return fmt.Errorf("--drain-timeout %q: %w", args[i], err)
+			}
+			drainTimeout = d
 		default:
 			if dir != "" {
 				return fmt.Errorf("unexpected argument %q", args[i])
@@ -352,5 +377,7 @@ func runServeA2A(args []string, out io.Writer) error {
 	return a2aserver.ServeConfig(ctx, addr, dir, a2aserver.Config{
 		Token:           token,
 		PrincipalHeader: principalH,
+		PublicURL:       publicURL,
+		DrainTimeout:    drainTimeout,
 	}, out)
 }

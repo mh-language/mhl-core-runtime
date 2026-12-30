@@ -75,7 +75,7 @@ Then shape the surface:
 |---|---|
 | `mhl serve mcp <dir>` | stdio, when the client spawns the server |
 | `mhl serve mcp --http [--addr h:p] <dir>` | Streamable HTTP at `/mcp`, default `127.0.0.1:8711`; also `/healthz`, `/readyz`, `/metrics` |
-| `mhl serve a2a [--addr h:p] <dir>` | A2A at `/.well-known/agent-card.json`, default `127.0.0.1:8710` |
+| `mhl serve a2a [--addr h:p] <dir>` | A2A at `/.well-known/agent-card.json`, default `127.0.0.1:8710`; also `/healthz`, `/readyz`, `/metrics` |
 
 A served workflow's `log()` and `log.*` lines reach the server's own output, redacted as
 under `mhl run`, along with its `session:`/`step:` lines. `serve a2a` writes them to
@@ -144,7 +144,12 @@ Before binding beyond loopback:
   `context.principal` then records who started a run. Use it for audit, not authorization.
 - Set `--state-dir` (or `MHL_SERVE_STATE_DIR`) so paused runs survive a restart, and keep
   it readable by the server user only. Without it, run state is lost on restart.
-- Set `--max-concurrent-runs` and `--drain-timeout`.
+- Set `--max-concurrent-runs` (MCP) and `--drain-timeout` (MCP and A2A).
+- For `serve a2a` on `0.0.0.0` or behind a proxy, set `--public-url` (or
+  `MHL_SERVE_PUBLIC_URL`): the Agent Card advertises the listen address otherwise. Its tasks
+  live in memory, so run one replica.
+- Hidden subdirectories of the served directory are skipped, so a Kubernetes ConfigMap can
+  be mounted there.
 - Every served workflow runs with the server's credentials and filesystem. Treat tool
   inputs as untrusted: argv arrays, `path_guard: "no_traversal"`, and no `os.*` in prompts.
 - To bound what agents and commands can reach, serve from an unprivileged container whose

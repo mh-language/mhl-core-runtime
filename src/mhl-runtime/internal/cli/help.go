@@ -365,6 +365,12 @@ Flags (env var in parentheses):
   --token t               Bearer token (MHL_SERVE_TOKEN)
   --principal-header h     Trust this header for the caller principal;
                           requires --token (MHL_SERVE_PRINCIPAL_HEADER)
+  --public-url u          Endpoint the Agent Card advertises, for a server
+                          behind a proxy or on 0.0.0.0 (MHL_SERVE_PUBLIC_URL)
+  --drain-timeout d       On SIGTERM, let running tasks finish for up to d
+                          before canceling them (MHL_SERVE_DRAIN_TIMEOUT)
+
+GET /healthz, /readyz and /metrics answer without the token.
 
   mhl serve a2a --addr :8081 --token $TOK ./workflows
 `,

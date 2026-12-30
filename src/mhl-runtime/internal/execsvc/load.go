@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	goruntime "runtime"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/mh-language/mhl-core-runtime/internal/engine/interpreter"
@@ -44,7 +45,9 @@ type File struct {
 }
 
 // ParseDir reads and parses every .mh file under dir (recursively, sorted by
-// path). A caller that has to inspect a directory's declarations before
+// path), skipping hidden subdirectories as `mhl pack` does. Kubernetes mounts a
+// ConfigMap as links into a hidden directory beside them, so walking it would
+// find each file twice. A caller that has to inspect a directory's declarations before
 // loading it (`mhl serve mcp --http` looks for an `extension store`) parses
 // it once with this and hands the result to LoadFiles.
 func ParseDir(dir string) ([]File, error) {
@@ -52,6 +55,9 @@ func ParseDir(dir string) ([]File, error) {
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if d.IsDir() && path != dir && strings.HasPrefix(d.Name(), ".") {
+			return filepath.SkipDir
 		}
 		if !d.IsDir() && mhfile.Is(path) {
 			paths = append(paths, path)

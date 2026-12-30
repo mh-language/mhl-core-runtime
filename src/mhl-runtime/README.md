@@ -10,7 +10,7 @@ mhl test <file.mh|dir>
 mhl lint [dir]
 mhl lsp                                    # language server over stdio (used by mhl-vscode)
 mhl serve mcp [--http] [dir]               # workflows as MCP tools
-mhl serve a2a [--addr h:p] [--token t] [dir]  # workflows as A2A skills
+mhl serve a2a [--addr h:p] [--token t] [--public-url u] [--drain-timeout d] [dir]  # workflows as A2A skills
 mhl extension <list|doctor|init|test|package|install>
 ```
 

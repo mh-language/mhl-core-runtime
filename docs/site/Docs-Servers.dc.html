@@ -599,6 +599,12 @@ curl -fsS http://127.0.0.1:8710/ -H 'Content-Type: application/json' \
               <summary id="a2a-task-output">A2A task output</summary>
               <p>A task's <code>log()</code> and <code>log.*</code> lines go to the server's stdout, with its <code>session:</code> and <code>step:</code> lines, so <code>docker logs</code> shows what each task did. Each line starts with the skill and the task id, so the lines of concurrent tasks can be told apart: <code>[Triage task=858a24eac63bb2098679aaa8881fa406] step: Classify</code>. Secrets are redacted as under <code>mhl run</code>.</p>
             </details>
+            <details class="doc-note">
+              <summary id="a2a-deploy">Run A2A behind a proxy or an orchestrator</summary>
+              <p>The Agent Card advertises the listen address. When the server binds <code>0.0.0.0</code> or sits behind a proxy, set <code>--public-url</code> (<code>MHL_SERVE_PUBLIC_URL</code>) to the URL clients use, for example <code>https://agents.example.com/</code>.</p>
+              <p><code>/healthz</code>, <code>/readyz</code> and <code>/metrics</code> answer without the token. On SIGTERM the server refuses new tasks, and <code>--drain-timeout</code> (<code>MHL_SERVE_DRAIN_TIMEOUT</code>) lets running ones finish for that long before it cancels them. Without it they are canceled at once.</p>
+              <p>With <code>--principal-header</code>, only the principal that sent a task can read or cancel it; to anyone else it does not exist. Tasks live in the memory of one process: run a single replica, and expect a restart to lose them.</p>
+            </details>
           </section>
 
           <section class="doc-section" id="clients" data-title="client configure claude desktop code mcpServers command args transport">
@@ -676,7 +682,7 @@ docker compose up -d --build</code></pre>
             <details class="doc-note">
               <summary id="container-limits">What the container does not isolate</summary>
               <p>The container isolates the server as a whole. Workflows served together share <code>/work</code> and the allowlist, and an agent call is not isolated from the next. A <a href="Docs-Reference.dc.html#sandbox"><code>sandbox:</code></a> gives one agent or <code>cmd.exec</code> a container of its own, but it needs a container runtime beside mhl: there is none in this recipe, and mounting the Docker socket into it would hand the server the host's Docker, which is root on the host. Use the per-call sandbox where mhl runs on a host or VM of its own. The <code>network</code>, <code>filesystem</code>, and <code>subprocess</code> permissions in an extension's manifest are still not enforced: the container bounds what an extension can do. The proxy filters by host name, so allowing a host allows every path on it.</p>
-              <p>In Kubernetes, the same limits are the pod's <code>securityContext</code> (<code>runAsNonRoot</code>, <code>readOnlyRootFilesystem</code>, <code>allowPrivilegeEscalation: false</code>, <code>capabilities.drop: [ALL]</code>) and a <code>NetworkPolicy</code> whose only egress rule is to the proxy. <code>deploy/container/check.sh</code> verifies each limit of the recipe against a running stack.</p>
+              <p>In Kubernetes, the same limits are the pod's <code>securityContext</code> (<code>runAsNonRoot</code>, <code>readOnlyRootFilesystem</code>, <code>allowPrivilegeEscalation: false</code>, <code>capabilities.drop: [ALL]</code>) and a <code>NetworkPolicy</code> whose only egress rule is to the proxy. A ConfigMap of <code>.mh</code> files can be mounted as the served directory: hidden subdirectories, where Kubernetes keeps the files the links point to, are skipped. The server reads the files at startup, so a changed workflow needs a restart. <code>deploy/container/check.sh</code> verifies each limit of the recipe against a running stack.</p>
             </details>
           </section>
 
@@ -744,7 +750,7 @@ mhl pack ./workflows -o workflows.dmpk</code></pre>
                 <thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">Effect</th></tr></thead>
                 <tbody>
                   <tr><th scope="row"><code>--addr</code></th><td><code>127.0.0.1:8711</code></td><td>MCP HTTP bind address.</td></tr>
-                  <tr><th scope="row"><code>--drain-timeout</code><br><code>MHL_SERVE_DRAIN_TIMEOUT</code></th><td><code>0</code></td><td>Grace period for in-flight async runs on SIGTERM before cancellation.</td></tr>
+                  <tr><th scope="row"><code>--drain-timeout</code><br><code>MHL_SERVE_DRAIN_TIMEOUT</code></th><td><code>0</code></td><td>Grace period for in-flight async runs, or A2A tasks, on SIGTERM before cancellation.</td></tr>
                   <tr><th scope="row"><code>--max-concurrent-runs</code><br><code>MHL_SERVE_MAX_CONCURRENT_RUNS</code></th><td><code>0</code> (unlimited)</td><td>Cap executing async runs. Excess local runs wait in <code>queued</code>.</td></tr>
                   <tr><th scope="row"><code>MHL_SERVE_RUN_LOCK_TTL</code></th><td><code>45s</code></td><td>Execution lease duration, used to schedule renewals and detect staleness.</td></tr>
                   <tr><th scope="row"><code>MHL_SERVE_SESSION_TTL</code></th><td><code>1h</code></td><td>Idle session lifetime.</td></tr>

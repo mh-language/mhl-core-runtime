@@ -10,6 +10,30 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- **`mhl serve a2a` runs under an orchestrator.** `GET /healthz`, `/readyz` and `/metrics`
+  answer without the token, as under `mhl serve mcp --http`. `--drain-timeout`
+  (`MHL_SERVE_DRAIN_TIMEOUT`) lets running tasks finish on SIGTERM while new ones are refused.
+- **`mhl serve a2a --public-url`** (`MHL_SERVE_PUBLIC_URL`) sets the URL the Agent Card
+  advertises. Without it a server on `0.0.0.0` advertised `http://[::]:8710/`, which no client
+  can reach; it now warns at startup.
+
+### Changed
+
+- `mhl serve` skips hidden subdirectories of the served directory, as `mhl pack` does. A `.mh`
+  file inside one is no longer published on its own; importing it still works.
+
+### Fixed
+
+- `mhl serve` starts on a directory mounted from a Kubernetes ConfigMap. It found each file
+  twice, through the link and in the hidden directory it points into, and stopped with
+  `"X" declared in more than one file`.
+- `mhl serve a2a` stops its running tasks on SIGTERM and waits for them to unwind. It exited at
+  once and left their subprocesses running.
+- With `--principal-header`, `tasks/get` and `tasks/cancel` answer only the principal that sent
+  the task. Any caller holding the shared token and the task's id could read or cancel it.
+
 ## 3.16.0 — 2026-12-28
 
 ### Changed
