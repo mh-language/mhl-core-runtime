@@ -15,7 +15,7 @@ controls the host's Docker, which is root on the host.
 
 ## Published image
 
-From the first release after 3.16.0, each release of the language publishes this
+Since 3.17.0, each release of the language publishes this
 directory's [Dockerfile](Dockerfile) for linux/amd64 and linux/arm64:
 
 | Tag | Content |

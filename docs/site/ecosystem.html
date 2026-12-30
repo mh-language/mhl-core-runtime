@@ -268,6 +268,7 @@ executed 1 step(s)</code></pre></figure>
 <!-- ================= DEPLOY ================= -->
 <section id="deploy">
   <h2>Serve in a container</h2>
+  <p>Each release publishes <code>ghcr.io/mh-language/mhl</code>, an image for linux/amd64 and linux/arm64 that serves the workflows mounted at <code>/workflows</code> over MCP or A2A. The <code>-full</code> tags add every official package. <a class="link" href="Docs-Servers.dc.html#image">Serving guide: published image</a></p>
   <p><code>deploy/container</code> in the repository is a Docker Compose recipe that runs <code>mhl serve mcp --http</code> with as little reach as possible. It isolates the server as a whole; to isolate one agent call or command from the rest, use <code>sandbox:</code> on it.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Setting</th><th>Effect</th></tr></thead>
