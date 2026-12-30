@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.17.1 — 2026-12-30
+
 ### Fixed
 
 - `mhl extension install` and `mhl extension bundle` keep a package's license and notice files
