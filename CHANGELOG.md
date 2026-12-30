@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.17.0 — 2026-12-30
+
 ### Added
 
 - **`mhl serve a2a` runs under an orchestrator.** `GET /healthz`, `/readyz` and `/metrics`
