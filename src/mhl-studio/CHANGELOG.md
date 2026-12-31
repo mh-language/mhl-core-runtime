@@ -6,6 +6,16 @@ section here, and the release workflow uses that section as the release notes.
 
 ## Unreleased
 
+## 0.15.0
+
+### Changed
+
+- Bundles the mhl runtime v3.17.1. The Packages dialog and the Install bar install the official
+  packages of `packages-v1.7.1`, and keep each package's license and notice files beside its
+  binary.
+- The MCP mode no longer publishes the `.mh` files inside hidden subdirectories of the open
+  folder. Importing one still works.
+
 ## 0.14.0
 
 ### Changed
