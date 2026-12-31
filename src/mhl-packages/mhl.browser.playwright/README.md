@@ -1,6 +1,7 @@
 # mhl-browser-playwright
 
-**Prototype.** Not released, and not in the runtime's official list.
+**Not released yet.** It goes out with the next `packages-v*` release. Until the runtime's official
+list names it, build it from this repository.
 
 A `browser` extension for mhl: a workflow, or a model through its tools, drives Chrome or
 Edge by way of the [Playwright MCP server](https://github.com/microsoft/playwright-mcp). The

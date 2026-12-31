@@ -7,6 +7,18 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+### Added
+
+- **`mhl.browser.playwright` 0.2.0: drive a browser from a workflow.** A new package of the new
+  `browser` kind (`extension browser Chrome from "mhl.browser.playwright" { allowed_hosts:
+  ["example.com"] }`). `open`, `snapshot`, `click`, `type`, `screenshot` and `close` act on a
+  Chrome or Edge that stays open between steps, through the Playwright MCP server. The browser
+  reaches only the hosts in the required `allowed_hosts`, redirects and page resources
+  included. `login()` opens a window for a person to sign in, SSO included, and saves the login
+  to `storage_state` for later runs. It goes through the network's proxy (`HTTPS_PROXY` or
+  `proxy:`), with a Basic login or none. It needs Node 20 or newer and the browser installed;
+  `npx` downloads the server on the first run, unless `server:` names an installed one.
+
 ## 1.7.1 — 2026-12-30
 
 ### Fixed

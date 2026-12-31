@@ -36,7 +36,7 @@ prompts, and the pipelines that wire them together. It has seven tracked parts:
   `tauri.conf.json`, `package.json`, `package-lock.json` and `Cargo.toml` — `release.sh --bump`
   sets all four. `release.yml` drops `studio-v*` refs before GoReleaser. See its README.
 - **`src/mhl-packages/`** — the official external extension packages (`mhl.a2a`, `mhl.mcp`, `mhl.state.*`,
-  `mhl.data.*`, `mhl.model.*`, `mhl.rag.sqlite-vec`, `mhl.otel`, `mhl.mail.smtp`), one Go module or Cargo crate each, consumed by the runtime only
+  `mhl.data.*`, `mhl.model.*`, `mhl.rag.sqlite-vec`, `mhl.otel`, `mhl.mail.smtp`, `mhl.browser.playwright`), one Go module or Cargo crate each, consumed by the runtime only
   through `mhl extension install` (or `mhl extension bundle`) of a `<name>.tar.gz`. `mhl.a2a`
   and `mhl.mcp` are the only MCP/A2A clients — the runtime's built-ins were removed. `mhl.mail.smtp`
   (kind `mail`, send-only: `send`/`verify`) refuses every recipient its declaration's required

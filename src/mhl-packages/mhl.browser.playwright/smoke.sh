@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # smoke.sh — end-to-end check for the mhl-browser-playwright extension, with a
-# real browser. Local only: it needs Node 20+, Chrome and python3, and npx
-# downloads the pinned Playwright MCP server the first time.
+# real browser. It needs Node 20+, Chrome and python3, and npx downloads the
+# pinned Playwright MCP server the first time. The login opens a window: on a
+# Linux without a display, as CI's, it runs on a virtual one (xvfb-run).
 #
 #   make smoke          # builds bin/ and runs this
 #   ./smoke.sh          # assumes `make build` already ran
@@ -13,6 +14,11 @@
 # Override the runtime with MHL=/path/to/mhl. EXTENSION_SOURCE can select a
 # release archive URL (including #sha256=...).
 set -euo pipefail
+
+if [[ "$(uname -s)" == Linux && -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+  command -v xvfb-run >/dev/null || { echo "no display, and no xvfb-run to make one — install xvfb" >&2; exit 1; }
+  exec xvfb-run -a bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MHL="${MHL:-$(command -v mhl 2>/dev/null || true)}"

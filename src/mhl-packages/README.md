@@ -8,6 +8,7 @@ studio (`src/mhl-studio`), and are released on their own `packages-vX.Y.Z` tags.
 | Package id | Kind | Archive / binary | Language | Backend |
 | --- | --- | --- | --- | --- |
 | [mhl.a2a](mhl.a2a/) | a2a | `mhl-a2a` | Go | Agent2Agent (A2A) 0.2.x client; the only one: the runtime has none built in |
+| [mhl.browser.playwright](mhl.browser.playwright/) | browser | `mhl-browser-playwright` | Go | Drives Chrome or Edge through the Playwright MCP server (needs Node 20+ and the browser on the machine); the browser stays open between steps, reaches only the declaration's `allowed_hosts`, and can reuse a saved login, SSO included |
 | [mhl.data.postgres](mhl.data.postgres/) | data | `mhl-sql-postgres` | Go | PostgreSQL data queries (DQL, read-only by default) |
 | [mhl.data.redis](mhl.data.redis/) | data | `mhl-cache-redis` | Go | Redis cache with TTL |
 | [mhl.data.sqlite](mhl.data.sqlite/) | data | `mhl-sql-sqlite` | Rust | SQLite data queries (DQL, read-only by default) |
@@ -79,7 +80,7 @@ with CGO disabled for Go packages; the Rust packages are cross-compiled with
 Linux). macOS Intel remains available for existing consumers even
 though current runtime releases publish macOS ARM64 only. CI cross-compiles all
 six targets and exercises the Linux amd64 binaries of the packages that need no
-service; the service packages run against real services only locally
+service (`mhl.browser.playwright`'s with the runner's Chrome and Node, on a virtual display); the service packages run against real services only locally
 (`make integration`). Cross-compilation alone does not establish native execution
 coverage elsewhere.
 

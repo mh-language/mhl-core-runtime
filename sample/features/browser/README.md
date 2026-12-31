@@ -6,7 +6,7 @@ real Chrome that stays on the same page from one call to the next.
 
 `extension browser` is served by `mhl.browser.playwright`
 ([`src/mhl-packages/mhl.browser.playwright`](../../../src/mhl-packages/mhl.browser.playwright/README.md)),
-a **prototype**: it is not in the official list, so `mhl extension install` takes it from its
+which has no release yet: it is not in the runtime's official list, so `mhl extension install` takes it from its
 directory, not by id. Until it is installed, a call to the browser fails; `mhl lint` does not warn.
 
 ## Set up

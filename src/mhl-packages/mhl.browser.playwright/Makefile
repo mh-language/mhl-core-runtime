@@ -21,7 +21,7 @@ test:
 vet:
 	$(GO) vet ./...
 
-# End-to-end, local only: a real Chrome against pages served on this machine
+# End-to-end: a real Chrome against pages served on this machine
 # (needs Node 20+, Chrome and python3; npx downloads the server once).
 smoke: build
 	./smoke.sh
