@@ -1,9 +1,6 @@
 # mhl-browser-playwright
 
-**Not released yet.** It goes out with the next `packages-v*` release. Until the runtime's official
-list names it, build it from this repository.
-
-A `browser` extension for mhl: a workflow, or a model through its tools, drives Chrome or
+The **official** `browser` extension for mhl: a workflow, or a model through its tools, drives Chrome or
 Edge by way of the [Playwright MCP server](https://github.com/microsoft/playwright-mcp). The
 browser stays open between calls and steps, so no server has to be started beside the run.
 
@@ -16,35 +13,25 @@ browser stays open between calls and steps, so no server has to be started besid
 | `mhl` | `mhl version` |
 | Node 20 or newer | `node --version` |
 | Google Chrome (or Edge) | installed in its usual place |
-| Go 1.25 or newer, only to build the package | `go version` |
 
 You do not install Playwright: the first run downloads its MCP server with `npx`. If your network
 blocks that, or downloads must be approved, [install the server yourself](#without-npx). The
 browser is never downloaded.
 
-### 2. Build the package
+### 2. Install the package
 
-It has no release yet, so it is built from this repository. From the repository's root:
-
-```sh
-make -C src/mhl-packages/mhl.browser.playwright build
-```
-
-### 3. Install it in your project
-
-Once per project, in the directory you run `mhl` from. Replace `/path/to/mhl-lang` with where
-this repository is:
+Once per project, in the directory you run `mhl` from:
 
 ```sh
 mkdir my-project && cd my-project     # or the project you have
-mhl extension install /path/to/mhl-lang/src/mhl-packages/mhl.browser.playwright
+mhl extension install mhl.browser.playwright
 mhl extension doctor                  # ok    mhl.browser.playwright 0.2.0
 ```
 
-The install warns that the package is a development build. That is expected. After you change or
-update the package, repeat steps 2 and 3.
+If `mhl` answers that it does not know the package, your version is older than it: update `mhl`,
+or [install it from its release](#from-a-release-or-the-source).
 
-### 4. Write a program
+### 3. Write a program
 
 Save this as `main.mh`. `allowed_hosts` is required: the browser reaches only the hosts in it.
 
@@ -66,7 +53,7 @@ workflow Look {
 }
 ```
 
-### 5. Run it
+### 4. Run it
 
 ```sh
 mhl run main.mh
@@ -95,7 +82,7 @@ change with the page, so take them from the last `snapshot()`. To watch the brow
 
 | Message | What to do |
 |---|---|
-| `no extension registered with id "mhl.browser.playwright"` | Do step 3 in the directory you run `mhl` from |
+| `no extension registered with id "mhl.browser.playwright"` | Do step 2 in the directory you run `mhl` from |
 | `starting the Playwright MCP server: ...` | Node is missing, or `npx` can't download: see [Without npx](#without-npx) |
 | `... is not in allowed_hosts` | Add the host to `allowed_hosts` |
 | `no page is open in session ...` | Call `open` first, in the same `mhl` command |
@@ -327,11 +314,33 @@ what is typed into it.
 
 - Basic auth and tokens per host, dialogs (`alert`, `confirm`), tabs, uploads and downloads.
 - Firefox and WebKit: the proxy's hold on them is untested.
-- Windows and Linux: the package compiles for both, and has run only on macOS.
+- Windows: the package is built for it, and has not run there. It is tested on macOS and on Ubuntu
+  (amd64), with Chrome.
+
+## From a release or the source
+
+An `mhl` whose list does not have the package takes it from a `packages-v*`
+[release](https://github.com/mh-language/mhl-core-runtime/releases?q=packages-v&expanded=true) that
+has `mhl-browser-playwright.tar.gz`. Replace `<bundle-tag>`, and `<sha256>` with its line in the
+release's `SHA256SUMS`:
+
+```sh
+mhl extension install 'https://github.com/mh-language/mhl-core-runtime/releases/download/<bundle-tag>/mhl-browser-playwright.tar.gz#sha256=<sha256>' --allow-unofficial
+```
+
+To change the package, build it from the repository (Go 1.25 or newer), then install its
+directory in your project. The install warns that it is a development build:
+
+```sh
+make -C /path/to/mhl-core-runtime/src/mhl-packages/mhl.browser.playwright build
+mhl extension install /path/to/mhl-core-runtime/src/mhl-packages/mhl.browser.playwright
+```
+
+Repeat both after each change.
 
 ## Check
 
 ```sh
 make vet test                 # a fake server; no Node, browser or network
-make smoke MHL=/path/to/mhl   # a real Chrome, pages served on this machine; one window opens for seconds
+make smoke MHL=/path/to/mhl   # a real Chrome, pages served on this machine; one window opens for seconds (a Linux without a screen needs xvfb)
 ```
