@@ -4,7 +4,7 @@
 // Look reads the page through `mhl.mcp`, Decide asks the CLI for one action,
 // Act performs it through `mhl.mcp` and goes back to Look. The CLI never
 // touches the browser. The version where a model API calls the tools itself is
-// model_navigates_a_browser_through_playwright_mcp.mh.
+// ../browser/model_navigates_a_browser.mh, through mhl.browser.playwright.
 //
 // `mhl.mcp` opens a new MCP session for every call, so the server runs on its
 // own over HTTP and its flags keep the page open between calls:

@@ -1,0 +1,96 @@
+// A model engine drives a real browser: its `tools:` are the methods of `Web`,
+// and each one calls `mhl.browser.playwright`, which starts the Playwright MCP
+// server and keeps the page open between calls.
+//
+// The package is a prototype, not in the official list: build and install it
+// from this repository. It needs Node 20 or newer and Chrome.
+//
+//   make -C src/mhl-packages/mhl.browser.playwright build
+//   mhl extension install src/mhl-packages/mhl.browser.playwright
+//   mhl extension install mhl.model.anthropic
+//   mhl run model_navigates_a_browser.mh --format json
+extension browser Browser from "mhl.browser.playwright" {
+    // The only hosts the browser can reach. A goal about another site needs it here.
+    allowed_hosts: ["example.com"]
+    timeout: 90s
+}
+
+extension model Claude from "mhl.model.anthropic" {
+    model: "claude-sonnet-5-6"
+    api_key: env("ANTHROPIC_API_KEY")
+}
+
+// The model can use only the methods its agent lists, not everything the
+// extension offers (screenshot writes a file, for one).
+tool Web {
+    /// Opens a URL in the browser.
+    open(url: string): string {
+        return Browser.open(url)
+    }
+
+    /// Returns the current page as text, with a ref for each element.
+    read(): string {
+        return Browser.snapshot()
+    }
+
+    /// Clicks an element, given its ref from read().
+    click(ref: string): string {
+        return Browser.click(ref)
+    }
+
+    /// Types text into an element, given its ref, and presses Enter.
+    submit(ref: string, text: string): string {
+        return Browser.type(ref, text, submit: true)
+    }
+}
+
+agent Navigator {
+    engine: Claude
+    tools: [Web.open, Web.read, Web.click, Web.submit]
+    timeout: 5m
+}
+
+workflow Explore {
+    input goal: string = "Open https://example.com and tell me the page title"
+    var answer = ""
+    output: {answer}
+
+    step Navigate {
+        self.answer = Navigator.run(prompt: goal)
+    }
+}
+
+test model_navigates_a_browser {
+    describe the_page_stays_open_between_calls {
+        if (env("MHL_SAMPLE_BROWSER") != "") {
+            Web.open("https://example.com")
+            is_true(Web.read().contains("Example Domain"))
+        } else {
+            incomplete("install mhl.browser.playwright and set MHL_SAMPLE_BROWSER=1 to run this against a real browser")
+        }
+    }
+
+    describe another_host_is_refused {
+        if (env("MHL_SAMPLE_BROWSER") != "") {
+            var message = ""
+
+            try {
+                Web.open("https://example.org")
+            } catch (e) {
+                message = "${e}"
+            }
+
+            is_true(message.contains("example.org is not in allowed_hosts"))
+        } else {
+            incomplete("install mhl.browser.playwright and set MHL_SAMPLE_BROWSER=1 to run this")
+        }
+    }
+
+    describe the_model_navigates {
+        if (env("MHL_SAMPLE_BROWSER") != "" && env("ANTHROPIC_API_KEY") != "") {
+            is_true(Explore.run().output.answer.contains("Example Domain"))
+        } else {
+            incomplete("set MHL_SAMPLE_BROWSER=1 and ANTHROPIC_API_KEY, with mhl.browser.playwright and mhl.model.anthropic installed, to let the model navigate")
+        }
+    }
+}

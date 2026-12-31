@@ -8,6 +8,7 @@ how they're wired together at runtime.
 - [memory/](memory/README.md) — declaring `memory` stores and reading/writing them
 - [prompts/](prompts/README.md) — declaring and rendering `prompt` templates, and their per-harness/model variants
 - [pipelines/](pipelines/README.md) — wiring an agent into a `pipeline` `step`
+- [browser/](browser/README.md) — a model browses the web in a real Chrome, through `extension browser` (`mhl.browser.playwright`, a prototype)
 - [mcp/](mcp/README.md) — declaring an `extension mcp` and calling it with `.call(...)`
 - [a2a/](a2a/README.md) — declaring an `extension a2a` and calling a remote A2A agent with `.send(...)`/`.agent_card()`/`.get_task(...)`/`.cancel(...)`
 - [time/](time/README.md) — datetime as plain RFC3339 strings: `time.now/parse/format/add/diff/compare`
