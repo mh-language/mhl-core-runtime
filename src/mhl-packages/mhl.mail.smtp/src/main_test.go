@@ -348,11 +348,11 @@ func TestSendThroughSTARTTLSWithALogin(t *testing.T) {
 	if len(s.logins) != 1 || s.logins[0] != "PLAIN bot s3cret-pass" {
 		t.Errorf("logins %v", s.logins)
 	}
-	if strings.Contains(strings.ToLower(m.Data), "audit@") || strings.Contains(strings.ToLower(m.Data), "bcc") {
+	p := parse(t, m.Data)
+	// Not "bcc" anywhere in the text: a random MIME boundary, in hex, may hold it.
+	if _, ok := p.header["Bcc"]; ok || strings.Contains(strings.ToLower(m.Data), "audit@") {
 		t.Error("the message names its bcc recipient")
 	}
-
-	p := parse(t, m.Data)
 	dec := new(mime.WordDecoder)
 	subject, _ := dec.DecodeHeader(p.header.Get("Subject"))
 	if !strings.HasPrefix(subject, "Relatório diário — ação ação") || !strings.HasSuffix(subject, "ação ") {
