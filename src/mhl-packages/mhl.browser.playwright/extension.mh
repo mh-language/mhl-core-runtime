@@ -1,0 +1,55 @@
+/**
+A web browser a workflow drives, through the Playwright MCP server. The browser
+stays open between calls and steps, until close(), idle_timeout or the end of
+the mhl command, with its profile in memory only. Every request the browser
+makes goes through a proxy inside this extension, which refuses the hosts
+allowed_hosts does not match, redirects and page resources included. Needs
+Node 20 or newer, and Chrome or Edge, on the machine.
+**/
+extensible browser {
+    manifest: {
+        id: "mhl.browser.playwright",
+        version: "0.1.0",
+        api_version: "1",
+        executable: "bin/mhl-browser-playwright",
+        permissions: {
+            network: ["*"],
+            secrets: [],
+            subprocess: true,
+            environment: [
+                "PATH", "HOME", "USER", "LANG", "TMPDIR", "TMP", "TEMP",
+                "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "XAUTHORITY",
+                "SystemRoot", "ComSpec", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)",
+                "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS", "NPM_CONFIG_REGISTRY", "NPM_CONFIG_CACHE"
+            ]
+        }
+    }
+
+    properties: {
+        allowed_hosts: string[] /// Required. The hosts the browser may reach: "example.com", "*.example.com" (any subdomain, not example.com itself), or "*" for any. A page's scripts, styles and images from another host are blocked too.
+        session: string /// Which browser a call uses. Calls with the same declaration, settings and session share one browser, cookies and page included. Default "default". Set it per run under mhl serve, and per branch in a parallel group.
+        headless: bool /// Default true. false shows the window.
+        browser: string in ["chrome", "msedge"] /// The installed browser to start. Default "chrome".
+        timeout: duration /// Limit of one call, waiting for the session's previous call and starting the browser included. A literal (60s) or a string ("60s"). Default 60s.
+        idle_timeout: duration /// Closes a browser that has had no call for this long. Default 15m.
+        server: string[] /// The command that starts the Playwright MCP server. Default ["npx", "-y", "@playwright/mcp@0.0.88"], the version this package is tested with; a path to an installed one avoids npx.
+    }
+
+    open( /// Goes to a URL, starting the browser if needed. Returns the page's address and title as text, after any redirect.
+        url: string /// An http or https URL whose host allowed_hosts matches.
+    ): string
+    snapshot(): string /// The current page as text: its address, title and accessibility tree, where each element has a ref such as e12.
+    click( /// Clicks an element. Returns the page's address and title as text.
+        ref: string /// The element's ref in the last snapshot().
+    ): string
+    type( /// Replaces the text of a field. Returns the page's address and title as text, or "ok" when the page did not change.
+        ref: string, /// The field's ref in the last snapshot().
+        text: string, /// The text to put in it.
+        submit: bool = false /// Press Enter afterwards.
+    ): string
+    screenshot( /// Saves a picture of the page and returns the path of the file.
+        path: string, /// A .png or .jpeg file, relative to the directory mhl runs in. Its directory must exist; an existing file is replaced.
+        full_page: bool = false /// The whole page, not only the visible part.
+    ): string
+    close(): bool /// Closes the session's browser and forgets its cookies. false when none was open.
+}
