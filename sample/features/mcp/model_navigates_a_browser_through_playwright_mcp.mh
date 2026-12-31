@@ -27,30 +27,30 @@ extension model Claude from "mhl.model.anthropic" {
 tool Web {
     /// Opens a URL in the browser.
     open(url: string): string {
-        return Web.act("browser_navigate", {url: url})
+        return self.act("browser_navigate", {url: url})
     }
 
     /// Returns the current page as text, with a ref for each element.
     read(): string {
-        return Web.act("browser_snapshot", {})
+        return self.act("browser_snapshot", {})
     }
 
     /// Clicks an element, given its ref from read().
     click(ref: string): string {
-        return Web.act("browser_click", {target: ref})
+        return self.act("browser_click", {target: ref})
     }
 
     /// Types text into an element, given its ref, and presses Enter.
     submit(ref: string, text: string): string {
-        return Web.act("browser_type", {target: ref, text: text, submit: true})
+        return self.act("browser_type", {target: ref, text: text, submit: true})
     }
 
-    act(name: string, arguments: object): string {
-        return Web.text_of(name, Browser.call(name, arguments))
+    internal act(name: string, arguments: object): string {
+        return self.text_of(name, Browser.call(name, arguments))
     }
 
     // A tool that fails still answers with a result, marked `isError`.
-    text_of(name: string, result: object): string {
+    internal text_of(name: string, result: object): string {
         var text = result.content[0].text
 
         if (result.get("isError", false)) {
