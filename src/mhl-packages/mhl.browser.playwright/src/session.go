@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -29,8 +31,10 @@ type session struct {
 	server *mcpServer
 	proxy  *filterProxy
 	dir    string
-	idle   *time.Timer
-	used   int // calls so far, so that a late idle timer sees it lost the race
+	// signedOut is the login page's host once the saved login has expired.
+	signedOut string
+	idle      *time.Timer
+	used      int // calls so far, so that a late idle timer sees it lost the race
 }
 
 func newSessions() *sessions { return &sessions{byKey: map[string]*session{}} }
@@ -96,7 +100,7 @@ func (s *session) start(ctx context.Context, cfg config) (err error) {
 	if s.dir, err = os.MkdirTemp("", "mhl-browser-"); err != nil {
 		return err
 	}
-	if s.proxy, err = startProxy(cfg.Allowed); err != nil {
+	if s.proxy, err = startProxy(cfg.Allowed, cfg.Upstream); err != nil {
 		return err
 	}
 	// WebRTC sends UDP around a proxy unless told not to.
@@ -107,7 +111,10 @@ func (s *session) start(ctx context.Context, cfg config) (err error) {
 	if err = os.WriteFile(confPath, conf, 0o600); err != nil {
 		return err
 	}
-	argv := append([]string{}, cfg.Server...)
+	argv, err := serverCommand(cfg.Server)
+	if err != nil {
+		return err
+	}
 	argv = append(argv,
 		"--config", confPath, "--browser", cfg.Browser, "--isolated",
 		// <-loopback>: Chrome otherwise reaches this machine without the proxy.
@@ -117,8 +124,40 @@ func (s *session) start(ctx context.Context, cfg config) (err error) {
 	if cfg.Headless {
 		argv = append(argv, "--headless")
 	}
+	if cfg.StorageState != "" {
+		path, err := filepath.Abs(cfg.StorageState) // the server runs in s.dir
+		if err != nil {
+			return err
+		}
+		if err := checkSavedLogin(path); err != nil {
+			return err
+		}
+		argv = append(argv, "--storage-state", path)
+	}
 	s.server, err = startServer(ctx, argv, s.dir)
 	return err
+}
+
+// serverCommand returns the server: command with its relative paths made
+// absolute: they are the project's, and the server runs in another directory.
+// A bare name (npx) is left to PATH, and an argument is a path only when it
+// starts with ./ or ../, as "@playwright/mcp" is not one.
+func serverCommand(server []string) ([]string, error) {
+	argv := slices.Clone(server)
+	for i, a := range argv {
+		slashed := filepath.ToSlash(a)
+		relative := strings.HasPrefix(slashed, "./") || strings.HasPrefix(slashed, "../") ||
+			(i == 0 && strings.Contains(slashed, "/"))
+		if !relative || filepath.IsAbs(a) {
+			continue
+		}
+		abs, err := filepath.Abs(a)
+		if err != nil {
+			return nil, err
+		}
+		argv[i] = abs
+	}
+	return argv, nil
 }
 
 // shut closes the browser and removes everything the session had.
@@ -135,7 +174,7 @@ func (s *session) shut() {
 	if s.dir != "" {
 		_ = os.RemoveAll(s.dir)
 	}
-	s.server, s.proxy, s.dir = nil, nil, ""
+	s.server, s.proxy, s.dir, s.signedOut = nil, nil, "", ""
 }
 
 // closeAll closes every browser at once. Calls must have ended.

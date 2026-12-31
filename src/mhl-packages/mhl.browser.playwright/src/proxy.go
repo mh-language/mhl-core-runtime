@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -21,21 +23,23 @@ type filterProxy struct {
 	ln      net.Listener
 	srv     *http.Server
 	forward *httputil.ReverseProxy
+	up      upstream
 	dialer  net.Dialer
 
 	mu      sync.Mutex
 	refused []string              // hosts refused since the last takeRefused
+	failed  map[string]string     // why a host was not reached, since the last takeFailed
 	tunnels map[net.Conn]struct{} // both ends of open CONNECT tunnels
 	closed  bool
 }
 
-func startProxy(allowed hostList) (*filterProxy, error) {
+func startProxy(allowed hostList, up upstream) (*filterProxy, error) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, fmt.Errorf("starting the filtering proxy: %w", err)
 	}
 	p := &filterProxy{
-		allowed: allowed, ln: ln, tunnels: map[net.Conn]struct{}{},
+		allowed: allowed, up: up, ln: ln, tunnels: map[net.Conn]struct{}{}, failed: map[string]string{},
 		dialer: net.Dialer{Timeout: 30 * time.Second},
 	}
 	p.forward = &httputil.ReverseProxy{
@@ -44,10 +48,20 @@ func startProxy(allowed hostList) (*filterProxy, error) {
 			// the two can't name different sites.
 			r.Out.Host = r.In.URL.Host
 		},
-		// No Proxy: a proxy of the environment is not chained.
-		Transport:     &http.Transport{DialContext: p.dialer.DialContext},
+		Transport: &http.Transport{
+			DialContext: p.dialer.DialContext,
+			Proxy:       func(r *http.Request) (*url.URL, error) { return up.forURL(r.URL) },
+		},
+		ModifyResponse: func(resp *http.Response) error {
+			// Passed on, the browser would take it for a question of this proxy.
+			if resp.StatusCode == http.StatusProxyAuthRequired {
+				return fmt.Errorf("the network's proxy: %w", proxyStatus(resp))
+			}
+			return nil
+		},
 		FlushInterval: -1,
-		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			p.noteFailed(r.URL.Hostname(), err)
 			http.Error(w, "mhl.browser.playwright: "+err.Error(), http.StatusBadGateway)
 		},
 	}
@@ -81,8 +95,9 @@ func (p *filterProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // tunnel serves CONNECT: https and web sockets.
 func (p *filterProxy) tunnel(w http.ResponseWriter, r *http.Request) {
-	up, err := p.dialer.DialContext(r.Context(), "tcp", r.Host)
+	up, err := p.up.dial(r.Context(), &p.dialer, r.Host)
 	if err != nil {
+		p.noteFailed(r.URL.Hostname(), err)
 		http.Error(w, "mhl.browser.playwright: "+err.Error(), http.StatusBadGateway)
 		return
 	}
@@ -101,7 +116,9 @@ func (p *filterProxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	go func() {
 		_, _ = io.Copy(up, buf)
-		_ = up.(*net.TCPConn).CloseWrite()
+		if c, ok := up.(*net.TCPConn); ok {
+			_ = c.CloseWrite()
+		}
 	}()
 	_, _ = io.Copy(down, up)
 }
@@ -133,6 +150,26 @@ func (p *filterProxy) noteRefused(host string) {
 	if len(p.refused) < 10 && !slices.Contains(p.refused, host) {
 		p.refused = append(p.refused, host)
 	}
+}
+
+func (p *filterProxy) noteFailed(host string, err error) {
+	if errors.Is(err, context.Canceled) { // the browser gave up on it
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.failed) < 10 {
+		p.failed[host] = err.Error()
+	}
+}
+
+// takeFailed returns the hosts not reached since the last call to it, and why.
+func (p *filterProxy) takeFailed() map[string]string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	f := p.failed
+	p.failed = map[string]string{}
+	return f
 }
 
 // takeRefused returns the hosts refused since the last call to it.

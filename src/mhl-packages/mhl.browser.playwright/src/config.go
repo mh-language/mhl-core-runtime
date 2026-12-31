@@ -29,13 +29,18 @@ type config struct {
 	Server      []string
 	Timeout     time.Duration
 	IdleTimeout time.Duration
+
+	Upstream     upstream
+	StorageState string // the saved login's file; "" is none
+	LoginPages   []loginPage
 }
 
 // key identifies the browser a call uses: everything that decides how it was
 // started, so that a call never reaches one started under other rules. The two
 // timeouts belong to the call and are left out.
 func (c config) key() string {
-	b, _ := json.Marshal([]any{c.Name, c.Session, c.Headless, c.Browser, c.Allowed, c.Server})
+	b, _ := json.Marshal([]any{c.Name, c.Session, c.Headless, c.Browser, c.Allowed, c.Server,
+		c.Upstream.key(), c.StorageState, c.LoginPages})
 	return string(b)
 }
 
@@ -44,6 +49,8 @@ func readConfig(d declaration) (config, error) {
 		Name: d.Name, Session: "default", Headless: true, Browser: "chrome",
 		Server: defaultServer, Timeout: defaultTimeout, IdleTimeout: defaultIdleTimeout,
 	}
+	var proxy string
+	var noProxy hostList
 	for _, p := range d.Props {
 		var err error
 		switch p.Name {
@@ -67,6 +74,19 @@ func readConfig(d declaration) (config, error) {
 			err = durationProp(p, &cfg.Timeout)
 		case "idle_timeout":
 			err = durationProp(p, &cfg.IdleTimeout)
+		case "proxy":
+			if string(p.Value) != "null" {
+				err = decode(p.Name, p.Value, &proxy, "a string")
+			}
+		case "no_proxy":
+			noProxy, err = hostsProp(p)
+		case "storage_state":
+			err = decode(p.Name, p.Value, &cfg.StorageState, "a string")
+			if err == nil && strings.TrimSpace(cfg.StorageState) == "" {
+				err = fmt.Errorf("storage_state must not be empty")
+			}
+		case "login_pages":
+			cfg.LoginPages, err = loginPagesProp(p)
 		case "server":
 			cfg.Server = nil // or decoding would write into defaultServer's array
 			err = decode(p.Name, p.Value, &cfg.Server, "a list of strings")
@@ -83,6 +103,10 @@ func readConfig(d declaration) (config, error) {
 	if len(cfg.Allowed) == 0 {
 		return config{}, fmt.Errorf(`%s: allowed_hosts is required: the hosts the browser may reach, e.g. ["example.com", "*.example.com"], or ["*"] for any`, d.Name)
 	}
+	var err error
+	if cfg.Upstream, err = readUpstream(proxy, noProxy); err != nil {
+		return config{}, fmt.Errorf("%s: %w", d.Name, err)
+	}
 	return cfg, nil
 }
 
@@ -97,15 +121,19 @@ func decode(name string, raw json.RawMessage, dst any, want string) error {
 // durationProp reads a duration literal, which arrives as nanoseconds, or a
 // string ("60s"). 0, null and a blank string keep the default.
 func durationProp(p property, dst *time.Duration) error {
+	return durationOf(p.Name, p.Value, dst)
+}
+
+func durationOf(name string, raw json.RawMessage, dst *time.Duration) error {
 	var v any
-	_ = json.Unmarshal(p.Value, &v)
+	_ = json.Unmarshal(raw, &v)
 	var d time.Duration
 	switch t := v.(type) {
 	case nil:
 		return nil
 	case float64:
 		if t < 0 || t >= math.MaxInt64 {
-			return fmt.Errorf("%s must be a positive duration", p.Name)
+			return fmt.Errorf("%s must be a positive duration", name)
 		}
 		d = time.Duration(t)
 	case string:
@@ -114,10 +142,10 @@ func durationProp(p property, dst *time.Duration) error {
 		}
 		var err error
 		if d, err = time.ParseDuration(strings.TrimSpace(t)); err != nil || d < 0 {
-			return fmt.Errorf("%s: %q is not a duration (write 60s, or a string such as \"60s\")", p.Name, t)
+			return fmt.Errorf("%s: %q is not a duration (write 60s, or a string such as \"60s\")", name, t)
 		}
 	default:
-		return fmt.Errorf("%s must be a duration", p.Name)
+		return fmt.Errorf("%s must be a duration", name)
 	}
 	if d > 0 {
 		*dst = d
@@ -139,7 +167,7 @@ func hostsProp(p property) (hostList, error) {
 	for _, s := range list {
 		h := strings.ToLower(strings.TrimSpace(s))
 		if !hostPattern.MatchString(h) {
-			return nil, fmt.Errorf(`allowed_hosts: %q is not a host: write "example.com", "*.example.com" or "*", without a scheme, port or path`, s)
+			return nil, fmt.Errorf(`%s: %q is not a host: write "example.com", "*.example.com" or "*", without a scheme, port or path`, p.Name, s)
 		}
 		out = append(out, h)
 	}

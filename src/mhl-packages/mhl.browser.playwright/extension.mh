@@ -2,14 +2,15 @@
 A web browser a workflow drives, through the Playwright MCP server. The browser
 stays open between calls and steps, until close(), idle_timeout or the end of
 the mhl command, with its profile in memory only. Every request the browser
-makes goes through a proxy inside this extension, which refuses the hosts
-allowed_hosts does not match, redirects and page resources included. Needs
+makes goes through a filter inside this extension, which refuses the hosts
+allowed_hosts does not match, redirects and page resources included. A login a
+person makes once, SSO included, can be saved and used by later runs. Needs
 Node 20 or newer, and Chrome or Edge, on the machine.
 **/
 extensible browser {
     manifest: {
         id: "mhl.browser.playwright",
-        version: "0.1.0",
+        version: "0.2.0",
         api_version: "1",
         executable: "bin/mhl-browser-playwright",
         permissions: {
@@ -20,7 +21,8 @@ extensible browser {
                 "PATH", "HOME", "USER", "LANG", "TMPDIR", "TMP", "TEMP",
                 "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "XAUTHORITY",
                 "SystemRoot", "ComSpec", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)",
-                "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS", "NPM_CONFIG_REGISTRY", "NPM_CONFIG_CACHE"
+                "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
+                "NODE_EXTRA_CA_CERTS", "NPM_CONFIG_REGISTRY", "NPM_CONFIG_CACHE"
             ]
         }
     }
@@ -30,9 +32,13 @@ extensible browser {
         session: string /// Which browser a call uses. Calls with the same declaration, settings and session share one browser, cookies and page included. Default "default". Set it per run under mhl serve, and per branch in a parallel group.
         headless: bool /// Default true. false shows the window.
         browser: string in ["chrome", "msedge"] /// The installed browser to start. Default "chrome".
+        storage_state: string /// The file of a saved login: login() writes it, and the browser starts with its cookies and local storage. As good as a password: only its owner may read it, and it stays out of git.
+        login_pages: string[] /// Where the application sends who is not signed in: "login.example.com", or "app.example.com/login". A call that ends there for 10s fails with "login expired", and the page is not shown.
+        proxy: string sensitive /// The network's proxy: "http://proxy.example.com:3128", with user:password@ for a Basic login. Default: HTTPS_PROXY, HTTP_PROXY and NO_PROXY of the environment. "direct" uses none.
+        no_proxy: string[] /// With proxy, the hosts reached without it, written as in allowed_hosts. This machine always is.
         timeout: duration /// Limit of one call, waiting for the session's previous call and starting the browser included. A literal (60s) or a string ("60s"). Default 60s.
         idle_timeout: duration /// Closes a browser that has had no call for this long. Default 15m.
-        server: string[] /// The command that starts the Playwright MCP server. Default ["npx", "-y", "@playwright/mcp@0.0.88"], the version this package is tested with; a path to an installed one avoids npx.
+        server: string[] /// The command that starts the Playwright MCP server. Default ["npx", "-y", "@playwright/mcp@0.0.88"], the version this package is tested with; an installed one, "./node_modules/.bin/playwright-mcp", avoids npx. A path is relative to the directory mhl runs in.
     }
 
     open( /// Goes to a URL, starting the browser if needed. Returns the page's address and title as text, after any redirect.
@@ -50,6 +56,11 @@ extensible browser {
     screenshot( /// Saves a picture of the page and returns the path of the file.
         path: string, /// A .png or .jpeg file, relative to the directory mhl runs in. Its directory must exist; an existing file is replaced.
         full_page: bool = false /// The whole page, not only the visible part.
+    ): string
+    login( /// Opens a window for a person to sign in, waits until the browser is at until, and saves the login to storage_state. Returns its path. Needs a screen. The next open uses the new login.
+        url: string, /// Where to start: a page of the application that asks for the login.
+        until: string, /// The page that means signed in, or one above it: https://app.example.com/home.
+        wait: duration = 5m /// How long the person has.
     ): string
     close(): bool /// Closes the session's browser and forgets its cookies. false when none was open.
 }

@@ -35,7 +35,7 @@ import (
 
 const (
 	extID      = "mhl.browser.playwright"
-	extVersion = "0.1.0"
+	extVersion = "0.2.0"
 	apiVersion = "1"
 
 	// maxLine is the longest line the host reads from an extension, newline

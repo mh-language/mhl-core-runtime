@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // operations are what the extension serves, with each one's parameters in
@@ -20,6 +22,7 @@ var operations = map[string][]string{
 	"click":      {"ref"},
 	"type":       {"ref", "text", "submit"},
 	"screenshot": {"path", "full_page"},
+	"login":      {"url", "until", "wait"},
 	"close":      {},
 }
 
@@ -27,7 +30,7 @@ var operations = map[string][]string{
 func operation(ctx context.Context, all *sessions, p callParams) (any, error) {
 	params, ok := operations[p.Operation]
 	if !ok {
-		return nil, fmt.Errorf("unknown operation %q: this extension serves open, snapshot, click, type, screenshot and close", p.Operation)
+		return nil, fmt.Errorf("unknown operation %q: this extension serves open, snapshot, click, type, screenshot, login and close", p.Operation)
 	}
 	if len(p.Args) > len(params) {
 		return nil, fmt.Errorf("%s takes at most %d arguments, not %d", p.Operation, len(params), len(p.Args))
@@ -42,21 +45,28 @@ func operation(ctx context.Context, all *sessions, p callParams) (any, error) {
 		return nil, err
 	}
 	// Arguments are checked before a browser is started or waited for.
-	run, err := prepare(cfg, p)
+	run, limit, err := prepare(cfg, p)
 	if err != nil {
 		return nil, err
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, cfg.Timeout)
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
+	fail := func(err error) error {
+		if errors.Is(err, context.DeadlineExceeded) {
+			err = fmt.Errorf("timed out after %s: %w", limit, err)
+		}
+		return err
+	}
 	s, err := all.take(ctx, cfg.key())
 	if err != nil {
-		return nil, timeoutError(cfg, err)
+		return nil, fail(err)
 	}
 	defer s.give(cfg.IdleTimeout)
 
 	open := s.isOpen()
 	switch {
+	case p.Operation == "login": // starts its own window
 	case p.Operation == "close":
 		s.shut()
 		return open, nil
@@ -65,33 +75,92 @@ func operation(ctx context.Context, all *sessions, p callParams) (any, error) {
 		return nil, fmt.Errorf("no page is open in session %q: call open first (a browser lasts until close, idle_timeout or the end of the mhl command)", cfg.Session)
 	case !open:
 		if err := s.start(ctx, cfg); err != nil {
-			return nil, timeoutError(cfg, err)
+			return nil, fail(err)
 		}
+	case s.signedOut != "" && p.Operation != "open":
+		return nil, signedOutError(s.signedOut)
 	}
 
-	s.proxy.takeRefused()
+	s.signedOut = ""
+	if s.proxy != nil {
+		s.proxy.takeRefused()
+		s.proxy.takeFailed()
+	}
 	res, err := run(ctx, s)
-	if err != nil {
-		err = timeoutError(cfg, err)
-		if refused := s.proxy.takeRefused(); len(refused) > 0 {
-			err = fmt.Errorf("%w (refused, not in allowed_hosts: %s)", err, strings.Join(refused, ", "))
+	if text, ok := res.(string); ok && err == nil && p.Operation != "login" && p.Operation != "screenshot" {
+		if host := cfg.atLogin(pageURL(text)); host != "" {
+			res, err = leaveLogin(ctx, s, cfg, host)
+			if err == nil && p.Operation == "snapshot" {
+				res, err = run(ctx, s)
+			}
 		}
-		return nil, err
+	}
+	if err != nil {
+		return nil, fail(err)
 	}
 	return res, nil
 }
 
-func timeoutError(cfg config, err error) error {
-	if errors.Is(err, context.DeadlineExceeded) {
-		return fmt.Errorf("timed out after %s: %w", cfg.Timeout, err)
+// explain adds to a failure what the proxy knows of it: the browser only says
+// that a connection did not work.
+func explain(s *session, err error) error {
+	if s.proxy == nil {
+		return err
+	}
+	if refused := s.proxy.takeRefused(); len(refused) > 0 {
+		err = fmt.Errorf("%w (refused, not in allowed_hosts: %s)", err, strings.Join(refused, ", "))
+	}
+	failed := s.proxy.takeFailed()
+	for _, host := range slices.Sorted(maps.Keys(failed)) {
+		err = fmt.Errorf("%w (%s not reached: %s)", err, host, failed[host])
 	}
 	return err
 }
 
 type action func(context.Context, *session) (any, error)
 
-// prepare reads the call's arguments and returns what it does with the browser.
-func prepare(cfg config, p callParams) (action, error) {
+// prepare reads the call's arguments and returns what it does with the browser
+// and how long it may take.
+func prepare(cfg config, p callParams) (action, time.Duration, error) {
+	if p.Operation == "login" {
+		return prepareLogin(cfg, p)
+	}
+	run, err := prepareAction(cfg, p)
+	return func(ctx context.Context, s *session) (any, error) {
+		res, err := run(ctx, s)
+		if err != nil {
+			err = explain(s, err)
+		}
+		return res, err
+	}, cfg.Timeout, err
+}
+
+func prepareLogin(cfg config, p callParams) (action, time.Duration, error) {
+	if cfg.StorageState == "" {
+		return nil, 0, fmt.Errorf(`login needs storage_state: in %s, the file to save the login to`, cfg.Name)
+	}
+	var urls [2]*url.URL
+	for i, name := range operations["login"][:2] {
+		raw, _ := p.arg(name, i)
+		var v string
+		if json.Unmarshal(raw, &v) != nil {
+			return nil, 0, fmt.Errorf("login: %s must be a string", name)
+		}
+		if err := checkURL(cfg, v); err != nil {
+			return nil, 0, fmt.Errorf("login: %s: %w", name, err)
+		}
+		urls[i], _ = url.Parse(v)
+	}
+	wait := defaultLoginWait
+	if raw, ok := p.arg("wait", 2); ok {
+		if err := durationOf("login: wait", raw, &wait); err != nil {
+			return nil, 0, err
+		}
+	}
+	return func(ctx context.Context, s *session) (any, error) { return login(ctx, s, cfg, urls[0], urls[1]) }, wait, nil
+}
+
+func prepareAction(cfg config, p callParams) (action, error) {
 	var err error
 	str := func(name string, pos int) (v string) {
 		raw, ok := p.arg(name, pos)
@@ -112,7 +181,9 @@ func prepare(cfg config, p callParams) (action, error) {
 	case "open":
 		target := str("url", 0)
 		if err == nil {
-			err = checkURL(cfg, target)
+			if err = checkURL(cfg, target); err != nil {
+				err = fmt.Errorf("open: %w", err)
+			}
 		}
 		return navigate(cfg, target), err
 	case "snapshot":
@@ -136,10 +207,10 @@ func prepare(cfg config, p callParams) (action, error) {
 func checkURL(cfg config, raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return errors.New("open: url must be an http or https address, e.g. https://example.com")
+		return errors.New("it must be an http or https address, e.g. https://example.com")
 	}
 	if !cfg.Allowed.allows(u.Hostname()) {
-		return fmt.Errorf("open: %s is not in allowed_hosts", u.Hostname())
+		return fmt.Errorf("%s is not in allowed_hosts", u.Hostname())
 	}
 	return nil
 }
@@ -153,10 +224,13 @@ func navigate(cfg config, target string) action {
 		if err != nil {
 			return nil, err
 		}
-		if _, after, ok := strings.Cut(text, "- Page URL: "); ok {
-			line, _, _ := strings.Cut(after, "\n")
-			if u, err := url.Parse(line); err == nil && u.Hostname() != "" && !cfg.Allowed.allows(u.Hostname()) {
+		if u, err := url.Parse(pageURL(text)); err == nil && u.Hostname() != "" {
+			if !cfg.Allowed.allows(u.Hostname()) {
 				return nil, fmt.Errorf("%s redirected to %s", target, u.Hostname())
+			}
+			// The same for a page that is the proxy's own 502.
+			if why := s.proxy.takeFailed()[u.Hostname()]; why != "" && strings.Contains(text, "- HTTP status: 502") {
+				return nil, fmt.Errorf("%s was not reached: %s", u.Hostname(), why)
 			}
 		}
 		return text, nil

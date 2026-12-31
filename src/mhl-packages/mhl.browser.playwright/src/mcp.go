@@ -201,6 +201,20 @@ func (s *mcpServer) tool(ctx context.Context, name string, args map[string]any) 
 	return dropConsoleLinks(text), nil
 }
 
+// run evaluates code, a function of the page written in this package, and
+// decodes what it returns into dst. It is never offered to a workflow.
+func (s *mcpServer) run(ctx context.Context, code string, dst any) error {
+	text, err := s.tool(ctx, "browser_run_code_unsafe", map[string]any{"code": code})
+	if err != nil {
+		return err
+	}
+	_, value, _ := strings.Cut(text, "### Result\n")
+	if json.NewDecoder(strings.NewReader(value)).Decode(dst) != nil {
+		return errors.New("the server gave an answer this package does not know; use the version of it the package pins")
+	}
+	return nil
+}
+
 // dropConsoleLinks removes the closing "Events" lines that point at the
 // server's console logs: files of the session's directory, of no use to a
 // caller, whose paths change on every run.

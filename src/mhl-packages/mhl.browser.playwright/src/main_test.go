@@ -34,7 +34,7 @@ func fakeServer(mode string) {
 		fmt.Fprintln(os.Stderr, "no Node here")
 		os.Exit(3)
 	}
-	page := "about:blank"
+	page, polls := "about:blank", 0
 	in := bufio.NewScanner(os.Stdin)
 	for in.Scan() {
 		var m struct {
@@ -58,7 +58,9 @@ func fakeServer(mode string) {
 			}
 			text = "### Page\n- Page URL: " + page
 		case "browser_snapshot":
-			text = fmt.Sprintf("page=%s pid=%d", page, os.Getpid())
+			text = fmt.Sprintf("### Page\n- Page URL: %s\npid=%d args=%s", page, os.Getpid(), strings.Join(os.Args, " "))
+		case "browser_run_code_unsafe":
+			text = "### Result\n" + fakeCode(a["code"].(string), &page, &polls) + "\n### Page"
 		case "browser_click":
 			switch a["target"] {
 			case "slow":
@@ -77,6 +79,32 @@ func fakeServer(mode string) {
 		fmt.Println(`{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}`)
 		fmt.Println(string(out))
 	}
+}
+
+// fakeCode answers the three functions login.go runs in the page. The page's
+// path says what the person, or the SSO, does.
+func fakeCode(code string, page *string, polls *int) string {
+	*polls++
+	if _, rest, ok := strings.Cut(code, "path = "); ok {
+		var path string
+		_ = json.NewDecoder(strings.NewReader(rest)).Decode(&path)
+		_ = os.WriteFile(path, []byte(`{"cookies":[]}`), 0o644)
+		return "true"
+	}
+	if *polls >= 3 {
+		switch {
+		case strings.HasSuffix(*page, "/signs-in"):
+			*page = "https://app.example.com/home?code=SECRET"
+		case strings.HasSuffix(*page, "/closes"):
+			*page = "about:blank"
+		case strings.HasSuffix(*page, "/bounce"):
+			*page = "https://app.example.com/back"
+		}
+	}
+	if strings.Contains(code, "title()") {
+		return fmt.Sprintf(`{"url":%q,"title":"T"}`, *page)
+	}
+	return fmt.Sprintf("[%q]", *page)
 }
 
 type props map[string]any
@@ -129,6 +157,7 @@ func newTestSessions(t *testing.T) *sessions {
 }
 
 func TestPageStaysOpenAndSessionsAreApart(t *testing.T) {
+	t.Parallel()
 	all := newTestSessions(t)
 	a, b := props{"session": "a"}, props{"session": "b"}
 	must(t, all, a, "open", "https://example.com/a")
@@ -150,6 +179,7 @@ func TestPageStaysOpenAndSessionsAreApart(t *testing.T) {
 }
 
 func TestClose(t *testing.T) {
+	t.Parallel()
 	all := newTestSessions(t)
 	if got := must(t, all, nil, "close"); got != false {
 		t.Fatalf("close with no browser = %v", got)
@@ -163,6 +193,7 @@ func TestClose(t *testing.T) {
 }
 
 func TestIdleTimeoutCloses(t *testing.T) {
+	t.Parallel()
 	all := newTestSessions(t)
 	idle := props{"idle_timeout": "50ms"}
 	must(t, all, idle, "open", "https://example.com")
@@ -172,6 +203,7 @@ func TestIdleTimeoutCloses(t *testing.T) {
 }
 
 func TestServerFailures(t *testing.T) {
+	t.Parallel()
 	all := newTestSessions(t)
 	_, err := do(t, all, props{"server": "fake-server-broken"}, "open", "https://example.com")
 	wantErr(t, err, "no Node here")
@@ -189,6 +221,7 @@ func TestServerFailures(t *testing.T) {
 }
 
 func TestTimeoutKeepsTheSession(t *testing.T) {
+	t.Parallel()
 	all := newTestSessions(t)
 	must(t, all, nil, "open", "https://example.com/kept")
 	_, err := do(t, all, props{"timeout": "50ms"}, "click", "slow")
@@ -200,6 +233,7 @@ func TestTimeoutKeepsTheSession(t *testing.T) {
 }
 
 func TestConcurrentCallsShareOneBrowser(t *testing.T) {
+	t.Parallel()
 	all := newTestSessions(t)
 	must(t, all, nil, "open", "https://example.com")
 	want := must(t, all, nil, "snapshot")
@@ -217,6 +251,7 @@ func TestConcurrentCallsShareOneBrowser(t *testing.T) {
 }
 
 func TestScreenshot(t *testing.T) {
+	t.Parallel()
 	all := newTestSessions(t)
 	path := filepath.Join(t.TempDir(), "page.png")
 	must(t, all, nil, "open", "https://example.com")
@@ -231,6 +266,7 @@ func TestScreenshot(t *testing.T) {
 }
 
 func TestRefusedBeforeABrowserStarts(t *testing.T) {
+	t.Parallel()
 	all := newTestSessions(t)
 	for _, c := range []struct {
 		over props
@@ -262,11 +298,13 @@ func TestRefusedBeforeABrowserStarts(t *testing.T) {
 }
 
 func TestRedirectToARefusedHostFails(t *testing.T) {
+	t.Parallel()
 	_, err := do(t, newTestSessions(t), nil, "open", "http://example.com/redirect")
 	wantErr(t, err, "redirected to evil.test")
 }
 
 func TestServerPropertyLeavesTheDefault(t *testing.T) {
+	t.Parallel()
 	want := strings.Join(defaultServer, " ")
 	_, _ = readConfig(declaration{Props: []property{{Name: "server", Value: json.RawMessage(`["a","b","c"]`)}}})
 	if got := strings.Join(defaultServer, " "); got != want {
@@ -274,7 +312,28 @@ func TestServerPropertyLeavesTheDefault(t *testing.T) {
 	}
 }
 
+func TestServerCommand(t *testing.T) {
+	t.Parallel()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := []string{"node_modules/.bin/x", "./cli.js", "../up.js", "@playwright/mcp@1", "a/b", "-y"}
+	want := []string{filepath.Join(wd, "node_modules/.bin/x"), filepath.Join(wd, "cli.js"), filepath.Join(wd, "../up.js"), "@playwright/mcp@1", "a/b", "-y"}
+	got, err := serverCommand(in)
+	if err != nil || strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("serverCommand = %q, %v", got, err)
+	}
+	if in[0] != "node_modules/.bin/x" {
+		t.Error("the declaration's list was changed")
+	}
+	if got, _ := serverCommand(defaultServer); strings.Join(got, " ") != strings.Join(defaultServer, " ") {
+		t.Errorf("the default became %q", got)
+	}
+}
+
 func TestDropConsoleLinks(t *testing.T) {
+	t.Parallel()
 	link := "- New console entries: ../x.log#L1"
 	for in, want := range map[string]string{
 		"page":                               "page",
@@ -289,6 +348,7 @@ func TestDropConsoleLinks(t *testing.T) {
 }
 
 func TestAllows(t *testing.T) {
+	t.Parallel()
 	l := hostList{"example.com", "*.example.org", "::1"}
 	for host, want := range map[string]bool{
 		"example.com": true, "EXAMPLE.com": true, "example.com.": true, "::1": true, "a.example.org": true, "a.b.example.org": true,
@@ -301,12 +361,13 @@ func TestAllows(t *testing.T) {
 }
 
 func TestProxy(t *testing.T) {
+	t.Parallel()
 	page := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "hello "+r.Host) })
 	plain, secure := httptest.NewServer(page), httptest.NewTLSServer(page)
 	defer plain.Close()
 	defer secure.Close()
 
-	p, err := startProxy(hostList{"127.0.0.1"})
+	p, err := startProxy(hostList{"127.0.0.1"}, upstream{direct: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,6 +415,7 @@ func TestProxy(t *testing.T) {
 }
 
 func TestServeWire(t *testing.T) {
+	t.Parallel()
 	in := strings.NewReader(`{"id":1,"method":"initialize","params":{}}
 {"id":2,"method":"call","params":{"declaration":{"name":"C"},"operation":"snapshot"}}
 `)
