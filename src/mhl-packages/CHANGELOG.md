@@ -7,6 +7,8 @@ release in `release.json`. A version's section here becomes its GitHub Release n
 
 ## Unreleased
 
+## 1.8.0 — 2026-12-31
+
 ### Added
 
 - **`mhl.browser.playwright` 0.2.0: drive a browser from a workflow.** A new package of the new
