@@ -65,13 +65,13 @@ export MHL_SERVE_TOKEN=$(openssl rand -hex 32)
 # MCP, at http://127.0.0.1:8711/mcp
 docker run --rm -p 127.0.0.1:8711:8711 -e MHL_SERVE_TOKEN \
   -v "$PWD/workflows:/workflows:ro" \
-  ghcr.io/mh-language/mhl:3.17.1
+  ghcr.io/mh-language/mhl:3.18.0
 
 # A2A, at http://127.0.0.1:8710/
 docker run --rm -p 127.0.0.1:8710:8710 -e MHL_SERVE_TOKEN \
   -e MHL_SERVE_PUBLIC_URL=http://127.0.0.1:8710/ \
   -v "$PWD/workflows:/workflows:ro" \
-  ghcr.io/mh-language/mhl:3.17.1 serve a2a --addr 0.0.0.0:8710 /workflows
+  ghcr.io/mh-language/mhl:3.18.0 serve a2a --addr 0.0.0.0:8710 /workflows
 ```
 
 ### Kubernetes

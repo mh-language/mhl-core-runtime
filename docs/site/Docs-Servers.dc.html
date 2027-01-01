@@ -657,8 +657,8 @@ mhl serve mcp --http --principal-header X-Caller ./workflows</code></pre>
               <table class="doc-table">
                 <thead><tr><th scope="col">Tag</th><th scope="col">Content</th></tr></thead>
                 <tbody>
-                  <tr><th scope="row"><code>3.17.1</code></th><td>The runtime.</td></tr>
-                  <tr><th scope="row"><code>3.17.1-full</code></th><td>The runtime and every <a href="Docs-Extensions.dc.html">official extension package</a>.</td></tr>
+                  <tr><th scope="row"><code>3.18.0</code></th><td>The runtime.</td></tr>
+                  <tr><th scope="row"><code>3.18.0-full</code></th><td>The runtime and every <a href="Docs-Extensions.dc.html">official extension package</a>.</td></tr>
                   <tr><th scope="row"><code>3.17</code>, <code>3</code>, <code>latest</code></th><td>The newest stable release each one covers. Add <code>-full</code> for the packages.</td></tr>
                 </tbody>
               </table>
@@ -667,13 +667,13 @@ mhl serve mcp --http --principal-header X-Caller ./workflows</code></pre>
             <pre><code class="language-sh">export MHL_SERVE_TOKEN=$(openssl rand -hex 32)
 docker run --rm -p 127.0.0.1:8711:8711 -e MHL_SERVE_TOKEN \
   -v "$PWD/workflows:/workflows:ro" \
-  ghcr.io/mh-language/mhl:3.17.1</code></pre>
+  ghcr.io/mh-language/mhl:3.18.0</code></pre>
             <p>A2A runs in a container of its own, on port 8710. <code>MHL_SERVE_PUBLIC_URL</code> is the address its Agent Card gives to clients:</p>
             <pre><code class="language-sh">docker run --rm -p 127.0.0.1:8710:8710 -e MHL_SERVE_TOKEN \
   -e MHL_SERVE_PUBLIC_URL=http://127.0.0.1:8710/ \
   -v "$PWD/workflows:/workflows:ro" \
-  ghcr.io/mh-language/mhl:3.17.1 serve a2a --addr 0.0.0.0:8710 /workflows</code></pre>
-            <p>The image holds no agent CLI. To add one, or to ship your workflows inside an image, build on it with <code>FROM ghcr.io/mh-language/mhl:3.17.1</code>. These commands do not limit the network: for that, see <a href="#container">the next section</a>.</p>
+  ghcr.io/mh-language/mhl:3.18.0 serve a2a --addr 0.0.0.0:8710 /workflows</code></pre>
+            <p>The image holds no agent CLI. To add one, or to ship your workflows inside an image, build on it with <code>FROM ghcr.io/mh-language/mhl:3.18.0</code>. These commands do not limit the network: for that, see <a href="#container">the next section</a>.</p>
             <details class="doc-note">
               <summary id="image-kubernetes">On Kubernetes</summary>
               <p>Mount a ConfigMap of <code>.mh</code> files at <code>/workflows</code>, take <code>MHL_SERVE_TOKEN</code> from a Secret, and probe <code>/healthz</code> and <code>/readyz</code>. Set <code>fsGroup: 65532</code> so the server can write to the volumes at <code>/state</code> and <code>/work</code>, and keep <code>terminationGracePeriodSeconds</code> above the drain timeout. Run MCP and A2A as separate Deployments, A2A with one replica because its tasks live in memory. For several MCP replicas, see <a href="#server-state">state and replicas</a>.</p>
@@ -681,7 +681,7 @@ docker run --rm -p 127.0.0.1:8711:8711 -e MHL_SERVE_TOKEN \
             <details class="doc-note">
               <summary id="image-verify">Pin and verify the image</summary>
               <p>A release can be rebuilt on a patched Debian base, which replaces its tag. Pin the digest where that matters. Each image carries a signed attestation of where it was built:</p>
-              <pre><code class="language-sh">gh attestation verify oci://ghcr.io/mh-language/mhl:3.17.1 --repo mh-language/mhl-core-runtime</code></pre>
+              <pre><code class="language-sh">gh attestation verify oci://ghcr.io/mh-language/mhl:3.18.0 --repo mh-language/mhl-core-runtime</code></pre>
             </details>
           </section>
 
@@ -713,7 +713,7 @@ docker compose up -d --build</code></pre>
   --tmpfs /tmp --tmpfs /work:uid=65532,gid=65532 \
   --tmpfs /home/mhl:uid=65532,gid=65532 \
   -v /absolute/path/to/workflows:/workflows:ro \
-  ghcr.io/mh-language/mhl:3.17.1 serve mcp /workflows</code></pre>
+  ghcr.io/mh-language/mhl:3.18.0 serve mcp /workflows</code></pre>
             </details>
             <details class="doc-note">
               <summary id="container-limits">What the container does not isolate</summary>

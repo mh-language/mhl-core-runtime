@@ -219,7 +219,7 @@ cp -R skills/mhl-* /path/to/project/.claude/skills/</code></pre></figure>
 <!-- ================= PACKAGES ================= -->
 <section id="packages">
   <h2>Official packages</h2>
-  <p>The runtime has no built-in clients for protocols, models or databases: each is a small, separately versioned extension process. <code>mhl extension install &lt;id&gt;</code> installs the version this runtime lists, verifies its hash, and pins it in <code>.mhl/extensions.lock</code>. Ids starting with <code>mhl.</code> are reserved for these packages. The versions below are those of <code>packages-v1.7.1</code>, which the runtime lists from v3.17.1. An older runtime lists an older release: up to v3.15.0 it does not install <code>mhl.mail.smtp</code> by id, and up to v3.7.2 neither <code>mhl.rag.sqlite-vec</code> nor the 0.2.0 model packages with <code>embed</code>.</p>
+  <p>The runtime has no built-in clients for protocols, models or databases: each is a small, separately versioned extension process. <code>mhl extension install &lt;id&gt;</code> installs the version this runtime lists, verifies its hash, and pins it in <code>.mhl/extensions.lock</code>. Ids starting with <code>mhl.</code> are reserved for these packages. The versions below are those of <code>packages-v1.8.0</code>, which the runtime lists from v3.18.0. An older runtime lists an older release: up to v3.17.1 it does not install <code>mhl.browser.playwright</code> by id, up to v3.15.0 not <code>mhl.mail.smtp</code>, and up to v3.7.2 neither <code>mhl.rag.sqlite-vec</code> nor the 0.2.0 model packages with <code>embed</code>.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Package</th><th>What it does, and how it is declared</th></tr></thead>
     <tbody>
@@ -234,6 +234,7 @@ cp -R skills/mhl-* /path/to/project/.claude/skills/</code></pre></figure>
       <tr><td class="nowrap"><code>mhl.data.redis</code><br><span class="small muted">data · 1.0.2</span></td><td>Redis cache with TTLs and counters.<br><code>extension data Cache from "mhl.data.redis" { url: env("REDIS_URL") }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.rag.sqlite-vec</code><br><span class="small muted">rag · 0.1.1</span></td><td>A vector store for retrieval in a local SQLite file (sqlite-vec): keeps text chunks with their embeddings and metadata, returns the k nearest to a query, filtered by metadata. It computes no embeddings: <code>embed</code> or any model does.<br><code>extension rag Docs from "mhl.rag.sqlite-vec" { path: "docs.db" dimensions: 768 }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.mail.smtp</code><br><span class="small muted">mail · 0.1.1</span></td><td>Sends e-mail through an SMTP server, with text, HTML and attachments. It sends only to the recipients the declaration allows, and reads no mailbox.<br><code>extension mail Notify from "mhl.mail.smtp" { host: "smtp.example.com" from: "builds@example.com" allowed_recipients: ["*@example.com"] }</code></td></tr>
+      <tr><td class="nowrap"><code>mhl.browser.playwright</code><br><span class="small muted">browser · 0.2.0</span></td><td>Drives Chrome or Edge, which stays open between steps: open, read, click, type, screenshot. It reaches only the hosts the declaration allows, and can use a login a person saved, SSO included. Needs Node 20 or newer and the browser on the machine.<br><code>extension browser Chrome from "mhl.browser.playwright" { allowed_hosts: ["example.com"] }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.state.sqlite</code><br><span class="small muted">state · 1.0.2</span></td><td>Durable sessions and run checkpoints for <code>mhl serve</code>, local file.<br><code>extension state Store from "mhl.state.sqlite" { path: "state.sqlite" }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.state.postgres</code><br><span class="small muted">state · 1.0.3</span></td><td>Durable state in PostgreSQL, shared by replicas.<br><code>extension state Store from "mhl.state.postgres" { dsn: env("DATABASE_URL") }</code></td></tr>
       <tr><td class="nowrap"><code>mhl.state.redis</code><br><span class="small muted">state · 1.0.2</span></td><td>Durable state in Redis, shared by replicas.<br><code>extension state Store from "mhl.state.redis" { url: env("REDIS_URL") }</code></td></tr>
@@ -290,10 +291,10 @@ executed 1 step(s)</code></pre></figure>
   <div class="table-wrap"><table>
     <thead><tr><th>Product</th><th>Tag</th><th>Latest</th><th>Ships</th></tr></thead>
     <tbody>
-      <tr><td>Language and CLI</td><td class="nowrap"><code>vX.Y.Z</code></td><td>v3.17.1</td><td><code>mhl</code> archives for five platforms, a universal <code>.vsix</code>, <code>checksums.txt</code></td></tr>
+      <tr><td>Language and CLI</td><td class="nowrap"><code>vX.Y.Z</code></td><td>v3.18.0</td><td><code>mhl</code> archives for five platforms, a universal <code>.vsix</code>, <code>checksums.txt</code></td></tr>
       <tr><td>VS Code extension</td><td class="nowrap"><code>extensions-vX.Y.Z</code></td><td>0.27.5</td><td>Per-platform VSIX with the bundled runtime, Marketplace and Open VSX</td></tr>
       <tr><td>mhl studio</td><td class="nowrap"><code>studio-vX.Y.Z</code></td><td>0.15.0</td><td>Desktop installers with the runtime as a sidecar</td></tr>
-      <tr><td>Official packages</td><td class="nowrap"><code>packages-vX.Y.Z</code></td><td>1.7.1</td><td>Six-platform archives of every package; each package keeps its own version</td></tr>
+      <tr><td>Official packages</td><td class="nowrap"><code>packages-vX.Y.Z</code></td><td>1.8.0</td><td>Six-platform archives of every package; each package keeps its own version</td></tr>
     </tbody>
   </table></div>
   <p>Each runtime release pins the package release it installs from, so <code>mhl extension install mhl.mcp</code> is reproducible. Changes are recorded in the <a class="link" href="https://github.com/mh-language/mhl-core-runtime/blob/main/CHANGELOG.md">changelog ↗</a>.</p>

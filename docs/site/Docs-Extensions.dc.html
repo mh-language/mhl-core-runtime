@@ -217,7 +217,7 @@ workflow Calculate {
             </details>
           </section>
 
-          <section class="doc-section" id="model" data-title="external process host first use lifecycle start request id shutdown cli runtime model telemetry rag embed embedding vector search mail smtp e-mail email send">
+          <section class="doc-section" id="model" data-title="external process host first use lifecycle start request id shutdown cli runtime model telemetry rag embed embedding vector search mail smtp e-mail email send browser playwright chrome edge web page login sso">
             <h2>How the runtime calls extensions</h2>
             <p class="feature-lede">An external extension is an executable with a manifest. MHL evaluates a workflow's properties and arguments, then sends those values to the executable over stdin and stdout.</p>
             <p>The host starts a process per extension on first use and reuses it for the run. Requests can overlap and responses can arrive out of order. Match each response to its unsigned request <code>id</code>.</p>
@@ -424,6 +424,25 @@ workflow Nightly {
             attachments: ["out/report.csv"]
         )
         log("sent ${sent.message_id}")
+    }
+}</code></pre>
+
+            <h3 id="browser-kind">Kind <code>browser</code>: drive a browser</h3>
+            <p>The runtime calls no method of a <code>browser</code> extension: a workflow does, or a model through a <code>tool</code> that calls it. The official <a href="https://github.com/mh-language/mhl-core-runtime/tree/main/src/mhl-packages/mhl.browser.playwright"><code>mhl.browser.playwright</code></a> drives the Chrome or Edge of the machine through the Playwright MCP server. It needs Node 20 or newer; <code>npx</code> downloads the server on the first run, unless <code>server</code> names an installed one. The browser stays open between calls and steps, until <code>close()</code>, <code>idle_timeout</code> or the end of the <code>mhl</code> command. <code>open(url)</code> goes to a page; <code>snapshot()</code> returns it as text, with a <code>ref</code> for each element; <code>click(ref)</code> and <code>type(ref, text, submit?)</code> act on one; <code>screenshot(path, full_page?)</code> saves an image.</p>
+            <p><code>allowed_hosts</code> is required (<code>"example.com"</code>, <code>"*.example.com"</code> or <code>"*"</code>). Every connection of the browser is checked against it, redirects, scripts and images included, so a page whose files come from another host needs that host listed too. For an application with a login, a person signs in once in a window, SSO included, with <code>login(url, until, wait?)</code>; the login is saved to the <code>storage_state</code> file, and later runs start signed in. That file is as good as a password: keep it out of git. Under <code>mhl serve</code>, and in the branches of a <code>parallel</code> group, calls share one browser unless each run or branch sets its own <code>session</code>. Basic auth and a token in a header are not supported yet.</p>
+            <pre><code class="language-mhl">extension browser Chrome from "mhl.browser.playwright" {
+    allowed_hosts: ["example.com"]
+}
+
+workflow Look {
+    step Open {
+        Chrome.open("https://example.com")
+    }
+
+    // The page is still open in the next step.
+    step Read {
+        log(Chrome.snapshot())
+        Chrome.screenshot("page.png")
     }
 }</code></pre>
           </section>
