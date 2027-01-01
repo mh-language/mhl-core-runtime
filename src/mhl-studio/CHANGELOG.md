@@ -6,6 +6,14 @@ section here, and the release workflow uses that section as the release notes.
 
 ## Unreleased
 
+## 0.16.0
+
+### Changed
+
+- Bundles the mhl runtime v3.18.0. The Packages dialog and the Install bar install the official
+  packages of `packages-v1.8.0`, which add `mhl.browser.playwright`: a workflow drives a Chrome
+  or Edge that stays open between steps.
+
 ## 0.15.0
 
 ### Changed
