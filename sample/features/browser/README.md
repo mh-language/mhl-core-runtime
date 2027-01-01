@@ -5,19 +5,16 @@ Claude four tools (`open`, `read`, `click`, `submit`), and each one calls `exten
 real Chrome that stays on the same page from one call to the next.
 
 `extension browser` is served by `mhl.browser.playwright`
-([`src/mhl-packages/mhl.browser.playwright`](../../../src/mhl-packages/mhl.browser.playwright/README.md)),
-which has no release yet: it is not in the runtime's official list, so `mhl extension install` takes it from its
-directory, not by id. Until it is installed, a call to the browser fails; `mhl lint` does not warn.
+([`src/mhl-packages/mhl.browser.playwright`](../../../src/mhl-packages/mhl.browser.playwright/README.md)).
+Until it is installed, `mhl lint` warns and a call to the browser fails.
 
 ## Set up
 
-It needs Go (to build the package), Node 20 or newer, and Chrome. From the repository's root:
+It needs Node 20 or newer, and Chrome. From the repository's root:
 
 ```sh
-make -C src/mhl-packages/mhl.browser.playwright build
-
 cd sample/features/browser
-mhl extension install ../../../src/mhl-packages/mhl.browser.playwright
+mhl extension install mhl.browser.playwright
 mhl extension install mhl.model.anthropic
 export ANTHROPIC_API_KEY=...
 ```

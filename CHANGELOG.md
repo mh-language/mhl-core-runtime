@@ -10,6 +10,16 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Changed
+
+- `mhl extension install` installs the official packages of `packages-v1.8.0`:
+  `mhl.browser.playwright` 0.2.0. It is a new package of a new kind, `browser`: a workflow, or a
+  model through its tools, drives a Chrome or Edge that stays open between steps, on the hosts
+  the declaration's `allowed_hosts` allows, with a saved login if the application asks for one.
+  `mhl extension install mhl.browser.playwright` installs it, and an `extension browser`
+  declaration with no package installed is told to. It needs Node 20 or newer and the browser
+  on the machine. The other packages keep their versions.
+
 ## 3.17.1 — 2026-12-30
 
 ### Fixed

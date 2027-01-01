@@ -2,11 +2,10 @@
 // and each one calls `mhl.browser.playwright`, which starts the Playwright MCP
 // server and keeps the page open between calls.
 //
-// The package is a prototype, not in the official list: build and install it
-// from this repository. It needs Node 20 or newer and Chrome.
+// It needs Node 20 or newer and Chrome, and the two packages installed in the
+// directory mhl runs in:
 //
-//   make -C src/mhl-packages/mhl.browser.playwright build
-//   mhl extension install src/mhl-packages/mhl.browser.playwright
+//   mhl extension install mhl.browser.playwright
 //   mhl extension install mhl.model.anthropic
 //   mhl run model_navigates_a_browser.mh --format json
 extension browser Browser from "mhl.browser.playwright" {

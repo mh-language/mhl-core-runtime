@@ -187,34 +187,52 @@ def _time_reads_a_date(v, side, top=True):
     return v
 
 
-# The warning the head gives an `extension mail` declaration whose package is
-# not installed, known by the command it names.
-MAIL_HINT = "mhl extension install mhl.mail.smtp"
+# The warning the head gives a declaration whose package is new in the official
+# list and not installed, known by the command it names.
+NEW_PACKAGE_HINTS = (
+    "mhl extension install mhl.mail.smtp",
+    "mhl extension install mhl.browser.playwright",
+)
 
 
-def _mail_install_hint(v, side, top=True):
+def _new_package_hint(v, side, top=True):
     """Changed, "`mhl extension install` installs the official packages of
-    `packages-v1.7.0`": the list has `mhl.mail.smtp`, so a declaration that
-    names it with no package installed gets a warning with the install
-    command, where the base, which does not know the id, says nothing. The
+    `packages-v1.7.0`" (`mhl.mail.smtp`) and `packages-v1.8.0`
+    (`mhl.browser.playwright`): a declaration that names a package the list
+    gained, with none installed, gets a warning with the install command,
+    where the base, which does not know the id, says nothing. The
     warning is dropped: a diagnostic, lint's whole answer when it was the
-    only finding (the base's is null), and in --dry-run the one-warning block
-    around it."""
+    only finding (the base's is null), and in --dry-run the block around it
+    when it held nothing else."""
     if isinstance(v, list):
-        hit = lambda x: (isinstance(x, str) and MAIL_HINT in x) or (
-            isinstance(x, dict) and MAIL_HINT in str(x.get("message") or x.get("Message") or ""))
+        named = lambda s: any(h in s for h in NEW_PACKAGE_HINTS)
+        hit = lambda x: (isinstance(x, str) and named(x)) or (
+            isinstance(x, dict) and named(str(x.get("message") or x.get("Message") or "")))
         if not any(hit(x) for x in v):
-            return [_mail_install_hint(x, side, False) for x in v]
-        out = []
+            return [_new_package_hint(x, side, False) for x in v]
+        out, hits, block = [], sum(map(hit, v)), False
         for i, x in enumerate(v):
-            if hit(x) or x in ("  lint (1):", '  "warnings": ['):
+            if hit(x):
+                # The last of a JSON list: the one before it loses its comma,
+                # and stream() then reads it as the string it is.
+                if block and v[i + 1:i + 2] == ["  ],"] and isinstance(out[-1], str) and out[-1].endswith(","):
+                    out[-1] = json.loads(out[-1][:-1])
                 continue
-            if x == "  ]," and i and hit(v[i - 1]):
+            count = re.fullmatch(r"  lint \((\d+)\):", x) if isinstance(x, str) else None
+            if count:
+                if int(count[1]) > hits:
+                    out.append("  lint (%d):" % (int(count[1]) - hits))
                 continue
-            out.append(_mail_install_hint(x, side, False))
+            if x == '  "warnings": [':
+                block = not all(map(hit, v[i + 1:v.index("  ],", i)]))
+                if not block:
+                    continue
+            if x == "  ]," and i and hit(v[i - 1]) and not block:
+                continue
+            out.append(_new_package_hint(x, side, False))
         return None if top and not out else out
     if isinstance(v, dict):
-        return {k: _mail_install_hint(x, side, False) for k, x in v.items()}
+        return {k: _new_package_hint(x, side, False) for k, x in v.items()}
     return v
 
 
@@ -224,7 +242,7 @@ INTENDED = [
     ("router-body-expected", _router_body_expected),
     ("router-event", _router_event),
     ("time-reads-a-date", _time_reads_a_date),
-    ("mail-install-hint", _mail_install_hint),
+    ("new-package-hint", _new_package_hint),
 ]
 
 # Syntax the base does not have: (name, the parse error the base gives a source

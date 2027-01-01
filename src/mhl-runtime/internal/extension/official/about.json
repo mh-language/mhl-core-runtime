@@ -3,6 +3,10 @@
     "kinds": ["a2a"],
     "summary": "Call a remote agent that speaks the Agent2Agent (A2A) protocol."
   },
+  "mhl.browser.playwright": {
+    "kinds": ["browser"],
+    "summary": "Drive Chrome or Edge, kept open between steps, on the hosts the declaration allows. Needs Node 20 or newer."
+  },
   "mhl.data.postgres": {
     "kinds": ["data"],
     "summary": "Query a PostgreSQL database and get rows back as objects. Read-only by default."

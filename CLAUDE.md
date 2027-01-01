@@ -520,7 +520,7 @@ Key packages:
   feeds the install hint appended to `Registry.Lookup`'s `unknown-extension-kind` /
   `unknown-extension-provider` errors and lint's warning on an unserved declaration
   (`missingOfficialPackage` in `lint/checks.go`; `lint.SetExtensionProviders` tells an absent
-  `from` id from one of another kind): a listed `from` id, else the `kinds` map (`mcp` → `mhl.mcp`, `mail` → `mhl.mail.smtp`;
+  `from` id from one of another kind): a listed `from` id, else the `kinds` map (`mcp` → `mhl.mcp`, `mail` → `mhl.mail.smtp`, `browser` → `mhl.browser.playwright`;
   only kinds exactly one official package serves — `state`/`data` have three and none). `make
   test`/`functional-test` bundle the list's `OFFICIAL_TEST_IDS` (mhl.mcp, mhl.a2a: `mhl extension
   bundle --only`) into `dist/official-extensions` and set `MHL_BUNDLED_EXTENSIONS` (the gate caches the dir by the
