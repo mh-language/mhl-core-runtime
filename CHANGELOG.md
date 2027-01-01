@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.18.0 — 2026-12-31
+
 ### Changed
 
 - `mhl extension install` installs the official packages of `packages-v1.8.0`:
