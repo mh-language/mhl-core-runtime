@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.7
+
+### Changed
+
+- Bundles the mhl runtime v3.19.0.
+
 ## 0.27.6
 
 ### Changed
