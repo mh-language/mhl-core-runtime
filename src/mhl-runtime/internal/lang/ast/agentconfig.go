@@ -65,20 +65,22 @@ func AgentEngine(agent *Agent) (string, bool) {
 	return "", false
 }
 
-// AgentDescription reads an agent's optional `description` property — a
+// AgentDescription reads an agent's optional description — the `///` lines
+// above its declaration (Agent.Doc), or the deprecated `description`
+// property, which wins while a declaration still carries both — a
 // human-authored summary of what the agent is for. It carries no runtime
 // behavior of its own; a `router`'s LLM decision cascade (routerDecide,
 // internal/engine/interpreter/router.go) is the one reader, folding it into
 // the decision prompt alongside each agent's bare name so the decider has
-// more than a name to go on. ok is false when the property is absent or not
-// a string.
+// more than a name to go on. ok is false when it has neither, or the
+// property is not a string.
 func AgentDescription(agent *Agent) (string, bool) {
 	for _, prop := range agent.Props {
 		if prop.Name == "description" {
 			return StringValue(prop.Value)
 		}
 	}
-	return "", false
+	return agent.Doc, agent.Doc != ""
 }
 
 // AgentOllamaConfig reads the endpoint/temperature configuration for an

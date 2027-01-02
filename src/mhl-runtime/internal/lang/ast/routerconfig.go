@@ -105,7 +105,7 @@ func RouterDescription(router *Router) (string, bool) {
 			return StringValue(prop.Value)
 		}
 	}
-	return "", false
+	return router.Doc, router.Doc != ""
 }
 
 // RouterBodyProperty is one property allowed directly in a `router { ... }`
@@ -121,13 +121,15 @@ type RouterBodyProperty struct {
 	// { ... }` — which the parser rewrites into this property; the property
 	// spelling still works, deprecated.
 	Hook bool
+	// Deprecated marks a property that still works but should not be written.
+	Deprecated bool
 }
 
 // RouterBodyProperties is the allow-list of router body properties.
 var RouterBodyProperties = []RouterBodyProperty{
 	{Name: "agents", Doc: "[Agent, ...] — required; the declared agents .run() may choose among. An entry may be another router, which then decides among its own"},
 	{Name: "select", Hook: true, Doc: "on select(prompt[, call]) { ... } — deterministic hook tried before the LLM decision; returns an agent name, or nothing to hand the choice to the decider (an error without one). call is what the call passed besides the prompt: {inputs, schema, skills}. A returned name that is not one of agents is always an error, never a silent cascade — return nameof(Billing), not a string literal, so mhl lint catches a typo"},
-	{Name: "description", Doc: "\"...\" — optional; what the decider of a router listing this one in its agents reads about it"},
+	{Name: "description", Deprecated: true, Doc: "deprecated: write it as /// lines right above the router — what the decider of a router listing this one in its agents reads about it"},
 	{Name: "decider", Doc: "Agent | agent {...} — optional; an ordinary declared agent (or inline literal) the LLM cascade calls to pick one of agents when select is absent/inconclusive. It is called as Decider.run(...) would be: its engine, retry, cache, hooks, guard and fallback all apply — nothing is duplicated on the router. Omit entirely for a purely deterministic router driven only by select"},
 }
 

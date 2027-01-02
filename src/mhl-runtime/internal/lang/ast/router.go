@@ -16,4 +16,7 @@ type Router struct {
 	Name  string          `parser:"'router' @Ident '{'"`
 	Hooks []*PipelineHook `parser:"( @@" json:",omitempty"`
 	Props []*Property     `parser:"| @@ )* '}'"`
+	// Doc is the `///` block right above the router (parser.attachDeclDocs):
+	// its description, read by RouterDescription.
+	Doc string `parser:"" digest:"-"`
 }

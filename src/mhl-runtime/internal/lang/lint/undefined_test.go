@@ -102,7 +102,7 @@ workflow W {
 agent Echo {
     command: "echo"
     args: ["${prompt}"]
-    before: () -> { return { fetched: "x" } }
+    on before { return { fetched: "x" } }
 }
 workflow W { step A { var r = Echo.run(prompt: "got ${fetched}") } }`,
 		},

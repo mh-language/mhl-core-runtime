@@ -10,6 +10,56 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+### Added
+
+- An agent's hooks are written as event handlers, like a workflow's and a router's:
+  `on before { ... }`, `on system_prompt(skills, prompt) { ... }` and
+  `on after(result) { ... }`. `on after` takes the response as its parameter, under the name
+  you give it; written without one, the response is still bound as `result`. They work in an
+  inline agent too. `mhl lint` refuses an event an agent does not have, an event handled
+  twice and a parameter list the event does not take.
+
+- The `///` lines above an `agent` or a `router` are its description, as they are a
+  workflow's: what a router's decider reads about it.
+
+- `mhl lint --fix` rewrites deprecated spellings into the current ones, in place: a hook
+  written as a property into its `on <event>` handler (a workflow's, a router's `select`, an
+  agent's), `description: "..."` into `///` lines, `Router.delegate(...)` into
+  `Router.run(...)`, a wait's `timeout:` and `on_error: "collect"` into the clauses, and the
+  ignored `checkpoint:` block away. Only the rewritten text changes: comments and layout
+  stay. `--fix --dry-run` lists the rewrites and writes nothing. A file whose result would
+  not parse, or would have an error it did not have, is left as it was, and a spelling that
+  cannot be rewritten word for word is reported and left. `repeat:`, `context:` and
+  `spawn: { max_concurrency }` are never rewritten. A workflow whose definition the rewrite
+  changes (a moved description, a removed `checkpoint:`, a call rewritten inside a step) is named: a run
+  of it stopped before the rewrite resumes only with `--resume --force`.
+- `mhl lint` reports four mistakes that showed only when the program ran, or never:
+  `continue`, which mhl does not have (an error); a `break` inside a `for` or `while`, which
+  ends the whole run and not the loop (a warning); a tool method called with a named
+  argument that is not the parameter at its position, since tool methods bind by position
+  (an error); and an agent's `after` hook that refuses the response with `fail(...)`, after
+  the retries, the fallbacks and the cache, where `guard: { output: [...] }` refuses it
+  before it is accepted (a warning).
+
+### Deprecated
+
+- The `description: "..."` property of an agent and of a router: write the `///` lines above
+  the declaration. It still works, `mhl lint` warns, and it is the one read while a
+  declaration has both.
+- The assertion `not_equal(a, b)` and the native operation `fs.list(dir)`: each is another
+  name of one that stays, `are_not_equal(a, b)` and `dir.list(dir)`. Both still work,
+  `mhl lint` warns, and `mhl lint --fix` rewrites them.
+- The property spelling of an agent's hooks, `before: () -> { ... }`,
+  `after: () -> { ... }` and `system_prompt: (skills, prompt) -> ...`. It still works, and
+  `mhl lint` warns with the handler to write instead.
+- `Router.delegate(...)`, the older name of `Router.run(...)`. It still works, and
+  `mhl lint` now warns.
+
+### Fixed
+
+- The warning for a router's `select: (prompt) -> ...` property named the new spelling,
+  `on select(prompt) { ... }`, as the deprecated one.
+
 ## 3.18.0 — 2026-12-31
 
 ### Changed

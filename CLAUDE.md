@@ -138,7 +138,7 @@ mhl new list [type] | mhl new help
 mhl run <pipeline.mh> [--workflow <name>] [--input key=value ...] [--resume [--force] [--decision <json> | --from <stage>]] [--format text|json|jsonl] [--dry-run] [--no-cache] [--state-dir <path>] [--env-file <path> ...]  # --state-dir: the root of the run's .mhl/state (execsvc.Request.BaseDir; default "."); --no-cache: no agent reply from `cache:` (interpreter.WithoutAgentCache via execsvc.Request.NoCache; fresh replies still written); --workflow picks the declared pipeline/workflow (default: first entry point; execsvc.Request.Workflow); --format jsonl streams events (cli/run_events.go: run_start, step_start/step_end ← execsvc.Request.OnStart/OnStep/OnStepEnd, guard ← OnGuard, router ← OnRouter, log, result); SIGINT/SIGTERM cancel at the step boundary (checkpoint saved), a second one kills; --resume refuses a checkpoint whose pipeline definition changed shape (digest), --force downgrades to warning; --format json emits one typed result/error object (runtime.StepError / InvalidInputsError feed its kind/step/hint), run output → its `log` field; --dry-run = validate (parse/imports/lint/input contract — presence *and* declared value types, via the shared `execsvc.coerceInputs`) + print static plan via execsvc.Inspect, executes nothing
 mhl test <file.mh|dir> [--env-file <path> ...]  # run and test first load ./.env, or each --env-file instead (internal/features/dotenv via cli/envfile.go, before extensions load); an already-set variable always wins
 mhl eval <file.mh|dir> [--eval <name> ...] [--repeat N] [--concurrency N] [--cache] [--baseline report.json [--tolerance X]] [-o report.json] [--format text|json] [-v] [--env-file <path> ...]  # runs every `eval` declaration (ast.Eval → ast.ReadEvalConfig, shared with lint/eval.go): each case through interpreter.runWorkflowForTest (as a test's Name.run), scorers per run → interpreter.RunEvals/EvalResult.Summary; cli/eval.go writes the versioned JSON report (round4 means, judged against threshold and baseline as rounded); agent cache off (WithoutAgentCache) unless --cache; non-zero exit below a threshold, on a regression or an eval that cannot run. Evals are never merged through imports and are skipped by DefinitionDigest; mhl run/test/serve ignore them
-mhl lint [dir]
+mhl lint [--fix [--dry-run]] [dir]  # --fix rewrites the deprecated spellings in place before linting (cli/lint_fix.go → lint.Fix, lint/fix.go): span edits from the file's own AST positions and parser.Tokens, never a reprint — property hooks → `on <event>`, `description:` → `///`, `Router.delegate` → `.run`, a wait's `timeout:`/`on_error: "collect"`, `checkpoint:` removed, the twin names `not_equal` → `are_not_equal` and `fs.list` → `dir.list` (`lint/traps.go` `deprecatedName`); `repeat:`/`context:`/`spawn:` are never rewritten. The result must parse and gain no lint error, or the file is left alone; the CLI names each workflow whose DefinitionDigest the rewrite changed. A new deprecation with a mechanical rewrite takes a case there, a row in the site's `#deprecated-spellings` table and in the `mhl-language` skill's
 mhl graph <file.mh> [--stdin] [--merged [--root <entry.mh>]]  # --merged: each partial workflow from all its fragments in run order (flow.BuildMerged; members from another fragment carry `file` = its abs path, spans index that file — the studio's sync/edits.ts `localGraph` drops them so edits stay single-file); JSON control-flow graph for editors/visual tools, e.g. src/mhl-studio (internal/lang/flow): nodes (with each step's `callSites`)/edges — plus each `tool`'s methods (args, returns, header/body spans) and `Name.` call sites — with byte spans from the AST's parser-set Pos/EndPos (`parser:"" digest:"-"`, so DefinitionDigest is unchanged); flow.GotoTargets/AlwaysDiverts are the one copy execsvc.Inspect and lint use
 mhl lsp        # LSP server over stdio, used by mhl-vscode
 mhl serve mcp [dir]                 # workflows as MCP tools (stdio JSON-RPC)
@@ -429,7 +429,7 @@ Key packages:
   refused); `flow` takes the group's edges/`fallsThrough` from the merge body. It is not in
   `Pipeline.Steps` / `RunResult.Executed`. Lint: `lint/merge.go` (`checkParallelMerges`;
   `checkDiscardedResults` flags a bare `name.trim()`-style call, a no-op since values never
-  alias); `pipelineMemberSteps` includes the merge (`mergeParam` adds its param to scope).
+  alias; `lint/traps.go` holds the other habits of other languages: `continue`, a `break` in a `for`/`while`, a tool method's named argument out of position — from `run_calls.go`'s walk — and `fail()` in an agent's `after`); `pipelineMemberSteps` includes the merge (`mergeParam` adds its param to scope).
   A group may also declare `var`s before its branches (`ast.ParallelGroup.Vars`,
   `Stage.Vars`): `runParallelStage` seeds them via `Pipeline.GroupVarsInit` (set by execsvc
   and `interpreter/test_run.go` to `interpreter.EvalGroupVars` — the runtime can't evaluate
@@ -650,12 +650,18 @@ result. The cache key adds `agentCacheParams.ModelEngine`; usage lands on the at
 (`checkAgentModel`), and `checkAgentCall` skips its engine switch for a model agent. The
 engines are the packages `src/mhl-packages/mhl.model.{anthropic,openai,google}`. Tests: `cli/model_engine_test.go`
 (a fake builtin `model` extension). A `cli/*`/`ollama/*` agent has no `tools:` (an error): when
-it needs a `tool` or `extension`, it is called from a `before`/`after` hook (agent_hooks.go), which are real:
-`before: () -> {...}` runs before the prompt is built — an ordinary zero-param lambda whose body
+it needs a `tool` or `extension`, it is called from a `before`/`after` hook (agent_hooks.go), which are real.
+An agent's three hooks are written `on before { ... }`, `on system_prompt(skills, prompt) { ... }`
+and `on after(result) { ... }` (`ast.Agent.Hooks`, events and parameter counts in `ast.AgentHooks`),
+which `parser/hooks.go`'s `expandAgentHooks` — reached from `expandShorthand`'s walk, so inline
+agents are covered — rewrites into the property of the same name (`Property.On`) every reader
+uses; the property spelling (`before: () -> {...}`) is deprecated (`lint/agent_hooks.go`
+`checkAgentHookSpelling`, which also refuses an unknown event, a repeated one and a wrong
+parameter count). `before` runs before the prompt is built — a zero-param lambda whose body
 resolves declared `tool`/`extension`/`agent` names, native ops and `mem` like any expression, and
-whose returned object's fields become `${...}` bindings the prompt can interpolate. `after: () ->
-{...}` runs once on the final response, with it bound in the body as `result`; a string return
-replaces `.run()`'s value, anything else is passthrough. Both reject a parameter list. Fields the docs may still show (`api_key`,
+whose returned object's fields become `${...}` bindings the prompt can interpolate. `after`
+runs once on the final response — its one parameter, or bound in the body as `result` when it
+declares none; a string return replaces `.run()`'s value, anything else is passthrough. Fields the docs may still show (`api_key`,
 `system_instructions`) are not read anywhere in `agent.go`; lint and the runtime reject them.
 `retry.backoff`, `cache.strategy`, and `rate_limit.on_exceeded` each implement exactly one value
 today (`"exponential"`, `"exact"`, `"queue"` respectively — see `ast.AgentRetryConfig` et al.);
@@ -665,7 +671,7 @@ silently accepted. Before relying on a docs example, grep the relevant
 name.
 
 A `router` (`interpreter/router.go`, `ast/routerconfig.go`) is called like an agent:
-`Router.run(...)` (older name `delegate`; both reach `runRouterDelegate`, which picks an agent and
+`Router.run(...)` — an agent's and a router's description is the `///` block above it (`Agent.Doc`/`Router.Doc`, `parser/decldocs.go`; `ast.AgentDescription`/`RouterDescription` prefer the deprecated `description:` property while both exist; `lint/description.go`) — (older name `delegate`, deprecated: a warning from `lint/run_calls.go`; both reach `runRouterDelegate`, which picks an agent and
 calls `runAgent` with the same call) and `spawn` takes it too (`spawn.go`'s `spawnTarget`). Its
 select hook is written `on select(prompt[, call]) { ... }` (`ast.Router.Hooks`), which
 `parser/hooks.go`'s `expandRouterHooks` rewrites into the `select` property (`Property.On`) every
@@ -689,7 +695,7 @@ which `parser/hooks.go`'s `expandHooks` rewrites right after parsing into the ol
 single-parameter lambda body property (`ast.PipelineBodyProperties`, `Property.On` set, a
 param named `_` when omitted), so everything downstream — and `DefinitionDigest` — sees only
 the property; `lint/hooks.go` checks the event name, ≤1 param, one handler per event, and warns
-on the deprecated property spelling. Unlike agent `before`/`after`'s zero parameters. They are
+on the deprecated property spelling. An agent's hooks are their own set (`ast.AgentHooks`). They are
 observation-only: a non-nil return is a runtime error, and a failure inside any of them aborts
 the run like any other error, *except* a failure inside `stop_failure` itself, which is only ever
 logged, never allowed to replace the failure it was reporting. `stop_failure`'s `reason` comes

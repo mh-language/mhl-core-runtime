@@ -32,9 +32,9 @@ environment — they need real network access and credentials, not just `mhl tes
   `retry_on: ["guardrail"]` asks again, a fallback answers through the same guard, and a
   check that cannot decide fails the call
 - [agent_before_after_hooks_fetch_real_data_for_the_prompt.mh](agent_before_after_hooks_fetch_real_data_for_the_prompt.mh)
-  — `before: () -> {...}` calls declared tools/extensions by name for real before the prompt is
-  built, feeding the result into `${...}` interpolation; `after: () -> {...}` runs once the
-  response is in, with it bound as `result`. These are real calls mhl executes itself — an agent
+  — `on before { ... }` calls declared tools/extensions by name for real before the prompt is
+  built, feeding the result into `${...}` interpolation; `on after(result) { ... }` runs once the
+  response is in. These are real calls mhl executes itself — an agent
   is a single-shot CLI process and cannot call a tool or extension mid-generation on its own
 - [agent_before_hook_fetches_from_multiple_tools_and_extensions.mh](agent_before_hook_fetches_from_multiple_tools_and_extensions.mh)
   — a `before` hook body is an ordinary expression scope, so it can call any number of declared

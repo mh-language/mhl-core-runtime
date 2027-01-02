@@ -1,6 +1,7 @@
 package lint
 
 import (
+	"fmt"
 	"reflect"
 
 	"github.com/alecthomas/participle/v2/lexer"
@@ -71,6 +72,9 @@ func (w *runCallWalker) walk(v reflect.Value, pos lexer.Position) {
 }
 
 func (w *runCallWalker) postfix(p *ast.Postfix, pos lexer.Position) {
+	if msg := deprecatedName(p); msg != "" {
+		w.findings = append(w.findings, Finding{File: fileAt(w.file, pos), Line: pos.Line, Column: pos.Column, Severity: SeverityWarning, Message: msg})
+	}
 	if p.Primary == nil || p.Primary.Ident == "" || len(p.Ops) < 2 || p.Ops[1].Call == nil || p.Ops[0].Optional {
 		return
 	}
@@ -99,6 +103,8 @@ func (w *runCallWalker) postfix(p *ast.Postfix, pos lexer.Position) {
 			return
 		}
 		problems = runArgProblems(p.Primary.Ident+".delegate", call, w.aliases, routerAgentDecls(w.prog, router)...)
+		w.findings = append(w.findings, Finding{File: fileAt(w.file, pos), Line: pos.Line, Column: pos.Column, Severity: SeverityWarning,
+			Message: fmt.Sprintf("`%s.delegate(...)` is deprecated — a router is called like an agent: `%s.run(...)`", p.Primary.Ident, p.Primary.Ident)})
 	case "exec", "exec_all":
 		if p.Primary.Ident != "cmd" {
 			return
@@ -111,7 +117,7 @@ func (w *runCallWalker) postfix(p *ast.Postfix, pos lexer.Position) {
 			}
 		}
 	default:
-		return
+		problems = misnamedToolArgs(w.prog, name, p.Ops[0].Member, call)
 	}
 	for _, msg := range problems {
 		w.findings = append(w.findings, Finding{File: fileAt(w.file, pos), Line: pos.Line, Column: pos.Column, Message: msg})

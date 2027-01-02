@@ -72,7 +72,7 @@ property) runs the command in a fresh container with `cwd` mounted at `/work`: o
 | `fs.exists(path)` | bool | raises on a stat error other than not found |
 | `fs.delete(path)` | bool | raises; file or empty directory |
 | `fs.join(...segments)` | string | |
-| `fs.list(dir)` | string[] | |
+| `fs.list(dir)` | string[] | deprecated: write `dir.list(path)`, the same operation |
 | `dir.create(path)` | bool | idempotent, creates parents |
 | `dir.exists(path)` | bool | true only for a directory |
 | `dir.list(path)` | string[] | immediate entries, sorted |

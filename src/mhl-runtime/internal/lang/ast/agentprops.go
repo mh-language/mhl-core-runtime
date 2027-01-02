@@ -42,6 +42,51 @@ func IsAgentProperty(name string) bool { return agentPropertySet[name] }
 // diagnostics.
 func AgentPropertyList() string { return strings.Join(agentPropertyNames, ", ") }
 
+// AgentHook is one event an agent body handles with `on <event>[(params)] {
+// ... }`. The parser rewrites the handler into the property of the same
+// name, whose value is a lambda of the parameters as written.
+type AgentHook struct {
+	Name string
+	// Params is the parameter list the handler is written with, "" for none.
+	Params string
+	// MinParams and MaxParams bound how many parameters it may take.
+	MinParams, MaxParams int
+}
+
+// AgentHooks are an agent's events, in the order a call fires them.
+var AgentHooks = []AgentHook{
+	{Name: "before"},
+	{Name: "system_prompt", Params: "skills, prompt", MinParams: 2, MaxParams: 2},
+	{Name: "after", Params: "result", MaxParams: 1},
+}
+
+// AgentHookNamed returns the agent event called name.
+func AgentHookNamed(name string) (AgentHook, bool) {
+	for _, h := range AgentHooks {
+		if h.Name == name {
+			return h, true
+		}
+	}
+	return AgentHook{}, false
+}
+
+// Spelling is how the handler is written: `on after(result) { ... }`.
+func (h AgentHook) Spelling() string {
+	if h.Params == "" {
+		return "on " + h.Name + " { ... }"
+	}
+	return "on " + h.Name + "(" + h.Params + ") { ... }"
+}
+
+// AgentHookList is every agent event name, comma-separated, for diagnostics.
+func AgentHookList() string {
+	names := make([]string, len(AgentHooks))
+	for i, h := range AgentHooks {
+		names[i] = h.Name
+	}
+	return strings.Join(names, ", ")
+}
+
 // agentRunArgNames are the named arguments `Agent.run(...)` (and a router's
 // `.delegate(...)`, which forwards its call to the chosen agent) reads.
 // Besides these, a call may name the agent's own declared inputs

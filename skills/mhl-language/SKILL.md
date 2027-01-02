@@ -131,10 +131,10 @@ To change an input, copy it into a pipeline `var` first.
 |---|---|
 | `list.append(x)` mutates | Only as a statement of its own, where `list.append(x)` means `list = list.append(x)`. As a value, `.append` and every other array method return a new array and leave the receiver alone: `name.trim()` on its own line does nothing *(lint flags it)* |
 | `b = a` aliases an object | Objects and arrays copy on every read. Use `ref { ... }` when sharing is the point |
-| `break` leaves a loop | `break` ends the **whole run**, even inside `for`/`while` *(lint silent)*. To stop early, use `.find()`/`.filter()`, or a `while` with a flag |
-| `continue` | Does not exist, and fails only when reached *(lint silent)*. Put `.filter()` first, or an `if` around the body |
+| `break` leaves a loop | `break` ends the **whole run**, even inside `for`/`while` *(lint warns)*. To stop early, use `.find()`/`.filter()`, or a `while` with a flag |
+| `continue` | Does not exist *(a lint error)*. Put `.filter()` first, or an `if` around the body |
 | Closures write outer vars | A lambda sees a snapshot, and its assignments never reach the caller *(lint silent)*. Return the value, or use `.reduce()` |
-| Named args bind by name | Only `prompt`, `Agent.run` and native options do. **Tool methods and lambdas bind by position**, and names are ignored: `T.f(b: 1, a: 2)` puts `1` in `a` *(lint silent)* |
+| Named args bind by name | Only `prompt`, `Agent.run` and native options do. **Tool methods and lambdas bind by position**, and names are not read: `T.f(b: 1, a: 2)` would put `1` in `a` *(a lint error when a name is not the parameter at its position)* |
 | `Prompt("x")` | Prompts require named args: `Prompt(name: "x")` |
 | `var t = 30s` | Durations are not values *(lint silent)*. Write the literal at its use site: `timeout: 30s` |
 | Newline ends a statement | Newlines are whitespace. A line starting with `-`, `(` or `[` continues the previous expression, so `var b = a` then `-1` sets `b` to `a - 1` *(lint silent)* |
@@ -148,6 +148,31 @@ To change an input, copy it into a pipeline `var` first.
 | `"x" + null` | Raises. Use `"x ${value}"`, which renders `null` |
 | `Status.Draft == "Draft"` | Always false: enums are tagged values. Compare to `Status.Draft` |
 | `str`, `Array<T>`, unions | Types are `string`, `path`, `url`, `datetime`, `date`, `number`, `int`, `bool`, `any`, `T[]`, `{a: T, b?: T}`, aliases, enums. No unions |
+
+## Deprecated spellings
+
+Each of these still runs and, but for `extension store`, gets a lint warning. Write the
+right-hand form. When a file has the left-hand one, `mhl lint --fix` rewrites it in place
+(`--fix --dry-run` lists the rewrites first); `repeat:`, `context:`, `spawn:` and
+`extension store` it leaves for you.
+
+| Older spelling | Write |
+|---|---|
+| `description: "..."` in a workflow, agent or router | `///` lines right above the declaration |
+| `step_end: (step) -> { ... }` (any lifecycle hook) | `on step_end(step) { ... }` |
+| `repeat: { stop_when, max_iterations }` | `loop workflow X max N`, and `break` in a step |
+| `checkpoint: { ... }` | Remove it: every run is checkpointed, the block is ignored |
+| `spawn: { max_concurrency: N }` | `spawn xs concurrency N = ...` |
+| `context: { source, require }`, `context.vars` | A `mem` variable |
+| `wait xs timeout: 30s on_error: "collect"` | `wait xs timeout 30s collect` |
+| `before: () -> { ... }` | `on before { ... }` |
+| `after: () -> { ... }` | `on after(result) { ... }` |
+| `system_prompt: (skills, prompt) -> ...` | `on system_prompt(skills, prompt) { ... }` |
+| `select: (prompt) -> { ... }` | `on select(prompt) { ... }` |
+| `Router.delegate(...)` | `Router.run(...)` |
+| `not_equal(a, b)` in a test | `are_not_equal(a, b)` |
+| `fs.list(dir)` | `dir.list(dir)` |
+| `extension store Name { ... }` | `extension state Name { ... }` |
 
 ## Expressions
 

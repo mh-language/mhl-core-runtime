@@ -119,12 +119,38 @@ var agentPropertyItems = []completionItem{
 	propertyItem("timeout", "duration (e.g. 30m), duration string or seconds: per-attempt deadline — on expiry the process tree gets SIGTERM, then SIGKILL after kill_grace, and the call fails with a `timeout` error retry_on can match"),
 	propertyItem("kill_grace", "duration (default 10s): wait between SIGTERM and SIGKILL once timeout elapses; 0s kills at once (Windows always kills at once)"),
 	propertyItem("skills", "array of declared skill names this agent may receive via run(skills: [...]) — requires system_prompt"),
-	propertyItem("system_prompt", "(skills, prompt) -> string: composes the outgoing prompt when a call selects skills; skills is a list of {name, frontmatter, content}"),
-	propertyItem("before", "() -> {...}: runs once before the prompt is built; its returned object's fields become ${...} bindings"),
-	propertyItem("after", "() -> {...}: runs once on the final response (bound as result); a returned string replaces it"),
+	deprecatedItem(propertyItem("system_prompt", "deprecated spelling of on system_prompt(skills, prompt) { ... }")),
+	deprecatedItem(propertyItem("before", "deprecated spelling of on before { ... }")),
+	deprecatedItem(propertyItem("after", "deprecated spelling of on after(result) { ... }")),
 	propertyItem("guard", "{ input: [...], output: [...] }: checks, (text) -> ... or Tool.method, each returning true, false or {ok, reason}; input runs once on the prompt, output on every response (a refusal fails the attempt: retry_on \"guardrail\")"),
-	propertyItem("description", "string: optional summary of what this agent is for; a router's decider folds it into the decision prompt alongside the agent's name"),
+	deprecatedItem(propertyItem("description", "deprecated: write the summary as /// lines right above the agent; a router's decider folds it into the decision prompt alongside the agent's name")),
 }
+
+// agentHookItems are the `on <event>` handlers an agent body may carry
+// (ast.AgentHooks), offered beside the struck-through properties they
+// replace.
+var agentHookItems = func() []completionItem {
+	docs := map[string]string{
+		"before":        "runs once before the prompt is built; the fields of the object it returns become ${...} bindings of the prompt",
+		"system_prompt": "composes the outgoing prompt when a call selects skills, and returns it; skills is a list of {name, frontmatter, content}",
+		"after":         "runs once on the final response; a returned string replaces it, anything else passes it through",
+	}
+	items := make([]completionItem, 0, len(ast.AgentHooks))
+	for _, h := range ast.AgentHooks {
+		head := "on " + h.Name
+		if h.Params != "" {
+			head += "(" + h.Params + ")"
+		}
+		items = append(items, completionItem{
+			Label:            "on " + h.Name,
+			Kind:             kindSnippet,
+			Detail:           head + " { ... } — " + docs[h.Name],
+			InsertText:       head + " {\n\t$0\n}",
+			InsertTextFormat: insertTextFormatSnippet,
+		})
+	}
+	return items
+}()
 
 // agentInputItem is the `input name: type [= default]` declaration an agent
 // body may carry alongside its properties (ast.Agent.Inputs) — a per-call
@@ -155,6 +181,9 @@ var routerPropertyItems = func() []completionItem {
 				InsertText:       "on " + p.Name + "(${1:prompt}) {\n\t$0\n}",
 				InsertTextFormat: insertTextFormatSnippet,
 			})
+			it = deprecatedItem(it)
+		}
+		if p.Deprecated {
 			it = deprecatedItem(it)
 		}
 		items = append(items, it)
@@ -237,8 +266,9 @@ func propertyItemsFor(path string, stack []blockRef) []completionItem {
 		items = append(items, loopPipelineExtraPropertyItems...)
 		return items
 	case blockAgent:
-		items := make([]completionItem, 0, len(agentPropertyItems)+1)
+		items := make([]completionItem, 0, len(agentPropertyItems)+len(agentHookItems)+1)
 		items = append(items, agentInputItem)
+		items = append(items, agentHookItems...)
 		return append(items, agentPropertyItems...)
 	case blockRouter:
 		return routerPropertyItems

@@ -195,7 +195,7 @@ NEW_PACKAGE_HINTS = (
 )
 
 
-def _new_package_hint(v, side, top=True):
+def _new_package_hint(v, side):
     """Changed, "`mhl extension install` installs the official packages of
     `packages-v1.7.0`" (`mhl.mail.smtp`) and `packages-v1.8.0`
     (`mhl.browser.playwright`): a declaration that names a package the list
@@ -204,12 +204,73 @@ def _new_package_hint(v, side, top=True):
     warning is dropped: a diagnostic, lint's whole answer when it was the
     only finding (the base's is null), and in --dry-run the block around it
     when it held nothing else."""
+    return _drop_warnings(v, lambda s: any(h in s for h in NEW_PACKAGE_HINTS))
+
+
+# The warnings the head gives an agent hook written as a property and a
+# router called by its older name, known by their wording.
+AGENT_HOOK_DEPRECATIONS = re.compile(
+    r"`(before|after|system_prompt): \(\.\.\.\) -> \{ \.\.\. \}` is deprecated|\.delegate\(\.\.\.\)` is deprecated")
+
+
+def _agent_hook_deprecated(v, side):
+    """Added, "An agent's hooks are written as event handlers", and
+    Deprecated, "`Router.delegate(...)`": the property spelling of an agent
+    hook and a `.delegate(...)` call each get a warning, where the base says
+    nothing. The warning is dropped, as a new package's is."""
+    return _drop_warnings(v, lambda s: bool(AGENT_HOOK_DEPRECATIONS.search(s)))
+
+
+def _agent_body_expected(v, side):
+    """Added, "An agent's hooks are written as event handlers": a parse error
+    inside an agent body now lists the hook among what it expected."""
+    if isinstance(v, str):
+        return v.replace('(("input" PipelineInput) | PipelineHook | Property)*', '(("input" PipelineInput) | Property)*')
     if isinstance(v, list):
-        named = lambda s: any(h in s for h in NEW_PACKAGE_HINTS)
+        return [_agent_body_expected(x, side) for x in v]
+    if isinstance(v, dict):
+        return {k: _agent_body_expected(x, side) for k, x in v.items()}
+    return v
+
+
+def _agent_doc(v, side):
+    """Added, "The `///` lines above an `agent` or a `router` are its
+    description": the parsed agent and router carry that text (Doc), a field
+    the base does not have."""
+    if isinstance(v, list):
+        return [_agent_doc(x, side) for x in v]
+    if isinstance(v, dict):
+        out = {}
+        for k, x in v.items():
+            if k in ("Agent", "Router") and isinstance(x, dict):
+                x = {f: y for f, y in x.items() if f != "Doc"}
+            out[k] = _agent_doc(x, side)
+        return out
+    return v
+
+
+def _router_select_deprecation(v, side):
+    """Fixed, "the warning for a router's `select:` property named the new
+    spelling as the deprecated one": both sides are read with the fixed
+    wording."""
+    if isinstance(v, str):
+        return v.replace("`on select(prompt) { ... }` is deprecated", "`select: (prompt) -> { ... }` is deprecated")
+    if isinstance(v, list):
+        return [_router_select_deprecation(x, side) for x in v]
+    if isinstance(v, dict):
+        return {k: _router_select_deprecation(x, side) for k, x in v.items()}
+    return v
+
+
+def _drop_warnings(v, named, top=True):
+    """v without the warnings whose text named accepts: a diagnostic, lint's
+    whole answer when they were its only findings (the base's is null), and
+    in --dry-run the block around them when it held nothing else."""
+    if isinstance(v, list):
         hit = lambda x: (isinstance(x, str) and named(x)) or (
             isinstance(x, dict) and named(str(x.get("message") or x.get("Message") or "")))
         if not any(hit(x) for x in v):
-            return [_new_package_hint(x, side, False) for x in v]
+            return [_drop_warnings(x, named, False) for x in v]
         out, hits, block = [], sum(map(hit, v)), False
         for i, x in enumerate(v):
             if hit(x):
@@ -229,10 +290,10 @@ def _new_package_hint(v, side, top=True):
                     continue
             if x == "  ]," and i and hit(v[i - 1]) and not block:
                 continue
-            out.append(_new_package_hint(x, side, False))
+            out.append(_drop_warnings(x, named, False))
         return None if top and not out else out
     if isinstance(v, dict):
-        return {k: _new_package_hint(x, side, False) for k, x in v.items()}
+        return {k: _drop_warnings(x, named, False) for k, x in v.items()}
     return v
 
 
@@ -243,6 +304,10 @@ INTENDED = [
     ("router-event", _router_event),
     ("time-reads-a-date", _time_reads_a_date),
     ("new-package-hint", _new_package_hint),
+    ("agent-hook-deprecated", _agent_hook_deprecated),
+    ("agent-body-expected", _agent_body_expected),
+    ("agent-doc", _agent_doc),
+    ("router-select-deprecation", _router_select_deprecation),
 ]
 
 # Syntax the base does not have: (name, the parse error the base gives a source
@@ -264,6 +329,10 @@ NEW_SYNTAX = [
     # parse error either: the base's number has no method at all.
     ("number-rounds", 'number value has no method'),
     ("type-url", 'unrecognized type "url'),
+    # Added, "An agent's hooks are written as event handlers".
+    ("agent-on-hooks", 'unexpected token "before" (expected ":" Expr)'),
+    ("agent-on-hooks", 'unexpected token "after" (expected ":" Expr)'),
+    ("agent-on-hooks", 'unexpected token "system_prompt" (expected ":" Expr)'),
 ]
 
 

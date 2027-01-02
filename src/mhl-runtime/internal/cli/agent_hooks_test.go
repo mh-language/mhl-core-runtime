@@ -187,3 +187,54 @@ agent Echo {
 		t.Errorf("output missing the unchanged passthrough response, got: %s", out)
 	}
 }
+
+// TestAgentOnHooks proves the event-handler spelling end to end: `on before`
+// feeds the prompt and `on after(reply)` takes the response as its parameter,
+// under the name it was given.
+func TestAgentOnHooks(t *testing.T) {
+	src := `
+agent Echo {
+    command: "echo"
+    args: ["${prompt}"]
+
+    on before {
+        return { who: "world" }
+    }
+    on after(reply) {
+        return reply.trim() + "!"
+    }
+}
+` + wrapStep(`
+        log(Echo.run(prompt: "hello ${who}"))
+    `)
+
+	out, err := run(t, src)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if !strings.Contains(out, "hello world!") {
+		t.Errorf("output missing %q, got: %s", "hello world!", out)
+	}
+}
+
+// TestAgentOnHookParametersAreChecked proves a hook with parameters its event
+// does not have fails the call, naming the spelling to write.
+func TestAgentOnHookParametersAreChecked(t *testing.T) {
+	for hook, want := range map[string]string{
+		`on before(tools) { return {} }`: "Echo.before takes no parameters — write `on before { ... }`",
+		`on after(a, b) { return a }`:    "Echo.after takes at most one parameter, the response — write `on after(result) { ... }`, got 2",
+	} {
+		src := `
+agent Echo {
+    command: "echo"
+    args: ["${prompt}"]
+    ` + hook + `
+}
+` + wrapStep(`
+        var response = Echo.run(prompt: "hi")
+    `)
+		if _, err := run(t, src); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: expected an error containing %q, got: %v", hook, want, err)
+		}
+	}
+}

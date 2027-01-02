@@ -30,7 +30,8 @@ pipeline P {
 }
 
 // `.delegate(...)` requires a non-empty `prompt:` argument, mirroring the
-// equivalent `.run(...)` check.
+// equivalent `.run(...)` check — besides the warning that the name is
+// deprecated.
 func TestCheckRouterDelegateRequiresPrompt(t *testing.T) {
 	dir := t.TempDir()
 	main := filepath.Join(dir, "main.mh")
@@ -49,16 +50,19 @@ pipeline P {
 }
 `)
 	findings := lint.File(main)
-	if len(findings) != 1 {
-		t.Fatalf("expected 1 finding, got %d: %+v", len(findings), findings)
+	if len(findings) != 2 {
+		t.Fatalf("expected 2 findings, got %d: %+v", len(findings), findings)
 	}
 	if !strings.Contains(findings[0].Message, `Frontdesk.delegate requires a non-empty prompt`) {
 		t.Errorf("unexpected message: %q", findings[0].Message)
 	}
+	if findings[1].Severity != lint.SeverityWarning || !strings.Contains(findings[1].Message, "is deprecated") {
+		t.Errorf("want the deprecation warning, got %+v", findings[1])
+	}
 }
 
 // A well-formed `.delegate(...)` call against a fully declared router
-// produces no findings.
+// produces only the warning that `.run(...)` is the name to write.
 func TestCheckRouterDelegateCallIsClean(t *testing.T) {
 	dir := t.TempDir()
 	main := filepath.Join(dir, "main.mh")
@@ -76,7 +80,9 @@ pipeline P {
     }
 }
 `)
-	if findings := lint.File(main); len(findings) != 0 {
-		t.Fatalf("expected no findings, got %+v", findings)
+	findings := lint.File(main)
+	if len(findings) != 1 || findings[0].Severity != lint.SeverityWarning ||
+		!strings.Contains(findings[0].Message, "`Frontdesk.delegate(...)` is deprecated — a router is called like an agent: `Frontdesk.run(...)`") {
+		t.Fatalf("expected only the deprecation warning, got %+v", findings)
 	}
 }

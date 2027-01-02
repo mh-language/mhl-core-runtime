@@ -24,7 +24,7 @@ export agent Reviewer {
     // frontmatter stripped out. A block body (not just a single
     // expression) lets it loop over the selection and format each skill
     // however this agent's CLI expects.
-    system_prompt: (skills, prompt) -> {
+    on system_prompt(skills, prompt) {
         var instructions = ""
         for (var s in skills) {
             instructions = instructions + "## " + s.frontmatter.name + "\n" + s.content + "\n\n"

@@ -137,7 +137,7 @@ func TestRouterDelegateInputArguments(t *testing.T) {
 	cases := []struct {
 		name, call, want string
 	}{
-		{"common input", `Desk.delegate(prompt: "x", repo: "r")`, ""},
+		{"common input", `Desk.run(prompt: "x", repo: "r")`, ""},
 		{"input only one agent declares", `Desk.delegate(prompt: "x", repo: "r", tone: "warm")`,
 			`Desk.delegate: unknown argument "tone" — run accepts prompt, schema, skills, timeout and the inputs repo`},
 		{"required input omitted", `Desk.delegate(prompt: "x")`, `Desk.delegate: missing required input "repo"`},
@@ -273,7 +273,7 @@ func TestAgentExpressionNames(t *testing.T) {
 		{"before hook typo", `before: () -> { return { r: reepo } }`, `undefined name "reepo"`},
 		{"inputs, declared names and builtins", "cwd: repo\n    args: [\"--model\", model, ...Config.flags(model), env(\"X\", \"\")]\n    log: \"live/${context.session_id}-${model}.log\"\n    timeout: Config.limit(model)", ""},
 		{"raw literals are not interpolated", "args: [\"-p\", \"${prompt}\", \"--x=${model}\"]\n    stdin: \"${prompt}\"", ""},
-		{"hook parameters", "after: () -> result + model\n    system_prompt: (skills, prompt) -> prompt + model", ""},
+		{"hook parameters", "on after(result) { return result + model }\n    on system_prompt(skills, prompt) { return prompt + model }", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 	"github.com/mh-language/mhl-core-runtime/internal/lang/ast"
 )
 
-// attachDeclDocs gives every pipeline/workflow, workflow alias and tool
-// method its documentation — the contiguous `///` lines directly above the declaration
+// attachDeclDocs gives every pipeline/workflow, workflow alias, declared
+// agent, router and tool method its documentation — the contiguous `///` lines directly above the declaration
 // (above `export`/`internal`/`partial`/`loop` when it has them):
 //
 //	/// Reviews a diff and reports whether it can merge.
@@ -34,17 +34,22 @@ func attachDeclDocs(prog *ast.Program, source string) {
 			}
 			continue
 		}
-		if (d.Pipeline == nil && d.Alias == nil) || d.Pos.Line <= 0 {
+		if (d.Pipeline == nil && d.Alias == nil && d.Agent == nil && d.Router == nil) || d.Pos.Line <= 0 {
 			continue
 		}
 		if lines == nil {
 			lines = strings.Split(source, "\n")
 		}
 		doc := paragraphsAbove(lines, d.Pos.Line)
-		if d.Pipeline != nil {
+		switch {
+		case d.Pipeline != nil:
 			d.Pipeline.Doc = doc
-		} else {
+		case d.Alias != nil:
 			d.Alias.Doc = doc
+		case d.Agent != nil:
+			d.Agent.Doc = doc
+		case d.Router != nil:
+			d.Router.Doc = doc
 		}
 	}
 }

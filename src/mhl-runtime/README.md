@@ -7,7 +7,7 @@ extensions (MCP, A2A), prompts and the pipelines that wire them together.
 ```
 mhl run <pipeline.mh> [--input key=value ...] [--resume [--force]]
 mhl test <file.mh|dir>
-mhl lint [dir]
+mhl lint [--fix [--dry-run]] [dir]         # --fix rewrites deprecated spellings in place
 mhl lsp                                    # language server over stdio (used by mhl-vscode)
 mhl serve mcp [--http] [dir]               # workflows as MCP tools
 mhl serve a2a [--addr h:p] [--token t] [--public-url u] [--drain-timeout d] [dir]  # workflows as A2A skills

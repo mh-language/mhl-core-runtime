@@ -10,6 +10,7 @@ import (
 var (
 	objectFieldType = reflect.TypeOf((*ast.ObjectField)(nil))
 	argumentType    = reflect.TypeOf((*ast.Argument)(nil))
+	agentType       = reflect.TypeOf((*ast.Agent)(nil))
 )
 
 // expandShorthand rewrites, in place, every shorthand object field
@@ -30,6 +31,10 @@ func walkShorthand(v reflect.Value) {
 			return
 		}
 		switch v.Type() {
+		case agentType:
+			// Every agent passes here, inline ones included, before its
+			// members are walked: its `on` hooks become properties first.
+			expandAgentHooks(v.Interface().(*ast.Agent))
 		case objectFieldType:
 			f := v.Interface().(*ast.ObjectField)
 			if f.Shorthand != nil {

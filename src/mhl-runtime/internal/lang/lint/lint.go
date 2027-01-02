@@ -106,6 +106,8 @@ func source(path, src string, cache *importCache) []Finding {
 	findings = append(findings, checkEntryRoutes(path, merged, aliases)...)
 	findings = append(findings, checkPipelineProperties(path, merged)...)
 	findings = append(findings, checkAgentProperties(path, merged, aliases)...)
+	findings = append(findings, checkLoopControl(path, merged)...)
+	findings = append(findings, checkAfterHookRefusals(path, merged)...)
 	findings = append(findings, checkAgentExprNames(path, merged, aliases)...)
 	findings = append(findings, checkPromptVariants(path, merged)...)
 	findings = append(findings, checkAgentSkillsProperty(path, merged)...)
@@ -169,6 +171,10 @@ func Dir(dir string) ([]Finding, error) {
 	}
 	return findings, nil
 }
+
+// Files returns the .mh files under dir, recursively and sorted: the files
+// Dir checks.
+func Files(dir string) ([]string, error) { return findMHLFiles(dir) }
 
 // findMHLFiles returns the sorted list of .mh files under dir (recursively).
 func findMHLFiles(dir string) ([]string, error) {

@@ -17,7 +17,7 @@ router Frontdesk {
 
 test router_select_uses_nameof_for_ide_navigation {
     describe nameof_resolves_the_same_way_a_string_literal_would {
-        are_equal(Frontdesk.delegate(prompt: "an invoice question"), "billing-said: an invoice question")
-        are_equal(Frontdesk.delegate(prompt: "my account is locked"), "support-said: my account is locked")
+        are_equal(Frontdesk.run(prompt: "an invoice question"), "billing-said: an invoice question")
+        are_equal(Frontdesk.run(prompt: "my account is locked"), "support-said: my account is locked")
     }
 }

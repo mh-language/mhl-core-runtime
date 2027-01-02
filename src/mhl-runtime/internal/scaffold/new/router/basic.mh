@@ -9,24 +9,24 @@
 //   mhl test router.mh
 //
 // The agents are stand-ins: swap command/args for real ones
-// (`mhl new list agent`), and keep each `description`, which the decider reads.
+// (`mhl new list agent`), and keep the `///` line above each, which the decider reads.
 
+/// Invoices, charges, refunds and payment methods
 agent Billing {
     command: "echo"
     args: ["billing:", "${prompt}"]
-    description: "Invoices, charges, refunds and payment methods"
 }
 
+/// Account access, errors and how to use the product
 agent Support {
     command: "echo"
     args: ["support:", "${prompt}"]
-    description: "Account access, errors and how to use the product"
 }
 
+/// Plans, pricing and upgrades
 agent Sales {
     command: "echo"
     args: ["sales:", "${prompt}"]
-    description: "Plans, pricing and upgrades"
 }
 
 // Answers with the name of one agent. A real one is an LLM.

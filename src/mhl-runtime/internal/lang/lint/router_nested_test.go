@@ -18,8 +18,8 @@ agent Billing { command: "claude" }
 agent Refunds { command: "claude" }
 agent Support { command: "claude" }
 
+/// Invoices and refunds
 router Money {
-    description: "Invoices and refunds"
     agents: [Billing, Refunds]
     on select(prompt) { return nameof(Billing) }
 }

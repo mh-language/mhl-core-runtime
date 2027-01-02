@@ -102,7 +102,7 @@ func (u *undefWalker) agentProp(p *ast.Property, scope map[string]types.Type) {
 	case "before", "after", "system_prompt":
 		if l, ok := ast.LambdaValue(p.Value); ok {
 			hookScope := scope
-			if p.Name == "after" {
+			if p.Name == "after" && len(l.Params) == 0 {
 				hookScope = copyScope(scope)
 				hookScope["result"] = types.String
 			}

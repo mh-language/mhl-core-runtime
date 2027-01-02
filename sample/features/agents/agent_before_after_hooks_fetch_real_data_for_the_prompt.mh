@@ -12,7 +12,7 @@ agent Echo {
     // vars — and its returned object's fields become "${...}" bindings the
     // prompt argument can interpolate. Real fetched data, not a hope that
     // the model reads and acts on an instruction.
-    before: () -> {
+    on before {
         var mcp_result = GitHub.call("search_repositories", { query: "mhl" })
         var tool_result = execution.read_file("README.md")
         return { mcp_result: mcp_result, tool_result: tool_result }
@@ -21,7 +21,7 @@ agent Echo {
     // `after` runs once, on whichever leg (primary or fallback) produced the
     // final response. The response is bound as `result`. A plain side effect
     // here; a non-nil string return would replace what `.run()` gives back.
-    after: () -> {
+    on after(result) {
         log("agent responded with ${result.size()} character(s)")
     }
 }

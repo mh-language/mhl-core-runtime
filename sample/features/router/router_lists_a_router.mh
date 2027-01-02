@@ -17,8 +17,8 @@ agent Support {
     args: ["support:", "${prompt}"]
 }
 
+/// Invoices, charges and refunds
 router Money {
-    description: "Invoices, charges and refunds"
     agents: [Billing, Refunds]
 
     on select(prompt) {

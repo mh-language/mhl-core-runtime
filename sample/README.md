@@ -29,7 +29,7 @@ este índice cobre apenas o que tem exemplo executável aqui.
 - **`a2a`** (extension) — cliente de agentes remotos A2A, do pacote oficial `mhl.a2a`
   (`mhl extension install mhl.a2a`): `.send()`, `.agent_card()`, `.get_task()`, `.cancel()`.
   → [features/a2a/](features/a2a/README.md)
-- **`after`** (hook de agent) — roda sobre a resposta final, com ela ligada a `result`.
+- **`after`** (hook de agent) — roda sobre a resposta final: `on after(result) { ... }`.
   → [agent_before_after_hooks_fetch_real_data_for_the_prompt.mh](features/agents/agent_before_after_hooks_fetch_real_data_for_the_prompt.mh)
 - **`agent`** — declaração de um modelo/CLI chamado com `.run(prompt: ...)`.
   → [features/agents/](features/agents/README.md) · [fixtures/agents.mh](features/agents/fixtures/agents.mh)
@@ -101,7 +101,7 @@ este índice cobre apenas o que tem exemplo executável aqui.
 
 - **`decider`** (router) — agent comum que decide quando `select` é inconclusivo.
   → [router_cascades_to_llm_decision_when_select_is_inconclusive.mh](features/router/router_cascades_to_llm_decision_when_select_is_inconclusive.mh)
-- **`.delegate()`** (router) — escolhe e executa o agent. → [features/router/](features/router/README.md)
+- **`.run()`** (router) — escolhe e executa o agent. → [features/router/](features/router/README.md)
 - **Descrição (`///`)** — as linhas `///` logo acima de um pipeline/workflow (ou alias) são
   a descrição dele: vira a descrição da tool MCP / skill A2A, sai no `mhl graph` e no hover.
   Uma linha `///` vazia separa parágrafos. Editar a descrição não invalida checkpoint. A

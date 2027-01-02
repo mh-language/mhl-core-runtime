@@ -359,13 +359,19 @@ export router Frontdesk {
 }
 
 // TestRouterDecisionPromptIncludesAgentDescriptions proves that an agent's
-// optional `description` property is folded into the decision prompt right
-// after its name, and that an agent declaring no description still gets a
-// bare name line (no dangling ": ").
+// description — the `///` lines above it, or the deprecated `description`
+// property, which wins while an agent has both — is folded into the decision
+// prompt right after its name, and that an agent declaring no description
+// still gets a bare name line (no dangling ": ").
 func TestRouterDecisionPromptIncludesAgentDescriptions(t *testing.T) {
 	prog, err := parser.Parse(`
-agent Billing { command: "echo" description: "Handles invoices and refunds" }
+/// Handles invoices
+/// and refunds
+agent Billing { command: "echo" }
 agent Support { command: "echo" }
+
+/// A comment that was here before.
+agent Legacy { command: "echo" description: "The property wins" }
 `)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -379,7 +385,15 @@ agent Support { command: "echo" }
 		t.Fatal("agent Support not found")
 	}
 
-	got := routerDecisionPrompt([]routeTarget{{name: "Billing", agent: billing}, {name: "Support", agent: support}}, "my invoice is wrong")
+	legacy, ok := findAgent(prog, "Legacy")
+	if !ok {
+		t.Fatal("agent Legacy not found")
+	}
+
+	got := routerDecisionPrompt([]routeTarget{{name: "Billing", agent: billing}, {name: "Support", agent: support}, {name: "Legacy", agent: legacy}}, "my invoice is wrong")
+	if !strings.Contains(got, "- Legacy: The property wins\n") {
+		t.Fatalf("expected Legacy's description property in the prompt, got: %s", got)
+	}
 	if !strings.Contains(got, "- Billing: Handles invoices and refunds\n") {
 		t.Fatalf("expected Billing's description in the prompt, got: %s", got)
 	}

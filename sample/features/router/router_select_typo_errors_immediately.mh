@@ -18,7 +18,7 @@ router Frontdesk {
 test router_select_typo_errors_immediately {
     describe select_typo_fails_immediately_with_a_specific_message {
         try {
-            Frontdesk.delegate(prompt: "hi")
+            Frontdesk.run(prompt: "hi")
             is_true(false)
         } catch (e) {
             is_true(e.contains("select returned \"Biling\""))

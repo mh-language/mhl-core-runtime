@@ -182,8 +182,9 @@ func checkAgentProperties(file string, prog *ast.Program, aliases map[string]typ
 		if name == "" {
 			name = "<inline>"
 		}
+		findings = append(findings, checkAgentHookSpelling(file, name, a)...)
 		for _, p := range a.Props {
-			if !ast.IsAgentProperty(p.Name) {
+			if !ast.IsAgentProperty(p.Name) && !p.On {
 				findings = append(findings, Finding{File: fileAt(file, p.Pos), Line: p.Pos.Line, Column: p.Pos.Column,
 					Message: fmt.Sprintf("agent %q: unknown property %q — the runtime reads only %s", name, p.Name, ast.AgentPropertyList())})
 			}
@@ -243,7 +244,7 @@ func checkAgentSkillsProperty(file string, prog *ast.Program) []Finding {
 		}
 		if _, ok := agentHookLambda(a, "system_prompt"); !ok {
 			findings = append(findings, Finding{File: fileAt(file, a.Pos), Line: a.Pos.Line, Column: a.Pos.Column,
-				Message: fmt.Sprintf("agent %q: declares skills but no system_prompt to receive them — add system_prompt: (skills, prompt) -> ...", a.Name)})
+				Message: fmt.Sprintf("agent %q: declares skills but no system_prompt to receive them — add `on system_prompt(skills, prompt) { ... }`", a.Name)})
 		}
 	}
 	return findings
@@ -519,7 +520,7 @@ func checkRouterHookSpelling(file string, router *ast.Router) []Finding {
 			at(prop, SeverityError, "select is declared twice — only one would run; merge them into one `on select(prompt) { ... }`")
 		}
 		if !prop.On {
-			at(prop, SeverityWarning, "`on select(prompt) { ... }` is deprecated — write the hook as an event handler: `on select(prompt) { ... }`")
+			at(prop, SeverityWarning, "`select: (prompt) -> { ... }` is deprecated — write the hook as an event handler: `on select(prompt) { ... }`")
 		}
 		if lambda, ok := ast.LambdaValue(prop.Value); ok && len(lambda.Params) > 2 {
 			at(prop, SeverityError, fmt.Sprintf("select takes the prompt and, optionally, the call (`on select(prompt, call) { ... }`), got %d parameters", len(lambda.Params)))

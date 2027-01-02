@@ -210,7 +210,7 @@ agent Triager {
     // A cli/* model cannot call MCP through mhl, so the hook does it first.
     // (A model engine could: wrap the call in a tool method and list it in
     // the agent's tools:, as the mhl-agents skill shows.)
-    before: () -> {
+    on before {
         return { issue: Issues.call("get_issue", {number: 42}) }
     }
 }

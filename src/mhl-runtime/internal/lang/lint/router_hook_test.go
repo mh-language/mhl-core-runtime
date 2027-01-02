@@ -24,10 +24,12 @@ func TestRouterHooks(t *testing.T) {
     decider: Support`, `log(Frontdesk.run(prompt: "x", tier: "gold"))`, "", ""},
 		{"no parameter", `on select { return nameof(Billing) }`, `log(Frontdesk.run(prompt: "x"))`, "", ""},
 		{"spawn", `on select(prompt) { return nameof(Billing) }`, `spawn a = Frontdesk.run(prompt: "x")
-        spawn b = Frontdesk.delegate(prompt: "x")
+        spawn b = Frontdesk.run(prompt: "y")
         wait a, b timeout 5s`, "", ""},
+		{"delegate", `on select(prompt) { return nameof(Billing) }`, `log(Frontdesk.delegate(prompt: "x"))`,
+			"`Frontdesk.delegate(...)` is deprecated — a router is called like an agent: `Frontdesk.run(...)`", lint.SeverityWarning},
 		{"property spelling", `select: (prompt) -> nameof(Billing)`, `log(Frontdesk.run(prompt: "x"))`,
-			"is deprecated — write the hook as an event handler: `on select(prompt) { ... }`", lint.SeverityWarning},
+			"`select: (prompt) -> { ... }` is deprecated — write the hook as an event handler: `on select(prompt) { ... }`", lint.SeverityWarning},
 		{"unknown event", `on select(prompt) { return nameof(Billing) }
     on decide(prompt) { return 1 }`, `log(Frontdesk.run(prompt: "x"))`, "`on decide`: not a router event", lint.SeverityError},
 		{"twice", `on select(prompt) { return nameof(Billing) }

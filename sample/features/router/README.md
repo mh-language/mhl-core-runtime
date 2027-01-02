@@ -1,6 +1,6 @@
 # router
 
-Declaring a `router` and calling `.delegate(prompt: ...)`: a hybrid decision between a
+Declaring a `router` and calling `.run(prompt: ...)`: a hybrid decision between a
 deterministic `select` hook and an LLM decision call made through a `decider` — an ordinary,
 separately declared `agent`, not properties duplicated onto the router — the `nameof(...)`
 builtin that makes a `select` return typo-safe and IDE-navigable, and the errors raised for an
@@ -17,7 +17,7 @@ declarations live in [fixtures/router.mh](fixtures/router.mh).
   — the LLM cascade is entirely optional: a router with only `select` (no `decider` at all) is a
   purely deterministic router, as long as `select` is exhaustive
 - [router_select_is_callable_without_delegating.mh](router_select_is_callable_without_delegating.mh)
-  — `Router.select(prompt: ...)` resolves the same decision `.delegate()` would, without running
+  — `Router.select(prompt: ...)` resolves the same decision `.run()` would, without running
   the chosen agent or falling back to the LLM cascade
 - [router_select_typo_errors_immediately.mh](router_select_typo_errors_immediately.mh)
   — a `select` return that is non-null but matches no declared agent is always a specific,

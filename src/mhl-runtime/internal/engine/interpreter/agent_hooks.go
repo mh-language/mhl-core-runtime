@@ -19,6 +19,9 @@ func agentHookExpr(agent *ast.Agent, name string) (*ast.Expr, bool) {
 	return nil, false
 }
 
+// evalHookClosure evaluates an agent's before/after hook to its closure and
+// checks its parameter count: none for `before`, none or one (the response)
+// for `after` (ast.AgentHooks).
 func evalHookClosure(ctx *evalCtx, agentName, hookName string, expr *ast.Expr, depth int) (*Closure, error) {
 	v, err := evalExprAt(ctx, expr, depth)
 	if err != nil {
@@ -26,12 +29,22 @@ func evalHookClosure(ctx *evalCtx, agentName, hookName string, expr *ast.Expr, d
 	}
 	closure, ok := v.(*Closure)
 	if !ok {
-		return nil, fmt.Errorf("%s.%s must be a lambda, e.g. () -> { ... }", agentName, hookName)
+		return nil, fmt.Errorf("%s.%s must be a hook: `%s`", agentName, hookName, agentHookSpelling(hookName))
 	}
-	if len(closure.def.Params) != 0 {
-		return nil, fmt.Errorf("%s.%s takes no parameters — write `() -> { ... }`; declared tools/extensions are called by name, and `after` reads the response as `result`", agentName, hookName)
+	hook, _ := ast.AgentHookNamed(hookName)
+	if n := len(closure.def.Params); n > hook.MaxParams {
+		if hook.MaxParams == 0 {
+			return nil, fmt.Errorf("%s.%s takes no parameters — write `%s`; declared tools/extensions are called by name", agentName, hookName, hook.Spelling())
+		}
+		return nil, fmt.Errorf("%s.%s takes at most one parameter, the response — write `%s`, got %d", agentName, hookName, hook.Spelling(), n)
 	}
 	return closure, nil
+}
+
+// agentHookSpelling is how the agent hook called name is written.
+func agentHookSpelling(name string) string {
+	hook, _ := ast.AgentHookNamed(name)
+	return hook.Spelling()
 }
 
 // runAgentBeforeHook evaluates an agent's `before: () -> {...}` hook, if
@@ -90,7 +103,15 @@ func runAgentAfterHook(ctx *evalCtx, agentName string, agent *ast.Agent, respons
 	if err != nil {
 		return "", err
 	}
-	result, err := invokeClosureWithEnv(closure, Env{"result": response}, depth)
+	var result any
+	if len(closure.def.Params) == 1 {
+		// `on after(result) { ... }`: the response is the parameter.
+		result, err = invokeClosureWithValues(closure, []any{response}, depth)
+	} else {
+		// No parameter: the response is bound as `result`, as the property
+		// spelling (`after: () -> { ... }`) always had it.
+		result, err = invokeClosureWithEnv(closure, Env{"result": response}, depth)
+	}
 	if err != nil {
 		return "", fmt.Errorf("%s.after: %w", agentName, err)
 	}
@@ -130,7 +151,7 @@ func runAgentSystemPromptHook(ctx *evalCtx, agentName string, agent *ast.Agent, 
 	}
 	closure, ok := v.(*Closure)
 	if !ok {
-		return "", fmt.Errorf("%s.system_prompt must be a lambda, e.g. (skills, prompt) -> {...}", agentName)
+		return "", fmt.Errorf("%s.system_prompt must be a hook: `%s`", agentName, agentHookSpelling("system_prompt"))
 	}
 	if len(closure.def.Params) != 2 {
 		return "", fmt.Errorf("%s.system_prompt takes exactly two parameters (skills, prompt), got %d", agentName, len(closure.def.Params))

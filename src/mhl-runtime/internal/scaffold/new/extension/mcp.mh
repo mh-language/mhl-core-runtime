@@ -42,7 +42,7 @@ agent Triager {
 
     // A cli/* model cannot call MCP through mhl, so the hook calls it first:
     // its fields become ${...} bindings in the prompt.
-    before: () -> {
+    on before {
         return { issues: Search.titles(Tracker.call("search_issues", {query: query})) }
     }
 }

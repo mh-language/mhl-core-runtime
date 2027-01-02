@@ -78,8 +78,9 @@ var declarationSnippets = map[string][]declarationSnippet{
 		},
 		{
 			label:  "agent (full)",
-			detail: `agent Name { ... retry, cache, rate_limit, fallback, before/after hooks, description }`,
-			body: "agent ${1:Name} {\n" +
+			detail: `agent Name { ... retry, cache, rate_limit, fallback, before/after hooks }`,
+			body: "/// ${11:What this agent is for}\n" +
+				"agent ${1:Name} {\n" +
 				"\tengine: \"${2:cli/claude-code}\"\n" +
 				"\tcommand: \"${3:claude}\"\n" +
 				"\targs: [\"-p\", \"\\${prompt}\"]\n\n" +
@@ -96,13 +97,12 @@ var declarationSnippets = map[string][]declarationSnippet{
 				"\t\t\targs: [\"fallback:\", \"\\${prompt}\"]\n" +
 				"\t\t}\n" +
 				"\t]\n\n" +
-				"\tbefore: () -> {\n" +
+				"\ton before {\n" +
 				"\t\treturn { ${9:extra}: ${10:\"\"} }\n" +
 				"\t}\n" +
-				"\tafter: () -> {\n" +
+				"\ton after(result) {\n" +
 				"\t\tlog.info(\"response is \" + result.size() + \" chars\")\n" +
 				"\t}\n\n" +
-				"\tdescription: \"${11:What this agent is for}\"\n" +
 				"}\n$0",
 		},
 	},

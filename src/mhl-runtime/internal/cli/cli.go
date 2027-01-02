@@ -546,16 +546,37 @@ func runInit(args []string, out io.Writer) error {
 
 // runLint implements:
 //
-//	mhl lint [dir]
+//	mhl lint [--fix [--dry-run]] [dir]
 //
-// It recursively scans dir (defaulting to ".") for .mh files and statically
+// With --fix it first rewrites the deprecated spellings of those files in
+// place (lintFix). It recursively scans dir (defaulting to ".") for .mh files and statically
 // reports every problem that would otherwise only surface when `mhl run`
 // happens to reach the offending code (broken import/use, undeclared agent,
 // misconfigured agent, syntax error), each with a file and line number.
 func runLint(args []string, out io.Writer) error {
 	dir := "."
-	if len(args) > 0 {
-		dir = args[0]
+	fix, dryRun, haveDir := false, false, false
+	for _, a := range args {
+		switch {
+		case a == "--fix":
+			fix = true
+		case a == "--dry-run":
+			dryRun = true
+		case strings.HasPrefix(a, "-"):
+			return fmt.Errorf("lint: unknown flag %s (see `mhl help lint`)", a)
+		case haveDir:
+			return fmt.Errorf("lint takes one directory, got %q and %q", dir, a)
+		default:
+			dir, haveDir = a, true
+		}
+	}
+	if dryRun && !fix {
+		return fmt.Errorf("lint: --dry-run goes with --fix")
+	}
+	if fix {
+		if err := lintFix(dir, dryRun, out); err != nil {
+			return err
+		}
 	}
 	findings, err := lint.Dir(dir)
 	if err != nil {

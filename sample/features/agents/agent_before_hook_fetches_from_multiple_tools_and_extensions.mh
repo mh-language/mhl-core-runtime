@@ -7,7 +7,7 @@ agent Echo {
     // A `before` hook body is an ordinary expression scope: it calls any
     // declared tool or extension by name, as many as it needs. The returned
     // object's fields become "${...}" bindings for the prompt.
-    before: () -> {
+    on before {
         return {
             file_result: execution.read_file("main.go"),
             json_result: storage.write_json("main.go"),

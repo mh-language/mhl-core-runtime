@@ -4,7 +4,7 @@ Examples of mhl's higher-level building blocks — the declarations a pipeline i
 how they're wired together at runtime.
 
 - [agents/](agents/README.md) — declaring `agent`s and calling `.run()`
-- [router/](router/README.md) — declaring a `router` over a set of agents and calling `.delegate()`
+- [router/](router/README.md) — declaring a `router` over a set of agents and calling `.run()`
 - [memory/](memory/README.md) — declaring `memory` stores and reading/writing them
 - [prompts/](prompts/README.md) — declaring and rendering `prompt` templates, and their per-harness/model variants
 - [pipelines/](pipelines/README.md) — wiring an agent into a `pipeline` `step`

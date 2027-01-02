@@ -42,7 +42,7 @@ func TestPerCommandHelp(t *testing.T) {
 		{[]string{"run", "--help"}, "mhl run <file.mh> [flags]"},
 		{[]string{"run", "main.mh", "--help"}, "mhl run <file.mh> [flags]"},
 		{[]string{"test", "-h"}, "mhl test <file.mh|dir>"},
-		{[]string{"lint", "--help"}, "mhl lint [dir]"},
+		{[]string{"lint", "--help"}, "mhl lint [--fix [--dry-run]] [dir]"},
 		{[]string{"lsp", "-h"}, "mhl lsp"},
 		{[]string{"serve", "-h"}, "mhl serve <mcp|a2a>"},
 		{[]string{"serve", "mcp", "-h"}, "mhl serve mcp --http"},

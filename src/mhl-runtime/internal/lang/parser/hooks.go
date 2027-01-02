@@ -78,6 +78,31 @@ func expandRouterHooks(r *ast.Router) {
 	})
 }
 
+// expandAgentHooks rewrites each `on <event>[(params)] { ... }` member of an
+// agent body into the property `<event>: (params) -> { ... }`, marked
+// Property.On, in source order among the other properties. The lambda takes
+// the parameters exactly as written — none for `on before { ... }` — and
+// owns them, so nothing is shared between two fields. It is reached from
+// expandShorthand's walk, which visits every agent, inline ones included.
+func expandAgentHooks(a *ast.Agent) {
+	if len(a.Hooks) == 0 {
+		return
+	}
+	for _, h := range a.Hooks {
+		a.Props = append(a.Props, &ast.Property{
+			Pos:    h.Pos,
+			EndPos: h.EndPos,
+			Name:   h.Event,
+			Value:  lambdaExpr(&ast.Lambda{Params: h.Params, Block: h.Block}, h.Pos),
+			On:     true,
+		})
+	}
+	a.Hooks = nil
+	sort.SliceStable(a.Props, func(i, j int) bool {
+		return a.Props[i].Pos.Offset < a.Props[j].Pos.Offset
+	})
+}
+
 // lambdaExpr builds the expression for a bare lambda literal, at pos.
 func lambdaExpr(l *ast.Lambda, pos lexer.Position) *ast.Expr {
 	e := identExpr("", pos)

@@ -49,8 +49,8 @@ agent Gemini {
     args: ["-p", "${prompt}", ...Document.model_flags(model)]
     stdin: Document.read(path)
 
-    // Runs once on the final response, bound as `result`.
-    after: () -> {
+    // Runs once on the final response, its parameter.
+    on after(result) {
         return result.trim()
     }
 

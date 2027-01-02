@@ -235,8 +235,8 @@ agent Refunds { command: "echo" args: ["refunds:", "${prompt}"] }
 agent Support { command: "echo" args: ["support:", "${prompt}"] }
 agent Judge { command: "sh" args: ["-c", "printf Money"] }
 
+/// Invoices and refunds
 router Money {
-    description: "Invoices and refunds"
     agents: [Billing, Refunds]
     on select(prompt) {
         if (prompt.contains("refund")) return nameof(Refunds)

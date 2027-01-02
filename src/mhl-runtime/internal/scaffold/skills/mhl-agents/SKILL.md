@@ -21,7 +21,8 @@ For a real harness, start from its template: `mhl new list agent` names one per 
 The runtime reads exactly: `engine`, `command`, `args`, `stdin`, `cwd`, `env`,
 `env_remove`, `env_clear`, `endpoint`, `temperature`, `log`, `log_mode`, `trace`, `retry`,
 `cache`, `rate_limit`, `fallback`, `timeout`, `kill_grace`, `sandbox`, `tools`, `skills`,
-`system_prompt`, `before`, `after`, `guard`, `description`.
+`guard`, plus the hooks `on before`, `on system_prompt` and `on after`. The `///` lines
+above the declaration are its description.
 Anything else fails both `mhl lint` and the call itself, including `api_key` (let the CLI
 read its own environment; a model engine's key is its extension declaration's). `Name.run(...)` takes only `prompt`, `schema`, `skills`,
 `timeout` and the agent's own declared `input`s. Any other argument is an error, not an
@@ -200,13 +201,13 @@ agent Reviewer {
     command: "echo"
     args: ["${prompt}"]
 
-    before: () -> {
+    on before {
         return { diff: Repo.diff() }
     }
 
-    // Runs once on the final response, bound as `result`.
+    // Runs once on the final response, its parameter.
     // Return a string to replace it, or nothing to pass it through.
-    after: () -> {
+    on after(result) {
         return result.trim()
     }
 }
@@ -218,9 +219,19 @@ test reviewer {
 }
 ```
 
-Both hooks take zero parameters. Assignments inside them never reach the caller, so the
+`on before` takes no parameter and `on after` takes the response. Do not write the older
+`before: () -> { ... }` / `after: () -> { ... }` properties: they are deprecated (a lint
+warning). Assignments inside them never reach the caller, so the
 return value (or a tool, extension or `mem` effect) is the only way out. `after` must
 return a string or nothing.
+
+A hook **changes** what goes in or comes out; a guard (below) **decides** whether it may.
+Do not refuse a response with `fail(...)` in `on after`: it runs after the retries, the
+fallbacks and the cache, so the refused response is already cached and nothing is tried
+again (a lint warning). Refuse it in `guard: { output: [...] }`. One call runs in this
+order: `on before`, the prompt is built (`on system_prompt` when the call selects skills),
+`guard.input`, each attempt and its `guard.output`, then `on after` once on the final
+response. A response `on after` rewrites is not checked again.
 
 ## Model engine: tools the model calls
 
@@ -240,7 +251,7 @@ tool Repo {
     read_file(path: path): string -> fs.read(path)
 
     /// Lists the files under a directory, sorted.
-    list(path: path = "."): path[] -> fs.list(path)
+    list(path: path = "."): path[] -> dir.list(path)
 
     internal token(): string -> env("REPO_TOKEN")
 }
@@ -484,16 +495,16 @@ A router picks one of several agents. Make the deterministic path do as much as 
 and add an LLM `decider` only for what is left.
 
 ```mh
+/// Invoices, charges and refunds
 agent Billing {
     command: "echo"
     args: ["billing:", "${prompt}"]
-    description: "Invoices, charges and refunds"
 }
 
+/// Account access and technical issues
 agent Support {
     command: "echo"
     args: ["support:", "${prompt}"]
-    description: "Account access and technical issues"
 }
 
 agent Judge {
@@ -527,18 +538,19 @@ test frontdesk {
 ```
 
 Return `nameof(Billing)`, not `"Billing"`, so lint catches a typo. `.select()` runs only
-the hook and never the agent. An agent's `description` feeds the decider, so write it for
-that reader. A router without `decider` needs an exhaustive `select`.
+the hook and never the agent. The `///` lines above an agent are its description and feed the decider,
+so write them for that reader. Do not write the older `description: "..."` property: it
+is deprecated (a lint warning). A router without `decider` needs an exhaustive `select`.
 
 - Call a router like an agent: `Frontdesk.run(...)` takes `prompt`, `schema`, `skills`,
   `timeout` and the inputs all its agents declare, and can be spawned
-  (`spawn replies = Frontdesk.run(prompt: m) for m in messages`). `.delegate(...)` is the
-  older name of the same call.
+  (`spawn replies = Frontdesk.run(prompt: m) for m in messages`). Do not write
+  `.delegate(...)`, its older name: it is deprecated (a lint warning).
 - To route on data, not on wording, take the call too: `on select(prompt, call) { ... }`.
   `call.inputs.<name>` is the value the call passed for that input (`null` when it passed
   none), `call.schema` the schema text or `null`, `call.skills` the selected skill names.
 - `agents:` may list another router: it decides in turn on the same prompt. Give that
-  router a `description` for the outer decider. Routers must not lead back to each other.
+  router a `///` description for the outer decider. Routers must not lead back to each other.
 - A router may be an agent's `fallback` entry: the leg is the agent it picks for the
   failed call.
 - The decider is called like `Judge.run(...)`: its `before`/`after`, `guard`, `retry`,
@@ -564,7 +576,7 @@ agent Reviewer {
     command: "claude"
     args: ["-p", "${prompt}"]
     skills: [CodeReview]                 // allow-list
-    system_prompt: (skills, prompt) -> {
+    on system_prompt(skills, prompt) {
         var text = ""
 
         for (var s in skills) {
@@ -579,7 +591,7 @@ agent Reviewer {
 Reviewer.run(skills: [CodeReview], prompt: "Review this diff.")
 ```
 
-`system_prompt` is the only path from a selected skill to the request, and it runs only
+`on system_prompt(skills, prompt)` is the only path from a selected skill to the request, and it runs only
 when the call passes `skills:`. There is no `${skills}` placeholder.
 
 ## Security

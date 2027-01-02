@@ -33,7 +33,7 @@ Commands:
   run <file.mh> [flags]      Execute a pipeline or workflow
   test <file.mh|dir>         Run every test { ... } block in a file or directory
   eval <file.mh|dir> [flags] Score workflows over cases: every eval { ... } block
-  lint [dir]                 Statically check .mh files (default ".")
+  lint [--fix] [dir]         Statically check .mh files (default "."); --fix rewrites deprecated spellings
   graph <file.mh> [--stdin] [--merged]  Print a file's workflow control-flow graph as JSON
   lsp                        Start the language server over stdio (used by mhl-vscode)
   serve <mcp|a2a> [flags]    Expose workflows as MCP tools or A2A skills
@@ -286,14 +286,29 @@ produced. The output is written atomically with mode 0600.
   KEY=$(mhl pack ./workflows -o workflows.dmpk --new-key)
   MHL_SERVE_WORKFLOWS_KEY=$KEY mhl pack ./workflows -o workflows.dmpk
 `,
-	"lint": `mhl lint [dir]
+	"lint": `mhl lint [--fix [--dry-run]] [dir]
 
 Statically scan dir (default ".") for .mh files and report every problem
 that would otherwise only surface at run time — broken imports, undeclared
 or misconfigured agents, syntax errors — each with a file and line.
 
+  --fix      rewrite the deprecated spellings a warning names into the
+             current ones, in place, then lint: a hook written as a
+             property (step_end: (step) -> {...}, select:, before:, after:,
+             system_prompt:) into its "on <event>" handler, description:
+             into /// lines, Router.delegate(...) into Router.run(...), a
+             wait's "timeout:" / on_error: "collect" into the clauses, and
+             the ignored checkpoint: block away, not_equal(...) into
+             are_not_equal(...), fs.list(...) into dir.list(...). Only the
+             rewritten text
+             changes; a file whose result would not parse, or would have a
+             new error, is left as it was. repeat:, context: and spawn:
+             are never rewritten.
+  --dry-run  with --fix: list what would be rewritten, write nothing
+
   mhl lint
   mhl lint ./workflows
+  mhl lint --fix --dry-run
 `,
 	"graph": `mhl graph <file.mh> [--stdin] [--merged [--root <entry.mh>]]
 

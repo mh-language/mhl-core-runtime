@@ -100,7 +100,7 @@ var nativeSigs = map[string]sig{
 	"fs.append":    {Label: "fs.append(path: string, content: string, encoding?: string) -> bool", Params: []string{"path", "content", "encoding"}, Doc: "Appends, creating parent directories. Returns `true`. `encoding` as in `fs.write`; a BOM is written only into a new or empty file."},
 	"fs.delete":    {Label: "fs.delete(path: string) -> bool", Params: []string{"path"}, Doc: "Removes a file or empty directory. Raises if it can't."},
 	"fs.join":      {Label: "fs.join(...segments: string) -> string", Params: []string{"segments"}, Doc: "OS-appropriate path join of one or more segments."},
-	"fs.list":      {Label: "fs.list(dir: string) -> string[]", Params: []string{"dir"}, Doc: "Entries in `dir`."},
+	"fs.list":      {Label: "fs.list(dir: string) -> string[]", Params: []string{"dir"}, Doc: "Deprecated: `dir.list` under a second name — write `dir.list(path)`."},
 	"dir.list":     {Label: "dir.list(path: string) -> string[]", Params: []string{"path"}, Doc: "Immediate entries in the directory, sorted by name."},
 	"dir.create":   {Label: "dir.create(path: string) -> bool", Params: []string{"path"}, Doc: "Creates the directory and missing parents. Succeeds if it already exists."},
 	"dir.exists":   {Label: "dir.exists(path: string) -> bool", Params: []string{"path"}, Doc: "True only when the path exists and is a directory."},
@@ -381,8 +381,8 @@ var globalSigs = map[string]sig{
 
 var assertionSigs = map[string]sig{
 	"are_equal":             {Label: "are_equal(actual: any, expected: any)", Params: []string{"actual", "expected"}, Doc: "Passes when `actual` deep-equals `expected`."},
-	"are_not_equal":         {Label: "are_not_equal(a: any, b: any)", Params: []string{"a", "b"}, Doc: "Passes when `a` does not deep-equal `b`. Alias: `not_equal`."},
-	"not_equal":             {Label: "not_equal(a: any, b: any)", Params: []string{"a", "b"}, Doc: "Alias of `are_not_equal`."},
+	"are_not_equal":         {Label: "are_not_equal(a: any, b: any)", Params: []string{"a", "b"}, Doc: "Passes when `a` does not deep-equal `b`."},
+	"not_equal":             {Label: "not_equal(a: any, b: any)", Params: []string{"a", "b"}, Doc: "Deprecated: `are_not_equal` under a second name — write `are_not_equal(a, b)`."},
 	"is_true":               {Label: "is_true(value: bool)", Params: []string{"value"}, Doc: "Passes when `value` is `true`. A non-bool argument errors."},
 	"is_false":              {Label: "is_false(value: bool)", Params: []string{"value"}, Doc: "Passes when `value` is `false`. A non-bool argument errors."},
 	"is_null":               {Label: "is_null(value: any)", Params: []string{"value"}, Doc: "Passes when `value` is `null`."},

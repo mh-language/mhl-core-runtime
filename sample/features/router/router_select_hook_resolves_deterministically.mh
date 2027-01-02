@@ -6,7 +6,7 @@ import {Frontdesk} from "fixtures/router.mh"
 // never invoked.
 test router_select_hook_resolves_deterministically {
     describe router_select_hook_resolves_deterministically {
-        var response = Frontdesk.delegate(prompt: "invoice question")
+        var response = Frontdesk.run(prompt: "invoice question")
         are_equal(response, "billing-said: invoice question")
     }
 }

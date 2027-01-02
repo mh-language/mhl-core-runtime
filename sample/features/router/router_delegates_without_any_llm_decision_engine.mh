@@ -15,7 +15,7 @@ router FrontdeskDeterministic {
 
 test router_delegates_without_any_llm_decision_engine {
     describe select_alone_resolves_every_prompt {
-        are_equal(FrontdeskDeterministic.delegate(prompt: "my invoice is wrong"), "billing-said: my invoice is wrong")
-        are_equal(FrontdeskDeterministic.delegate(prompt: "my account is locked"), "support-said: my account is locked")
+        are_equal(FrontdeskDeterministic.run(prompt: "my invoice is wrong"), "billing-said: my invoice is wrong")
+        are_equal(FrontdeskDeterministic.run(prompt: "my account is locked"), "support-said: my account is locked")
     }
 }
