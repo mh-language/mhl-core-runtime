@@ -36,6 +36,9 @@ tool Reply {
     /// The JSON Schema the model's answer must match.
     shape(): string -> json.stringify(ANSWER_SHAPE)
 
+    /// Refuses a prompt that carries a password.
+    has_no_password(text: string): bool -> !text.contains("password")
+
     /// Refuses a response that quotes something shaped like an API key.
     has_no_secret(text: string) -> {
         if (text.contains("sk-")) {
@@ -81,8 +84,9 @@ agent Assistant {
     rate_limit: { requests_per_minute: 20, concurrency: 2 }
 
     // input checks read the prompt once; output checks read every response.
+    // Each check is a tool method: a refusal names it, and a test can call it.
     guard: {
-        input: [(text) -> !text.contains("password")]
+        input: [Reply.has_no_password]
         output: [Reply.has_no_secret]
     }
 }

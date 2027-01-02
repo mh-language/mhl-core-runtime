@@ -1343,7 +1343,7 @@ var out = CopilotCoder.run(prompt: task, repo: "/abs/repo", model: "gpt-x", dirs
 <tr><th scope="row"><code>on system_prompt</code></th><td><code>on system_prompt(skills, prompt) { return "..." }</code></td><td>Composes the outgoing prompt when a call selects at least one skill. Its return replaces the plain <code>prompt:</code> text wherever <code>"${prompt}"</code> is used in <code>args</code> (or in the Ollama request body) — see <a href="#skill"><a href="#skill">skills</a> <code>skill</code></a>.</td></tr>
 <tr><th scope="row"><code>on before</code></th><td><code>on before { return {k: v} }</code></td><td>Runs once, before the prompt is built; the returned fields become <code>${k}</code> bindings of the prompt.</td></tr>
 <tr><th scope="row"><code>on after</code></th><td><code>on after(result) { ... }</code></td><td>Runs once, on the final response, which is its parameter. The three hooks are event handlers, like a workflow's; the property spelling (<code>before: () -> {...}</code>, <code>after: () -> {...}</code>, <code>system_prompt: (skills, prompt) -> ...</code>) still works and is deprecated (a lint warning).</td></tr>
-<tr><th scope="row"><code>guard</code></th><td><code>{input: [(text) -> ...], output: [Policy.no_pii]}</code></td><td>Checks the prompt once before the call, and every response before it is accepted — see <a href="#guardrails">guardrails</a>.</td></tr>
+<tr><th scope="row"><code>guard</code></th><td><code>{input: [Policy.no_keys], output: [Policy.no_pii]}</code></td><td>Checks the prompt once before the call, and every response before it is accepted — see <a href="#guardrails">guardrails</a>.</td></tr>
 <tr><th scope="row"><code>///</code> above the declaration</th><td><code>/// Handles invoices and refunds</code></td><td>The agent's description, written as for a workflow (the <code>description: "..."</code> property still works and is deprecated: a lint warning). Optional; no runtime effect on the agent itself. A <code>router</code>'s <code>decider</code> folds it into the decision prompt next to the agent's name, giving the decision call more to go on than a bare name.</td></tr>
 </tbody></table></div>
 
@@ -1489,9 +1489,15 @@ var review = Reviewer.run(
 
 <h3 id="guardrails">Guardrails</h3>
 
-<p class="feature-lede"><code>guard</code> lists checks an agent's calls must pass: <code>input</code> checks read the prompt before anything is sent, <code>output</code> checks read each response before the call accepts it. A check is code the pipeline runs — a lambda or a <code>tool</code> method — not an instruction the model may ignore.</p>
+<p class="feature-lede"><code>guard</code> lists checks an agent's calls must pass: <code>input</code> checks read the prompt before anything is sent, <code>output</code> checks read each response before the call accepts it. A check is code the pipeline runs — a <code>tool</code> method — not an instruction the model may ignore.</p>
 
 <pre class="code-block"><code class="language-mhl">tool Policy {
+    const MAX_CHARS = 20000
+
+    no_private_key(text: string): bool -> !text.contains("BEGIN PRIVATE KEY")
+
+    within_size(text: string): bool -> text.size() < MAX_CHARS
+
     no_secrets(text: string) -> {
         if (text.contains("sk-ant-")) {
             return { ok: false, reason: "the response quotes an API key" }
@@ -1504,12 +1510,23 @@ agent Writer {
     command: "claude"
     args: ["-p", "${prompt}"]
     guard: {
-        input: [(text) -> !text.contains("BEGIN PRIVATE KEY")]
-        output: [Policy.no_secrets, (text) -> text.size() < 20000]
+        input: [Policy.no_private_key]
+        output: [Policy.no_secrets, Policy.within_size]
     }
     retry: { max_attempts: 3, delay: 2s, retry_on: ["guardrail"] }
     fallback: [Careful]
 }</code></pre>
+
+<details class="doc-note"><summary id="guard-checks-as-tool-methods">Write checks as tool methods</summary>
+<p>List each check by the name of a <code>tool</code> method, <code>Policy.no_secrets</code>, and keep the rule in that method.</p>
+<ul>
+    <li><strong>It has a name.</strong> A refusal reads <code>output guard Policy.no_secrets refused: ...</code>, and the <code>guard</code> event and the trace carry the same name. An inline lambda is only <code>#1</code>, its position in the list.</li>
+    <li><strong>It can say why.</strong> A method body has room to return <code>{ok: false, reason: "..."}</code>, which is what the caller and the logs then show.</li>
+    <li><strong>It is tested on its own.</strong> <code>is_false(Policy.no_private_key("-----BEGIN PRIVATE KEY-----"))</code> in a <code>test</code> checks the rule without calling an agent.</li>
+    <li><strong>It is shared.</strong> Every agent that needs the rule lists the same method, so the rule changes in one place.</li>
+</ul>
+<p>An inline check, <code>(text) -> !text.contains("password")</code>, is accepted and runs the same way. Keep it for a quick experiment.</p>
+</details>
 
 <details class="doc-note"><summary id="guard-rules">Guard rules</summary>
 <ul>

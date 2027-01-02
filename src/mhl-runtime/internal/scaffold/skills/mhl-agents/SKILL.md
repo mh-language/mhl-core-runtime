@@ -290,11 +290,19 @@ workflow Review {
 
 Check what goes to the model and what comes back with `guard`, not with an instruction
 in the prompt. `input` checks read the prompt once, before anything starts. `output`
-checks read every response, cached ones included. A check is a one-parameter lambda or a
-`Tool.method` that takes the text, and returns `true`, `false` or `{ok, reason}`.
+checks read every response, cached ones included. A check takes the text and returns
+`true`, `false` or `{ok, reason}`.
+
+Write each check as a method of a `tool` and list it by name: `Policy.no_secrets`. A
+refusal, the `guard` event and the trace then name the check, the method can say why with
+`{ok: false, reason}`, a test can call it on its own, and every agent that needs the rule
+lists the same one. Do not write the check inline as `(text) -> ...`: it works, but it is
+reported only by its position (`#1`) and cannot be tested or reused.
 
 ```mh
 tool Policy {
+    no_password(text: string): bool -> !text.contains("password")
+
     no_secrets(text: string) -> {
         if (text.contains("sk-")) {
             return { ok: false, reason: "quotes an API key" }
@@ -306,13 +314,19 @@ tool Policy {
 agent Writer {
     command: "echo"
     guard: {
-        input: [(text) -> !text.contains("password")]
+        input: [Policy.no_password]
         output: [Policy.no_secrets]
     }
     retry: { max_attempts: 2, delay: 10ms, retry_on: ["guardrail"] }
 }
 
 test writer_guard {
+    describe a_check_is_tested_on_its_own {
+        is_false(Policy.no_password("my password is hunter2"))
+        is_true(Policy.no_password("hello"))
+    }
+
+
     describe a_refused_response_fails_the_call {
         var message = ""
         try {

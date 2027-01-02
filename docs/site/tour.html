@@ -2200,6 +2200,8 @@ $ MHL_SERVE_WORKFLOWS_KEY=&lt;key&gt; mhl serve mcp --http --workflows-pack work
   <h2><span class="num">22 · Shipping</span>Safety</h2>
   <p class="lead">Agent pipelines hold credentials, run commands a model chose, and pass text between systems. MHL puts the safety rules in the program, where they are enforced by the runtime instead of requested in a prompt.</p>
 <figure class="code"><div class="code-head"><span class="file">safety.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-safety.mh" data-env="TOUR_API_TOKEN=abc123456789">tool Policy {
+    no_password(text: string): bool -&gt; !text.contains("password")
+
     no_keys(text: string) -&gt; {
         if (text.contains("sk-")) {
             return { ok: false, reason: "quotes an API key" }
@@ -2213,7 +2215,7 @@ agent Writer {
     command: "echo"
 
     guard: {
-        input: [(text) -&gt; !text.contains("password")]
+        input: [Policy.no_password]
         output: [Policy.no_keys]
     }
 
@@ -2269,7 +2271,7 @@ test safety {
   <ul>
     <li><code>guard.input</code> checks read the final prompt once, before anything starts; a refusal fails the call with no attempt, retry or fallback.</li>
     <li><code>guard.output</code> checks read every reply, cached ones included. A refusal fails that attempt: <code>retry_on: ["guardrail"]</code> asks again, then each fallback is tried through the same guard. A refused reply is never cached.</li>
-    <li>A check is a one-parameter lambda or a <code>Tool.method</code> returning <code>true</code>, <code>false</code> or <code>{ok, reason}</code>. A check that raises fails the call outright. An uncaught refusal fails the step with reason <code>guardrail</code>.</li>
+    <li>A check is a <code>Tool.method</code> that takes the text and returns <code>true</code>, <code>false</code> or <code>{ok, reason}</code>. Written as a tool method, a check has a name in the refusal and in the trace, can give its reason, and is tested like any other method. An inline <code>(text) -&gt; ...</code> is accepted too, and is reported only by its position. A check that raises fails the call outright. An uncaught refusal fails the step with reason <code>guardrail</code>.</li>
   </ul>
   <h3>Credentials</h3>
   <div class="table-wrap"><table>

@@ -41,6 +41,12 @@ tool Workspace {
     }
 }
 
+// The checks the agent's guard lists. Not in `tools:`, so the model never
+// calls them: mhl runs them on every response.
+tool Reply {
+    is_not_empty(text: string): bool -> !text.is_empty()
+}
+
 agent Analyst {
     engine: Gpt
     tools: [Workspace]              // list and read_file; never the internal one
@@ -49,7 +55,7 @@ agent Analyst {
     retry: { max_attempts: 2, delay: 2s }
 
     guard: {
-        output: [(text) -> !text.is_empty()]
+        output: [Reply.is_not_empty]
     }
 }
 

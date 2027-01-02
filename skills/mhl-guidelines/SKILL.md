@@ -145,6 +145,8 @@ From `mhl-agents`.
 - The deterministic work is done by the program around the model: it fetches the data,
   builds the prompt and validates the answer.
 - Structured output is parsed (`json.parse`) and checked before it is trusted.
+- A `guard` lists tool methods (`input: [Policy.no_password]`), not inline lambdas, so a
+  refusal names the check and a test covers it.
 - No secret is in `args`, `stdin` or a prompt; the agent CLI reads its own environment.
 
 ## Tool and integration checklist

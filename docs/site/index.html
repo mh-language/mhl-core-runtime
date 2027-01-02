@@ -631,6 +631,8 @@ agent Local {
       <figure class="code">
         <div class="code-head"><span class="file">writer.mh</span><button class="copy" type="button">Copy</button></div>
         <pre><code class="language-mhl" data-example="home-safety.mh">tool Policy {
+    no_private_key(text: string): bool -> !text.contains("BEGIN PRIVATE KEY")
+
     no_keys(text: string) -> {
         if (text.contains("sk-")) {
             return { ok: false, reason: "quotes an API key" }
@@ -650,7 +652,7 @@ agent Writer {
     env: { ANTHROPIC_API_KEY: env("ANTHROPIC_API_KEY") }
 
     guard: {
-        input: [(text) -> !text.contains("BEGIN PRIVATE KEY")]
+        input: [Policy.no_private_key]
         output: [Policy.no_keys]
     }
 

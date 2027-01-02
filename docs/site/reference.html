@@ -473,7 +473,7 @@ wait hs timeout 90s collect         // all, never raising: read .ok .result .err
       <tr><td><code>on system_prompt</code></td><td><code>on system_prompt(skills, prompt) { … }</code>: builds the request when a call passes <code>skills:</code>.</td></tr>
       <tr><td><code>on before</code></td><td><code>on before { return {k: v} }</code>: runs before the prompt is built; fields become <code>${k}</code> bindings.</td></tr>
       <tr><td><code>on after</code></td><td><code>on after(result) { … }</code>: runs on the final response; a string return replaces it.</td></tr>
-      <tr><td><code>guard</code></td><td><code>{input: [checks], output: [checks]}</code>; a check is a one-parameter lambda or <code>Tool.method</code> returning <code>true</code>, <code>false</code> or <code>{ok, reason}</code>.</td></tr>
+      <tr><td><code>guard</code></td><td><code>{input: [checks], output: [checks]}</code>; a check is a <code>Tool.method</code> that takes the text and returns <code>true</code>, <code>false</code> or <code>{ok, reason}</code>. An inline <code>(text) -> …</code> is accepted, and named only by its position.</td></tr>
       <tr><td><code>/// text</code></td><td>Above the declaration: what a router's decider reads about this agent. The <code>description:</code> property is deprecated.</td></tr>
     </tbody>
   </table></div>
