@@ -681,12 +681,12 @@ agent Reviewer {
     rate_limit: { requests_per_minute: 20, concurrency: 2 }
 
     // Runs before the prompt is built; its fields become ${...} bindings.
-    before: () -&gt; {
+    on before {
         return { diff: Repo.diff() }
     }
 
-    // Runs once on the final reply, bound as `result`.
-    after: () -&gt; {
+    // Runs once on the final reply.
+    on after(result) {
         return result.trim().to_upper()
     }
 }
@@ -736,8 +736,8 @@ test agents {
     </tbody>
   </table></div>
   <h3>Hooks: <code>before</code> and <code>after</code></h3>
-  <p>A CLI model cannot call back into MHL in the middle of a generation, so the program does the deterministic work around it. <code>before: () -&gt; { … }</code> runs real tool, extension or memory calls before the prompt is built, and its returned fields become <code>${…}</code> bindings in the prompt. <code>after: () -&gt; { … }</code> runs once on the final reply, bound as <code>result</code>; returning a string replaces the reply. Both take no parameters.</p>
-  <p>The full property list is <code>engine</code>, <code>command</code>, <code>args</code>, <code>stdin</code>, <code>cwd</code>, <code>env</code>, <code>env_remove</code>, <code>env_clear</code>, <code>endpoint</code>, <code>temperature</code>, <code>log</code>, <code>log_mode</code>, <code>trace</code>, <code>retry</code>, <code>cache</code>, <code>rate_limit</code>, <code>fallback</code>, <code>timeout</code>, <code>kill_grace</code>, <code>sandbox</code>, <code>tools</code>, <code>skills</code>, <code>system_prompt</code>, <code>before</code>, <code>after</code>, <code>guard</code> and <code>description</code>. Anything else, including <code>api_key</code>, fails both <code>mhl lint</code> and the call. <code>Name.run</code> accepts <code>prompt</code>, <code>schema</code>, <code>skills</code>, <code>timeout</code> and the agent's declared inputs.</p>
+  <p>A CLI model cannot call back into MHL in the middle of a generation, so the program does the deterministic work around it. <code>on before { … }</code> runs real tool, extension or memory calls before the prompt is built, and its returned fields become <code>${…}</code> bindings in the prompt. <code>on after(result) { … }</code> runs once on the final reply, its parameter; returning a string replaces the reply.</p>
+  <p>The full property list is <code>engine</code>, <code>command</code>, <code>args</code>, <code>stdin</code>, <code>cwd</code>, <code>env</code>, <code>env_remove</code>, <code>env_clear</code>, <code>endpoint</code>, <code>temperature</code>, <code>log</code>, <code>log_mode</code>, <code>trace</code>, <code>retry</code>, <code>cache</code>, <code>rate_limit</code>, <code>fallback</code>, <code>timeout</code>, <code>kill_grace</code>, <code>sandbox</code>, <code>tools</code>, <code>skills</code> and <code>guard</code>, plus the hooks <code>on before</code>, <code>on system_prompt</code> and <code>on after</code>; the <code>///</code> lines above the declaration are its description. Anything else, including <code>api_key</code>, fails both <code>mhl lint</code> and the call. <code>Name.run</code> accepts <code>prompt</code>, <code>schema</code>, <code>skills</code>, <code>timeout</code> and the agent's declared inputs.</p>
   <p class="try"><a href="playground-en.html#agentes">Playground: prompts and agents</a><a href="playground-en.html#falhas">Playground: retries and errors</a><a href="Docs-Reference.dc.html#agent">Reference: agent</a></p>
 </section>
 
@@ -756,7 +756,7 @@ tool Repo {
     read_file(path: string): string -&gt; fs.read(path)
 
     /// Lists the files under a directory, sorted.
-    list(path: string = "."): string[] -&gt; fs.list(path)
+    list(path: string = "."): string[] -&gt; dir.list(path)
 
     // Never offered to the model: internal methods are excluded.
     internal token(): string -&gt; env("REPO_TOKEN")
@@ -796,16 +796,16 @@ workflow Review {
   <h2><span class="num">09 · Working with models</span>Routers, skills and schemas</h2>
   <p class="lead">Three declarations help pick and steer agents. A <code>router</code> chooses one agent per prompt, deterministically first. A <code>skill</code> is a Markdown instruction package an agent may load. A <code>schema</code> is a JSON Schema file for structured output.</p>
   <h3>Routers</h3>
-<figure class="code"><div class="code-head"><span class="file">router.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-router.mh">agent Billing {
+<figure class="code"><div class="code-head"><span class="file">router.mh</span><button class="copy" type="button">Copy</button></div><pre><code class="language-mhl" data-example="tour-router.mh">/// Invoices, charges and refunds
+agent Billing {
     command: "echo"
     args: ["billing:", "${prompt}"]
-    description: "Invoices, charges and refunds"
 }
 
+/// Account access and technical issues
 agent Support {
     command: "echo"
     args: ["support:", "${prompt}"]
-    description: "Account access and technical issues"
 }
 
 // Stands in for an LLM that answers with one agent's name.
@@ -842,7 +842,7 @@ test frontdesk {
 }</code></pre></figure>
   <ul>
     <li><code>select</code> returns an agent name, or <code>null</code> to cascade to the <code>decider</code>, an agent that answers with a name. Return <code>nameof(Billing)</code> rather than <code>"Billing"</code> so lint catches typos.</li>
-    <li>Each agent's <code>description</code> is what the decider reads. A router without a <code>decider</code> needs a <code>select</code> that always answers.</li>
+    <li>The <code>///</code> lines above each agent are its description, which is what the decider reads. A router without a <code>decider</code> needs a <code>select</code> that always answers.</li>
     <li><code>Frontdesk.select(prompt: …)</code> runs only the selection; <code>Frontdesk.run(prompt: …)</code> calls the chosen agent. A router call can be spawned like an agent call.</li>
   </ul>
   <h3>Skills</h3>
@@ -854,7 +854,7 @@ agent Reviewer {
     skills: [CodeReview]                 // the allow-list
 
     // The only path from a selected skill into the request.
-    system_prompt: (skills, prompt) -&gt; {
+    on system_prompt(skills, prompt) {
         var text = ""
 
         for (var s in skills) {

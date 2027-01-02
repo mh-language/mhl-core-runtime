@@ -152,7 +152,7 @@
   <h2>Lexical basics</h2>
   <dl class="kv">
     <dt>// text</dt><dd>Line comment. There are no block comments and no <code>;</code>: both are lexer errors.</dd>
-    <dt>/// text</dt><dd>Doc comment, touching the next line. Above a pipeline/workflow it is the MCP tool / A2A skill description; above an <code>input</code> it describes the argument; above a gate statement it describes the decision; above a tool method it is what a model reads.</dd>
+    <dt>/// text</dt><dd>Doc comment, touching the next line. Above a pipeline/workflow it is the MCP tool / A2A skill description; above an <code>agent</code> or <code>router</code> it is what a router's decider reads; above an <code>input</code> it describes the argument; above a gate statement it describes the decision; above a tool method it is what a model reads.</dd>
     <dt>"text ${expr}"</dt><dd>String with interpolation of any expression, nested quotes allowed. Escapes: <code>\"</code>, <code>\n</code>, <code>\\</code>; <code>\${x}</code> is a literal <code>${x}</code>.</dd>
     <dt>"""…"""</dt><dd>Multi-line string, trimmed, inner indentation kept, interpolated.</dd>
     <dt>3 · 0.25</dt><dd>Numbers: one numeric type, an optional single decimal point, no exponent.</dd>
@@ -346,7 +346,7 @@ test syntax_at_a_glance {
       <tr><td><code>step</code> · <code>parallel</code></td><td>The executable members, run in declaration order unless a <code>goto</code> changes it.</td></tr>
     </tbody>
   </table></div>
-  <p>Deprecated body properties, still parsed with a lint warning: <code>description:</code> (use <code>///</code>), <code>checkpoint:</code> (ignored: every run is checkpointed), <code>spawn: { max_concurrency }</code> (use <code>concurrency N</code>), <code>context:</code>, <code>repeat:</code> (use <code>max N</code> and <code>break</code>), and hooks written as <code>step_end: (s) -> {…}</code>.</p>
+  <p>Deprecated body properties, still parsed with a lint warning: <code>description:</code> (use <code>///</code>), <code>checkpoint:</code> (ignored: every run is checkpointed), <code>spawn: { max_concurrency }</code> (use <code>concurrency N</code>), <code>context:</code>, <code>repeat:</code> (use <code>max N</code> and <code>break</code>), and hooks written as <code>step_end: (s) -> {…}</code>. The full list, with what to write instead, is in the <a class="link" href="Docs-Reference.dc.html#deprecated-spellings">language reference</a>.</p>
   <p>Read-only run metadata: <code>context.session_id</code>, <code>context.started_at</code>, <code>context.resumed</code>, <code>context.principal</code> (the verified caller under <code>mhl serve</code>, else <code>""</code>).</p>
   <p class="small"><a class="link" href="Docs-Reference.dc.html#pipeline">Details: pipeline and workflow</a></p>
 </section>
@@ -470,11 +470,11 @@ wait hs timeout 90s collect         // all, never raising: read .ok .result .err
       <tr><td><code>sandbox</code></td><td><code>{image, network?, read_only?, credentials?}</code>: run each call in a fresh Docker or Podman container, <code>cwd</code> at <code>/work</code>, no network unless <code>network: true</code>.</td></tr>
       <tr><td><code>tools</code></td><td>Model engine only: <code>[Tool.method, Tool]</code>, the methods its model may call.</td></tr>
       <tr><td><code>skills</code></td><td>Allow-list of <code>skill</code> declarations a call may select.</td></tr>
-      <tr><td><code>system_prompt</code></td><td><code>(skills, prompt) -> string</code>: builds the request when a call passes <code>skills:</code>.</td></tr>
-      <tr><td><code>before</code></td><td><code>() -> { return {k: v} }</code>: runs before the prompt is built; fields become <code>${k}</code> bindings.</td></tr>
-      <tr><td><code>after</code></td><td><code>() -> { … }</code>: runs on the final response, bound as <code>result</code>; a string return replaces it.</td></tr>
+      <tr><td><code>on system_prompt</code></td><td><code>on system_prompt(skills, prompt) { … }</code>: builds the request when a call passes <code>skills:</code>.</td></tr>
+      <tr><td><code>on before</code></td><td><code>on before { return {k: v} }</code>: runs before the prompt is built; fields become <code>${k}</code> bindings.</td></tr>
+      <tr><td><code>on after</code></td><td><code>on after(result) { … }</code>: runs on the final response; a string return replaces it.</td></tr>
       <tr><td><code>guard</code></td><td><code>{input: [checks], output: [checks]}</code>; a check is a one-parameter lambda or <code>Tool.method</code> returning <code>true</code>, <code>false</code> or <code>{ok, reason}</code>.</td></tr>
-      <tr><td><code>description</code></td><td>What a router's decider reads about this agent.</td></tr>
+      <tr><td><code>/// text</code></td><td>Above the declaration: what a router's decider reads about this agent. The <code>description:</code> property is deprecated.</td></tr>
     </tbody>
   </table></div>
   <h3>Calls and inputs</h3>
@@ -494,10 +494,10 @@ wait hs timeout 90s collect         // all, never raising: read .ok .result .err
     <thead><tr><th>Property / method</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>agents: [A, B]</code></td><td>Required. The agents it may choose. An entry may be another router, which decides in turn (no cycles).</td></tr>
-      <tr><td><code>description: "…"</code></td><td>What the decider of a router listing this one reads about it.</td></tr>
+      <tr><td><code>/// text</code></td><td>Above the declaration: what the decider of a router listing this one reads about it. The <code>description:</code> property is deprecated.</td></tr>
       <tr><td><code>on select(prompt[, call]) { return nameof(A) }</code></td><td>Deterministic choice first; returning nothing cascades to the decider. <code>call</code> is the rest of the call: <code>{inputs, schema, skills}</code>. A name that is not one of <code>agents</code> is an error.</td></tr>
-      <tr><td><code>decider: Agent</code></td><td>Optional LLM that picks when <code>select</code> is absent or returns <code>null</code>; reads each agent's <code>description</code>. Called like any agent: its hooks, guard and fallback apply.</td></tr>
-      <tr><td><code>R.run(prompt:, schema?, skills?, timeout?, inputs…)</code></td><td>Chooses and runs one agent with these arguments; returns its reply. Works wherever <code>Agent.run</code> does, <code>spawn</code> included. <code>R.delegate(…)</code> is its older name.</td></tr>
+      <tr><td><code>decider: Agent</code></td><td>Optional LLM that picks when <code>select</code> is absent or returns <code>null</code>; reads each agent's <code>///</code> description. Called like any agent: its hooks, guard and fallback apply.</td></tr>
+      <tr><td><code>R.run(prompt:, schema?, skills?, timeout?, inputs…)</code></td><td>Chooses and runs one agent with these arguments; returns its reply. Works wherever <code>Agent.run</code> does, <code>spawn</code> included. <code>R.delegate(…)</code> is its older name, deprecated.</td></tr>
       <tr><td><code>R.decide(prompt:, …)</code></td><td>Decides without running: <code>{agent, by}</code>, <code>by</code> being <code>"select"</code> or <code>"decider"</code>.</td></tr>
       <tr><td><code>R.select(prompt:, …)</code></td><td>Runs only the <code>select</code> hook; never an agent.</td></tr>
     </tbody>
@@ -578,7 +578,7 @@ wait hs timeout 90s collect         // all, never raising: read .ok .result .err
     <thead><tr><th>Assertion</th><th>Passes when</th></tr></thead>
     <tbody>
       <tr><td><code>are_equal(actual, expected)</code></td><td>Deep, order-sensitive equality.</td></tr>
-      <tr><td><code>are_not_equal(a, b)</code> · <code>not_equal(a, b)</code></td><td>Not deep-equal.</td></tr>
+      <tr><td><code>are_not_equal(a, b)</code></td><td>Not deep-equal. <code>not_equal</code> is its older name, deprecated.</td></tr>
       <tr><td><code>is_true(v)</code> · <code>is_false(v)</code></td><td><code>v</code> is that bool; a non-bool errors.</td></tr>
       <tr><td><code>is_null(v)</code> · <code>not_null(v)</code></td><td><code>v</code> is / is not <code>null</code>.</td></tr>
       <tr><td><code>greater_than</code>, <code>less_than</code>, <code>greater_than_or_equal</code>, <code>less_than_or_equal</code></td><td>Numeric comparison of <code>(a, b)</code>.</td></tr>
@@ -655,7 +655,7 @@ wait hs timeout 90s collect         // all, never raising: read .ok .result .err
       <tr><td colspan="3"><b>fs</b> and <b>dir</b>: files</td></tr>
       <tr><td><code>fs.read(path, encoding?)</code></td><td>string</td><td>raises</td></tr>
       <tr><td><code>fs.write(path, content, encoding?)</code> · <code>fs.append(…)</code></td><td>bool</td><td>raises; write truncates, both create parents</td></tr>
-      <tr><td><code>fs.exists(path)</code> · <code>fs.delete(path)</code> · <code>fs.join(...segments)</code> · <code>fs.list(dir)</code></td><td>bool · bool · string · string[]</td><td>exists raises only on a stat error</td></tr>
+      <tr><td><code>fs.exists(path)</code> · <code>fs.delete(path)</code> · <code>fs.join(...segments)</code></td><td>bool · bool · string</td><td>exists raises only on a stat error. <code>fs.list(dir)</code> is deprecated: write <code>dir.list(path)</code>, the same operation</td></tr>
       <tr><td><code>dir.create(path)</code> · <code>dir.exists(path)</code> · <code>dir.list(path)</code> · <code>dir.clear(path)</code> · <code>dir.delete(path)</code></td><td>bool · bool · string[] · bool · bool</td><td>clear empties recursively (refuses roots and the working dir); delete needs an empty dir</td></tr>
       <tr><td colspan="3"><b>git</b>: every op takes <code>dir?</code></td></tr>
       <tr><td><code>git.status(paths?)</code> · <code>git.add(paths)</code> · <code>git.commit(message, paths?)</code></td><td><code>{stdout, stderr, exit_code}</code></td><td>value</td></tr>
@@ -684,7 +684,7 @@ wait hs timeout 90s collect         // all, never raising: read .ok .result .err
     <tbody>
       <tr><td><code>mhl init [dir]</code></td><td></td><td>Scaffolds <code>main.mh</code> (with a test), <code>mhlproj.json</code>, <code>.mhl/skills/</code>, <code>AGENTS.md</code>, <code>.gitignore</code>. Never overwrites.</td></tr>
       <tr><td><code>mhl new &lt;type&gt; [template]</code></td><td><code>-o</code> <code>--force</code></td><td>Writes one <code>.mh</code> file from a built-in template (<code>mhl new agent cli-gemini</code> → <code>agent.mh</code>): a complete program with hermetic tests. <code>mhl new list</code> shows every template. Never overwrites without <code>--force</code>.</td></tr>
-      <tr><td><code>mhl lint [dir]</code></td><td></td><td>Static checks: syntax, types, names, imports, agent config, <code>goto</code> targets.</td></tr>
+      <tr><td><code>mhl lint [dir]</code></td><td><code>--fix [--dry-run]</code></td><td>Static checks: syntax, types, names, imports, agent config, <code>goto</code> targets. <code>--fix</code> rewrites deprecated spellings into the current ones, in place.</td></tr>
       <tr><td><code>mhl test &lt;file|dir&gt;</code></td><td><code>--env-file</code></td><td>Runs every <code>test</code> block; non-zero on any failure or when none is found.</td></tr>
       <tr><td><code>mhl run &lt;file.mh&gt;</code></td><td><code>--workflow &lt;name&gt;</code> · <code>--input k=v</code> · <code>--resume</code> · <code>--force</code> · <code>--decision &lt;json&gt;</code> · <code>--from &lt;stage&gt;</code> · <code>--session &lt;id&gt;</code> · <code>--state-dir &lt;path&gt;</code> · <code>--format text|json|jsonl</code> · <code>--dry-run</code> · <code>--no-cache</code> · <code>--env-file</code></td><td>Runs the first entry point (or <code>--workflow</code>). <code>--dry-run</code> validates and prints the plan, running nothing. SIGINT stops at the next step boundary with a checkpoint; a second one kills.</td></tr>
       <tr><td><code>mhl eval &lt;file|dir&gt;</code></td><td>see <a class="link" href="#evals">eval</a></td><td>Scores workflows over cases.</td></tr>

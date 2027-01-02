@@ -309,7 +309,7 @@ test outcomes {
         <li><b>Input guard</b><span>Checks the final prompt once. A refusal fails the call: no attempt, retry or fallback.</span></li>
         <li class="leg"><b>Primary leg</b><span>Cache lookup, rate limit, then attempts: each under the agent's <code>timeout</code>, retried by <code>retry</code> on matching errors. Every reply passes the output guard.</span></li>
         <li class="leg"><b>Fallbacks</b><span>If the leg fails, each <code>fallback</code> agent is tried in order with the same prompt and inputs, under the same output guard.</span></li>
-        <li><b><code>after</code> hook</b><span>Runs once on the final reply, bound as <code>result</code>. A string return replaces it.</span></li>
+        <li><b><code>after</code> hook</b><span><code>on after(result) { … }</code> runs once on the final reply. A string return replaces it.</span></li>
       </ol>
       <p>What an <strong>attempt</strong> is depends on the engine:</p>
       <div class="grid grid-3" style="margin-bottom:20px">

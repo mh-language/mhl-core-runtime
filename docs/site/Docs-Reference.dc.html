@@ -163,6 +163,7 @@
               <a href="#tests" data-toc>Tests</a>
               <a href="#evals" data-toc>Evals</a>
               <a href="#cli" data-toc>CLI and diagnostics</a>
+              <a href="#deprecated-spellings" data-toc>Deprecated spellings</a>
               <a href="#security" data-toc>Security</a>
             </div>
             <div class="toc-group">
@@ -474,7 +475,7 @@ var dirs = ["a", "b"].flat_map((d) -> ["--add-dir", d])  // ["--add-dir", "a", "
 
 <details class="doc-note"><summary id="shorthand">Shorthand</summary><p>A bare name in an object literal is a field of the same name — <code>{artifact, path, n: 1}</code> is <code>{artifact: artifact, path: path, n: 1}</code> — and a named argument with no value passes the variable of the same name — <code>Writer.generate(prompt:, schema_file:, project_id:)</code>. Both are expanded by the parser, so they evaluate, lint and hash (checkpoint <code>--resume</code> digest) exactly like the long form. Only an identifier abbreviates: a keyword (<code>{return}</code>) or a string key (<code>{"a"}</code>) does not.</p></details>
 
-<details class="doc-note"><summary id="undefined-names">Undefined Names</summary><p><code>mhl lint</code> checks every <code>${...}</code> span the way the runtime evaluates it: a span that does not parse, or a name inside it that resolves to nothing — <code>catch { log.error("${e}") }</code> with no <code>(e)</code> binding — is an error. So is an unknown receiver anywhere in a step, hook, tool method or test (<code>Missing.pick()</code>, <code>Statuz.Ok</code>): neither is otherwise reported until that line runs, and inside a <code>try</code> or a lifecycle hook the runtime error is easy to swallow. The <code>prompt:</code>/<code>schema:</code> arguments of <code>Agent.run(...)</code> and <code>Router.delegate(...)</code> are exempt — they also interpolate the agent <code>before</code> hook's returned fields, which lint cannot see.</p></details>
+<details class="doc-note"><summary id="undefined-names">Undefined Names</summary><p><code>mhl lint</code> checks every <code>${...}</code> span the way the runtime evaluates it: a span that does not parse, or a name inside it that resolves to nothing — <code>catch { log.error("${e}") }</code> with no <code>(e)</code> binding — is an error. So is an unknown receiver anywhere in a step, hook, tool method or test (<code>Missing.pick()</code>, <code>Statuz.Ok</code>): neither is otherwise reported until that line runs, and inside a <code>try</code> or a lifecycle hook the runtime error is easy to swallow. The <code>prompt:</code>/<code>schema:</code> arguments of <code>Agent.run(...)</code> and <code>Router.run(...)</code> are exempt — they also interpolate the agent <code>before</code> hook's returned fields, which lint cannot see.</p></details>
 
 <details class="doc-note">
 <summary id="conditionals-lambdas-and-match">Lambda capture and evaluation</summary>
@@ -1198,7 +1199,7 @@ workflow ReviewPullRequest(req: ReviewInput): ReviewOutput {
 
 <details class="doc-note"><summary id="one-handler-per-event">One Handler Per Event</summary><p>Each event has at most one handler in a body; a second <code>on step_end</code> is a <code>mhl lint</code> error (only one would run). <code>on</code> names one of the five events — anything else (<code>on description</code>, a typo) is an error — and takes at most one parameter.</p></details>
 
-<details class="doc-note"><summary id="older-spelling">Older Spelling</summary><p>A hook written as a body property — <code>step_end: (step) -&gt; { ... }</code> — still works the same, with a <code>mhl lint</code> warning; the editor shows it struck through. Both spellings have the same definition digest, so rewriting a hook from one to the other keeps a stopped run resumable.</p></details>
+<details class="doc-note"><summary id="older-spelling">Older Spelling</summary><p>A hook written as a body property — <code>step_end: (step) -&gt; { ... }</code> — still works the same, with a <code>mhl lint</code> warning; the editor shows it struck through (every such spelling is listed under <a href="#deprecated-spellings">deprecated spellings</a>). Both spellings have the same definition digest, so rewriting a hook from one to the other keeps a stopped run resumable.</p></details>
 
 <details class="doc-note"><summary id="built-in-hook-context-types">Built-in hook context types</summary><p><code>SessionContext</code>/<code>StepContext</code>/<code>FailureContext</code> resolve anywhere a bare <code>: Type</code> name already does — a pipeline <code>input</code>, a tool method parameter or return type — the same way a user's own <code>type X = {...}</code> alias would (and, like a primitive keyword, a program cannot redeclare one of these three names). Declaring one there is purely optional and gets no special runtime enforcement beyond what any other declared object type already gets (structural, not exact — an object may carry extra fields); the hook's own lambda parameter is never annotated with it in practice, since the shape is already implied by which hook you're writing.</p></details>
 
@@ -1319,7 +1320,7 @@ var out = CopilotCoder.run(prompt: task, repo: "/abs/repo", model: "gpt-x", dirs
 
 <div class="table-scroll"><table class="doc-table syntax-table">
 <thead><tr><th scope="col">Field</th><th scope="col">Example</th><th scope="col">Behavior</th></tr></thead><tbody>
-<tr><th scope="row"><code>input</code></th><td><code>input repo: string · input dirs: string[] = []</code></td><td>A per-call parameter, with the syntax of a workflow <code>input</code>: <code>Name.run(prompt: ..., repo: "/abs")</code> fills it by name; one without a default is required (<code>Name.run: missing required input "repo"</code>), and the value is checked against the declared type. Inputs are bound for the agent's own expressions — <code>args</code>, <code>cwd</code>, <code>stdin</code>, <code>log</code>, <code>timeout</code>, <code>before</code>/<code>after</code>, <code>system_prompt</code> — shadowing a caller variable of the same name; the call's <code>prompt:</code>/<code>schema:</code> expressions do not see them. In a literal <code>args:</code> element or <code>stdin:</code> string, <code>"${name}"</code> of a declared input is substituted like <code>"${prompt}"</code>. An input may not be named <code>prompt</code>, <code>schema</code>, <code>skills</code> or <code>timeout</code>. A <code>fallback</code> receives the inputs the call passed (not the primary's defaults), so it must declare every input of its primary, and may not require one a call can omit — <code>mhl lint</code> checks both. <code>Router.delegate(...)</code> forwards its inputs to the chosen agent: it may pass only inputs every agent of the router declares. <code>mhl lint</code> checks the arguments of every call — in a workflow step, a <code>tool</code> method, a <code>test</code>, a hook or a lambda, nested or not — reporting every problem of a call at once (an unknown name, a missing required input, a literal of the wrong type such as <code>repo: 42</code>), and, in an agent that declares inputs, every name its expressions read (<code>cwd: reepo</code> is reported). A finding inside an imported module names that module's file and line. An agent without inputs may still read the caller's variables, as before.</td></tr>
+<tr><th scope="row"><code>input</code></th><td><code>input repo: string · input dirs: string[] = []</code></td><td>A per-call parameter, with the syntax of a workflow <code>input</code>: <code>Name.run(prompt: ..., repo: "/abs")</code> fills it by name; one without a default is required (<code>Name.run: missing required input "repo"</code>), and the value is checked against the declared type. Inputs are bound for the agent's own expressions — <code>args</code>, <code>cwd</code>, <code>stdin</code>, <code>log</code>, <code>timeout</code>, <code>before</code>/<code>after</code>, <code>system_prompt</code> — shadowing a caller variable of the same name; the call's <code>prompt:</code>/<code>schema:</code> expressions do not see them. In a literal <code>args:</code> element or <code>stdin:</code> string, <code>"${name}"</code> of a declared input is substituted like <code>"${prompt}"</code>. An input may not be named <code>prompt</code>, <code>schema</code>, <code>skills</code> or <code>timeout</code>. A <code>fallback</code> receives the inputs the call passed (not the primary's defaults), so it must declare every input of its primary, and may not require one a call can omit — <code>mhl lint</code> checks both. <code>Router.run(...)</code> forwards its inputs to the chosen agent: it may pass only inputs every agent of the router declares. <code>mhl lint</code> checks the arguments of every call — in a workflow step, a <code>tool</code> method, a <code>test</code>, a hook or a lambda, nested or not — reporting every problem of a call at once (an unknown name, a missing required input, a literal of the wrong type such as <code>repo: 42</code>), and, in an agent that declares inputs, every name its expressions read (<code>cwd: reepo</code> is reported). A finding inside an imported module names that module's file and line. An agent without inputs may still read the caller's variables, as before.</td></tr>
 <tr><th scope="row"><code>engine</code></th><td><code>"cli/name" · "ollama/model" · Claude</code></td><td>Selects the adapter. A bare name is a <a href="#model-engine">model engine</a>: a declared <code>extension model</code> answers the call and runs the tool loop over <code>tools:</code>.</td></tr>
 <tr><th scope="row"><code>command</code> / <code>args</code></th><td><code>"claude" · env("MODEL_CMD") · ["-p", "${prompt}"]</code></td><td>Builds argv without splitting elements. Either may be any expression, not just a string literal — <code>command: env("MODEL_CMD")</code> picks a backend per environment from one declaration. A bare string literal element (including the <code>"${prompt}"</code>/<code>"${schema}"</code> placeholder tokens) is used exactly as written, with no <code>${...}</code> interpolation; anything else (<code>env(...)</code>, concatenation, a variable) is evaluated, failing closed on a missing credential the same way an <code>extension</code>'s <code>env(...)</code> does — reachable through an <code>if</code>/<code>match</code> branch or not. For a value that's genuinely optional (not a credential — a working directory, say), use <code>env("VAR", "default")</code> instead of an <code>if</code>/<code>else</code> workaround: the 2-argument form is exempt from that fail-closed requirement and redaction on purpose. The <code>"${prompt}"</code>/<code>"${schema}"</code> placeholder tokens are the only two recognized — only as a whole <code>args:</code> element, never inside <code>command:</code>, never embedded partway through a longer string; <code>mhl lint</code> flags any other <code>"${...}"</code>-shaped text there, since it would otherwise reach the real subprocess argv unsubstituted with no warning. Inside an <code>args:</code> array, <code>...expr</code> splices in a string array — <code>["--model", m, ...Effort.flags(m, e), "--json"]</code> — where <code>[]</code> inserts nothing and <code>null</code> (or a non-string element) is an error; like any evaluated value its strings carry no placeholder. A <code>"${name}"</code> naming a declared <code>input</code> is substituted anywhere in a literal element (<code>"--tag=${model}"</code>). <code>args:</code> itself may also be one expression yielding the whole array — <code>args: Flags.for(model)</code>, or <code>["-p"] + extra</code> — which must produce an array of strings; its strings are ordinary evaluated values, so the placeholder tokens can't be written there: the prompt is appended last, or sent on <code>stdin:</code>.</td></tr>
 <tr><th scope="row"><code>stdin</code></th><td><code>"${prompt}" · "{\"content\": \"${prompt}\"}"</code></td><td>cli/* engine: text written to the child process's standard input instead of argv. Keeps large content — a big <code>${prompt}</code>, a big <code>${schema}</code> — out of the command line entirely, which matters on Windows: <code>CreateProcess</code> caps the whole command line (executable + every argument, joined) at ~32,767 characters, and a large prompt interpolated into <code>args:</code> can exceed that with no clue beyond a raw OS error ("The filename or extension is too long"). Unlike <code>args:</code>, <code>"${prompt}"</code>/<code>"${schema}"</code> are substituted wherever they appear in the string, not only when the whole value is the placeholder — so an agent can compose stdin around them, e.g. a backend's own JSON stdin protocol. Once <code>stdin:</code> claims <code>"${prompt}"</code>, it is <em>not</em> also appended to <code>args:</code> — leaving <code>args:</code> exactly as declared. A schema placeholder with no <code>schema:</code> argument supplied fails the same way it does in <code>args:</code>. To send a <a href="#prompt">prompt variant</a>, use <code>"${prompt.target(model)}"</code> (an input or a string literal) or the expression form <code>stdin: prompt.target("claude/" + model)</code> — in every agent property expression, <code>prompt</code> is the call's prompt; an expression that reads it is the prompt's destination, so it is not appended to <code>args:</code> either.</td></tr>
@@ -1339,11 +1340,11 @@ var out = CopilotCoder.run(prompt: task, repo: "/abs/repo", model: "gpt-x", dirs
 <tr><th scope="row"><code>sandbox</code></th><td><code>{image: "node:22"} · {image: "agents:1", network: true, credentials: ["~/.codex"]}</code></td><td>cli/* engine: runs every call in a fresh container instead of on the host, with <code>cwd</code> mounted at <code>/work</code> — see <a href="#sandbox">sandbox</a>. Any expression, evaluated on every call like <code>cwd:</code>. Joins the <code>cache:</code> key. Not valid on an ollama/* agent.</td></tr>
 <tr><th scope="row"><code>tools</code></th><td><code>[Repo.read_file, Search]</code></td><td>Model engine only: the <code>tool</code> methods its model may call, each written <code>Tool.method</code>, or a whole <code>Tool</code> for every method of it that is not <code>internal</code> — see <a href="#model-engine">model engine</a>. An array literal, read statically. On a cli/* or ollama/* agent it is an error: a CLI runs its own tools.</td></tr>
 <tr><th scope="row"><code>skills</code></th><td><code>[CodeReview, SecurityReview]</code></td><td>Allow-list of declared <code>skill</code> names this agent may receive via <code>run(skills: [...])</code>. Requires <code>system_prompt</code> — <code>mhl lint</code> rejects a non-empty <code>skills</code> with no way to receive them.</td></tr>
-<tr><th scope="row"><code>system_prompt</code></th><td><code>(skills, prompt) -> "..."</code></td><td>Composes the outgoing prompt when a call selects at least one skill. Its return replaces the plain <code>prompt:</code> text wherever <code>"${prompt}"</code> is used in <code>args</code> (or in the Ollama request body) — see <a href="#skill"><a href="#skill">skills</a> <code>skill</code></a>.</td></tr>
-<tr><th scope="row"><code>before</code></th><td><code>() -> {...}</code></td><td>Runs once, before the prompt is built.</td></tr>
-<tr><th scope="row"><code>after</code></th><td><code>() -> {...}</code></td><td>Runs once, on the final response (bound as <code>result</code>).</td></tr>
+<tr><th scope="row"><code>on system_prompt</code></th><td><code>on system_prompt(skills, prompt) { return "..." }</code></td><td>Composes the outgoing prompt when a call selects at least one skill. Its return replaces the plain <code>prompt:</code> text wherever <code>"${prompt}"</code> is used in <code>args</code> (or in the Ollama request body) — see <a href="#skill"><a href="#skill">skills</a> <code>skill</code></a>.</td></tr>
+<tr><th scope="row"><code>on before</code></th><td><code>on before { return {k: v} }</code></td><td>Runs once, before the prompt is built; the returned fields become <code>${k}</code> bindings of the prompt.</td></tr>
+<tr><th scope="row"><code>on after</code></th><td><code>on after(result) { ... }</code></td><td>Runs once, on the final response, which is its parameter. The three hooks are event handlers, like a workflow's; the property spelling (<code>before: () -> {...}</code>, <code>after: () -> {...}</code>, <code>system_prompt: (skills, prompt) -> ...</code>) still works and is deprecated (a lint warning).</td></tr>
 <tr><th scope="row"><code>guard</code></th><td><code>{input: [(text) -> ...], output: [Policy.no_pii]}</code></td><td>Checks the prompt once before the call, and every response before it is accepted — see <a href="#guardrails">guardrails</a>.</td></tr>
-<tr><th scope="row"><code>description</code></th><td><code>"Handles invoices and refunds"</code></td><td>Optional; no runtime effect on the agent itself. A <code>router</code>'s <code>decider</code> folds it into the decision prompt next to the agent's name, giving the decision call more to go on than a bare name.</td></tr>
+<tr><th scope="row"><code>///</code> above the declaration</th><td><code>/// Handles invoices and refunds</code></td><td>The agent's description, written as for a workflow (the <code>description: "..."</code> property still works and is deprecated: a lint warning). Optional; no runtime effect on the agent itself. A <code>router</code>'s <code>decider</code> folds it into the decision prompt next to the agent's name, giving the decision call more to go on than a bare name.</td></tr>
 </tbody></table></div>
 
 <details class="doc-note">
@@ -1457,13 +1458,13 @@ agent Reviewer {
     command: "claude"
     args: ["-p", "${prompt}"]
 
-    before: () -> {
+    on before {
         return {
             issue: GitHub.call("get_issue", { number: 42 }),
             diff: execution.git_diff()
         }
     }
-    after: () -> {
+    on after(result) {
         log("review is ${result.size()} characters")
     }
 }
@@ -1473,10 +1474,10 @@ var review = Reviewer.run(
 )</code></pre>
 
 <ul class="plain-list">
-            <li>A hook body is an ordinary expression scope: it calls declared <code>tool</code>/<code>extension</code>/<code>agent</code> names, native ops (<code>http</code>, <code>cmd</code>, …) and <code>mem</code> the same way a step does. Both hooks take <strong>no parameters</strong> — a leftover <code>(mcp, tools) -&gt;</code> is an error.</li>
+            <li>A hook body is an ordinary expression scope: it calls declared <code>tool</code>/<code>extension</code>/<code>agent</code> names, native ops (<code>http</code>, <code>cmd</code>, …) and <code>mem</code> the same way a step does. <code>on before</code> takes <strong>no parameters</strong>; <code>on after</code> takes the response, or none (it is then bound as <code>result</code>). Any other parameter list is an error, in <code>mhl lint</code> and at run time.</li>
             <li><strong>Reads the caller's variables; writes never come back.</strong> Like any lambda, a hook closes over the scope that issued the <code>.run(...)</code> call — a step's, or an intermediary <code>tool</code> method's — as a one-time snapshot, not a live view: the body sees each captured variable's value as it stood when the hook started, but a bare <code>name = ...</code> assignment inside the body is accepted with no error and simply never reaches the caller's real variable, at any call depth — even called directly from a step, with no <code>tool</code> in between. A hook's only way to actually hand data back is its own return value (below), or an external effect it performs itself (a <code>tool</code>/<code>extension</code> call, <code>mem</code>).</li>
             <li><code>before</code>'s returned object's fields become real <code>"${...}"</code> bindings available to that call's <code>prompt:</code>/<code>schema:</code> arguments — the one channel a hook has for handing structured data back to its caller.</li>
-            <li><code>after</code> runs once, against whichever leg — the primary agent or a successful <code>fallback</code> — produced the final response, with it bound in the body as <code>result</code>. Its return MUST be a string or nothing: a non-<code>null</code> string replaces the response, no <code>return</code> (or an explicit <code>null</code>) passes it through unchanged, and any other type — an object included — raises <code>"&lt;Agent&gt;.after must return a string (or nothing), got &lt;type&gt;"</code>. Unlike <code>before</code>, <code>after</code> cannot hand back structured data through its return value.</li>
+            <li><code>after</code> runs once, against whichever leg — the primary agent or a successful <code>fallback</code> — produced the final response, which is its parameter: <code>on after(result) { ... }</code>. Its return MUST be a string or nothing: a non-<code>null</code> string replaces the response, no <code>return</code> (or an explicit <code>null</code>) passes it through unchanged, and any other type — an object included — raises <code>"&lt;Agent&gt;.after must return a string (or nothing), got &lt;type&gt;"</code>. Unlike <code>before</code>, <code>after</code> cannot hand back structured data through its return value.</li>
           </ul>
 
 <details class="doc-note"><summary id="real-calls">Real Calls</summary><p><code>before</code>/<code>after</code> execute real calls through mhl itself — the model never has to cooperate. When a cli/* or ollama/* agent needs a tool or an extension, call it from <code>before</code> and pass the result in through the prompt. A <a href="#model-engine">model engine</a> also lets the model call the tools its <code>tools:</code> lists, as many times as it needs.</p></details>
@@ -1523,6 +1524,16 @@ agent Writer {
 </ul>
 </details>
 
+<details class="doc-note">
+<summary id="guard-or-hook">Guard or hook</summary>
+<p>A guard <strong>decides</strong> whether a prompt or a response may pass; a hook <strong>changes</strong> what goes in or comes out. One call runs in this order: <code>on before</code>, the prompt is built (<code>on system_prompt</code> when the call selects skills), <code>guard.input</code>, each attempt and its <code>guard.output</code>, with retries and fallbacks around them, then <code>on after</code> once on the final response.</p>
+<ul class="plain-list">
+    <li>Refuse a response in <code>guard.output</code>, not with <code>fail(...)</code> in <code>on after</code>. <code>on after</code> runs after the retries, the fallbacks and the cache: a response refused there is already cached, is not retried, reaches no fallback, and fails the step as an ordinary error, not as a <code>"guardrail"</code>. <code>mhl lint</code> warns.</li>
+    <li>A guard cannot rewrite the text. To mask or trim a response, return the new text from <code>on after</code>; that text is not checked again by <code>guard.output</code>.</li>
+    <li><code>on before</code> runs before the prompt exists, so it cannot check it; <code>guard.input</code> sees the final prompt, with the fields <code>on before</code> returned already filled in.</li>
+</ul>
+</details>
+
 <h3 id="skills">Skills</h3>
 
 <p class="feature-lede">A <code>skill</code> (<a href="#skill">skills</a>) is a reusable instruction package loaded from a Markdown file. <code>skills:</code> on the agent is an allow-list; <code>run(skills: [...])</code> selects a subset of it, in call order; <code>system_prompt</code> is the only place that selection actually reaches the outgoing request.</p>
@@ -1535,7 +1546,7 @@ agent Reviewer {
     args: ["-p", "${prompt}"]
     skills: [CodeReview, SecurityReview]
 
-    system_prompt: (skills, prompt) -> {
+    on system_prompt(skills, prompt) {
         var instructions = ""
         for (var s in skills) {
             instructions = instructions + "## " + s.frontmatter.name + "\n" + s.content + "\n\n"
@@ -1564,13 +1575,13 @@ var review = Reviewer.run(
 
 <h3 id="hybrid-decision">Hybrid decision</h3>
 
-<pre class="code-block"><code class="language-mhl">agent Billing {
+<pre class="code-block"><code class="language-mhl">/// Handles invoices, billing questions, and refunds
+agent Billing {
     command: "claude" args: ["-p", "${prompt}"]
-    description: "Handles invoices, billing questions, and refunds"
 }
+/// Handles account access and technical issues
 agent Support {
     command: "claude" args: ["-p", "${prompt}"]
-    description: "Handles account access and technical issues"
 }
 agent Judge { engine: "cli/claude-code" command: "claude" args: ["-p", "${prompt}"] }
 
@@ -1612,12 +1623,12 @@ var reply = Frontdesk.run(prompt: "My invoice is wrong.")</code></pre>
 <div class="table-scroll"><table class="doc-table syntax-table">
 <thead><tr><th scope="col">Field</th><th scope="col">Example</th><th scope="col">Behavior</th></tr></thead><tbody>
 <tr><th scope="row"><code>agents</code></th><td><code>[Billing, Support]</code></td><td>Required. Names of already-declared agents <code>.run()</code> may choose among. An entry may be another router, which then decides among its own on the same prompt; routers MUST NOT lead back to one another (a <code>mhl lint</code> error).</td></tr>
-<tr><th scope="row"><code>description</code></th><td><code>"Invoices and refunds"</code></td><td>Optional. What the decider of a router that lists this one in its <code>agents</code> reads about it, as it reads an agent's <code>description</code>.</td></tr>
+<tr><th scope="row"><code>///</code> above the declaration</th><td><code>/// Invoices and refunds</code></td><td>Optional (the <code>description: "..."</code> property still works and is deprecated). What the decider of a router that lists this one in its <code>agents</code> reads about it, as it reads an agent's <code>description</code>.</td></tr>
 <tr><th scope="row"><code>on select</code></th><td><code>on select(prompt) { ... }</code> · <code>on select(prompt, call) { ... }</code></td><td>The hook run first, with the prompt text and, when it declares a second parameter, the rest of the call (see <a href="#select-call">the call parameter</a>); a returned string naming a declared agent (write it as <code>nameof(Billing)</code>, not <code>"Billing"</code>) picks it directly, skipping the decision call. A <code>null</code>/absent return cascades to the decision call — if one is configured. A non-null return that names <em>no</em> declared agent is always an error, never a silent cascade. Also callable directly as <code>Router.select(prompt: ...)</code>, independent of <code>.run()</code> — see the SELECT tip below. The property spelling, <code>select: (prompt) -&gt; { ... }</code>, is deprecated: it still runs, and <code>mhl lint</code> warns.</td></tr>
 <tr><th scope="row"><code>decider</code></th><td><code>Judge</code> · <code>agent {...}</code></td><td>Optional. A declared agent name (or inline <code>agent {...}</code> literal) the decision call runs through, exactly as <code>Judge.run(...)</code> would: its engine configuration, <code>retry</code>, <code>cache</code>, <code>before</code>/<code>after</code>, <code>guard</code> and <code>fallback</code> all apply; nothing is duplicated on the router. Omit entirely for a purely deterministic router driven only by <code>select</code>.</td></tr>
 </tbody></table></div>
 
-<details class="doc-note"><summary id="delegate">Run</summary><p><code>.run(prompt: ..., schema?: ..., skills?: ..., timeout?: ..., inputs...)</code> resolves the agent to run — via <code>select</code>, else the decision call — then runs that agent with the same arguments the caller passed, returning its response unchanged. Besides the run arguments it accepts the inputs every one of its agents declares. <code>.delegate(...)</code> is the older name of the same call. A router call can be spawned like an agent's — <code>spawn replies = Frontdesk.run(prompt: m) for m in messages</code> — and each call of the fan-out is routed on its own. The chosen agent's own <code>retry</code>/<code>cache</code>/<code>rate_limit</code>/<code>fallback</code>/<code>before</code>/<code>after</code>/<code>guard</code> all apply exactly as they would for a direct <code>.run(...)</code> call — and so does the <code>decider</code>'s, for the decision call itself.</p></details>
+<details class="doc-note"><summary id="delegate">Run</summary><p><code>.run(prompt: ..., schema?: ..., skills?: ..., timeout?: ..., inputs...)</code> resolves the agent to run — via <code>select</code>, else the decision call — then runs that agent with the same arguments the caller passed, returning its response unchanged. Besides the run arguments it accepts the inputs every one of its agents declares. <code>.delegate(...)</code> is the older name of the same call, deprecated (a lint warning). A router call can be spawned like an agent's — <code>spawn replies = Frontdesk.run(prompt: m) for m in messages</code> — and each call of the fan-out is routed on its own. The chosen agent's own <code>retry</code>/<code>cache</code>/<code>rate_limit</code>/<code>fallback</code>/<code>before</code>/<code>after</code>/<code>guard</code> all apply exactly as they would for a direct <code>.run(...)</code> call — and so does the <code>decider</code>'s, for the decision call itself.</p></details>
 
 <details class="doc-note"><summary id="select-call">The call parameter</summary><p>A hook written <code>on select(prompt, call) { ... }</code> also receives what the call passed besides the prompt, always with the same three fields: <code>call.inputs</code> (every input the router's agents declare, by name — the value the call passed, or <code>null</code> when it passed none; never an agent's default), <code>call.schema</code> (the <code>schema:</code> text, or <code>null</code>) and <code>call.skills</code> (the names <code>skills:</code> selects, in order). So a router can decide on data instead of on the prompt's wording: <code>if (call.inputs.tier == "gold") return nameof(Priority)</code>. The call's arguments are evaluated for the hook and again by the chosen agent's run, as the prompt is.</p></details>
 
@@ -1787,7 +1798,7 @@ Look for null dereferences and off-by-one errors.</code></pre></div>
             <li>Nothing in a skill's Markdown is ever executed. Any effect an agent needs still goes through a <code>before</code> hook calling a declared <code>tool</code>/<code>extension</code> — a skill is instructions only.</li>
           </ul>
 
-<details class="doc-note"><summary id="why-a-hook-not-a-placeholder">Why A Hook, Not A Placeholder</summary><p>There is no <code>"${skills}"</code> placeholder token for <code>args</code>: composing instructions into the outgoing request is always explicit, through an agent's <code>system_prompt: (skills, prompt) -> ...</code> hook, so it's visible in the declaration exactly how — and whether — a selected skill's text actually reaches the model.</p></details>
+<details class="doc-note"><summary id="why-a-hook-not-a-placeholder">Why A Hook, Not A Placeholder</summary><p>There is no <code>"${skills}"</code> placeholder token for <code>args</code>: composing instructions into the outgoing request is always explicit, through an agent's <code>on system_prompt(skills, prompt) { ... }</code> hook, so it's visible in the declaration exactly how — and whether — a selected skill's text actually reaches the model.</p></details>
 
 <details class="doc-note">
 <summary id="skill-declarations">Skill file validation</summary>
@@ -1833,6 +1844,21 @@ var by_file = Codex.run(prompt: p, schema: Brief.path)</code></pre></div>
 <h2><code>memory</code> and <code>mem</code></h2>
 
 <p class="feature-lede"><code>memory</code> declares a named store. <code>mem</code> creates a pipeline-scoped variable that is part of the run's state: saved in its checkpoint, kept across <code>loop</code> iterations and <code>--resume</code>, and never shared with another run.</p>
+
+<h3 id="where-state-lives" data-search="estado onde guardar persistir memória variável state store choose">Choose where state lives</h3>
+
+<p>Four constructs hold state, and their names are close. What separates them is how long the value lives and who else can read it.</p>
+
+<div class="table-scroll"><table class="doc-table">
+<thead><tr><th scope="col">The value is</th><th scope="col">Use</th><th scope="col">It lives</th></tr></thead>
+<tbody>
+<tr><th scope="row">passed between the steps of one run</th><td>a pipeline <code>var</code></td><td>for the run; saved in its checkpoint</td></tr>
+<tr><th scope="row">carried across the iterations of a <code>loop</code>, and a <code>--resume</code></th><td><code>mem x = init</code></td><td>for the run, iterations included; never shared with another run</td></tr>
+<tr><th scope="row">kept under keys, or in a file another tool reads; an audit trail</th><td>a <code>memory</code> declaration (<code>kv</code>, <code>json</code>, <code>append_log</code>, <code>jsonl</code>)</td><td>where its <code>store</code> / <code>path</code> says: one execution, or a file that outlives it</td></tr>
+<tr><th scope="row">shared by several runs or by the replicas of a server</th><td>an <code>extension</code> backed by a database (<code>mhl.data.*</code>)</td><td>in that database</td></tr>
+</tbody></table></div>
+
+<p><code>extension state</code> is none of these: a program never reads or writes it. It tells <code>mhl serve</code> where to keep its own sessions and checkpoints, so a run survives a restart or moves between replicas.</p>
 
 <h3 id="named-memory">Named memory</h3>
 
@@ -1935,7 +1961,7 @@ test ToolDefaults {
         cmd.exec(["go", "test", package], timeout: test_timeout)
 
     changed_go_files(): string[] {
-        var paths = fs.list(directory)
+        var paths = dir.list(directory)
         return paths.filter((path) -> path.ends_with(".go"))
     }
 }
@@ -2094,7 +2120,7 @@ var next = ready.find((f) -> f.id == 20)</code></pre>
 <h3 id="filesystem-fs">Filesystem: <code>fs</code></h3>
 
 <div class="table-scroll"><table class="doc-table signature-table"><thead><tr><th scope="col">Signature</th><th scope="col">Semantics</th></tr></thead><tbody>
-<tr><th scope="row" class="signature">fs.read(path: string, encoding?: string) → string</th><td>Reads the entire file; unreadable paths raise. With <code>encoding</code> the bytes are decoded to UTF-8 (<a href="#native-encoding">text encodings</a>); without it they pass through unchanged.</td></tr><tr><th scope="row" class="signature">fs.exists(path: string) → bool</th><td>False only for not-found; other stat errors raise.</td></tr><tr><th scope="row" class="signature">fs.write(path: string, content: string, encoding?: string) → bool</th><td>Creates parent directories, truncates, writes, and returns true. With <code>encoding</code> the content is transcoded from UTF-8 first; a character the charset cannot represent raises.</td></tr><tr><th scope="row" class="signature">fs.append(path: string, content: string, encoding?: string) → bool</th><td>Creates parent directories and appends. <code>encoding</code> as for <code>fs.write</code>; a byte-order mark is written only into a new or empty file.</td></tr><tr><th scope="row" class="signature">fs.delete(path: string) → bool</th><td>Removes a file or empty directory. Missing targets raise.</td></tr><tr><th scope="row" class="signature">fs.join(...segments: string) → string</th><td>OS-appropriate cleaned path join. At least one segment is required.</td></tr><tr><th scope="row" class="signature">fs.list(dir: string) → string[]</th><td>Lists immediate entries as joined paths; it is not recursive.</td></tr>
+<tr><th scope="row" class="signature">fs.read(path: string, encoding?: string) → string</th><td>Reads the entire file; unreadable paths raise. With <code>encoding</code> the bytes are decoded to UTF-8 (<a href="#native-encoding">text encodings</a>); without it they pass through unchanged.</td></tr><tr><th scope="row" class="signature">fs.exists(path: string) → bool</th><td>False only for not-found; other stat errors raise.</td></tr><tr><th scope="row" class="signature">fs.write(path: string, content: string, encoding?: string) → bool</th><td>Creates parent directories, truncates, writes, and returns true. With <code>encoding</code> the content is transcoded from UTF-8 first; a character the charset cannot represent raises.</td></tr><tr><th scope="row" class="signature">fs.append(path: string, content: string, encoding?: string) → bool</th><td>Creates parent directories and appends. <code>encoding</code> as for <code>fs.write</code>; a byte-order mark is written only into a new or empty file.</td></tr><tr><th scope="row" class="signature">fs.delete(path: string) → bool</th><td>Removes a file or empty directory. Missing targets raise.</td></tr><tr><th scope="row" class="signature">fs.join(...segments: string) → string</th><td>OS-appropriate cleaned path join. At least one segment is required.</td></tr><tr><th scope="row" class="signature">fs.list(dir: string) → string[]</th><td>Deprecated (a lint warning): <code>dir.list</code> under a second name. Lists immediate entries as joined paths; it is not recursive.</td></tr>
 </tbody></table></div>
 
 <h4 id="native-encoding">Text encodings</h4>
@@ -2469,7 +2495,7 @@ test normalize_examples {
 <h3 id="assertions">Assertions</h3>
 
 <div class="table-scroll"><table class="doc-table signature-table"><thead><tr><th scope="col">Assertion</th><th scope="col">Signature / pass condition</th></tr></thead><tbody>
-<tr><th scope="row"><code>are_equal</code></th><td class="signature">are_equal(actual: any, expected: any)</td></tr><tr><th scope="row"><code>are_not_equal</code> / <code>not_equal</code></th><td class="signature">are_not_equal(a: any, b: any)</td></tr><tr><th scope="row"><code>is_true</code>, <code>is_false</code></th><td class="signature">(value: bool)</td></tr><tr><th scope="row"><code>is_null</code>, <code>not_null</code></th><td class="signature">(value: any)</td></tr><tr><th scope="row"><code>greater_than</code>, <code>less_than</code></th><td class="signature">(a: number, b: number)</td></tr><tr><th scope="row"><code>greater_than_or_equal</code>, <code>less_than_or_equal</code></th><td class="signature">(a: number, b: number)</td></tr><tr><th scope="row"><code>includes</code></th><td class="signature">includes(array: any[], value: any)</td></tr><tr><th scope="row"><code>incomplete</code></th><td class="signature">incomplete(reason?: any)</td></tr>
+<tr><th scope="row"><code>are_equal</code></th><td class="signature">are_equal(actual: any, expected: any)</td></tr><tr><th scope="row"><code>are_not_equal</code> (<code>not_equal</code>: its older name, deprecated)</th><td class="signature">are_not_equal(a: any, b: any)</td></tr><tr><th scope="row"><code>is_true</code>, <code>is_false</code></th><td class="signature">(value: bool)</td></tr><tr><th scope="row"><code>is_null</code>, <code>not_null</code></th><td class="signature">(value: any)</td></tr><tr><th scope="row"><code>greater_than</code>, <code>less_than</code></th><td class="signature">(a: number, b: number)</td></tr><tr><th scope="row"><code>greater_than_or_equal</code>, <code>less_than_or_equal</code></th><td class="signature">(a: number, b: number)</td></tr><tr><th scope="row"><code>includes</code></th><td class="signature">includes(array: any[], value: any)</td></tr><tr><th scope="row"><code>incomplete</code></th><td class="signature">incomplete(reason?: any)</td></tr>
 </tbody></table></div>
 
 <p>Equality is deep and structural. Wrong assertion arity or type is a hard error. A failed assertion marks the description as failed; <code>incomplete</code> marks it pending and does not count as a failure.</p>
@@ -2607,6 +2633,7 @@ mhl eval evals/ --baseline main.json --tolerance 0.05   # on a branch: compare</
             <div class="cli-command"><code>mhl test directory/</code><span>discover tests recursively</span></div>
             <div class="cli-command"><code>mhl eval evals/ -o report.json</code><span>run every <a href="#evals"><code>eval</code></a> in a file or under a directory and score its workflow over its cases; <code>--baseline report.json [--tolerance 0.05]</code> compares each mean with an earlier report, <code>--repeat</code>/<code>--concurrency</code> replace the declared ones, <code>--cache</code> lets agents answer from their <code>cache:</code>, <code>--eval Name</code> picks one, <code>--format json</code> prints the report, <code>--verbose</code> each run's output. Exits non-zero below a threshold, on a regression, or when an eval cannot run</span></div>
             <div class="cli-command"><code>mhl lint .</code><span>validate syntax, types, and references; an <code>error:</code> fails it, a <code>warning:</code> (advice, such as a <code>goto</code> into the middle of another stage) is listed and does not — nor does it block <code>mhl run --dry-run</code></span></div>
+            <div class="cli-command"><code>mhl lint --fix [--dry-run] .</code><span>rewrite the <a href="#deprecated-spellings">deprecated spellings</a> into the current ones, in place, then lint: only the rewritten text changes, comments and layout stay. <code>--dry-run</code> lists what would be rewritten and writes nothing. A file whose result would not parse, or would have an error it did not have, is left as it was</span></div>
             <div class="cli-command"><code>mhl lsp</code><span>start the language server over stdio (used by the VS&nbsp;Code extension)</span></div>
             <div class="cli-command"><code>mhl pack dir/ -o workflows.dmpk</code><span>seal a workflow directory into an encrypted pack for <code>serve mcp --workflows-pack</code>; key in <code>MHL_SERVE_WORKFLOWS_KEY</code>, or <code>--new-key</code> generates one and prints it as the only stdout line</span></div>
             <div class="cli-command"><code>mhl serve mcp dir/</code><span>serve every workflow under <code>dir/</code> as an MCP tool (stdio) — <a href="Docs-Servers.dc.html">serving workflows</a></span></div>
@@ -2636,6 +2663,33 @@ mhl eval evals/ --baseline main.json --tolerance 0.05   # on a branch: compare</
 <summary id="cli-input-coercion">CLI input conversion</summary>
 <p>For <code>--input</code>, strings remain strings; declared numbers and booleans are coerced from command-line text; arrays and objects are parsed as JSON. Inputs not declared by the selected pipeline are rejected by server adapters and diagnosed by the CLI profile.</p>
 </details>
+
+<h3 id="deprecated-spellings" data-search="depreciado obsoleto antigo migrar migração deprecated older spelling">Deprecated spellings</h3>
+
+<p class="feature-lede">Every older spelling below still runs. <code>mhl lint</code> reports each with a warning that shows what to write instead, and the editor shows it struck through. Rewriting one into the other does not change what the program does.</p>
+
+<p><code>mhl lint --fix</code> rewrites them for you, all but three: <code>repeat:</code>, <code>context:</code> and <code>spawn: { max_concurrency }</code>, whose replacement has to be placed by hand, and <code>extension store</code>. Run <code>mhl lint --fix --dry-run</code> first to see the list. It also leaves alone, and says so, a <code>description:</code> that <code>///</code> lines cannot hold word for word (a single line break inside a paragraph) and an agent's <code>after:</code> whose body declares its own <code>result</code>. Rewriting a hook keeps a workflow's definition, so a stopped run still resumes; moving a <code>description:</code>, removing <code>checkpoint:</code>, or rewriting a <code>wait</code>, a <code>.delegate</code> or an <code>fs.list</code> inside a step changes it, and the command names each such workflow: a run of it stopped before the rewrite resumes only with <code>--resume --force</code>.</p>
+
+<div class="table-scroll"><table class="doc-table">
+<thead><tr><th scope="col">In</th><th scope="col">Older spelling</th><th scope="col">Write</th></tr></thead>
+<tbody>
+<tr><th scope="row">workflow</th><td><code>description: "..."</code></td><td><code>///</code> lines above the declaration</td></tr>
+<tr><th scope="row">workflow</th><td><code>step_end: (step) -&gt; { ... }</code> (any of the five lifecycle hooks)</td><td><code>on step_end(step) { ... }</code></td></tr>
+<tr><th scope="row">workflow</th><td><code>repeat: { stop_when, max_iterations }</code></td><td><code>loop workflow X max N</code>, and <code>break</code> in a step</td></tr>
+<tr><th scope="row">workflow</th><td><code>checkpoint: { ... }</code></td><td>Nothing: every run is checkpointed after each step. The block is ignored.</td></tr>
+<tr><th scope="row">workflow</th><td><code>spawn: { max_concurrency: N }</code></td><td><code>spawn xs concurrency N = ...</code></td></tr>
+<tr><th scope="row">workflow</th><td><code>context: { source, require }</code> and <code>context.vars</code></td><td>A <code>mem</code> variable</td></tr>
+<tr><th scope="row">workflow</th><td><code>wait xs timeout: 30s on_error: "collect"</code></td><td><code>wait xs timeout 30s collect</code></td></tr>
+<tr><th scope="row">agent</th><td><code>before: () -&gt; { ... }</code></td><td><code>on before { ... }</code></td></tr>
+<tr><th scope="row">agent</th><td><code>after: () -&gt; { ... }</code>, reading <code>result</code></td><td><code>on after(result) { ... }</code></td></tr>
+<tr><th scope="row">agent</th><td><code>system_prompt: (skills, prompt) -&gt; ...</code></td><td><code>on system_prompt(skills, prompt) { ... }</code></td></tr>
+<tr><th scope="row">agent, router</th><td><code>description: "..."</code></td><td><code>///</code> lines above the declaration</td></tr>
+<tr><th scope="row">router</th><td><code>select: (prompt) -&gt; { ... }</code></td><td><code>on select(prompt) { ... }</code></td></tr>
+<tr><th scope="row">router</th><td><code>Router.delegate(...)</code></td><td><code>Router.run(...)</code></td></tr>
+<tr><th scope="row">test</th><td><code>not_equal(a, b)</code></td><td><code>are_not_equal(a, b)</code></td></tr>
+<tr><th scope="row">native operation</th><td><code>fs.list(dir)</code></td><td><code>dir.list(dir)</code></td></tr>
+<tr><th scope="row">extension</th><td><code>extension store Name { ... }</code></td><td><code>extension state Name { ... }</code> (<code>mhl serve</code> prints a note; lint does not warn)</td></tr>
+</tbody></table></div>
 
 <h3 id="serving-workflows">Serve a workflow</h3>
 

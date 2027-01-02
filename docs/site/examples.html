@@ -335,18 +335,18 @@ type Ticket = { id: string, subject: string, body: string }
 type Resolution = { team: string, priority: Priority, reply: string, sent: bool }
 type Approval = { send: bool, edited_reply?: string }
 
+/// Invoices, charges, refunds and plan changes
 agent Billing {
     command: env("SUPPORT_CMD", "claude")
     args: ["-p", "${prompt}"]
     timeout: 3m
-    description: "Invoices, charges, refunds and plan changes"
 }
 
+/// Sign-in problems, errors, outages and integrations
 agent Technical {
     command: env("SUPPORT_CMD", "claude")
     args: ["-p", "${prompt}"]
     timeout: 3m
-    description: "Sign-in problems, errors, outages and integrations"
 }
 
 // Asked only when no keyword matches; it replies with an agent name.
