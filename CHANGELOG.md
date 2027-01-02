@@ -10,6 +10,8 @@ Per-tag release notes are also generated automatically on the
 
 ## Unreleased
 
+## 3.19.0 — 2027-01-02
+
 ### Added
 
 - An agent's hooks are written as event handlers, like a workflow's and a router's:
